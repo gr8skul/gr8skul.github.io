@@ -611,5 +611,26 @@
     "regions": [],
     "lyrics": "",
     "about": ""
+  },
+  "music/9812fef6-d8f3-42a7-a150-aa339b5268bb.mp3": {
+    "created_at": "2026-11-29T05:43:20.836555+00:00",
+    "title": "Barbie (instrumental first draft)",
+    "artists": [
+      "GR8SKUL"
+    ],
+    "genres": [
+      "Rock",
+      "Instrumental"
+    ],
+    "genreTypes": [],
+    "moods": [
+      "Energetic"
+    ],
+    "moodTypes": [],
+    "eras": [],
+    "eraTypes": [],
+    "regions": [],
+    "lyrics": "",
+    "about": ""
   }
 }
