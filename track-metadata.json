@@ -640,10 +640,15 @@
       "GR8SKUL"
     ],
     "genres": [
-      "Classical",
+      "Solo",
       "Instrumental"
     ],
-    "genreTypes": [],
+    "genreTypes": [
+      {
+        "genre": "Solo",
+        "type": "Guitar"
+      }
+    ],
     "moods": [
       "Thoughtful"
     ],
