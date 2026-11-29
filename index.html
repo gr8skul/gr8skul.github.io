@@ -784,6 +784,8 @@ body {overflow-x:hidden; overflow-y:auto;}
 #filterDrawer .taxonomy-types[hidden],
 #filterDrawer .taxonomy-filter[hidden] { display:none!important; }
  .now-repeat{border:0;background:transparent;color:#888;font-size:11px;min-height:0;padding:0;letter-spacing:.5px}.repeat-toggle[aria-pressed="true"]{font-weight:bold;text-decoration:underline!important} .track-extra-actions .repeat-toggle[aria-pressed="true"]{background:#111;color:#fff} 
+
+#viewTabs{display:flex;justify-content:center;align-items:center;gap:15px;margin:-12px 0 22px;color:#aaa}#viewTabs button{border:0;background:transparent;padding:4px 3px;min-height:30px;font-size:16px;letter-spacing:1px;color:#777}#viewTabs button[aria-pressed=true]{color:#111;border-bottom:1px solid #111} .playlist-toolbar{justify-content:flex-start}.playlist-toolbar #backButton,.playlist-toolbar #nextButton,.playlist-toolbar #playButton{width:auto;min-width:30px;padding:4px 8px;font-size:15px;line-height:1}.playlist-toolbar #shuffleButton{padding:5px 8px}#gr8skulMembershipInvite{margin-top:0}#artView[hidden],#artMini[hidden]{display:none!important}#artFrame{display:block;width:100%;border:0;height:65vh}#artView{width:100%}body.art-mode #playerApp .header > :not(h1):not(#viewTabs),body.art-mode .track-search-wrap,body.art-mode #trackList{display:none!important}body.art-mode .gr8skul-preview-ribbon{display:none!important}body.art-mode .player{position:fixed;left:-10000px;transform:none;width:1px;height:1px;overflow:hidden;padding:0;border:0}#artMini{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,700px);z-index:1200;background:#fff;border-top:1px solid #ccc;display:flex;align-items:center;gap:10px;padding:9px 15px max(9px,env(safe-area-inset-bottom));font-size:12px}#artTrack{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#artMini button{font-size:12px;min-height:30px;padding:5px 9px}body.art-mode.art-dialog #artFrame{position:fixed;inset:0;width:100%;height:100dvh!important;z-index:1100}body.art-mode.art-dialog.has-art-track #artFrame{height:calc(100dvh - 58px - env(safe-area-inset-bottom))!important}body.art-mode.art-dialog{overflow:hidden}
 </style>
 
 </head>
@@ -823,6 +825,7 @@ body {overflow-x:hidden; overflow-y:auto;}
 <img src="https://gr8skul.github.io/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL">
 <span id="gr8skulPreviewRibbon" class="gr8skul-preview-ribbon" hidden>PREVIEW MODE</span>
 </span></h1>
+<nav id="viewTabs" aria-label="GR8SKUL sections"><button id="musicTab" aria-pressed="true">Music</button><span aria-hidden="true">|</span><button id="artTab" aria-pressed="false">Art</button></nav>
 <div id="gr8skulMembershipInvite" class="gr8skul-membership-invite" hidden>
   Listening to 30-second previews · <button id="gr8skulJoinButton" type="button">$10/year — Renew automatically</button> · <button id="gr8skulDirectOneTime" type="button">$10 — One year only</button>
 </div>
@@ -837,7 +840,18 @@ body {overflow-x:hidden; overflow-y:auto;}
 <!-- Sponsorship header intentionally removed. -->
 <div id="sponsor" hidden></div>
 
-<div class="controls">
+
+
+<button id="playerSignOut" class="player-signout" type="button">SIGN IN</button>
+
+<!-- NOW PLAYING -->
+<div class="now-playing" id="nowPlaying"></div>
+
+<!-- =========================================================
+     GENRE + MOOD + ERA + REGION FILTERS
+     ========================================================= -->
+
+<div class="playlist-toolbar">
 
 <button
 id="backButton"
@@ -847,8 +861,9 @@ aria-label="Previous track">
 
 <button
 id="playButton"
+aria-label="Play or pause"
 type="button">
-▶ PLAY </button>
+▶ </button>
 
 <button
 id="nextButton"
@@ -861,18 +876,7 @@ id="shuffleButton"
 type="button">
 SHUFFLE OFF </button>
 
-</div>
-
-<button id="playerSignOut" class="player-signout" type="button">SIGN IN</button>
-
-<!-- NOW PLAYING -->
-<div class="now-playing" id="nowPlaying"></div>
-
-<!-- =========================================================
-     GENRE + MOOD + ERA + REGION FILTERS
-     ========================================================= -->
-
-<div class="playlist-toolbar"><button id="myPlaylistsButton" type="button" aria-expanded="false">MY PLAYLISTS ▾</button><button id="filterDrawerToggle" class="filter-drawer-toggle" type="button" aria-controls="filterDrawer" aria-expanded="false">FILTER ▾</button><span class="track-order-menu" id="trackOrderMenu"><button id="trackOrderToggle" type="button" aria-label="Choose track order" aria-controls="trackOrderOptions" aria-expanded="false">ORDER ▾</button><span id="trackOrderOptions" class="track-order-options" role="listbox" aria-label="Track order" hidden><button type="button" data-track-order="origin" role="option" aria-selected="true">ORIGIN ✓</button><button type="button" data-track-order="newest" role="option" aria-selected="false">NEWEST</button><button type="button" data-track-order="oldest" role="option" aria-selected="false">OLDEST</button><button type="button" data-track-order="updated" role="option" aria-selected="false">UPDATED</button></span></span><button id="gr8skulClearView" type="button" aria-label="Clear filters, playlist selection and order">CLEAR</button></div><div id="myPlaylistsPanel" class="playlist-panel" hidden></div>
+<button id="myPlaylistsButton" type="button" aria-expanded="false">MY PLAYLISTS ▾</button><button id="filterDrawerToggle" class="filter-drawer-toggle" type="button" aria-controls="filterDrawer" aria-expanded="false">FILTER ▾</button><span class="track-order-menu" id="trackOrderMenu"><button id="trackOrderToggle" type="button" aria-label="Choose track order" aria-controls="trackOrderOptions" aria-expanded="false">ORDER ▾</button><span id="trackOrderOptions" class="track-order-options" role="listbox" aria-label="Track order" hidden><button type="button" data-track-order="origin" role="option" aria-selected="true">ORIGIN ✓</button><button type="button" data-track-order="newest" role="option" aria-selected="false">NEWEST</button><button type="button" data-track-order="oldest" role="option" aria-selected="false">OLDEST</button><button type="button" data-track-order="updated" role="option" aria-selected="false">UPDATED</button></span></span><button id="gr8skulClearView" type="button" aria-label="Clear filters, playlist selection and order">CLEAR</button></div><div id="myPlaylistsPanel" class="playlist-panel" hidden></div>
 <div id="filterDrawer" class="filter-drawer" hidden>
 <div class="taxonomy-filters">
 
@@ -1022,6 +1026,8 @@ REGION(S): ALL </span>
      FIXED FOOTER
      ========================= -->
 
+<section id="artView" hidden><iframe id="artFrame" title="GR8SKUL Art gallery" data-src="/gallery.html?embedded=1"></iframe></section>
+<div id="artMini" hidden><span id="artTrack"></span><span id="artTime">0:00</span><button id="artPlay" aria-label="Play or pause">▶</button><button id="artMusic">Music</button></div>
 <div class="player">
 
 <audio id="audioPlayer" controls controlsList="nodownload noplaybackrate" preload="none" oncontextmenu="return false;"></audio>
@@ -5628,7 +5634,7 @@ function renderFilteredTracks() {
                     function() {
 
                         playButton.textContent =
-                            "▶ PLAY";
+                            "▶";
 
                     }
                 );
@@ -6393,12 +6399,12 @@ async function gr8skulLoadAuthorizedAudio(file, previewUrl, startPlaying, reques
     if (startPlaying) {
         try {
             await audioPlayer.play();
-            if (requestId === gr8skulAudioRequestId) playButton.textContent = '❚❚ PAUSE';
+            if (requestId === gr8skulAudioRequestId) playButton.textContent = '❚❚';
         } catch (error) {
-            if (requestId === gr8skulAudioRequestId) playButton.textContent = '▶ PLAY';
+            if (requestId === gr8skulAudioRequestId) playButton.textContent = '▶';
         }
     } else {
-        playButton.textContent = '▶ PLAY';
+        playButton.textContent = '▶';
     }
 }
 
@@ -6483,7 +6489,7 @@ async function selectTrack(
         audioPlayer.pause();
         audioPlayer.removeAttribute("src");
         audioPlayer.load();
-        playButton.textContent = "▶ PLAY";
+        playButton.textContent = "▶";
         nowPlaying.textContent = "Preview URL could not be generated.";
         console.error("GR8SKUL: Preview URL generation failed for", file, error);
         return;
@@ -6494,7 +6500,7 @@ async function selectTrack(
     gr8skulAudioLoading = true;
     gr8skulFullAudioActive = false;
     audioPlayer.pause();
-    playButton.textContent = '▶ PLAY';
+    playButton.textContent = '▶';
     gr8skulLoadAuthorizedAudio(file, previewUrl, startPlaying, audioRequestId);
 
 
@@ -6670,7 +6676,7 @@ function playNext() {
         audioPlayer.pause();
 
         playButton.textContent =
-            "▶ PLAY";
+            "▶";
 
         return;
 
@@ -6783,7 +6789,7 @@ playButton.addEventListener(
                     function() {
 
                         playButton.textContent =
-                            "❚❚ PAUSE";
+                            "❚❚";
 
                     }
                 );
@@ -6793,7 +6799,7 @@ playButton.addEventListener(
             audioPlayer.pause();
 
             playButton.textContent =
-                "▶ PLAY";
+                "▶";
 
         }
 
@@ -7028,7 +7034,7 @@ audioPlayer.addEventListener(
     function() {
 
         playButton.textContent =
-            "❚❚ PAUSE";
+            "❚❚";
 
         qualifyUserByPlay();
 
@@ -7047,7 +7053,7 @@ audioPlayer.addEventListener(
     function() {
 
         playButton.textContent =
-            "▶ PLAY";
+            "▶";
 
         stopPlaybackClock();
 
@@ -7648,7 +7654,7 @@ async function showPlayerForSession(session) {
         audioPlayer.pause();
         audioPlayer.removeAttribute('src');
         audioPlayer.load();
-        playButton.textContent = '▶ PLAY';
+        playButton.textContent = '▶';
         currentTrack = -1;
         currentTrackFile = '';
 
@@ -7826,6 +7832,7 @@ playerAuthClient.auth.onAuthStateChange((event, session) => {
  function closeTrackPanels(except){document.querySelectorAll('.track-detail:not([hidden]),.track-add-panel:not([hidden])').forEach(p=>{if(p!==except)p.hidden=true;});}
  document.addEventListener('click',function(e){
    const target=e.target;
+   if(target.closest('#viewTabs,#artMini,#artView'))return;
    const inPlaylists=playlists.contains(target)||playlistButton.contains(target);
    const inFilter=filter.contains(target)||filterButton.contains(target);
    const inOrder=order.contains(target)||orderButton.contains(target);
@@ -7843,6 +7850,15 @@ playerAuthClient.auth.onAuthStateChange((event, session) => {
    }else if(!target.closest('.track-detail,.track-add-panel')){closeTrackPanels(null);}
  },true);
  document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePlaylists();closeFilter();closeOrder();closeTrackPanels(null);}});
+})();
+
+(function(){
+ const $=id=>document.getElementById(id), frame=$('artFrame');let art=false, musicScroll=0,artScroll=0;
+ function update(){const selected=!!currentTrackFile;document.body.classList.toggle('has-art-track',selected);$('artMini').hidden=!art||!selected;const t=nowPlaying.firstElementChild?.textContent||'';$('artTrack').textContent=t.replace(/^Now playing: /,'');const s=Math.floor(audioPlayer.currentTime||0);$('artTime').textContent=Math.floor(s/60)+':'+String(s%60).padStart(2,'0');$('artPlay').textContent=audioPlayer.paused?'▶':'❚❚';}
+ function switchView(next){if(art===next)return;if(next)musicScroll=window.scrollY;else artScroll=window.scrollY;art=next;document.body.classList.toggle('art-mode',art);$('artView').hidden=!art;$('musicTab').setAttribute('aria-pressed',String(!art));$('artTab').setAttribute('aria-pressed',String(art));if(art&&!frame.getAttribute('src'))frame.src=frame.dataset.src;update();requestAnimationFrame(()=>window.scrollTo(0,art?artScroll:musicScroll));}
+ $('musicTab').onclick=()=>switchView(false);$('artTab').onclick=()=>switchView(true);$('artMusic').onclick=()=>{frame.contentWindow?.postMessage({type:'gr8skul-close-viewer'},location.origin);switchView(false)};$('artPlay').onclick=()=>playButton.click();
+ for(const e of ['play','pause','timeupdate','loadedmetadata','emptied','ended'])audioPlayer.addEventListener(e,update);new MutationObserver(update).observe(nowPlaying,{childList:true,subtree:true,characterData:true});
+ window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;const d=e.data;if(d?.type==='gr8skul-gallery-size'&&Number.isFinite(d.height))frame.style.height=Math.max(100,d.height)+'px';if(d?.type==='gr8skul-gallery-dialog')document.body.classList.toggle('art-dialog',!!d.open);});
 })();
 </script>
 
