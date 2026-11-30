@@ -786,6 +786,28 @@ body {overflow-x:hidden; overflow-y:auto;}
  .now-repeat{border:0;background:transparent;color:#888;font-size:11px;min-height:0;padding:0;letter-spacing:.5px}.repeat-toggle[aria-pressed="true"]{font-weight:bold;text-decoration:underline!important} .track-extra-actions .repeat-toggle[aria-pressed="true"]{background:#111;color:#fff} 
 
 #viewTabs{display:flex;justify-content:center;align-items:center;gap:15px;margin:-12px 0 22px;color:#aaa}#viewTabs button{border:0;background:transparent;padding:4px 3px;min-height:30px;font-size:16px;letter-spacing:1px;color:#777}#viewTabs button[aria-pressed=true]{color:#111;border-bottom:1px solid #111} .playlist-toolbar{justify-content:flex-start}.playlist-toolbar #backButton,.playlist-toolbar #nextButton,.playlist-toolbar #playButton{width:auto;min-width:30px;padding:4px 8px;font-size:15px;line-height:1}.playlist-toolbar #shuffleButton{padding:5px 8px}#gr8skulMembershipInvite{margin-top:0}#artView[hidden],#artMini[hidden]{display:none!important}#artFrame{display:block;width:100%;border:0;height:65vh}#artView{width:100%}body.art-mode #playerApp .header > :not(h1):not(#viewTabs),body.art-mode .track-search-wrap,body.art-mode #trackList{display:none!important}body.art-mode .gr8skul-preview-ribbon{display:none!important}body.art-mode .player{position:fixed;left:-10000px;transform:none;width:1px;height:1px;overflow:hidden;padding:0;border:0}#artMini{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:min(100%,700px);z-index:1200;background:#fff;border-top:1px solid #ccc;display:flex;align-items:center;gap:10px;padding:9px 15px max(9px,env(safe-area-inset-bottom));font-size:12px}#artTrack{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#artMini button{font-size:12px;min-height:30px;padding:5px 9px}body.art-mode.art-dialog #artFrame{position:fixed;inset:0;width:100%;height:100dvh!important;z-index:1100}body.art-mode.art-dialog.has-art-track #artFrame{height:calc(100dvh - 58px - env(safe-area-inset-bottom))!important}body.art-mode.art-dialog{overflow:hidden}
+
+/* Consolidated playback footer; original audio element and playback logic retained. */
+.playlist-toolbar{justify-content:center}
+#playerApp{padding-bottom:var(--footer-space,190px)}
+body.art-mode #playerApp{padding-bottom:105px}
+.player{padding:10px 20px max(10px,env(safe-area-inset-bottom));box-shadow:0 -3px 12px #00000008}
+.player audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+.player .now-playing{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;margin:0 0 8px;min-height:0;font-size:13px;overflow-wrap:anywhere}
+.player .now-playing>div:first-child{flex:1;min-width:0;font-weight:bold}
+.player .now-playing-actions{flex-shrink:0;gap:10px;margin:0}
+.player .now-playing:empty{display:none}
+.footer-progress input{display:block;width:100%;margin:0;height:18px;accent-color:#111;cursor:pointer}
+.footer-times{display:flex;justify-content:space-between;font-size:10px;color:#777;font-variant-numeric:tabular-nums}
+.footer-controls{display:flex;align-items:center;justify-content:center;gap:clamp(5px,3vw,24px)}
+.footer-controls button{border:0;background:transparent;min-height:44px;padding:5px 8px;font-size:17px;color:#111}
+.footer-controls #playButton{min-width:48px;width:48px;font-size:25px}
+.footer-controls #backButton,.footer-controls #nextButton{width:44px;font-size:23px;padding:5px}
+.footer-controls #shuffleButton{font-size:10px;min-width:72px;padding:5px 4px;color:#777}
+.footer-controls #shuffleButton.active{background:#111;color:#fff}
+.footer-volume{position:relative}.footer-volume #footerVolumePanel{position:absolute;bottom:100%;right:0;width:150px;background:#fff;border:1px solid #ccc;padding:8px;box-shadow:0 2px 8px #0002}.footer-volume input{width:100%;accent-color:#111}.footer-volume #footerMute{font-size:10px;min-height:30px;width:100%}
+@media(max-width:500px){.player{padding:8px 15px max(8px,env(safe-area-inset-bottom))}.player .now-playing{font-size:12px}.player .now-playing-actions{gap:8px}.footer-controls{gap:5px}}
+body.art-mode .player{padding:0;box-shadow:none}
 </style>
 
 </head>
@@ -845,7 +867,7 @@ body {overflow-x:hidden; overflow-y:auto;}
 <button id="playerSignOut" class="player-signout" type="button">SIGN IN</button>
 
 <!-- NOW PLAYING -->
-<div class="now-playing" id="nowPlaying"></div>
+
 
 <!-- =========================================================
      GENRE + MOOD + ERA + REGION FILTERS
@@ -853,28 +875,7 @@ body {overflow-x:hidden; overflow-y:auto;}
 
 <div class="playlist-toolbar">
 
-<button
-id="backButton"
-type="button"
-aria-label="Previous track">
-← </button>
 
-<button
-id="playButton"
-aria-label="Play or pause"
-type="button">
-▶ </button>
-
-<button
-id="nextButton"
-type="button"
-aria-label="Next track">
-→ </button>
-
-<button
-id="shuffleButton"
-type="button">
-SHUFFLE OFF </button>
 
 <button id="myPlaylistsButton" type="button" aria-expanded="false">MY PLAYLISTS ▾</button><button id="filterDrawerToggle" class="filter-drawer-toggle" type="button" aria-controls="filterDrawer" aria-expanded="false">FILTER ▾</button><span class="track-order-menu" id="trackOrderMenu"><button id="trackOrderToggle" type="button" aria-label="Choose track order" aria-controls="trackOrderOptions" aria-expanded="false">ORDER ▾</button><span id="trackOrderOptions" class="track-order-options" role="listbox" aria-label="Track order" hidden><button type="button" data-track-order="origin" role="option" aria-selected="true">ORIGIN ✓</button><button type="button" data-track-order="newest" role="option" aria-selected="false">NEWEST</button><button type="button" data-track-order="oldest" role="option" aria-selected="false">OLDEST</button><button type="button" data-track-order="updated" role="option" aria-selected="false">UPDATED</button></span></span><button id="gr8skulClearView" type="button" aria-label="Clear filters, playlist selection and order">CLEAR</button></div><div id="myPlaylistsPanel" class="playlist-panel" hidden></div>
 <div id="filterDrawer" class="filter-drawer" hidden>
@@ -1028,9 +1029,30 @@ REGION(S): ALL </span>
 
 <section id="artView" hidden><iframe id="artFrame" title="GR8SKUL Art gallery" data-src="/gallery.html?embedded=1"></iframe></section>
 <div id="artMini" hidden><span id="artTrack"></span><span id="artTime">0:00</span><button id="artPlay" aria-label="Play or pause">▶</button><button id="artMusic">Music</button></div>
-<div class="player">
+<div class="player"><div class="now-playing" id="nowPlaying"></div><div class="footer-progress"><input id="footerSeek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Playback position" disabled><div class="footer-times"><span id="footerElapsed">0:00</span><span id="footerDuration">0:00</span></div></div><div class="footer-controls"><button
+id="shuffleButton"
+type="button">
+SHUFFLE OFF </button><button
+id="backButton"
+type="button"
+aria-label="Previous track">
+← </button>
 
-<audio id="audioPlayer" controls controlsList="nodownload noplaybackrate" preload="none" oncontextmenu="return false;"></audio>
+<button
+id="playButton"
+aria-label="Play or pause"
+type="button">
+▶ </button>
+
+<button
+id="nextButton"
+type="button"
+aria-label="Next track">
+→ </button>
+
+<div class="footer-volume"><button id="footerVolumeToggle" type="button" aria-label="Volume" aria-expanded="false">◖))</button><div id="footerVolumePanel" hidden><button id="footerMute" type="button">MUTE AUDIO</button><input id="footerVolume" type="range" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div></div></div>
+
+<audio id="audioPlayer" controlsList="nodownload noplaybackrate" preload="none" oncontextmenu="return false;"></audio>
 
 </div>
 
@@ -7832,7 +7854,7 @@ playerAuthClient.auth.onAuthStateChange((event, session) => {
  function closeTrackPanels(except){document.querySelectorAll('.track-detail:not([hidden]),.track-add-panel:not([hidden])').forEach(p=>{if(p!==except)p.hidden=true;});}
  document.addEventListener('click',function(e){
    const target=e.target;
-   if(target.closest('#viewTabs,#artMini,#artView'))return;
+   if(target.closest('#viewTabs,#artMini,#artView,.player'))return;
    const inPlaylists=playlists.contains(target)||playlistButton.contains(target);
    const inFilter=filter.contains(target)||filterButton.contains(target);
    const inOrder=order.contains(target)||orderButton.contains(target);
@@ -7859,6 +7881,19 @@ playerAuthClient.auth.onAuthStateChange((event, session) => {
  $('musicTab').onclick=()=>switchView(false);$('artTab').onclick=()=>switchView(true);$('artMusic').onclick=()=>{frame.contentWindow?.postMessage({type:'gr8skul-close-viewer'},location.origin);switchView(false)};$('artPlay').onclick=()=>playButton.click();
  for(const e of ['play','pause','timeupdate','loadedmetadata','emptied','ended'])audioPlayer.addEventListener(e,update);new MutationObserver(update).observe(nowPlaying,{childList:true,subtree:true,characterData:true});
  window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame.contentWindow)return;const d=e.data;if(d?.type==='gr8skul-gallery-size'&&Number.isFinite(d.height))frame.style.height=Math.max(100,d.height)+'px';if(d?.type==='gr8skul-gallery-dialog')document.body.classList.toggle('art-dialog',!!d.open);});
+})();
+
+(function(){
+ const $=id=>document.getElementById(id), seek=$('footerSeek'), vol=$('footerVolume'), panel=$('footerVolumePanel'), toggle=$('footerVolumeToggle'), mute=$('footerMute'), footer=document.querySelector('.player');
+ const fmt=n=>{n=Math.floor(Number.isFinite(n)?Math.max(0,n):0);return Math.floor(n/60)+':'+String(n%60).padStart(2,'0')};
+ function sync(){const d=audioPlayer.duration,t=audioPlayer.currentTime,ok=Number.isFinite(d)&&d>0;seek.disabled=!ok;seek.max=ok?d:1;seek.value=ok?Math.min(t,d):0;$('footerElapsed').textContent=fmt(t);$('footerDuration').textContent=fmt(d);vol.value=audioPlayer.volume;mute.textContent=audioPlayer.muted?'UNMUTE AUDIO':'MUTE AUDIO';toggle.textContent=audioPlayer.muted||audioPlayer.volume===0?'◖×':'◖))';shuffleButton.setAttribute('aria-pressed',String(shuffleButton.classList.contains('active')));}
+ seek.addEventListener('input',()=>{if(Number.isFinite(audioPlayer.duration)&&audioPlayer.duration>0)audioPlayer.currentTime=Number(seek.value)});
+ vol.addEventListener('input',()=>{audioPlayer.volume=Number(vol.value);audioPlayer.muted=false;sync()});mute.onclick=()=>{audioPlayer.muted=!audioPlayer.muted;sync()};
+ function close(){panel.hidden=true;toggle.setAttribute('aria-expanded','false')}
+ toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden))};document.addEventListener('click',e=>{if(!e.target.closest('.footer-volume'))close()});document.addEventListener('keydown',e=>{if(e.key==='Escape')close()});
+ for(const event of ['timeupdate','durationchange','loadedmetadata','emptied','volumechange','seeked','play','pause'])audioPlayer.addEventListener(event,sync);shuffleButton.addEventListener('click',sync);
+ new ResizeObserver(()=>{if(!document.body.classList.contains('art-mode'))document.documentElement.style.setProperty('--footer-space',Math.ceil(footer.getBoundingClientRect().height+20)+'px')}).observe(footer);
+ new MutationObserver(()=>{footer.inert=document.body.classList.contains('art-mode');if(footer.inert)close()}).observe(document.body,{attributes:true,attributeFilter:['class']});sync();
 })();
 </script>
 
