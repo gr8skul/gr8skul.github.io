@@ -507,34 +507,14 @@
       "GR8SKUL"
     ],
     "genres": [
-      "Rock",
       "Classical",
       "Instrumental"
     ],
-    "genreTypes": [
-      {
-        "genre": "Classical",
-        "type": "Contemporary"
-      },
-      {
-        "genre": "Instrumental",
-        "type": "Orchestra"
-      }
-    ],
+    "genreTypes": [],
     "moods": [
-      "Dark",
       "Melancholic"
     ],
-    "moodTypes": [
-      {
-        "mood": "Dark",
-        "type": "Haunting"
-      },
-      {
-        "mood": "Melancholic",
-        "type": "Lonely"
-      }
-    ],
+    "moodTypes": [],
     "eras": [],
     "eraTypes": [],
     "regions": [],
