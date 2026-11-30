@@ -170,28 +170,14 @@
       "GR8SKUL"
     ],
     "genres": [
-      "Instrumental",
-      "Classical"
+      "Classical",
+      "Instrumental"
     ],
-    "genreTypes": [
-      {
-        "genre": "Classical",
-        "type": "Classical"
-      },
-      {
-        "genre": "Classical",
-        "type": "Modern"
-      }
-    ],
+    "genreTypes": [],
     "moods": [
       "Dark"
     ],
-    "moodTypes": [
-      {
-        "mood": "Dark",
-        "type": "Mysterious"
-      }
-    ],
+    "moodTypes": [],
     "eras": [],
     "eraTypes": [],
     "regions": [],
