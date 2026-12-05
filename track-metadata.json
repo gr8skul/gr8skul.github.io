@@ -479,20 +479,13 @@
       "GR8SKUL"
     ],
     "genres": [
-      "Blues",
-      "Pop"
+      "Blues"
     ],
     "genreTypes": [],
     "moods": [
-      "Dark",
-      "Melancholic"
+      "Dark"
     ],
-    "moodTypes": [
-      {
-        "mood": "Melancholic",
-        "type": "Lonely"
-      }
-    ],
+    "moodTypes": [],
     "eras": [],
     "eraTypes": [],
     "regions": [],
