@@ -15,7 +15,7 @@
 <div class="controls" id="directions" aria-label="Movement">
 <button data-key="arrowleft" aria-label="Left">←</button><button data-key="arrowup" aria-label="Up">↑</button><button data-key="arrowdown" aria-label="Down">↓</button><button data-key="arrowright" aria-label="Right">→</button>
 </div>
-<div class="controls"><button id="interact">Interact</button><button id="fire">Fire</button><button id="rest">Rest until dawn</button><button id="reset">Start over</button></div>
+<div class="controls"><button id="interact">Interact</button><button id="door" hidden>Enter tailor shop</button><button id="fire">Fire</button><button id="rest">Rest until dawn</button><button id="reset">Start over</button></div>
 <footer>Move with arrows or WASD. E interacts. Space fires. Walk close to a character to speak. Follow the road east to leave the city.</footer>
 </main>
 <details><summary>Mara AI playtest sign-in</summary>
@@ -31,7 +31,8 @@ const supabase = import("https://esm.sh/@supabase/supabase-js@2")
 const get = id => document.getElementById(id);
 const ctx = get('scene').getContext('2d');
 const key = 'gr8skul-world-v1';
-const regions = ['Ash Street', 'East Road', 'Alder Woods'];
+const regions = ['Ash Street', 'East Road', 'Alder Woods', 'Old Tailor Shop'];
+const shopDoor={x:184,y:75};
 const people = [
   {id:'mara', name:'Mara', area:0,x:93,y:86,color:'#dfad66'},
   {id:'elliot', name:'Elliot', area:0,x:225,y:119,color:'#a4b9d9'},
@@ -93,7 +94,10 @@ function log(message){
 function relationship(person){
   return state.relations[person.id] ??= {trust:0, stance:0, gone:0, last:''};
 }
-function present(){return positions.filter(p=>p.area===state.area && relationship(p).gone<state.day);}
+function present(){
+  if(state.area===3)return [{...people[0],x:134,y:94}];
+  return positions.filter(p=>p.area===state.area && relationship(p).gone<state.day);
+}
 function nearby(){return present().filter(p=>distance(p,state)<32).sort((a,b)=>distance(a,state)-distance(b,state))[0];}
 function behavior(value, person){
   state.habits=clamp(state.habits+value,-12,12);
@@ -151,11 +155,17 @@ async function say(){
     const client=await supabase;
     const {data,error}=await client.functions.invoke('world-turn',{body:{
       words, worldId:currentWorld.worldId, day:state.day,
-      attitude:mood<0?'wary':mood>=4?'warm':'neutral'
+      attitude:mood<0?'wary':mood>=4?'warm':'neutral',
+      shop:state.area===3?'inside':state.shopOpen?'open':'closed'
     }});
     if(state!==currentWorld)return;
     if(error || typeof data?.reply!=='string') throw Error('Unavailable');
     log('Mara · '+data.reply);
+    if(data.action==='open_tailor_shop' && !state.shopOpen){
+      state.shopOpen=true;
+      log('Mara heads to the middle doorway on Ash Street and unlocks it. Walk over and tap Enter tailor shop.');
+      save();
+    }
   } catch {
     if(state===currentWorld)log('Mara’s AI reply couldn’t load. You can try speaking again.');
   } finally {
@@ -163,7 +173,22 @@ async function say(){
     button.disabled=false;
   }
 }
+function enterOrLeaveShop(){
+  if(state.area===3){
+    state.area=0;state.x=shopDoor.x;state.y=shopDoor.y+15;
+    log('You step back onto Ash Street.');
+  }else if(state.area===0 && state.shopOpen && distance(state,shopDoor)<29){
+    state.area=3;state.x=160;state.y=147;
+    log('Inside the old tailor shop, folded cloth and spools of thread wait under a dusty lamp.');
+  }else return;
+  shots=[];effects=[];
+  save();
+}
 function interact(){
+  if(state.area===3 && state.y>132 ||
+     state.area===0 && state.shopOpen && distance(state,shopDoor)<15){
+    enterOrLeaveShop();return;
+  }
   const person=nearby();
   if(person){get('words').focus();return;}
   const prop=state.area===0?{x:160,y:120}:state.area===2?{x:177,y:125}:null;
@@ -215,7 +240,20 @@ function draw(){
     rect('#976a4d',152,119,16,7);
     rect('#89a666',154,114,11,6);
   }
-  if(area>0){
+  if(area===0 && state.shopOpen){
+    rect('#d19b5b',177,43,13,23);rect('#211e1f',180,44,10,22);
+    rect('#e8c27c',180,65,10,2);
+  }
+  if(area===3){
+    rect('#2e272e',0,0,320,176);
+    rect('#69513f',10,34,300,131);
+    for(let y=44;y<165;y+=12)rect('#594535',10,y,300,1);
+    rect('#a47a55',34,52,78,22);rect('#854f6d',42,47,27,15);
+    rect('#7a9c97',71,49,25,12);rect('#c3a175',212,61,62,16);
+    for(let x=218;x<269;x+=10)rect(x%20===8?'#a45360':'#749e9a',x,56,5,8);
+    rect('#b48456',145,147,30,18);rect('#dfaf68',150,156,20,9);
+  }
+  if(area===1 || woods){
     const trees=woods?15:6;
     for(let i=0;i<trees;i++){
       const x=(i*67+13)%310,y=i%3===0?151:31+(i*17)%49;
@@ -247,7 +285,7 @@ function move(dt){
   state.x+=state.facing[0]*78*dt;
   state.y=clamp(state.y+state.facing[1]*78*dt,areaMin(),165);
   const next=state.x>315?state.area+1:state.x<5?state.area-1:state.area;
-  if(next!==state.area && next>=0 && next<regions.length){
+  if(state.area<3 && next!==state.area && next>=0 && next<3){
     state.x=next>state.area?8:312;
     state.area=next;
     state.visits[next]++;
@@ -265,6 +303,10 @@ function simulate(dt,now){
     if(p.fleeUntil>now && d>0){
       p.x=clamp(p.x+(p.x-state.x)/d*34*dt,8,312);
       p.y=clamp(p.y+(p.y-state.y)/d*34*dt,areaMin(),165);
+    }else if(p.id==='mara' && state.area===0 && state.shopOpen && distance(p,shopDoor)>1){
+      const remaining=distance(p,shopDoor), step=Math.min(remaining,45*dt);
+      p.x+=(shopDoor.x-p.x)*step/remaining;
+      p.y+=(shopDoor.y-p.y)*step/remaining;
     }else if(p.id!=='fern' && attitude(p)<=-4 && d>20 && d<90 && now>(p.nextShot??0)){
       p.nextShot=now+3300;
       const dx=(state.x-p.x)/d,dy=(state.y-p.y)/d;
@@ -293,6 +335,9 @@ function frame(now){
   move(dt);simulate(dt,now);draw();
   const place=regions[state.area]+' · Day '+state.day;
   if(get('place').textContent!==place)get('place').textContent=place;
+  const door=get('door');
+  door.hidden=!(state.area===3 || state.area===0 && state.shopOpen && distance(state,shopDoor)<29);
+  door.textContent=state.area===3?'Return to Ash Street':'Enter tailor shop';
   const person=nearby(), target=person?'Speak to '+person.name:'No one within reach';
   if(get('target').textContent!==target)get('target').textContent=target;
   if(dirty&&now-lastSave>1100){save();lastSave=now;}
@@ -314,6 +359,7 @@ for(const button of document.querySelectorAll('[data-key]')){
 }
 get('speech').onsubmit=e=>{e.preventDefault();say();};
 get('interact').onclick=interact;
+get('door').onclick=enterOrLeaveShop;
 get('fire').onclick=()=>fire(performance.now());
 get('rest').onclick=dawn;
 get('reset').onclick=()=>{
