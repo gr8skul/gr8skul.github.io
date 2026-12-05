@@ -15,7 +15,7 @@
 <div class="controls" id="directions" aria-label="Movement">
 <button data-key="arrowleft" aria-label="Left">←</button><button data-key="arrowup" aria-label="Up">↑</button><button data-key="arrowdown" aria-label="Down">↓</button><button data-key="arrowright" aria-label="Right">→</button>
 </div>
-<div class="controls"><button id="interact">Interact</button><button id="door" hidden>Enter tailor shop</button><button id="fire">Fire</button><button id="rest">Rest until dawn</button><button id="reset">Start over</button></div>
+<div class="controls"><button id="interact">Interact</button><button id="door" hidden>Enter tailor shop</button><button id="back-room" hidden>Open back door</button><button id="fire">Fire</button><button id="rest">Rest until dawn</button><button id="reset">Start over</button></div>
 <footer>Move with arrows or WASD. E interacts. Space fires. Walk close to a character to speak. Follow the road east to leave the city.</footer>
 </main>
 <details><summary>Mara AI playtest sign-in</summary>
@@ -32,6 +32,15 @@ const get = id => document.getElementById(id);
 const ctx = get('scene').getContext('2d');
 const key = 'gr8skul-world-v1';
 const regions = ['Ash Street', 'East Road', 'Alder Woods', 'Old Tailor Shop'];
+const backDoor={x:160,y:42};
+const sceneLayouts={
+  alcoves:[{x:67,y:64},{x:160,y:71},{x:252,y:64}],
+  workshop:[{x:78,y:86},{x:160,y:88},{x:244,y:86}],
+  courtyard:[{x:85,y:111},{x:160,y:69},{x:233,y:76}],
+};
+function sceneProps(){return sceneLayouts[state.scene.layout]??sceneLayouts.workshop;}
+const sceneColors={crate:'#ab8154',lamp:'#f1bb64',fern:'#86ad67',bench:'#ae8b67',well:'#75aeb7',cloth:'#b57c9f'};
+let scenePending=false;
 const shopDoor={x:184,y:75};
 const people = [
   {id:'mara', name:'Mara', area:0,x:93,y:86,color:'#dfad66'},
@@ -95,6 +104,9 @@ function relationship(person){
   return state.relations[person.id] ??= {trust:0, stance:0, gone:0, last:''};
 }
 function present(){
+  if(state.area===4 && state.scene)return [{
+    id:'visitor',name:state.scene.visitor,area:4,x:228,y:114,color:'#b2b5db'
+  }];
   if(state.area===3)return [{...people[0],x:134,y:94}];
   return positions.filter(p=>p.area===state.area && relationship(p).gone<state.day);
 }
@@ -122,6 +134,12 @@ async function say(){
   const input=get('words'), words=input.value.trim(), person=nearby();
   if(!words) return;
   if(!person){log('Walk closer to someone before speaking.');return;}
+  if(person.id==='visitor'){
+    input.value='';
+    log('You → '+person.name+' · '+words);
+    log(person.name+' · '+state.scene.greeting);
+    return;
+  }
   if(person.id==='mara' && maraPending)return;
   const now=performance.now();
   if(now-(lastResponse.get(person.id)??-1000)<800) return;
@@ -184,7 +202,55 @@ function enterOrLeaveShop(){
   shots=[];effects=[];
   save();
 }
+async function useBackDoor(){
+  if(state.area===4){
+    state.area=3;state.x=160;state.y=64;
+    log('You return to the old tailor shop.');save();return;
+  }
+  if(state.area!==3 || distance(state,backDoor)>35 || scenePending)return;
+  if(!state.scene){
+    if(!session){log('Sign in to open the back door.');return;}
+    const currentWorld=state;
+    currentWorld.worldId ??= crypto.randomUUID();
+    save();
+    scenePending=true;
+    log('Mara pauses beside the back door. Something is moving beyond it.');
+    try {
+      const client=await supabase;
+      const mood=attitude(people[0]);
+      const {data,error}=await client.functions.invoke('world-turn',{body:{
+        event:'open_back_door',worldId:currentWorld.worldId,shop:'inside',day:state.day,
+        attitude:mood<0?'wary':mood>=4?'warm':'neutral',
+        behavior:{placesVisited:state.visits,tendedPlants:state.tendedPlants,shotsFired:state.shotsFired}
+      }});
+      if(state!==currentWorld)return;
+      if(error || !data?.scene)throw Error('Scene unavailable');
+      currentWorld.scene=data.scene;
+      save();
+    } catch {
+      if(state===currentWorld)log('The back door stays shut. Try again in a moment.');
+      return;
+    } finally {scenePending=false;}
+  }
+  if(state.area!==3 || distance(state,backDoor)>35)return;
+  state.area=4;state.x=160;state.y=147;shots=[];effects=[];
+  log('You enter '+state.scene.name+'.');
+  log(state.scene.visitor+' · '+state.scene.greeting);
+  save();
+}
 function interact(){
+  if(state.area===4){
+    if(state.y>135){useBackDoor();return;}
+    const object=sceneProps().findIndex(prop=>distance(state,prop)<24);
+    if(object===1){
+      state.questDiscovered=true;
+      log(state.scene.clue);
+      save();
+      return;
+    }
+    if(object>=0){log('You look closer at the '+state.scene.objects[object]+'.');return;}
+  }
+  if(state.area===3 && distance(state,backDoor)<35){useBackDoor();return;}
   if(state.area===3 && state.y>132 ||
      state.area===0 && state.shopOpen && distance(state,shopDoor)<15){
     enterOrLeaveShop();return;
@@ -196,6 +262,7 @@ function interact(){
   const id='place'+state.area;
   if(state.relations[id]?.day===state.day){log('The soil is still damp.');return;}
   state.relations[id]={day:state.day,trust:0,stance:0};
+  state.tendedPlants=(state.tendedPlants??0)+1;
   behavior(2);
   log(state.area===0?'You water the planter. A neighbor pauses to watch.':'You water the dry roots. The leaves shift toward you.');
   save();
@@ -204,6 +271,7 @@ function fire(now){
   if(now-lastShot<420)return;
   lastShot=now;
   shots.push({x:state.x+state.facing[0]*6,y:state.y+state.facing[1]*6, dx:state.facing[0],dy:state.facing[1],enemy:false,life:1.5});
+  state.shotsFired=(state.shotsFired??0)+1;
   behavior(-1);
 }
 function hit(p,shot,now){
@@ -251,7 +319,20 @@ function draw(){
     rect('#a47a55',34,52,78,22);rect('#854f6d',42,47,27,15);
     rect('#7a9c97',71,49,25,12);rect('#c3a175',212,61,62,16);
     for(let x=218;x<269;x+=10)rect(x%20===8?'#a45360':'#749e9a',x,56,5,8);
+    rect('#392d30',150,26,20,17);rect('#c9a969',164,34,2,2);
     rect('#b48456',145,147,30,18);rect('#dfaf68',150,156,20,9);
+  }
+  if(area===4 && state.scene){
+    const floor={wood:'#76583e',stone:'#555a66',grass:'#445940'}[state.scene.floor];
+    rect('#292831',0,0,320,176);
+    rect(floor,10,17,300,148);
+    for(let y=24;y<160;y+=12)for(let x=18;x<300;x+=24)rect('#35333b',x+(y%24),y,5,1);
+    sceneProps().forEach((prop,i)=>{
+      rect('#27252b',prop.x-10,prop.y-2,20,9);
+      rect(sceneColors[state.scene.objects[i]],prop.x-8,prop.y-10,16,14);
+      if(i===1)rect('#f0cf80',prop.x-2,prop.y-13,4,4);
+    });
+    rect('#d7aa70',148,157,24,6);
   }
   if(area===1 || woods){
     const trees=woods?15:6;
@@ -333,8 +414,14 @@ let prev=performance.now();
 function frame(now){
   const dt=Math.min((now-prev)/1000,0.04);prev=now;
   move(dt);simulate(dt,now);draw();
-  const place=regions[state.area]+' · Day '+state.day;
+  const place=(state.area===4?state.scene.name:regions[state.area])+' · Day '+state.day+
+    (state.questDiscovered?' · Seek GR8SKUL':'');
   if(get('place').textContent!==place)get('place').textContent=place;
+  const back=get('back-room');
+  const backLabel=state.area===4?'Return to tailor shop':scenePending?'Opening…':'Open back door';
+  if(back.textContent!==backLabel)back.textContent=backLabel;
+  back.hidden=!(state.area===4 || state.area===3 && distance(state,backDoor)<35);
+  back.disabled=scenePending;
   const door=get('door');
   door.hidden=!(state.area===3 || state.area===0 && state.shopOpen && distance(state,shopDoor)<29);
   door.textContent=state.area===3?'Return to Ash Street':'Enter tailor shop';
@@ -360,6 +447,7 @@ for(const button of document.querySelectorAll('[data-key]')){
 get('speech').onsubmit=e=>{e.preventDefault();say();};
 get('interact').onclick=interact;
 get('door').onclick=enterOrLeaveShop;
+get('back-room').onclick=useBackDoor;
 get('fire').onclick=()=>fire(performance.now());
 get('rest').onclick=dawn;
 get('reset').onclick=()=>{
@@ -369,7 +457,7 @@ get('reset').onclick=()=>{
   shots=[];effects=[];lastResponse.clear();
   get('log').replaceChildren();log('You arrive on Ash Street.');save();
 };
-log(state.day===1?'The city stretches east. A shopkeeper stands outside.':'You return to '+regions[state.area]+'.');
+log(state.area===4?'You return to '+state.scene.name+'.':state.day===1?'The city stretches east. A shopkeeper stands outside.':'You return to '+regions[state.area]+'.');
 frame(performance.now());
 </script>
 </html>
