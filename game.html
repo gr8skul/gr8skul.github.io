@@ -1,463 +1,78 @@
-<!doctype html>
-<html lang="en">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GR8SKUL · The world remembers</title>
-<style>
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:#14181b;color:#e6e3d6;font:15px system-ui,sans-serif}main{max-width:860px;margin:auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}h1{margin:0;color:#ecbd74;font:bold 28px monospace;letter-spacing:.13em}small,label{color:#c5cbbb}canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#252b30;border:1px solid #505951}#log{height:106px;overflow:auto;padding:9px 12px;background:#1e2426;line-height:1.45;margin:8px 0}#log div:last-child{color:#ffe4ae}form,.controls{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}input,button{font:inherit;color:inherit;background:#262e30;border:1px solid #59635d;padding:8px;border-radius:4px}input{flex:1;min-width:135px}#directions button{min-width:48px;min-height:44px}button{cursor:pointer;touch-action:manipulation}button:hover{background:#3b4842}button:focus-visible,input:focus-visible{outline:2px solid #ecbd74}#directions{touch-action:none}footer{margin-top:10px;color:#b5bfb1;font-size:13px}
-</style>
-<main>
-<noscript><p>Open this game on its hosted browser page to play.</p></noscript>
-<header><h1>GR8SKUL</h1><small id="place"></small></header>
-<canvas id="scene" width="320" height="176" aria-label="Pixel-art view of your character and surroundings"></canvas>
-<div id="log" role="log" aria-label="What happens around you"></div>
-<form id="speech"><label for="words" id="target"></label><input id="words" maxlength="180" placeholder="Say something…" required autocomplete="off"><button>Speak</button></form>
-<div class="controls" id="directions" aria-label="Movement">
-<button data-key="arrowleft" aria-label="Left">←</button><button data-key="arrowup" aria-label="Up">↑</button><button data-key="arrowdown" aria-label="Down">↓</button><button data-key="arrowright" aria-label="Right">→</button>
-</div>
-<div class="controls"><button id="interact">Interact</button><button id="door" hidden>Enter tailor shop</button><button id="back-room" hidden>Open back door</button><button id="fire">Fire</button><button id="rest">Rest until dawn</button><button id="reset">Start over</button></div>
-<footer>Move with arrows or WASD. E interacts. Space fires. Walk close to a character to speak. Follow the road east to leave the city.</footer>
-</main>
-<details><summary>Mara AI playtest sign-in</summary>
-<form id="signin"><input id="email" type="email" placeholder="Playtest email" aria-label="Playtest email" required><input id="password" type="password" placeholder="Game password" aria-label="Game password" required><button>Sign in</button></form>
-<button id="signout" hidden>Sign out</button>
-<small id="auth-status" role="status"></small>
-</details>
-<script type="module">
-const supabase = import("https://esm.sh/@supabase/supabase-js@2")
-  .then(({createClient}) => createClient("https://ycgaojujbhxarvdobymb.supabase.co", "sb_publishable_nM5gQIstbqiHwkM8_jpdag_dBgwaOTW"))
-  .catch(() => null);
-'use strict';
-const get = id => document.getElementById(id);
-const ctx = get('scene').getContext('2d');
-const key = 'gr8skul-world-v1';
-const regions = ['Ash Street', 'East Road', 'Alder Woods', 'Old Tailor Shop'];
-const backDoor={x:160,y:42};
-const sceneLayouts={
-  alcoves:[{x:67,y:64},{x:160,y:71},{x:252,y:64}],
-  workshop:[{x:78,y:86},{x:160,y:88},{x:244,y:86}],
-  courtyard:[{x:85,y:111},{x:160,y:69},{x:233,y:76}],
-};
-function sceneProps(){return sceneLayouts[state.scene.layout]??sceneLayouts.workshop;}
-const sceneColors={crate:'#ab8154',lamp:'#f1bb64',fern:'#86ad67',bench:'#ae8b67',well:'#75aeb7',cloth:'#b57c9f'};
-let scenePending=false;
-const shopDoor={x:184,y:75};
-const people = [
-  {id:'mara', name:'Mara', area:0,x:93,y:86,color:'#dfad66'},
-  {id:'elliot', name:'Elliot', area:0,x:225,y:119,color:'#a4b9d9'},
-  {id:'ren', name:'Ren', area:1,x:153,y:79,color:'#dbad90'},
-  {id:'fern', name:'Talking fern', area:2,x:108,y:96,color:'#8fc982'},
-  {id:'sage', name:'The hermit', area:2,x:242,y:119,color:'#c8b283'}
+// Crawling spiders and a score saved with the current world.
+const spiderTally = document.createElement('small');
+document.querySelector('header').append(spiderTally);
+
+const spiderRoutes = [
+  { x: 67, y: 111, phase: 0.4 },
+  { x: 147, y: 144, phase: 2.1 },
+  { x: 253, y: 103, phase: 4.2 }
 ];
-const positions = people.map(person => ({...person}));
-const initial = () => ({area:0,x:34,y:112,day:1,world:0,habits:0,visits:[1,0,0],relations:{},facing:[1,0]});
-function load(){
-  try {const saved = JSON.parse(localStorage.getItem(key)); return saved?.relations ? saved : initial();}
-  catch {return initial();}
-}
-let session = null, maraPending = false;
-function showSession(value){
-  session=value;
-  get('signin').hidden=Boolean(value);
-  get('signout').hidden=!value;
-  get('auth-status').textContent=value?'Signed in. Speak to Mara to try AI dialogue.':'Sign in to enable Mara’s AI dialogue.';
-}
-get('signin').onsubmit=async e=>{
-  e.preventDefault();
-  const client=await supabase;
-  if(!client){get('auth-status').textContent='Sign-in is temporarily unavailable.';return;}
-  const {data,error}=await client.auth.signInWithPassword({email:get('email').value.trim(),password:get('password').value});
-  get('password').value='';
-  if(error){get('auth-status').textContent='Sign-in failed. Check your playtest credentials.';return;}
-  showSession(data.session);
-};
-get('signout').onclick=async ()=>{
-  const client=await supabase;
-  const {error}=await client.auth.signOut();
-  if(error){get('auth-status').textContent='Sign-out failed. Try again.';return;}
-  showSession(null);
-};
-supabase.then(client=>{
-  if(client) client.auth.onAuthStateChange((_event,value)=>showSession(value));
-  else get('auth-status').textContent='Sign-in is temporarily unavailable.';
-});
-let state = load(), dirty = false, lastSave = 0, kick = 0, lastShot = -1000;
-let shots = [], effects = [], lastResponse = new Map();
-const down = new Set();
-const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
-const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
-function remember(){dirty=true;}
-function save(){
-  try {localStorage.setItem(key, JSON.stringify(state));}
-  catch {get('place').title='Browser saving is unavailable';}
-  dirty=false;
-}
-function log(message){
-  const line=document.createElement('div');
-  line.textContent=message;
-  const panel=get('log');
-  panel.append(line);
-  while(panel.children.length>30) panel.firstChild.remove();
-  panel.scrollTop=panel.scrollHeight;
-}
-function relationship(person){
-  return state.relations[person.id] ??= {trust:0, stance:0, gone:0, last:''};
-}
-function present(){
-  if(state.area===4 && state.scene)return [{
-    id:'visitor',name:state.scene.visitor,area:4,x:228,y:114,color:'#b2b5db'
-  }];
-  if(state.area===3)return [{...people[0],x:134,y:94}];
-  return positions.filter(p=>p.area===state.area && relationship(p).gone<state.day);
-}
-function nearby(){return present().filter(p=>distance(p,state)<32).sort((a,b)=>distance(a,state)-distance(b,state))[0];}
-function behavior(value, person){
-  state.habits=clamp(state.habits+value,-12,12);
-  if(person){
-    const bond=relationship(person);
-    bond.trust=clamp(bond.trust+value,-8,8);
-  }
-  remember();
-}
-function shift(current,toward,max){return current+clamp(toward-current,-max,max);}
-function dawn(){
-  state.day++;
-  state.world=shift(state.world,state.habits,2);
-  for(const bond of Object.values(state.relations)) bond.stance=shift(bond.stance,bond.trust,2);
-  for(const p of positions) Object.assign(p,people.find(person=>person.id===p.id),{fleeUntil:0});
-  shots=[];effects=[];lastResponse.clear();
-  log('Morning comes. '+(state.world<=-4?'Doors close as you pass. People keep their distance.':state.world>=4?'People linger outside. Someone waves from a doorway.':'You hear footsteps on the road.'));
-  remember();save();
-}
-function attitude(p){return relationship(p).stance+state.world*0.55;}
-async function say(){
-  const input=get('words'), words=input.value.trim(), person=nearby();
-  if(!words) return;
-  if(!person){log('Walk closer to someone before speaking.');return;}
-  if(person.id==='visitor'){
-    input.value='';
-    log('You → '+person.name+' · '+words);
-    log(person.name+' · '+state.scene.greeting);
-    return;
-  }
-  if(person.id==='mara' && maraPending)return;
-  const now=performance.now();
-  if(now-(lastResponse.get(person.id)??-1000)<800) return;
-  input.value='';
-  const bond=relationship(person);
-  const normalized=words.toLowerCase().replace(/[^a-z\s]/g,'').replace(/\s+/g,' ').trim();
-  const hostile=/\b(hate|idiot|stupid|shut up|kill|worthless|ugly|moron)\b/.test(normalized);
-  const kind=/\b(sorry|thank|thanks|help|please|friend|kind|appreciate|forgive|love)\b/.test(normalized);
-  if(normalized && normalized!==bond.last) behavior(hostile?-2:kind?2:0,person);
-  bond.last=normalized;
-  lastResponse.set(person.id,now);
-  log('You → '+person.name+' · '+words);
-  const mood=attitude(person);
-  let reply;
-  if(hostile) reply=mood<0?'Go bother somebody else.':'Why would you say that to me?';
-  else if(mood<=-4) reply=kind?'I heard you. Give me time.':'Keep walking.';
-  else if(mood<0) reply='I need some space today.';
-  else if(person.id==='fern') reply=state.visits[2]>=2?'You came back. Sit awhile. The roots can hear the road.':'I thought you might be the sort who stops.';
-  else if(/\b(woods|forest|countryside|river)\b/.test(normalized)) reply='Follow the road east. The trees start where the pavement ends.';
-  else if(mood>=4) reply='I was hoping you’d come by. Stay a while.';
-  else reply=kind?'I appreciate that.':'I’m listening.';
-  save();
-  if(person.id!=='mara' || !session){log(person.name+' · '+reply);return;}
-  const currentWorld=state;
-  currentWorld.worldId ??= crypto.randomUUID();
-  save();
-  maraPending=true;
-  const button=get('speech').querySelector('button');
-  button.disabled=true;
-  try {
-    const client=await supabase;
-    const {data,error}=await client.functions.invoke('world-turn',{body:{
-      words, worldId:currentWorld.worldId, day:state.day,
-      attitude:mood<0?'wary':mood>=4?'warm':'neutral',
-      shop:state.area===3?'inside':state.shopOpen?'open':'closed'
-    }});
-    if(state!==currentWorld)return;
-    if(error || typeof data?.reply!=='string') throw Error('Unavailable');
-    log('Mara · '+data.reply);
-    if(data.action==='open_tailor_shop' && !state.shopOpen){
-      state.shopOpen=true;
-      log('Mara heads to the middle doorway on Ash Street and unlocks it. Walk over and tap Enter tailor shop.');
-      save();
-    }
-  } catch {
-    if(state===currentWorld)log('Mara’s AI reply couldn’t load. You can try speaking again.');
-  } finally {
-    maraPending=false;
-    button.disabled=false;
-  }
-}
-function enterOrLeaveShop(){
-  if(state.area===3){
-    state.area=0;state.x=shopDoor.x;state.y=shopDoor.y+15;
-    log('You step back onto Ash Street.');
-  }else if(state.area===0 && state.shopOpen && distance(state,shopDoor)<29){
-    state.area=3;state.x=160;state.y=147;
-    log('Inside the old tailor shop, folded cloth and spools of thread wait under a dusty lamp.');
-  }else return;
-  shots=[];effects=[];
-  save();
-}
-async function useBackDoor(){
-  if(state.area===4){
-    state.area=3;state.x=160;state.y=64;
-    log('You return to the old tailor shop.');save();return;
-  }
-  if(state.area!==3 || distance(state,backDoor)>35 || scenePending)return;
-  if(!state.scene){
-    if(!session){log('Sign in to open the back door.');return;}
-    const currentWorld=state;
-    currentWorld.worldId ??= crypto.randomUUID();
-    save();
-    scenePending=true;
-    log('Mara pauses beside the back door. Something is moving beyond it.');
-    try {
-      const client=await supabase;
-      const mood=attitude(people[0]);
-      const {data,error}=await client.functions.invoke('world-turn',{body:{
-        event:'open_back_door',worldId:currentWorld.worldId,shop:'inside',day:state.day,
-        attitude:mood<0?'wary':mood>=4?'warm':'neutral',
-        behavior:{placesVisited:state.visits,tendedPlants:state.tendedPlants,shotsFired:state.shotsFired}
-      }});
-      if(state!==currentWorld)return;
-      if(error || !data?.scene)throw Error('Scene unavailable');
-      currentWorld.scene=data.scene;
-      save();
-    } catch {
-      if(state===currentWorld)log('The back door stays shut. Try again in a moment.');
-      return;
-    } finally {scenePending=false;}
-  }
-  if(state.area!==3 || distance(state,backDoor)>35)return;
-  state.area=4;state.x=160;state.y=147;shots=[];effects=[];
-  log('You enter '+state.scene.name+'.');
-  log(state.scene.visitor+' · '+state.scene.greeting);
-  save();
-}
-function interact(){
-  if(state.area===4){
-    if(state.y>135){useBackDoor();return;}
-    const object=sceneProps().findIndex(prop=>distance(state,prop)<24);
-    if(object===1){
-      state.questDiscovered=true;
-      log(state.scene.clue);
-      save();
-      return;
-    }
-    if(object>=0){log('You look closer at the '+state.scene.objects[object]+'.');return;}
-  }
-  if(state.area===3 && distance(state,backDoor)<35){useBackDoor();return;}
-  if(state.area===3 && state.y>132 ||
-     state.area===0 && state.shopOpen && distance(state,shopDoor)<15){
-    enterOrLeaveShop();return;
-  }
-  const person=nearby();
-  if(person){get('words').focus();return;}
-  const prop=state.area===0?{x:160,y:120}:state.area===2?{x:177,y:125}:null;
-  if(!prop || distance(state,prop)>22){log('There is nothing within reach.');return;}
-  const id='place'+state.area;
-  if(state.relations[id]?.day===state.day){log('The soil is still damp.');return;}
-  state.relations[id]={day:state.day,trust:0,stance:0};
-  state.tendedPlants=(state.tendedPlants??0)+1;
-  behavior(2);
-  log(state.area===0?'You water the planter. A neighbor pauses to watch.':'You water the dry roots. The leaves shift toward you.');
-  save();
-}
-function fire(now){
-  if(now-lastShot<420)return;
-  lastShot=now;
-  shots.push({x:state.x+state.facing[0]*6,y:state.y+state.facing[1]*6, dx:state.facing[0],dy:state.facing[1],enemy:false,life:1.5});
-  state.shotsFired=(state.shotsFired??0)+1;
-  behavior(-1);
-}
-function hit(p,shot,now){
-  const offset=Math.abs((p.x-shot.x)*shot.dy-(p.y-shot.y)*shot.dx);
-  const direct=offset<3;
-  behavior(direct?-3:-1,p);
-  if(direct){
-    relationship(p).gone=state.day+1;
-    effects.push({x:p.x,y:p.y-7,until:now+850});
-    log(p.name+' disappears in a pixel BOOM.');
-  } else {
-    p.fleeUntil=now+2200;
-    log(p.name+' runs.');
-  }
-}
-function rect(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
-function draw(){
-  const area=state.area, woods=area===2, dark=state.world<=-4;
-  rect(woods?'#243728':dark?'#282d37':'#333d3e',0,0,320,176);
-  rect(woods?'#61543b':'#404344',0,96,320,43);
-  for(let x=0;x<320;x+=16){
-    rect(woods?'#45412f':'#525654',x,97,8,1);
-    rect(woods?'#45412f':'#525654',x+5,138,7,1);
-  }
-  if(area===0){
-    for(const x of [14,117,220]){
-      rect('#23262c',x+3,20,88,49);
-      rect('#706453',x,24,86,42);
-      rect('#96836c',x-2,20,90,6);
-      rect(dark?'#35383d':'#e8b877',x+10,34,12,13);
-      rect(dark?'#35383d':'#dbad71',x+35,34,12,13);
-      rect('#313034',x+60,43,13,23);
-    }
-    rect('#976a4d',152,119,16,7);
-    rect('#89a666',154,114,11,6);
-  }
-  if(area===0 && state.shopOpen){
-    rect('#d19b5b',177,43,13,23);rect('#211e1f',180,44,10,22);
-    rect('#e8c27c',180,65,10,2);
-  }
-  if(area===3){
-    rect('#2e272e',0,0,320,176);
-    rect('#69513f',10,34,300,131);
-    for(let y=44;y<165;y+=12)rect('#594535',10,y,300,1);
-    rect('#a47a55',34,52,78,22);rect('#854f6d',42,47,27,15);
-    rect('#7a9c97',71,49,25,12);rect('#c3a175',212,61,62,16);
-    for(let x=218;x<269;x+=10)rect(x%20===8?'#a45360':'#749e9a',x,56,5,8);
-    rect('#392d30',150,26,20,17);rect('#c9a969',164,34,2,2);
-    rect('#b48456',145,147,30,18);rect('#dfaf68',150,156,20,9);
-  }
-  if(area===4 && state.scene){
-    const floor={wood:'#76583e',stone:'#555a66',grass:'#445940'}[state.scene.floor];
-    rect('#292831',0,0,320,176);
-    rect(floor,10,17,300,148);
-    for(let y=24;y<160;y+=12)for(let x=18;x<300;x+=24)rect('#35333b',x+(y%24),y,5,1);
-    sceneProps().forEach((prop,i)=>{
-      rect('#27252b',prop.x-10,prop.y-2,20,9);
-      rect(sceneColors[state.scene.objects[i]],prop.x-8,prop.y-10,16,14);
-      if(i===1)rect('#f0cf80',prop.x-2,prop.y-13,4,4);
-    });
-    rect('#d7aa70',148,157,24,6);
-  }
-  if(area===1 || woods){
-    const trees=woods?15:6;
-    for(let i=0;i<trees;i++){
-      const x=(i*67+13)%310,y=i%3===0?151:31+(i*17)%49;
-      rect('#563f31',x,y,4,13);
-      rect('#416447',x-5,y-8,14,13);
-      rect('#608553',x-2,y-11,8,8);
-    }
-  }
-  if(woods){rect('#728e53',171,119,12,10);rect('#95b974',175,116,5,5);}
-  for(const p of [...present(),{...state,color:'#f5d595'}].sort((a,b)=>a.y-b.y)){
-    rect('#202427',p.x-5,p.y+4,11,3);
-    rect(p.color,p.x-3,p.y-2,7,7);
-    rect('#e1ba98',p.x-2,p.y-7,5,5);
-    if(!p.id){rect('#dde8dd',p.x+state.facing[0]*6,p.y-4+state.facing[1]*6,2,2);}
-    if(p.id && distance(p,state)<32) {
-      ctx.font='7px monospace';ctx.fillStyle='#fff0c7';ctx.fillText(p.name,p.x-10,p.y-12);
-    }
-  }
-  for(const s of shots)rect(s.enemy?'#ef8171':'#ffdda1',s.x-1,s.y-1,3,3);
-  for(const e of effects){ctx.font='bold 10px monospace';ctx.fillStyle='#fbb973';ctx.fillText('BOOM',e.x-11,e.y);}
-  if(kick>performance.now()) {ctx.strokeStyle='#dd7868';ctx.strokeRect(1,1,318,174);}
-}
-function move(dt){
-  const dx=Number(down.has('arrowright')||down.has('d'))-Number(down.has('arrowleft')||down.has('a'));
-  const dy=Number(down.has('arrowdown')||down.has('s'))-Number(down.has('arrowup')||down.has('w'));
-  if(!dx&&!dy)return;
-  const length=Math.hypot(dx,dy);
-  state.facing=[dx/length,dy/length];
-  state.x+=state.facing[0]*78*dt;
-  state.y=clamp(state.y+state.facing[1]*78*dt,areaMin(),165);
-  const next=state.x>315?state.area+1:state.x<5?state.area-1:state.area;
-  if(state.area<3 && next!==state.area && next>=0 && next<3){
-    state.x=next>state.area?8:312;
-    state.area=next;
-    state.visits[next]++;
-    shots=[];effects=[];
-    log(next===2?'The road gives way to moss and roots.':'You enter '+regions[next]+'.');
-    save();
-  }
-  state.x=clamp(state.x,5,315);
-  remember();
-}
-function areaMin(){return state.area===0?73:17;}
-function simulate(dt,now){
-  for(const p of present()){
-    const d=distance(p,state);
-    if(p.fleeUntil>now && d>0){
-      p.x=clamp(p.x+(p.x-state.x)/d*34*dt,8,312);
-      p.y=clamp(p.y+(p.y-state.y)/d*34*dt,areaMin(),165);
-    }else if(p.id==='mara' && state.area===0 && state.shopOpen && distance(p,shopDoor)>1){
-      const remaining=distance(p,shopDoor), step=Math.min(remaining,45*dt);
-      p.x+=(shopDoor.x-p.x)*step/remaining;
-      p.y+=(shopDoor.y-p.y)*step/remaining;
-    }else if(p.id!=='fern' && attitude(p)<=-4 && d>20 && d<90 && now>(p.nextShot??0)){
-      p.nextShot=now+3300;
-      const dx=(state.x-p.x)/d,dy=(state.y-p.y)/d;
-      shots.push({x:p.x+dx*6,y:p.y+dy*6,dx,dy,enemy:true,life:1.5});
-    }
-  }
-  shots=shots.filter(s=>{
-    s.x+=s.dx*84*dt;s.y+=s.dy*84*dt;s.life-=dt;
-    if(s.life<0||s.x<0||s.x>320||s.y<0||s.y>176)return false;
-    if(s.enemy && distance(s,state)<6){
-      kick=now+420;
-      state.x=clamp(state.x+s.dx*12,6,314);
-      state.y=clamp(state.y+s.dy*12,areaMin(),165);
-      log('A shot catches you. You stagger back.');
-      return false;
-    }
-    const person=!s.enemy && present().find(p=>distance(p,s)<6);
-    if(person){hit(person,s,now);return false;}
-    return true;
+let spiderWorld = state;
+let spiderArea = state.area;
+let spiderTime = 0;
+const hiddenSpiders = new Map();
+
+function spidersOnScreen() {
+  return spiderRoutes.flatMap((route, index) => {
+    if ((hiddenSpiders.get(index) ?? 0) > spiderTime) return [];
+    const phase = spiderTime * (1.1 + index * 0.15) + route.phase;
+    return [{
+      index,
+      x: route.x + Math.sin(phase) * 22,
+      y: route.y + Math.sin(phase * 1.7) * 9
+    }];
   });
-  effects=effects.filter(e=>e.until>now);
 }
-let prev=performance.now();
-function frame(now){
-  const dt=Math.min((now-prev)/1000,0.04);prev=now;
-  move(dt);simulate(dt,now);draw();
-  const place=(state.area===4?state.scene.name:regions[state.area])+' · Day '+state.day+
-    (state.questDiscovered?' · Seek GR8SKUL':'');
-  if(get('place').textContent!==place)get('place').textContent=place;
-  const back=get('back-room');
-  const backLabel=state.area===4?'Return to tailor shop':scenePending?'Opening…':'Open back door';
-  if(back.textContent!==backLabel)back.textContent=backLabel;
-  back.hidden=!(state.area===4 || state.area===3 && distance(state,backDoor)<35);
-  back.disabled=scenePending;
-  const door=get('door');
-  door.hidden=!(state.area===3 || state.area===0 && state.shopOpen && distance(state,shopDoor)<29);
-  door.textContent=state.area===3?'Return to Ash Street':'Enter tailor shop';
-  const person=nearby(), target=person?'Speak to '+person.name:'No one within reach';
-  if(get('target').textContent!==target)get('target').textContent=target;
-  if(dirty&&now-lastSave>1100){save();lastSave=now;}
-  requestAnimationFrame(frame);
-}
-const movement=['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d'];
-addEventListener('keydown',e=>{
-  if(e.target.closest('input') || (e.key===' ' && e.target.closest('button')))return;
-  const k=e.key.toLowerCase();
-  if(movement.includes(k)){e.preventDefault();down.add(k);}
-  if(k===' '||k==='e'){e.preventDefault();if(!e.repeat)k==='e'?interact():fire(performance.now());}
-});
-addEventListener('keyup',e=>down.delete(e.key.toLowerCase()));
-addEventListener('blur',()=>down.clear());
-addEventListener('pagehide',save);
-for(const button of document.querySelectorAll('[data-key]')){
-  button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);down.add(button.dataset.key);};
-  button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>down.delete(button.dataset.key);
-}
-get('speech').onsubmit=e=>{e.preventDefault();say();};
-get('interact').onclick=interact;
-get('door').onclick=enterOrLeaveShop;
-get('back-room').onclick=useBackDoor;
-get('fire').onclick=()=>fire(performance.now());
-get('rest').onclick=dawn;
-get('reset').onclick=()=>{
-  if(!confirm('Erase this world and begin again?'))return;
-  state=initial();
-  for(const p of positions) Object.assign(p,people.find(person=>person.id===p.id),{fleeUntil:0,nextShot:0});
-  shots=[];effects=[];lastResponse.clear();
-  get('log').replaceChildren();log('You arrive on Ash Street.');save();
+
+const simulateScene = simulate;
+simulate = function (dt, now) {
+  if (state !== spiderWorld || state.area !== spiderArea) {
+    spiderWorld = state;
+    spiderArea = state.area;
+    spiderTime = 0;
+    hiddenSpiders.clear();
+  }
+
+  spiderTime += dt;
+  const spiders = spidersOnScreen();
+  shots = shots.filter(shot => {
+    if (shot.enemy || shot.life <= dt) return true;
+    const next = {
+      x: shot.x + shot.dx * 84 * dt,
+      y: shot.y + shot.dy * 84 * dt
+    };
+    if (present().some(person => distance(person, next) < 6)) return true;
+
+    const spider = spiders.find(candidate =>
+      (hiddenSpiders.get(candidate.index) ?? 0) <= spiderTime &&
+      distance(candidate, next) < 6
+    );
+    if (!spider) return true;
+
+    hiddenSpiders.set(spider.index, spiderTime + 18);
+    state.spiderKills = (state.spiderKills ?? 0) + 1;
+    log('A spider drops. Spider tally: ' + state.spiderKills + '.');
+    save();
+    return false;
+  });
+
+  simulateScene(dt, now);
+  const tally = 'Spiders: ' + (state.spiderKills ?? 0);
+  if (spiderTally.textContent !== tally) spiderTally.textContent = tally;
 };
-log(state.area===4?'You return to '+state.scene.name+'.':state.day===1?'The city stretches east. A shopkeeper stands outside.':'You return to '+regions[state.area]+'.');
-frame(performance.now());
-</script>
-</html>
+
+const drawScene = draw;
+draw = function () {
+  drawScene();
+  for (const spider of spidersOnScreen()) {
+    const { x, y } = spider;
+    const stride = Math.floor(spiderTime * 9) % 2;
+    for (const offset of [-3, -1, 1, 3]) {
+      const swing = (offset < 0 ? stride : 1 - stride);
+      rect('#18171d', x - 6, y + offset + swing, 4, 1);
+      rect('#18171d', x + 3, y + offset - swing, 4, 1);
+    }
+    rect('#201c27', x - 3, y - 3, 7, 7);
+    rect('#9b806e', x - 1, y - 2, 3, 2);
+  }
+};
