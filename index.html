@@ -850,7 +850,7 @@ body.art-mode #playerApp{padding-bottom:var(--footer-space,190px)}
 
 </span></h1>
 <nav id="viewTabs" aria-label="GR8SKUL sections"><button id="musicTab" aria-pressed="true">Music</button><span aria-hidden="true">|</span><button id="artTab" aria-pressed="false">Art</button></nav>
-<div id="gr8skulMembershipInvite" class="gr8skul-membership-invite">
+<div id="gr8skulMembershipInvite" class="gr8skul-membership-invite" hidden>
   Become a listener · <button id="gr8skulJoinButton" type="button" aria-label="Subscribe for $10 per year, renews automatically">$10/year</button>
   <div id="gr8skulCheckoutMessage" role="status" aria-live="polite"></div>
 </div>
@@ -6964,12 +6964,13 @@ const adminButton = document.getElementById('playerSignOut');
 const showLogin = () => {authScreen.style.display='block';playerApp.style.display='none';};
 const showPlayer = () => {authScreen.style.display='none';playerApp.style.display='flex';};
 let administrator = false;
+const supportInvite = document.getElementById('gr8skulMembershipInvite');
 async function verifyAdmin(session) {
- const generation=++adminGeneration; administrator=false; adminButton.textContent='Admin';
- if(!session?.user)return false;
+ const generation=++adminGeneration; administrator=false; supportInvite.hidden=true; adminButton.textContent='Admin';
+ if(!session?.user){supportInvite.hidden=false;return false;}
  const {data,error}=await playerAuthClient.rpc('is_gr8skul_admin');
  if(generation!==adminGeneration)return false;
- administrator=!error&&data===true;adminButton.textContent=administrator?'ADMIN · SIGN OUT':'Admin';return administrator;
+ administrator=!error&&data===true;supportInvite.hidden=!!error||administrator;adminButton.textContent=administrator?'ADMIN · SIGN OUT':'Admin';return administrator;
 }
 adminButton.onclick=async()=>{if(administrator){await playerAuthClient.auth.signOut({scope:'local'});await verifyAdmin(null);}else showLogin();};
 document.getElementById('backToPlayer').onclick=showPlayer;
@@ -6977,8 +6978,8 @@ forgotPasswordButton.hidden=true;
 signInButton.onclick=async()=>{signInButton.disabled=true;authMessage.textContent='';try{const {data,error}=await playerAuthClient.auth.signInWithPassword({email:authEmail.value.trim(),password:authPassword.value});if(error)throw error;if(!await verifyAdmin(data.session)){await playerAuthClient.auth.signOut({scope:'local'});throw Error('Administrator permission required.');}authPassword.value='';showPlayer();}catch(e){authMessage.textContent=e.message;}finally{signInButton.disabled=false;}};
 playerAuthClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>verifyAdmin(session).catch(console.error),0);});
 // Insert the public recurring Stripe Payment Link here before enabling checkout.
-const SUPPORT_PAYMENT_LINK = '';
-document.getElementById('gr8skulJoinButton').onclick=()=>{if(/^https:\/\/buy\.stripe\.com\//.test(SUPPORT_PAYMENT_LINK))window.open(SUPPORT_PAYMENT_LINK,'_blank','noopener,noreferrer');else document.getElementById('gr8skulCheckoutMessage').textContent='Support checkout is not configured yet.';};
+const SUPPORT_PAYMENT_LINK = 'https://buy.stripe.com/28EeVf4N5b6S9W92ai9MY03';
+document.getElementById('gr8skulJoinButton').onclick=()=>{if(administrator||supportInvite.hidden)return;if(/^https:\/\/buy\.stripe\.com\//.test(SUPPORT_PAYMENT_LINK))window.open(SUPPORT_PAYMENT_LINK,'_blank','noopener,noreferrer');else document.getElementById('gr8skulCheckoutMessage').textContent='Support checkout is not configured yet.';};
 showPlayer();playerStarted=true;startApp().catch(e=>{playerStarted=false;console.error(e);});
 /* Close open menus when clicking outside them; opening a peer closes peers. */
 (function(){
