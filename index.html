@@ -819,14 +819,14 @@ body.art-mode #playerApp{padding-bottom:var(--footer-space,190px)}
 <section id="authScreen" aria-label="GR8SKUL sign in">
   <img class="auth-logo" src="https://gr8skul.github.io/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL">
   <div class="auth-box">
-    <div class="auth-title" id="signInTitle">GR8SKUL SIGN IN</div>
+    <div class="auth-title" id="signInTitle">ADMIN SIGN IN</div>
     <div class="auth-field" id="emailField"><label class="auth-label" for="authEmail">EMAIL</label><input class="auth-input" id="authEmail" type="email" autocomplete="email"></div>
     <div class="auth-field" id="passwordField"><label class="auth-label" for="authPassword">PASSWORD</label><input class="auth-input" id="authPassword" type="password" autocomplete="current-password"></div>
-    <div class="auth-field" id="confirmRegistrationField" hidden><label class="auth-label" for="confirmRegistrationPassword">CONFIRM PASSWORD</label><input class="auth-input" id="confirmRegistrationPassword" type="password" autocomplete="new-password"></div>
+    
     <button class="auth-button" id="signInButton" type="button">SIGN IN</button>
-  <button class="auth-link" id="registerToggle" type="button">CREATE A LISTENER ACCOUNT</button>
+  
     <button class="auth-link" id="forgotPasswordButton" type="button">FORGOT PASSWORD?</button>
-    <button class="auth-link" id="backToPlayer" type="button">CONTINUE LISTENING TO PREVIEWS</button>
+    <button class="auth-link" id="backToPlayer" type="button">RETURN TO PLAYER</button>
     <div id="passwordRecoveryArea" hidden>
       <div class="auth-title">SET NEW PASSWORD</div>
       <div class="auth-field"><label class="auth-label" for="newAccountPassword">NEW PASSWORD</label><input class="auth-input" id="newAccountPassword" type="password" minlength="8" autocomplete="new-password"></div>
@@ -847,10 +847,10 @@ body.art-mode #playerApp{padding-bottom:var(--footer-space,190px)}
 
 <h1><span class="gr8skul-logo-wrap">
 <img src="https://gr8skul.github.io/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL">
-<span id="gr8skulPreviewRibbon" class="gr8skul-preview-ribbon" hidden>PREVIEW MODE</span>
+
 </span></h1>
 <nav id="viewTabs" aria-label="GR8SKUL sections"><button id="musicTab" aria-pressed="true">Music</button><span aria-hidden="true">|</span><button id="artTab" aria-pressed="false">Art</button></nav>
-<div id="gr8skulMembershipInvite" class="gr8skul-membership-invite" hidden>
+<div id="gr8skulMembershipInvite" class="gr8skul-membership-invite">
   Become a listener · <button id="gr8skulJoinButton" type="button" aria-label="Subscribe for $10 per year, renews automatically">$10/year</button>
   <div id="gr8skulCheckoutMessage" role="status" aria-live="polite"></div>
 </div>
@@ -860,7 +860,7 @@ body.art-mode #playerApp{padding-bottom:var(--footer-space,190px)}
 
 
 
-<button id="playerSignOut" class="player-signout" type="button">SIGN IN</button>
+<button id="playerSignOut" class="player-signout" type="button">Admin</button>
 
 <!-- NOW PLAYING -->
 
@@ -873,7 +873,7 @@ body.art-mode #playerApp{padding-bottom:var(--footer-space,190px)}
 
 
 
-<button id="myPlaylistsButton" type="button" aria-expanded="false">MY PLAYLISTS ▾</button><button id="filterDrawerToggle" class="filter-drawer-toggle" type="button" aria-controls="filterDrawer" aria-expanded="false">FILTER ▾</button><span class="track-order-menu" id="trackOrderMenu"><button id="trackOrderToggle" type="button" aria-label="Choose track order" aria-controls="trackOrderOptions" aria-expanded="false">ORDER ▾</button><span id="trackOrderOptions" class="track-order-options" role="listbox" aria-label="Track order" hidden><button type="button" data-track-order="origin" role="option" aria-selected="true">ORIGIN ✓</button><button type="button" data-track-order="newest" role="option" aria-selected="false">NEWEST</button><button type="button" data-track-order="oldest" role="option" aria-selected="false">OLDEST</button><button type="button" data-track-order="updated" role="option" aria-selected="false">UPDATED</button></span></span><button id="gr8skulClearView" type="button" aria-label="Clear filters, playlist selection and order">CLEAR</button></div><div id="myPlaylistsPanel" class="playlist-panel" hidden></div>
+<button id="filterDrawerToggle" class="filter-drawer-toggle" type="button" aria-controls="filterDrawer" aria-expanded="false">FILTER ▾</button><span class="track-order-menu" id="trackOrderMenu"><button id="trackOrderToggle" type="button" aria-label="Choose track order" aria-controls="trackOrderOptions" aria-expanded="false">ORDER ▾</button><span id="trackOrderOptions" class="track-order-options" role="listbox" aria-label="Track order" hidden><button type="button" data-track-order="origin" role="option" aria-selected="true">ORIGIN ✓</button><button type="button" data-track-order="newest" role="option" aria-selected="false">NEWEST</button><button type="button" data-track-order="oldest" role="option" aria-selected="false">OLDEST</button><button type="button" data-track-order="updated" role="option" aria-selected="false">UPDATED</button></span></span><button id="gr8skulClearView" type="button" aria-label="Clear filters and order">CLEAR</button></div>
 <div id="filterDrawer" class="filter-drawer" hidden>
 <div class="taxonomy-filters">
 
@@ -2058,7 +2058,7 @@ document.getElementById("gr8skulClearView").addEventListener("click", function (
     updateEraSummary();
     updateRegionSummary();
     renderFilteredTracks();
-    gr8skulDrawPlaylists();
+
 });
 
 
@@ -2074,159 +2074,8 @@ let shuffleQueue = [];
 let playHistory = [];
 
 
-/* Browser playlists remain available to visitors; members may sync them to Supabase. */
-const GR8SKUL_LEGACY_PLAYLIST_KEY = "gr8skul-browser-playlists-v1";
-let GR8SKUL_PLAYLIST_KEY = GR8SKUL_LEGACY_PLAYLIST_KEY + ":guest";
-function gr8skulPlaylistKeyForUser(userId) {
-    return GR8SKUL_LEGACY_PLAYLIST_KEY + ":" + (userId || "guest");
-}
-function gr8skulReadPlaylistsForUser(userId) {
-    const key = gr8skulPlaylistKeyForUser(userId);
-    try {
-        let raw = localStorage.getItem(key);
-        // Preserve and migrate the original account's five playlists once.
-        // Never import these IDs into any other account.
-        if (raw === null && userId === GR8SKUL_LEGACY_OWNER_ID) {
-            raw = localStorage.getItem(GR8SKUL_LEGACY_PLAYLIST_KEY);
-            if (raw !== null) localStorage.setItem(key, raw);
-        }
-        const saved = JSON.parse(raw || "[]");
-        return Array.isArray(saved) ? saved.filter(p => p &&
-            typeof p.id === "string" && typeof p.name === "string" &&
-            Array.isArray(p.tracks)) : [];
-    } catch (error) {
-        console.warn("Playlist storage unavailable", error);
-        return [];
-    }
-}
-let gr8skulPlaylists = gr8skulReadPlaylistsForUser(null);
-function gr8skulSwitchListenerStorage(userId) {
-    if (gr8skulActiveStorageUserId === userId) return;
-    gr8skulActiveStorageUserId = userId;
-    GR8SKUL_PLAYLIST_KEY = gr8skulPlaylistKeyForUser(userId);
-    gr8skulPlaylists = gr8skulReadPlaylistsForUser(userId);
-    mutedTracks = gr8skulReadMutedForUser(userId);
-    gr8skulSelectedPlaylist = null;
-    gr8skulDrawPlaylists();
-    if (playerStarted) renderFilteredTracks();
-}
 let gr8skulSelectedPlaylist = null;
-function gr8skulSavePlaylists() {
-    try { localStorage.setItem(GR8SKUL_PLAYLIST_KEY, JSON.stringify(gr8skulPlaylists)); }
-    catch (e) { alert("Browser storage is unavailable; playlist changes may not persist."); }
-    gr8skulDrawPlaylists();
-    gr8skulScheduleCloudSync();
-}
-function gr8skulMakePlaylist(name) {
-    name = String(name || "").trim().slice(0, 80);
-    if (!name) return null;
-    const item = {id: crypto.randomUUID(), name, tracks: []};
-    gr8skulPlaylists.push(item); gr8skulSavePlaylists(); return item;
-}
-function gr8skulDrawAddPanel(panel, path) {
-    panel.replaceChildren();
-    const search = document.createElement("input"); search.placeholder = "Search playlists"; search.setAttribute("aria-label", "Search playlists");
-    const list = document.createElement("div");
-    const draw = () => {
-        list.replaceChildren();
-        gr8skulPlaylists.filter(p => p.name.toLowerCase().includes(search.value.toLowerCase())).forEach(p => {
-            const b = document.createElement("button"); b.type = "button";
-            b.textContent = (p.tracks.includes(path) ? "✓ " : "+ ") + p.name;
-            b.addEventListener("click", () => {if (p.tracks.includes(path)) {p.tracks = p.tracks.filter(t => t !== path);} else {p.tracks.push(path);} gr8skulSavePlaylists(); if (gr8skulSelectedPlaylist === p.id) renderFilteredTracks(); draw();});
-            list.appendChild(b);
-        });
-    };
-    search.addEventListener("input", draw);
-    const createForm = document.createElement("form");
-    const nameInput = document.createElement("input");
-    nameInput.placeholder = "New playlist name";
-    nameInput.setAttribute("aria-label", "New playlist name");
-    nameInput.maxLength = 80;
-    const create = document.createElement("button");
-    create.type = "submit"; create.textContent = "CREATE NEW";
-    createForm.append(nameInput, create);
-    createForm.addEventListener("submit", e => {
-        e.preventDefault(); e.stopPropagation();
-        const p = gr8skulMakePlaylist(nameInput.value);
-        if (p) {p.tracks.push(path);gr8skulSavePlaylists();nameInput.value = "";draw();}
-        else nameInput.focus();
-    });
-    panel.append(search, list, createForm); draw();
-}
-function gr8skulDrawPlaylists() {
-    const panel = document.getElementById("myPlaylistsPanel");
-    if (!panel) return;
-    panel.replaceChildren();
-    const all = document.createElement("button"); all.textContent = "ALL TRACKS";
-    all.addEventListener("click", () => {gr8skulSelectedPlaylist = null;renderFilteredTracks();gr8skulDrawPlaylists();});
-    const createForm = document.createElement("form");
-    const nameInput = document.createElement("input");
-    nameInput.placeholder = "New playlist name";
-    nameInput.setAttribute("aria-label", "New playlist name");
-    nameInput.maxLength = 80;
-    const create = document.createElement("button");
-    create.type = "submit"; create.textContent = "+ CREATE PLAYLIST";
-    createForm.append(nameInput, create);
-    createForm.addEventListener("submit", e => {
-        e.preventDefault(); e.stopPropagation();
-        if (gr8skulMakePlaylist(nameInput.value)) nameInput.value = "";
-        else nameInput.focus();
-    });
-    const note = document.createElement("div"); note.textContent = gr8skulCloudMember ? "Member playlists sync to your account; browser copies are kept." : "Preview playlists are saved in this browser only.";
-    note.style.cssText = "font-size:10px;color:#777;margin:8px 0";
-    panel.append(all, createForm, note);
-    const search = document.createElement("input"); search.placeholder = "Search my playlists";
-    search.setAttribute("aria-label", "Search my playlists");
-    const searchRow = document.createElement("div");
-    searchRow.className = "playlist-search-row";
-    searchRow.appendChild(search);
-    if (gr8skulCloudMember) {
-        const syncLink = document.createElement("button");
-        syncLink.type = "button";
-        syncLink.className = "playlist-sync-link";
-        syncLink.textContent = "sync again";
-        syncLink.setAttribute("aria-label", "Retry playlist cloud synchronization");
-        syncLink.addEventListener("click", () => gr8skulSyncCloudPlaylists(true));
-        searchRow.appendChild(syncLink);
-    }
-    panel.appendChild(searchRow);
-    if (gr8skulCloudConflictNotice) {
-        const conflictNotice = document.createElement("div");
-        conflictNotice.className = "playlist-sync-notice";
-        conflictNotice.setAttribute("role", "status");
-        conflictNotice.textContent = gr8skulCloudConflictNotice;
-        panel.appendChild(conflictNotice);
-    }
-    if (gr8skulCloudSyncError) {
-        const notice = document.createElement("div");
-        notice.className = "playlist-sync-notice";
-        notice.setAttribute("role", "status");
-        notice.textContent = "Your playlists are safe in this browser, but cloud sync could not finish (possibly because another device changed a playlist). Do not clear this browser's data. Select sync again to retry.";
-        panel.appendChild(notice);
-    }
-    const entries = document.createElement("div"); panel.appendChild(entries);
-    const draw = () => {
-        entries.replaceChildren();
-        gr8skulPlaylists.filter(p => p.name.toLowerCase().includes(search.value.toLowerCase())).forEach(p => {
-            const row = document.createElement("div");row.className = "playlist-entry";
-            const choose = document.createElement("button");choose.textContent = (p.id === gr8skulSelectedPlaylist ? "✓ " : "") + p.name + " (" + p.tracks.length + ")";
-            choose.addEventListener("click", () => {gr8skulSelectedPlaylist = p.id;renderFilteredTracks();gr8skulDrawPlaylists();});
-            const play = document.createElement("button");play.textContent = "▶ PLAY";
-            play.addEventListener("click", () => {gr8skulSelectedPlaylist = p.id;renderFilteredTracks();const idx = tracks.findIndex(t => !mutedTracks[t.dataset.file]);if (idx >= 0) selectTrack(idx, true, true);gr8skulDrawPlaylists();});
-            const rename = document.createElement("button");rename.textContent = "RENAME";
-            rename.addEventListener("click", () => {const name = prompt("Rename playlist:",p.name);if (name && name.trim()) {p.name = name.trim().slice(0,80);gr8skulSavePlaylists();}});
-            const del = document.createElement("button");del.textContent = "DELETE";
-            del.addEventListener("click", async () => {if (!confirm("Delete playlist '" + p.name + "'?")) return; await gr8skulDeletePlaylist(p.id);});
-            row.append(choose, play, rename, del);entries.appendChild(row);
-        });
-    };
-    search.addEventListener("input", draw);draw();
-}
-document.getElementById("myPlaylistsButton").addEventListener("click", () => {
-    const panel = document.getElementById("myPlaylistsPanel");panel.hidden = !panel.hidden;
-    document.getElementById("myPlaylistsButton").setAttribute("aria-expanded", String(!panel.hidden));
-    if (!panel.hidden) gr8skulDrawPlaylists();
-});
+const gr8skulPlaylists = [];
 /* ============================================================
    TAXONOMY NORMALIZATION
    ============================================================ */
@@ -5229,9 +5078,7 @@ function createTrackElement(
     extras.className = "track-extra-actions";
     const more = document.createElement("button");
     more.type = "button"; more.textContent = "MORE ▾";
-    const add = document.createElement("button");
-    add.type = "button"; add.textContent = "+ PLAYLIST ▾";
-    extras.append(more, add, muteButton, repeatButton(track.dataset.file));
+    extras.append(more, muteButton, repeatButton(track.dataset.file));
     trackInfo.appendChild(extras);
     track.appendChild(trackInfo);
     const details = document.createElement("div");
@@ -5312,13 +5159,9 @@ function createTrackElement(
         details.appendChild(scoreField);
     }
     if (!details.childElementCount) more.hidden = true;
-    const addPanel = document.createElement("div");
-    addPanel.className = "track-add-panel"; addPanel.hidden = true;
     more.addEventListener("click", e => { e.stopPropagation(); details.hidden = !details.hidden; });
-    add.addEventListener("click", e => { e.stopPropagation(); addPanel.hidden = !addPanel.hidden; if (!addPanel.hidden) gr8skulDrawAddPanel(addPanel, trackData.path); });
-    addPanel.addEventListener("click", e => e.stopPropagation());
     details.addEventListener("click", e => e.stopPropagation());
-    track.append(details, addPanel);
+    track.append(details);
     return track;
 
 }
@@ -6327,76 +6170,18 @@ function toggleTrackMute(index) {
 
 
 /* R2 preview-only playback: no fallback to full recordings. */
-const GR8SKUL_PREVIEW_BASE = "https://pub-beb61d5fcf4f4c94a5a388139662b8b5.r2.dev/";
-const GR8SKUL_PREVIEW_BY_SOURCE = {
-  "https://gr8skul.com/music/6f19c4f5-b594-41e8-bafa-b447ab174184.mp3": "preview-5733ad5738c2e36520642a90.mp3",
-  "https://gr8skul.com/music/d4c848c3-8af8-4dd1-b2b8-cc071a42b425.mp3": "preview-75f63fd1e597b60391c6373e.mp3",
-  "https://gr8skul.com/music/0063a79a-fce3-4761-bd03-9b1af4fc9484.mp3": "preview-2a8ef64b177e61fa2ee1a0a2.mp3",
-  "https://gr8skul.com/music/7eea9e80-4098-46b0-8278-fd2107a2f590.mp3": "preview-c58da4ab121a75086e8e123b.mp3",
-  "https://gr8skul.com/music/116ea63e-a21c-4eb9-9f17-4fa8d0812eed.mp3": "preview-181de281739d32190eccfcd4.mp3",
-  "https://gr8skul.com/music/79e7a79e-648a-45e0-9661-4e04de54a58c.mp3": "preview-394b26276e3033104209e4a8.mp3",
-  "https://gr8skul.com/music/3ea39294-77ff-47a2-a98d-f4eda1d8ec90.mp3": "preview-3c9d0cd82e96329422cb62e9.mp3",
-  "https://gr8skul.com/music/857863f5-c162-4044-beb8-e9e80011eded.mp3": "preview-1a7550a6653e5677d308d9a9.mp3",
-  "https://gr8skul.com/music/ae5ef51a-8861-453f-a210-401a626b4151.mp3": "preview-d5033758d728ad0a791e6c73.mp3",
-  "https://gr8skul.com/music/4d9ddfd8-d315-45b5-9898-8f5ab5f1a6e0.mp3": "preview-58b54810566cf19de6d50101.mp3",
-  "https://gr8skul.com/music/a5a0bfc2-12e6-428e-b385-51be594def72.mp3": "preview-bf6fd84833a164fdb3e7a127.mp3",
-  "https://gr8skul.com/music/21d2e73a-49dc-4565-b3da-fc7d0d93d196.mp3": "preview-8d709d770e7965fe8b4b8e09.mp3",
-  "https://gr8skul.com/music/4183aad0-0739-4f09-a0ae-79127665452a.mp3": "preview-fa71dee8c2d2d805770b4f44.mp3",
-  "https://gr8skul.com/music/661cd1be-8c74-43da-97c3-bfef8a21583d.mp3": "preview-139134e78ec0440d85ba0bbb.mp3",
-  "https://gr8skul.com/music/0dce2a1c-7986-4e35-a20e-dcd6093ec7d8.mp3": "preview-5d05ac060cab568a05e9ea9d.mp3",
-  "https://gr8skul.com/music/d48aa159-9216-4690-9937-28bb17c650c2.mp3": "preview-451454897966097eff5f3d77.mp3",
-  "https://gr8skul.com/music/c2705000-7ba6-4ef0-b60a-bbf7fd53ecf0.mp3": "preview-d6e486dbf6223a92334fc006.mp3"
-};
-async function gr8skulPreviewUrl(source) {
-    const canonicalUrl = new URL(source, location.href).href;
-    let key = GR8SKUL_PREVIEW_BY_SOURCE[canonicalUrl];
-
-    // The local Music Manager publishes previews using the first 24 hex
-    // characters of SHA-256(canonical source URL). Derive new mappings
-    // automatically so newly uploaded works do not require an HTML edit.
-    if (!key) {
-        const bytes = new TextEncoder().encode(canonicalUrl);
-        const digest = await crypto.subtle.digest("SHA-256", bytes);
-        const hex = Array.from(new Uint8Array(digest), byte =>
-            byte.toString(16).padStart(2, "0")
-        ).join("");
-        key = "preview-" + hex.slice(0, 24) + ".mp3";
-        GR8SKUL_PREVIEW_BY_SOURCE[canonicalUrl] = key;
-    }
-
-    return GR8SKUL_PREVIEW_BASE + encodeURIComponent(key);
-}
-
 /* Full-length R2 audio is authorized by the Edge Function, never by the browser. */
 let gr8skulAudioRequestId = 0;
 let gr8skulFullAudioActive = false;
 let gr8skulAudioLoading = false;
 
 let preparedAudio=null, preparingAudio=null;
-async function resolveAudio(file, previewUrl) {
-    let playbackUrl = previewUrl;
-    let fullLength = false;
-    try {
-        const { data: { session }, error: sessionError } = await playerAuthClient.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (session?.access_token) {
-            const filename = new URL(file, location.href).pathname.split('/').pop();
-            if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp3$/i.test(filename)) {
-                const { data, error } = await playerAuthClient.functions.invoke('listener-audio-url', {
-                    body: { filename }
-                });
-                if (error) throw error;
-                if (typeof data?.url === 'string' && data.url.startsWith('https://')) {
-                    playbackUrl = data.url;
-                    fullLength = true;
-                }
-            }
-        }
-    } catch (error) {
-        // An expired membership or temporary network issue must never expose a private recording.
-        console.warn('GR8SKUL: Full-length audio unavailable; using preview.', error?.message || error);
-    }
-    return {playbackUrl,fullLength};
+async function resolveAudio(file) {
+    const filename = new URL(file, location.href).pathname.split('/').pop();
+    const response = await fetch(SUPABASE_URL + '/functions/v1/listener-audio-url', {method:'POST',headers:{apikey:SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({filename})});
+    const data = await response.json();
+    if (!response.ok || typeof data.url !== 'string' || !data.url.startsWith('https://')) throw Error(data.error || 'Audio unavailable');
+    return {playbackUrl:data.url,fullLength:true};
 }
 function prepareNextAudio(){
     if(shuffle||audioPlayer.loop||audioPlayer.paused)return;
@@ -6404,9 +6189,10 @@ function prepareNextAudio(){
     const file=tracks[i].dataset.file, uid=gr8skulActiveStorageUserId;
     if(preparedAudio?.file===file&&preparedAudio.uid===uid&&Date.now()-preparedAudio.at<20000 || preparingAudio?.file===file&&preparingAudio.uid===uid)return;
     const job={file,uid};preparingAudio=job;
-    gr8skulPreviewUrl(file).then(url=>resolveAudio(file,url)).then(result=>{if(preparingAudio===job&&uid===gr8skulActiveStorageUserId)preparedAudio={...result,file,uid,at:Date.now()};}).catch(()=>{}).finally(()=>{if(preparingAudio===job)preparingAudio=null;});
+    resolveAudio(file).then(result=>{if(preparingAudio===job&&uid===gr8skulActiveStorageUserId)preparedAudio={...result,file,uid,at:Date.now()};}).catch(()=>{}).finally(()=>{if(preparingAudio===job)preparingAudio=null;});
 }
 async function gr8skulLoadAuthorizedAudio(file, previewUrl, startPlaying, requestId) {
+    try {
     const cached=preparedAudio;
     const {playbackUrl,fullLength}=cached?.file===file&&cached.uid===gr8skulActiveStorageUserId&&Date.now()-cached.at<25000?cached:await resolveAudio(file,previewUrl);
     if (requestId !== gr8skulAudioRequestId || currentTrackFile !== file) return;
@@ -6423,6 +6209,7 @@ async function gr8skulLoadAuthorizedAudio(file, previewUrl, startPlaying, reques
     } else {
         playButton.textContent = '▶';
     }
+    } catch(error) { if(requestId===gr8skulAudioRequestId){gr8skulAudioLoading=false;audioPlayer.removeAttribute('src');audioPlayer.load();nowPlaying.textContent='Recording unavailable. Select it again to retry.';currentTrack=-1;currentTrackFile='';playButton.textContent='▶';} console.error(error); }
 }
 
 /* ============================================================
@@ -6497,23 +6284,7 @@ async function selectTrack(
 
 
     const audioRequestId = ++gr8skulAudioRequestId;
-    let previewUrl;
-    try {
-        const key=GR8SKUL_PREVIEW_BY_SOURCE[new URL(file,location.href).href];
-        previewUrl = key ? GR8SKUL_PREVIEW_BASE+encodeURIComponent(key) : await gr8skulPreviewUrl(file);
-    } catch (error) {
-        if (audioRequestId !== gr8skulAudioRequestId) return;
-        audioPlayer.pause();
-        audioPlayer.removeAttribute("src");
-        audioPlayer.load();
-        playButton.textContent = "▶";
-        nowPlaying.textContent = "Preview URL could not be generated.";
-        console.error("GR8SKUL: Preview URL generation failed for", file, error);
-        return;
-    }
-    // Ignore an older selection if the listener chose another track
-    // while the asynchronous SHA-256 calculation was running.
-    if (audioRequestId !== gr8skulAudioRequestId || currentTrackFile !== file) return;
+    const previewUrl = null;
     gr8skulAudioLoading = true;
     gr8skulFullAudioActive = false;
     audioPlayer.pause();
@@ -7000,47 +6771,9 @@ function attachTrackListeners() {
    sponsor measurements. Server-side metering will be needed before
    enforcing any listening allowance.
    ============================================================ */
-const GR8SKUL_PREVIEW_USAGE_KEY = "gr8skul-preview-usage-v1";
-let previewLastMediaTime = null;
-
-function gr8skulPreviewUsage() {
-    const today = getTodayChicagoDate();
-    try {
-        const stored = JSON.parse(localStorage.getItem(GR8SKUL_PREVIEW_USAGE_KEY) || "null");
-        if (stored && stored.date === today && Number.isFinite(stored.seconds)) return stored;
-    } catch (error) {
-        console.warn("Preview usage counter reset.", error);
-    }
-    return { date: today, seconds: 0 };
-}
-
-function gr8skulRecordPreviewProgress() {
-    if (gr8skulFullAudioActive) { previewLastMediaTime = null; return; }
-    const now = audioPlayer.currentTime;
-    if (!Number.isFinite(now)) return;
-    if (previewLastMediaTime !== null && !audioPlayer.paused && !audioPlayer.seeking && !audioPlayer.ended && document.visibilityState === "visible") {
-        const delta = now - previewLastMediaTime;
-        // Ignore jumps caused by seeking, track changes, or unusual buffering.
-        if (delta > 0 && delta <= 1.5) {
-            const usage = gr8skulPreviewUsage();
-            usage.seconds += delta;
-            try { localStorage.setItem(GR8SKUL_PREVIEW_USAGE_KEY, JSON.stringify(usage)); }
-            catch (error) { console.warn("Preview usage storage unavailable.", error); }
-        }
-    }
-    previewLastMediaTime = now;
-}
-
-audioPlayer.addEventListener("timeupdate", gr8skulRecordPreviewProgress);
 audioPlayer.addEventListener('timeupdate',()=>{if(Number.isFinite(audioPlayer.duration)&&audioPlayer.duration-audioPlayer.currentTime<12)prepareNextAudio();});
 if('mediaSession' in navigator){for(const [action,handler] of Object.entries({play:()=>audioPlayer.play().catch(()=>{}),pause:()=>audioPlayer.pause(),nexttrack:()=>playNext(),previoustrack:()=>playPrevious()})){try{navigator.mediaSession.setActionHandler(action,handler);}catch{}}}
 
-audioPlayer.addEventListener("seeking", () => { previewLastMediaTime = null; });
-audioPlayer.addEventListener("seeked", () => { previewLastMediaTime = audioPlayer.currentTime; });
-audioPlayer.addEventListener("loadstart", () => { previewLastMediaTime = null; });
-audioPlayer.addEventListener("pause", () => { previewLastMediaTime = null; });
-audioPlayer.addEventListener("ended", () => { previewLastMediaTime = null; });
-document.addEventListener("visibilitychange", () => { previewLastMediaTime = null; });
 
 /* ============================================================
    AUDIO PLAYING
@@ -7225,618 +6958,34 @@ const forgotPasswordButton = document.getElementById("forgotPasswordButton");
 const passwordRecoveryArea = document.getElementById("passwordRecoveryArea");
 const recoveryMessage = document.getElementById("recoveryMessage");
 
-/* ============================================================
-   MEMBER CLOUD PLAYLISTS — local-first, account-backed
-   ============================================================ */
-let gr8skulCloudMember = false;
-let gr8skulCloudUserId = null;
-let gr8skulCloudBusy = false;
-let gr8skulCloudPending = false;
-let gr8skulCloudTimer = null;
-let gr8skulCloudGeneration = 0;
-let gr8skulCloudKnownIds = new Set();
-let gr8skulCloudRevisions = new Map();
-let gr8skulCloudSyncError = false;
-let gr8skulCloudConflictNotice = "";
-let gr8skulCloudReadReady = false;
-let gr8skulCloudBase = new Map();
-let gr8skulCloudRetryNeeded = false;
-let gr8skulCloudDeleting = new Set();
-let gr8skulCloudDeletedIds = new Set();
-// Remember previously cloud-backed IDs per account. If another device deletes
-// one, its stale browser copy must not be imported as a new playlist.
-function gr8skulCloudHistoryKey(userId) {
-    return "gr8skul-cloud-known-playlists-v1:" + userId;
-}
-function gr8skulReadCloudHistory(userId) {
-    try {
-        const ids = JSON.parse(localStorage.getItem(gr8skulCloudHistoryKey(userId)) || "[]");
-        return new Set(Array.isArray(ids) ? ids.filter(id => typeof id === "string") : []);
-    } catch (_) { return new Set(); }
-}
-function gr8skulRememberCloudId(id) {
-    if (!gr8skulCloudUserId) return;
-    const ids = gr8skulReadCloudHistory(gr8skulCloudUserId);
-    ids.add(id);
-    try { localStorage.setItem(gr8skulCloudHistoryKey(gr8skulCloudUserId), JSON.stringify([...ids])); }
-    catch (error) { console.warn("Cannot retain playlist cloud history", error); }
-}
-function gr8skulRemoveLocalPlaylist(id) {
-    gr8skulPlaylists = gr8skulPlaylists.filter(p => p.id !== id);
-    if (gr8skulSelectedPlaylist === id) {
-        gr8skulSelectedPlaylist = null;
-        renderFilteredTracks();
-    }
-    try { localStorage.setItem(GR8SKUL_PLAYLIST_KEY, JSON.stringify(gr8skulPlaylists)); }
-    catch (error) { console.error("Cannot save playlist removal locally", error); }
-    gr8skulDrawPlaylists();
-}
-async function gr8skulDeletePlaylist(id) {
-    const playlist = gr8skulPlaylists.find(p => p.id === id);
-    if (!playlist || gr8skulCloudDeleting.has(id)) return;
-    if (!gr8skulCloudMember) {
-        gr8skulRemoveLocalPlaylist(id);
-        return;
-    }
-    if (!gr8skulCloudReadReady || !gr8skulCloudUserId) {
-        alert("Your account playlists are still loading. Please try again.");
-        return;
-    }
-    gr8skulCloudDeleting.add(id);
-    const generation = gr8skulCloudGeneration;
-    const userId = gr8skulCloudUserId;
-    try {
-        // Wait for an in-flight save to finish before choosing a revision.
-        while (gr8skulCloudBusy && generation === gr8skulCloudGeneration) {
-            await new Promise(resolve => setTimeout(resolve, 80));
-        }
-        if (generation !== gr8skulCloudGeneration || userId !== gr8skulCloudUserId) return;
-        const expectedRevision = gr8skulCloudRevisions.get(id);
-        if (expectedRevision !== undefined) {
-            const {error} = await playerAuthClient.rpc("gr8skul_delete_playlist_atomic", {
-                p_playlist_id:id, p_expected_revision:expectedRevision
-            });
-            if (error) throw error;
-            gr8skulRememberCloudId(id);
-            gr8skulCloudDeletedIds.add(id);
-        } else {
-            // Not uploaded yet: local-only playlist can be discarded.
-            // A sync may have started while waiting; in that case refuse.
-            if (gr8skulCloudKnownIds.has(id)) throw new Error("Playlist state changed; retry deletion");
-        }
-        if (generation !== gr8skulCloudGeneration || userId !== gr8skulCloudUserId) return;
-        gr8skulCloudKnownIds.delete(id);
-        gr8skulCloudRevisions.delete(id);
-        gr8skulCloudBase.delete(id);
-        gr8skulRemoveLocalPlaylist(id);
-    } catch (error) {
-        console.error("GR8SKUL protected playlist deletion failed", error);
-        alert("Playlist was not deleted. Another device may have changed it, or the connection failed. Refresh GR8SKUL to review the latest version before trying again.");
-    } finally {
-        gr8skulCloudDeleting.delete(id);
-    }
-}
-
-
-function gr8skulCloudStatus(message) {
-    console.info("GR8SKUL playlists:", message);
-    const panel = document.getElementById("myPlaylistsPanel");
-    if (panel && !panel.hidden) gr8skulDrawPlaylists();
-}
-
-function gr8skulScheduleCloudSync() {
-    if (!gr8skulCloudMember || !gr8skulCloudUserId || !gr8skulCloudReadReady) return;
-    gr8skulCloudPending = true;
-    clearTimeout(gr8skulCloudTimer);
-    gr8skulCloudTimer = setTimeout(() => gr8skulSyncCloudPlaylists(false), 600);
-}
-
-async function gr8skulCheckMembership(session) {
-    if (!session?.user) return false;
-    const { data, error } = await playerAuthClient.rpc("gr8skul_has_active_membership");
-    if (error) throw error;
-    return data === true;
-}
-
-async function gr8skulLoadCloudPlaylists(userId, generation) {
-    const { data: rows, error } = await playerAuthClient.from("listener_playlists")
-        .select("id,name,created_at,revision").eq("user_id", userId);
-    if (error) throw error;
-    // Fetch server-side deletion history before considering any local upload.
-    // A missing cloud row alone is not evidence that a local playlist is new.
-    const {data: deletionRows, error: deletionError} = await playerAuthClient
-        .from("listener_playlist_deletions")
-        .select("playlist_id")
-        .eq("user_id", userId);
-    if (deletionError) throw deletionError;
-    if (generation !== gr8skulCloudGeneration) return;
-    gr8skulCloudDeletedIds = new Set((deletionRows || []).map(row => row.playlist_id));
-    const ids = (rows || []).map(p => p.id);
-    let tracks = [];
-    if (ids.length) {
-        const result = await playerAuthClient.from("listener_playlist_tracks")
-            .select("playlist_id,track_path,position").in("playlist_id", ids)
-            .order("position", { ascending: true });
-        if (result.error) throw result.error;
-        tracks = result.data || [];
-    }
-    if (generation !== gr8skulCloudGeneration) return;
-    const previouslyCloudBacked = gr8skulReadCloudHistory(userId);
-    const currentCloudIds = new Set(ids);
-    // Previously cloud-backed IDs absent from the server were deleted elsewhere.
-    // Never re-upload those stale browser copies.
-    const removedIds = gr8skulPlaylists.filter(p =>
-        gr8skulCloudDeletedIds.has(p.id) ||
-        (previouslyCloudBacked.has(p.id) && !currentCloudIds.has(p.id))
-    ).map(p => p.id);
-    if (removedIds.length) {
-        gr8skulPlaylists = gr8skulPlaylists.filter(p => !removedIds.includes(p.id));
-        if (removedIds.includes(gr8skulSelectedPlaylist)) gr8skulSelectedPlaylist = null;
-    }
-    gr8skulCloudKnownIds = new Set(ids);
-    for (const id of ids) gr8skulRememberCloudId(id);
-    gr8skulCloudRevisions = new Map((rows || []).map(p => [p.id, Number(p.revision)]));
-    gr8skulCloudBase = new Map((rows || []).map(p => [p.id, {name:p.name, tracks:tracks.filter(t => t.playlist_id === p.id).map(t => t.track_path)}]));
-    const localIds = new Set(gr8skulPlaylists.map(p => p.id));
-    let added = 0;
-    for (const row of rows || []) {
-        const cloudTracks = tracks.filter(t => t.playlist_id === row.id).map(t => t.track_path);
-        const local = gr8skulPlaylists.find(p => p.id === row.id);
-        if (local) {
-            // Merge track references without dropping either side's selections.
-            local.tracks = [...new Set([...local.tracks, ...cloudTracks])];
-        } else if (!localIds.has(row.id)) {
-            gr8skulPlaylists.push({ id: row.id, name: row.name, tracks: cloudTracks });
-            added++;
-        }
-    }
-    try { localStorage.setItem(GR8SKUL_PLAYLIST_KEY, JSON.stringify(gr8skulPlaylists)); }
-    catch (e) { console.warn("Local playlist backup unavailable", e); }
-    gr8skulDrawPlaylists();
-    if (added) renderFilteredTracks();
-    gr8skulCloudReadReady = true;
-    // The merged browser copy is retained; automatic import follows only
-    // after membership verification and a successful cloud read.
-}
-
-/* A stale device must not overwrite a newer cloud playlist. Preserve its
-   local version under a separate ID and restore the current cloud version. */
-async function gr8skulResolvePlaylistConflict(p, userId, generation) {
-    const { data: remote, error } = await playerAuthClient.from("listener_playlists")
-        .select("id,name,revision").eq("id", p.id).eq("user_id", userId).single();
-    if (error) throw error;
-    const { data: trackRows, error: tracksError } = await playerAuthClient
-        .from("listener_playlist_tracks")
-        .select("track_path,position").eq("playlist_id", p.id)
-        .order("position", {ascending:true});
-    if (tracksError) throw tracksError;
-    if (generation !== gr8skulCloudGeneration || userId !== gr8skulCloudUserId) return;
-    const remoteTracks = (trackRows || []).map(t => t.track_path);
-    const base = gr8skulCloudBase.get(p.id);
-    const local = gr8skulPlaylists.find(item => item.id === p.id);
-    if (!local) return;
-    // Never silently union removed songs back into a playlist. If both versions
-    // differ, keep an explicit local copy for the member to review.
-    const localDifferent = !base || local.name !== base.name ||
-        JSON.stringify(local.tracks) !== JSON.stringify(base.tracks);
-    const remoteDifferent = !base || remote.name !== base.name ||
-        JSON.stringify(remoteTracks) !== JSON.stringify(base.tracks);
-    if (localDifferent && remoteDifferent) {
-        const backup = {id:crypto.randomUUID(), name:local.name.slice(0,63) + " (device copy)", tracks:[...local.tracks]};
-        gr8skulPlaylists.push(backup);
-        gr8skulCloudConflictNotice = "Another device updated '" + remote.name + "'. Its current version is restored, and your device's version is saved separately as '" + backup.name + "'. Review both playlists before deleting either.";
-    } else {
-        gr8skulCloudConflictNotice = "Another device updated '" + remote.name + "'. The latest account version has been loaded.";
-    }
-    local.name = remote.name;
-    local.tracks = remoteTracks;
-    gr8skulCloudRevisions.set(p.id, Number(remote.revision));
-    gr8skulCloudBase.set(p.id, {name:remote.name,tracks:[...remoteTracks]});
-    try { localStorage.setItem(GR8SKUL_PLAYLIST_KEY, JSON.stringify(gr8skulPlaylists)); }
-    catch (storageError) { throw new Error("Cannot preserve conflict backup in browser storage", {cause:storageError}); }
-    gr8skulDrawPlaylists();
-    if (gr8skulSelectedPlaylist === p.id) renderFilteredTracks();
-}
-
-async function gr8skulSyncCloudPlaylists(manual = false) {
-    if (!gr8skulCloudMember || !gr8skulCloudUserId) return;
-    if (!gr8skulCloudReadReady) {
-        gr8skulCloudSyncError = true;
-        gr8skulCloudStatus("Cloud read required before saving");
-        if (manual) alert("Cloud playlists could not be loaded. Sign out and back in before retrying. Your browser playlists are unchanged.");
-        return;
-    }
-    if (gr8skulCloudBusy) { gr8skulCloudPending = true; return; }
-    gr8skulCloudBusy = true;
-    gr8skulCloudPending = false;
-    gr8skulCloudRetryNeeded = false;
-    const generation = gr8skulCloudGeneration;
-    const userId = gr8skulCloudUserId;
-    let conflicts = 0;
-    let failed = false;
-    try {
-        const snapshot = gr8skulPlaylists.map(p => ({
-            id:p.id, name:p.name, tracks:[...new Set(p.tracks)]
-        }));
-        for (const p of snapshot) {
-            if (gr8skulCloudDeleting.has(p.id)) continue;
-            // A server-recorded deletion always wins over a stale local copy.
-            if (gr8skulCloudDeletedIds.has(p.id)) {
-                gr8skulRemoveLocalPlaylist(p.id);
-                continue;
-            }
-            if (!gr8skulPlaylists.some(item => item.id === p.id)) continue;
-            if (generation !== gr8skulCloudGeneration || userId !== gr8skulCloudUserId) return;
-            const base = gr8skulCloudBase.get(p.id);
-            // Only changed playlists need a transaction or a revision increment.
-            if (base && base.name === p.name &&
-                JSON.stringify(base.tracks) === JSON.stringify(p.tracks)) continue;
-            let expectedRevision = gr8skulCloudRevisions.get(p.id);
-            if (expectedRevision === undefined) {
-                const {error:createError} = await playerAuthClient.from("listener_playlists")
-                    .insert({id:p.id,user_id:userId,name:p.name});
-                if (createError) {
-                    // Another device may have deleted this ID since our last read.
-                    // Confirm the tombstone rather than endlessly retrying upload.
-                    const {data:deletedRow,error:deletedError} = await playerAuthClient
-                        .from("listener_playlist_deletions")
-                        .select("playlist_id")
-                        .eq("playlist_id",p.id).eq("user_id",userId)
-                        .maybeSingle();
-                    if (!deletedError && deletedRow) {
-                        gr8skulCloudDeletedIds.add(p.id);
-                        gr8skulRememberCloudId(p.id);
-                        gr8skulRemoveLocalPlaylist(p.id);
-                        continue;
-                    }
-                    throw createError;
-                }
-                expectedRevision = 0;
-                gr8skulCloudRevisions.set(p.id,0);
-                gr8skulCloudKnownIds.add(p.id);
-                gr8skulRememberCloudId(p.id);
-            }
-            if (generation !== gr8skulCloudGeneration || userId !== gr8skulCloudUserId) return;
-            // A conflict is distinguished from other errors by checking the
-            // actual current revision, not by parsing a localized error string.
-            const {data:newRevision,error:saveError} = await playerAuthClient
-                .rpc("gr8skul_save_playlist_atomic", {
-                    p_playlist_id:p.id,p_name:p.name,p_tracks:p.tracks,
-                    p_expected_revision:expectedRevision
-                });
-            if (saveError) {
-                const {data:current,error:lookupError} = await playerAuthClient
-                    .from("listener_playlists").select("revision")
-                    .eq("id",p.id).eq("user_id",userId).maybeSingle();
-                if (!lookupError && !current && gr8skulCloudKnownIds.has(p.id)) {
-                    gr8skulRememberCloudId(p.id);
-                    gr8skulCloudKnownIds.delete(p.id);
-                    gr8skulCloudRevisions.delete(p.id);
-                    gr8skulCloudBase.delete(p.id);
-                    gr8skulRemoveLocalPlaylist(p.id);
-                    continue;
-                }
-                if (!lookupError && current && Number(current.revision) !== expectedRevision) {
-                    await gr8skulResolvePlaylistConflict(p,userId,generation);
-                    conflicts++;
-                    // The device copy was created after this snapshot. Queue a
-                    // new pass so it is uploaded automatically, not by hand.
-                    gr8skulCloudRetryNeeded = true;
-                    continue;
-                }
-                throw saveError;
-            }
-            gr8skulCloudRevisions.set(p.id,Number(newRevision));
-            gr8skulRememberCloudId(p.id);
-            gr8skulCloudBase.set(p.id,{name:p.name,tracks:[...p.tracks]});
-            // An edit made during the network request is not part of the saved
-            // snapshot. Schedule a follow-up instead of treating it as saved.
-            const live = gr8skulPlaylists.find(item => item.id === p.id);
-            if (live && (live.name !== p.name ||
-                JSON.stringify(live.tracks) !== JSON.stringify(p.tracks))) {
-                gr8skulCloudRetryNeeded = true;
-            }
-        }
-        // Cloud deletion stays disabled until a version-protected delete RPC exists.
-        gr8skulCloudSyncError = false;
-        if (manual) alert(conflicts ? "A playlist changed on another device. Both versions were preserved. Review the device copy in My Playlists." : "Your playlists have been saved to your GR8SKUL account.");
-        gr8skulCloudStatus(conflicts ? "Device conflict resolved without overwriting" : "Cloud sync complete");
-    } catch (error) {
-        failed = true;
-        console.error("GR8SKUL cloud playlist sync failed; browser copies preserved:",error);
-        gr8skulCloudSyncError = true;
-        gr8skulCloudStatus("Cloud sync failed");
-        if (manual) alert("Cloud sync did not complete. Your browser playlists are preserved. Please try again.");
-    } finally {
-        gr8skulCloudBusy = false;
-        // Do not spin indefinitely on a network failure.
-        if (!failed && (gr8skulCloudPending || gr8skulCloudRetryNeeded) &&
-            generation === gr8skulCloudGeneration) gr8skulScheduleCloudSync();
-    }
-}
-
-async function gr8skulRefreshMemberPlaylists(session) {
-    const generation = ++gr8skulCloudGeneration;
-    clearTimeout(gr8skulCloudTimer);
-    gr8skulCloudMember = false;
-    gr8skulCloudUserId = null;
-    gr8skulCloudKnownIds = new Set();
-    gr8skulCloudRevisions = new Map();
-    gr8skulCloudBase = new Map();
-    gr8skulCloudReadReady = false;
-    gr8skulCloudRetryNeeded = false;
-    gr8skulCloudDeleting = new Set();
-    gr8skulCloudDeletedIds = new Set();
-    gr8skulCloudConflictNotice = "";
-    gr8skulCloudSyncError = false;
-    if (!session?.user) { gr8skulDrawPlaylists(); return; }
-    try {
-        const active = await gr8skulCheckMembership(session);
-        if (generation !== gr8skulCloudGeneration || !active) return;
-        gr8skulCloudUserId = session.user.id;
-        gr8skulCloudMember = true;
-        await gr8skulLoadCloudPlaylists(session.user.id, generation);
-        // Automatically import local preview playlists when a member signs in.
-        // The cloud read above must succeed first, so remote playlists are
-        // merged into the local backup before any writes occur.
-        if (generation === gr8skulCloudGeneration && gr8skulPlaylists.length) {
-            gr8skulScheduleCloudSync();
-        }
-    } catch (error) {
-        console.error("GR8SKUL membership/playlist lookup failed; browser playlists retained:", error);
-        if (gr8skulCloudMember) gr8skulCloudSyncError = true;
-    }
-    gr8skulDrawPlaylists();
-}
-
-/* Preview indication follows the server-backed membership RPC. */
-const gr8skulPreviewRibbon = document.getElementById("gr8skulPreviewRibbon");
-const gr8skulMembershipInvite = document.getElementById("gr8skulMembershipInvite");
-
-let gr8skulMembershipDisplayGeneration = 0;
-async function gr8skulUpdateMembershipDisplay(session) {
-    const generation = ++gr8skulMembershipDisplayGeneration;
-    // Default to preview until server authorization is confirmed.
-    gr8skulPreviewRibbon.hidden = false;
-    gr8skulMembershipInvite.hidden = false;
-    if (!session?.user) return;
-    try {
-        const active = await gr8skulCheckMembership(session);
-        if (generation !== gr8skulMembershipDisplayGeneration) return;
-        gr8skulPreviewRibbon.hidden = active;
-        gr8skulMembershipInvite.hidden = active;
-    } catch (error) {
-        console.warn("Membership display check failed; showing preview status", error);
-    }
-}
-document.getElementById("gr8skulJoinButton").addEventListener("click", () => {
-    gr8skulStartCheckout("recurring");
-});
-async function gr8skulStartCheckout(choice) {
-    const message = document.getElementById("gr8skulCheckoutMessage");
-    const buttons = [document.getElementById("gr8skulJoinButton")];
-    choice = "recurring";
-    buttons.forEach(button => button.disabled = true);
-    message.textContent = "Preparing secure checkout…";
-    try {
-        const { data: { session }, error: sessionError } = await playerAuthClient.auth.getSession();
-        if (sessionError) throw sessionError;
-        if (!session?.access_token) {
-            message.textContent = "Please sign in or create an account before purchasing.";
-            gr8skulPendingCheckout = choice;
-            gr8skulSetRegisterMode(true);
-            showPlayerLogin();
-            return;
-        }
-        const { data, error } = await playerAuthClient.functions.invoke("listener-create-checkout", { body: { choice } });
-        if (error || !data?.url || !/^https:\/\/checkout\.stripe\.com\//.test(data.url)) {
-            throw error || new Error("Checkout URL unavailable");
-        }
-        window.location.assign(data.url);
-    } catch (error) {
-        console.error("GR8SKUL checkout error", error);
-        message.textContent = "Checkout is unavailable right now. Please try again.";
-    } finally {
-        buttons.forEach(button => button.disabled = false);
-    }
-}
-
-let gr8skulPendingCheckout = null;
-let gr8skulLastAuthUserId = undefined;
 let playerStarted = false;
-let passwordRecoveryMode = false;
-
-function showPlayerLogin() {
-    playerApp.style.display = "none";
-    authScreen.style.display = "block";
+let adminGeneration = 0;
+const adminButton = document.getElementById('playerSignOut');
+const showLogin = () => {authScreen.style.display='block';playerApp.style.display='none';};
+const showPlayer = () => {authScreen.style.display='none';playerApp.style.display='flex';};
+let administrator = false;
+async function verifyAdmin(session) {
+ const generation=++adminGeneration; administrator=false; adminButton.textContent='Admin';
+ if(!session?.user)return false;
+ const {data,error}=await playerAuthClient.rpc('is_gr8skul_admin');
+ if(generation!==adminGeneration)return false;
+ administrator=!error&&data===true;adminButton.textContent=administrator?'ADMIN · SIGN OUT':'Admin';return administrator;
 }
-async function showPlayerForSession(session) {
-    if (passwordRecoveryMode) return;
-    authScreen.style.display = "none";
-    playerApp.style.display = "flex";
-    document.getElementById("playerSignOut").textContent = session?.user ? "SIGN OUT" : "SIGN IN";
-    gr8skulUpdateMembershipDisplay(session);
-    const nextUserId = session?.user?.id || null;
-    if (nextUserId !== gr8skulLastAuthUserId) {
-        preparedAudio=null;preparingAudio=null;
-        ++gr8skulAudioRequestId;
-        gr8skulAudioLoading = false;
-        gr8skulFullAudioActive = false;
-        audioPlayer.pause();
-        audioPlayer.removeAttribute('src');
-        audioPlayer.load();
-        playButton.textContent = '▶';
-        currentTrack = -1;
-        currentTrackFile = '';
-
-        gr8skulLastAuthUserId = nextUserId;
-        ++gr8skulCloudGeneration;
-        clearTimeout(gr8skulCloudTimer);
-        gr8skulCloudMember = false;
-        gr8skulCloudReadReady = false;
-        gr8skulCloudUserId = null;
-        gr8skulSwitchListenerStorage(nextUserId);
-        gr8skulLoadCloudMutes(nextUserId);
-        loadRepeats(nextUserId);
-        gr8skulRefreshMemberPlaylists(session);
-    }
-    if (!playerStarted) {
-        playerStarted = true;
-        try { await startApp(); }
-        catch (error) { playerStarted = false; console.error("GR8SKUL player startup failed:", error); }
-    }
-}
-let gr8skulRegisterMode = false;
-const gr8skulRegisterToggle = document.getElementById("registerToggle");
-const confirmRegistrationField = document.getElementById("confirmRegistrationField");
-const confirmRegistrationPassword = document.getElementById("confirmRegistrationPassword");
-function gr8skulSetRegisterMode(register) {
-    gr8skulRegisterMode = register;
-    document.getElementById("signInTitle").textContent = register ? "CREATE LISTENER ACCOUNT" : "GR8SKUL SIGN IN";
-    signInButton.textContent = register ? "CREATE ACCOUNT" : "SIGN IN";
-    gr8skulRegisterToggle.textContent = register ? "ALREADY HAVE AN ACCOUNT? SIGN IN" : "CREATE A LISTENER ACCOUNT";
-    authPassword.autocomplete = register ? "new-password" : "current-password";
-    confirmRegistrationField.hidden = !register;
-    confirmRegistrationPassword.value = "";
-    authMessage.textContent = "";
-}
-gr8skulRegisterToggle.addEventListener("click", () => gr8skulSetRegisterMode(!gr8skulRegisterMode));
-async function playerSignIn() {
-    const email = authEmail.value.trim();
-    const password = authPassword.value;
-    if (!email || !password) { authMessage.textContent = "ENTER AN EMAIL AND PASSWORD"; return; }
-    signInButton.disabled = true;
-    authMessage.textContent = gr8skulRegisterMode ? "CREATING ACCOUNT..." : "SIGNING IN...";
-    try {
-        if (gr8skulRegisterMode && password.length < 8) {
-            authMessage.textContent = "USE A PASSWORD OF AT LEAST 8 CHARACTERS.";
-            return;
-        }
-        if (gr8skulRegisterMode && password !== confirmRegistrationPassword.value) {
-            authMessage.textContent = "PASSWORDS DO NOT MATCH.";
-            return;
-        }
-        const { data, error } = gr8skulRegisterMode
-            ? await playerAuthClient.auth.signUp({ email, password, options: { emailRedirectTo: "https://gr8skul.com/" } })
-            : await playerAuthClient.auth.signInWithPassword({ email, password });
-        if (error) throw error;
-        if (gr8skulRegisterMode && !data.session) {
-            authMessage.textContent = "ACCOUNT CREATED. CHECK YOUR EMAIL FOR A CONFIRMATION LINK, THEN SIGN IN.";
-            return;
-        }
-        authMessage.textContent = "";
-        gr8skulSetRegisterMode(false);
-        await showPlayerForSession(data.session);
-        if (gr8skulPendingCheckout) {
-            const choice = gr8skulPendingCheckout;
-            gr8skulPendingCheckout = null;
-            await gr8skulStartCheckout(choice);
-        }
-    } catch (error) {
-        authMessage.textContent = error.message || "SIGN IN FAILED";
-    } finally { signInButton.disabled = false; }
-}
-function showPlayerPasswordRecovery() {
-    passwordRecoveryMode = true;
-    showPlayerLogin();
-    passwordRecoveryArea.hidden = false;
-    document.getElementById("signInTitle").style.display = "none";
-    document.getElementById("emailField").style.display = "none";
-    document.getElementById("passwordField").style.display = "none";
-    signInButton.style.display = "none";
-    gr8skulRegisterToggle.style.display = "none";
-    forgotPasswordButton.style.display = "none";
-    document.getElementById("backToPlayer").style.display = "none";
-    authMessage.textContent = "";
-}
-function exitPlayerPasswordRecovery() {
-    passwordRecoveryMode = false;
-    passwordRecoveryArea.hidden = true;
-    document.getElementById("signInTitle").style.display = "";
-    document.getElementById("emailField").style.display = "";
-    document.getElementById("passwordField").style.display = "";
-    signInButton.style.display = "";
-    gr8skulRegisterToggle.style.display = "";
-    forgotPasswordButton.style.display = "";
-    document.getElementById("backToPlayer").style.display = "";
-}
-signInButton.addEventListener("click", playerSignIn);
-[authEmail, authPassword, confirmRegistrationPassword].forEach(field => field.addEventListener("keydown", event => {
-    if (event.key === "Enter") playerSignIn();
-}));
-document.getElementById("playerSignOut").addEventListener("click", async () => {
-    const { data } = await playerAuthClient.auth.getSession();
-    if (!data?.session) { showPlayerLogin(); return; }
-    try { await playerAuthClient.auth.signOut(); }
-    catch (error) { console.error("GR8SKUL sign out failed:", error); }
-    authPassword.value = "";
-    await showPlayerForSession(null);
-});
-document.getElementById("backToPlayer").addEventListener("click", () => {
-    if (passwordRecoveryMode) return;
-    gr8skulPendingCheckout = null;
-    showPlayerForSession(null);
-});
-forgotPasswordButton.addEventListener("click", async () => {
-    const email = authEmail.value.trim();
-    if (!email) { authMessage.textContent = "ENTER YOUR EMAIL ABOVE, THEN SELECT FORGOT PASSWORD."; authEmail.focus(); return; }
-    forgotPasswordButton.disabled = true;
-    authMessage.textContent = "SENDING PASSWORD RESET LINK...";
-    try {
-        const { error } = await playerAuthClient.auth.resetPasswordForEmail(email, {
-            redirectTo: "https://gr8skul.com/"
-        });
-        if (error) throw error;
-        authMessage.textContent = "IF THIS EMAIL HAS AN ACCOUNT, A RESET LINK WILL ARRIVE SHORTLY. CHECK SPAM TOO.";
-    } catch (error) { authMessage.textContent = error.message || "PASSWORD RESET REQUEST FAILED."; }
-    finally { forgotPasswordButton.disabled = false; }
-});
-document.getElementById("setPasswordButton").addEventListener("click", async () => {
-    const password = document.getElementById("newAccountPassword").value;
-    const confirm = document.getElementById("confirmAccountPassword").value;
-    if (password.length < 8) { recoveryMessage.textContent = "USE AT LEAST 8 CHARACTERS."; return; }
-    if (password !== confirm) { recoveryMessage.textContent = "PASSWORDS DO NOT MATCH."; return; }
-    const button = document.getElementById("setPasswordButton");
-    button.disabled = true;
-    try {
-        const { error } = await playerAuthClient.auth.updateUser({ password });
-        if (error) throw error;
-        await playerAuthClient.auth.signOut();
-        exitPlayerPasswordRecovery();
-        showPlayerLogin();
-        authMessage.textContent = "PASSWORD UPDATED. SIGN IN WITH YOUR NEW PASSWORD.";
-        history.replaceState(null, "", location.pathname);
-    } catch (error) { recoveryMessage.textContent = error.message || "PASSWORD COULD NOT BE UPDATED."; }
-    finally { button.disabled = false; }
-});
-playerAuthClient.auth.onAuthStateChange((event, session) => {
-    if (event === "PASSWORD_RECOVERY") { showPlayerPasswordRecovery(); return; }
-    if (passwordRecoveryMode) return;
-    if (session) { showPlayerForSession(session); }
-    else { showPlayerForSession(null); }
-});
-(async () => {
-    try {
-        const { data, error } = await playerAuthClient.auth.getSession();
-        if (error) throw error;
-        await showPlayerForSession(data.session);
-    } catch (error) {
-        console.error("GR8SKUL session check failed:", error);
-        console.warn("Continuing in public preview mode.");
-        await showPlayerForSession(null);
-    }
-})();
-
-
+adminButton.onclick=async()=>{if(administrator){await playerAuthClient.auth.signOut({scope:'local'});await verifyAdmin(null);}else showLogin();};
+document.getElementById('backToPlayer').onclick=showPlayer;
+forgotPasswordButton.hidden=true;
+signInButton.onclick=async()=>{signInButton.disabled=true;authMessage.textContent='';try{const {data,error}=await playerAuthClient.auth.signInWithPassword({email:authEmail.value.trim(),password:authPassword.value});if(error)throw error;if(!await verifyAdmin(data.session)){await playerAuthClient.auth.signOut({scope:'local'});throw Error('Administrator permission required.');}authPassword.value='';showPlayer();}catch(e){authMessage.textContent=e.message;}finally{signInButton.disabled=false;}};
+playerAuthClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>verifyAdmin(session).catch(console.error),0);});
+// Insert the public recurring Stripe Payment Link here before enabling checkout.
+const SUPPORT_PAYMENT_LINK = '';
+document.getElementById('gr8skulJoinButton').onclick=()=>{if(/^https:\/\/buy\.stripe\.com\//.test(SUPPORT_PAYMENT_LINK))window.open(SUPPORT_PAYMENT_LINK,'_blank','noopener,noreferrer');else document.getElementById('gr8skulCheckoutMessage').textContent='Support checkout is not configured yet.';};
+showPlayer();playerStarted=true;startApp().catch(e=>{playerStarted=false;console.error(e);});
 /* Close open menus when clicking outside them; opening a peer closes peers. */
 (function(){
- const playlists=document.getElementById('myPlaylistsPanel');
- const playlistButton=document.getElementById('myPlaylistsButton');
  const filter=document.getElementById('filterDrawer');
  const filterButton=document.getElementById('filterDrawerToggle');
  const order=document.getElementById('trackOrderOptions');
  const orderButton=document.getElementById('trackOrderToggle');
- function closePlaylists(){playlists.hidden=true;playlistButton.setAttribute('aria-expanded','false');}
  function closeFilter(){filter.hidden=true;filterButton.textContent='FILTER ▾';filterButton.setAttribute('aria-expanded','false');
    filter.querySelectorAll('.taxonomy-filter.open').forEach(el=>{el.classList.remove('open');const b=el.querySelector('.taxonomy-trigger');if(b)b.setAttribute('aria-expanded','false');});}
  function closeOrder(){if(typeof closeTrackOrderMenu==='function')closeTrackOrderMenu();else{order.hidden=true;orderButton.setAttribute('aria-expanded','false');}}
@@ -7844,10 +6993,8 @@ playerAuthClient.auth.onAuthStateChange((event, session) => {
  document.addEventListener('click',function(e){
    const target=e.target;
    if(target.closest('#viewTabs,#artView,.player'))return;
-   const inPlaylists=playlists.contains(target)||playlistButton.contains(target);
    const inFilter=filter.contains(target)||filterButton.contains(target);
    const inOrder=order.contains(target)||orderButton.contains(target);
-   if(!inPlaylists)closePlaylists();
    if(!inFilter)closeFilter();
    if(!inOrder)closeOrder();
    const trackControl=target.closest('.track-extra-actions button');
@@ -7860,7 +7007,7 @@ playerAuthClient.auth.onAuthStateChange((event, session) => {
       closeTrackPanels(keep);
    }else if(!target.closest('.track-detail,.track-add-panel')){closeTrackPanels(null);}
  },true);
- document.addEventListener('keydown',e=>{if(e.key==='Escape'){closePlaylists();closeFilter();closeOrder();closeTrackPanels(null);}});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'){closeFilter();closeOrder();closeTrackPanels(null);}});
 })();
 
 (function(){
