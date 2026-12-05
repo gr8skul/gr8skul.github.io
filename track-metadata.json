@@ -639,5 +639,31 @@
     "regions": [],
     "lyrics": "",
     "about": ""
+  },
+  "music/cfed3b48-14f5-4cf9-ac11-e64177d56616.mp3": {
+    "created_at": "2026-12-05T14:41:34.825701+00:00",
+    "title": "Subjective Objective (original)",
+    "artists": [
+      "GR8SKUL"
+    ],
+    "genres": [
+      "Solo",
+      "Instrumental"
+    ],
+    "genreTypes": [
+      {
+        "genre": "Solo",
+        "type": "Guitar"
+      }
+    ],
+    "moods": [
+      "Thoughtful"
+    ],
+    "moodTypes": [],
+    "eras": [],
+    "eraTypes": [],
+    "regions": [],
+    "lyrics": "",
+    "about": ""
   }
 }
