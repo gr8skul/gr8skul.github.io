@@ -6969,14 +6969,15 @@ async function verifyAdmin(session) {
  const generation=++adminGeneration; administrator=false; supportInvite.hidden=true; adminButton.textContent='Admin';
  if(!session?.user){supportInvite.hidden=false;return false;}
  const {data,error}=await playerAuthClient.rpc('is_gr8skul_admin');
- if(generation!==adminGeneration)return false;
+ if(error)throw new Error('Administrator verification failed: '+error.message);
+ if(generation!==adminGeneration)return null;
  administrator=!error&&data===true;supportInvite.hidden=!!error||administrator;adminButton.textContent=administrator?'ADMIN · SIGN OUT':'Admin';return administrator;
 }
 adminButton.onclick=async()=>{if(administrator){await playerAuthClient.auth.signOut({scope:'local'});await verifyAdmin(null);}else showLogin();};
 document.getElementById('backToPlayer').onclick=showPlayer;
 forgotPasswordButton.hidden=true;
-signInButton.onclick=async()=>{signInButton.disabled=true;authMessage.textContent='';try{const {data,error}=await playerAuthClient.auth.signInWithPassword({email:authEmail.value.trim(),password:authPassword.value});if(error)throw error;if(!await verifyAdmin(data.session)){await playerAuthClient.auth.signOut({scope:'local'});throw Error('Administrator permission required.');}authPassword.value='';showPlayer();}catch(e){authMessage.textContent=e.message;}finally{signInButton.disabled=false;}};
-playerAuthClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>verifyAdmin(session).catch(console.error),0);});
+signInButton.onclick=async()=>{signInButton.disabled=true;authMessage.textContent='';try{const {data,error}=await playerAuthClient.auth.signInWithPassword({email:authEmail.value.trim(),password:authPassword.value});if(error)throw error;const allowed=await verifyAdmin(data.session);if(allowed!==true){await playerAuthClient.auth.signOut({scope:'local'});throw Error('Administrator permission required.');}authPassword.value='';showPlayer();}catch(e){authMessage.textContent=e.message;}finally{signInButton.disabled=false;}};
+playerAuthClient.auth.onAuthStateChange((_event,session)=>{setTimeout(()=>{if(!signInButton.disabled)verifyAdmin(session).catch(console.error);},0);});
 // Insert the public recurring Stripe Payment Link here before enabling checkout.
 const SUPPORT_PAYMENT_LINK = 'https://buy.stripe.com/28EeVf4N5b6S9W92ai9MY03';
 document.getElementById('gr8skulJoinButton').onclick=()=>{if(administrator||supportInvite.hidden)return;if(/^https:\/\/buy\.stripe\.com\//.test(SUPPORT_PAYMENT_LINK))window.open(SUPPORT_PAYMENT_LINK,'_blank','noopener,noreferrer');else document.getElementById('gr8skulCheckoutMessage').textContent='Support checkout is not configured yet.';};
