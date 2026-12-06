@@ -1,653 +1,350 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>GR8SKUL · The world remembers</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>GR8SKUL — Ash Street to Alder Woods</title>
 <style>
-*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:radial-gradient(ellipse at 50% 0%,#33404a 0%,#171c24 58%,#101318 100%);color:#f3f0e8;font:15px system-ui,sans-serif}main{max-width:860px;margin:auto;padding:16px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:10px}h1{margin:0;color:#ffd277;font:bold 28px monospace;letter-spacing:.13em}small,label{color:#c5cbbb}canvas{display:block;width:100%;height:auto;image-rendering:pixelated;background:#263644;border:2px solid #687989;box-shadow:0 10px 36px #0008}#log{height:106px;overflow:auto;padding:9px 12px;background:#1e2426;line-height:1.45;margin:8px 0}#log div:last-child{color:#ffe4ae}form,.controls{display:flex;gap:6px;margin:8px 0;flex-wrap:wrap}input,button{font:inherit;color:inherit;background:#262e30;border:1px solid #59635d;padding:8px;border-radius:4px}input{flex:1;min-width:135px}#directions button{min-width:48px;min-height:44px}button{cursor:pointer;touch-action:manipulation}button:hover{background:#3b4842}button:focus-visible,input:focus-visible{outline:2px solid #ecbd74}#directions{touch-action:none}footer{margin-top:10px;color:#b5bfb1;font-size:13px}
+:root{color-scheme:dark;--ink:#eef4ec;--gold:#ffd27e;--panel:#15212ae8;--line:#617887}
+*{box-sizing:border-box}body{margin:0;background:#10171c;color:var(--ink);font:15px system-ui,sans-serif}
+main{max-width:1060px;margin:auto;padding:10px}
+header{display:flex;align-items:center;gap:12px;min-height:38px}
+h1{margin:0;color:var(--gold);font:bold 23px monospace;letter-spacing:.12em}
+#district{margin-left:auto;color:#dae8dd}
+#stats{display:flex;align-items:center;gap:12px;padding:5px 2px;font-variant-numeric:tabular-nums}
+#life{width:150px;height:17px;accent-color:#79e19e}
+#playfield{position:relative;border:2px solid #738897;box-shadow:0 8px 32px #0009;background:#17232c}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none;image-rendering:pixelated}
+#toast{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:85%;text-align:center;padding:7px 12px;background:#10191ddb;border:1px solid #728d92;border-radius:4px;color:#fff0c7;pointer-events:none;opacity:0;transition:opacity .2s}
+#toast.show{opacity:1}
+#bottom{display:grid;grid-template-columns:1fr minmax(250px,360px);gap:10px;margin-top:8px}
+#log{height:92px;overflow:auto;padding:7px 10px;background:#17232a;border-left:3px solid #d4a75d;line-height:1.4}
+#log div{margin:2px 0}#log div:first-child{color:#fff0c7}
+#map{width:100%;height:92px;background:#17232a;border:1px solid #374b54}
+.controls{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px}
+button{border:1px solid #62757c;border-radius:5px;color:#f3f4eb;background:#202e35;font:inherit;padding:9px 13px;min-height:42px;touch-action:none}
+button:active,button.active{background:#976e3d;border-color:#ffd27e}
+#pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,44px);gap:4px}
+#pad button{padding:0;font-size:22px}.blank{visibility:hidden}
+#actions{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#actions button{min-width:75px}
+footer{color:#aebdb8;font-size:13px;margin:7px 2px}
+@media(max-width:640px){main{padding:6px}h1{font-size:19px}#bottom{grid-template-columns:1fr}#map{height:75px}#log{height:78px}#stats{gap:7px;font-size:13px}#life{width:95px}.controls{align-items:flex-end}button{padding:8px 9px}#pad{grid-template-columns:repeat(3,43px)}#actions button{min-width:57px;padding:7px}}
 </style>
+</head>
+<body>
 <main>
-<noscript><p>Open this game on its hosted browser page to play.</p></noscript>
-<header><h1>GR8SKUL</h1><small id="place"></small><small id="spider-tally">Spiders: 0</small></header>
-<div><label for="life">Life</label> <meter id="life" min="0" max="20" low="6" optimum="20" value="20" style="width:180px;height:18px;accent-color:#6bd28e"></meter> <small id="life-count">20 / 20</small> <button id="respawn" hidden>Continue</button></div>
-<canvas id="scene" width="320" height="176" aria-label="Pixel-art view of your character and surroundings"></canvas>
-<div id="log" role="log" aria-label="What happens around you"></div>
-<form id="speech"><label for="words" id="target"></label><input id="words" maxlength="180" placeholder="Say something…" required autocomplete="off"><button>Speak</button></form>
-<div class="controls" id="directions" aria-label="Movement">
-<button data-key="arrowleft" aria-label="Left">←</button><button data-key="arrowup" aria-label="Up">↑</button><button data-key="arrowdown" aria-label="Down">↓</button><button data-key="arrowright" aria-label="Right">→</button>
+<header><h1>GR8SKUL</h1><span id="district">Ash Street</span></header>
+<div id="stats"><span>Life</span><meter id="life" min="0" max="20" value="20"></meter><span id="lifeText">20 / 20</span><button id="continue" hidden>Continue</button><span id="score">Spiders 0 · Things 0</span><button id="mapToggle">Map</button><button id="reset">New world</button></div>
+<div id="playfield"><canvas id="game" width="960" height="540" aria-label="Scrolling pixel-art game world"></canvas><div id="toast"></div></div>
+<section id="bottom"><div id="log" aria-live="polite"></div><canvas id="map" width="480" height="112" aria-label="World map"></canvas></section>
+<div class="controls">
+<div id="pad" aria-label="Movement">
+<button class="blank"> </button><button data-move="up" aria-label="Move up">↑</button><button class="blank"> </button>
+<button data-move="left" aria-label="Move left">←</button><button data-move="down" aria-label="Move down">↓</button><button data-move="right" aria-label="Move right">→</button>
 </div>
-<div class="controls"><button id="ask-tour" hidden>Ask Mara to show the shop</button><button id="interact">Interact</button><button id="door" hidden>Enter tailor shop</button><button id="back-room" hidden>Open back door</button><button id="fire">Fire</button><button id="rest">Rest until dawn</button><button id="reset">Start over</button></div>
-<footer>Move with arrows or WASD. E interacts. Space fires. Walk close to a character to speak. Follow the road east to leave the city.</footer>
+<div id="actions"><button id="interact">Look</button><button id="mode">Love</button><button id="fire">Fire</button></div>
+</div>
+<footer>Arrows or WASD to walk · Space to fire · E to look · Q to change shot · B opens the map. Touch controls work too. Find the broken arch in the woods.</footer>
 </main>
-<details><summary>Mara AI playtest sign-in</summary>
-<form id="signin"><input id="email" type="email" placeholder="Playtest email" aria-label="Playtest email" required><input id="password" type="password" placeholder="Game password" aria-label="Game password" required><button>Sign in</button></form>
-<button id="signout" hidden>Sign out</button>
-<small id="auth-status" role="status"></small>
-</details>
-<script type="module">
-const supabase = import("https://esm.sh/@supabase/supabase-js@2")
-  .then(({createClient}) => createClient("https://ycgaojujbhxarvdobymb.supabase.co", "sb_publishable_nM5gQIstbqiHwkM8_jpdag_dBgwaOTW"))
-  .catch(() => null);
+<script>
 'use strict';
-const get = id => document.getElementById(id);
-const ctx = get('scene').getContext('2d');
-const key = 'gr8skul-world-v1';
-const regions = ['Ash Street', 'East Road', 'Alder Woods', 'Old Tailor Shop'];
-const backDoor={x:160,y:42};
-const sceneLayouts={
-  alcoves:[{x:67,y:64},{x:160,y:71},{x:252,y:64}],
-  workshop:[{x:78,y:86},{x:160,y:88},{x:244,y:86}],
-  courtyard:[{x:85,y:111},{x:160,y:69},{x:233,y:76}],
-};
-function sceneProps(){return sceneLayouts[state.scene.layout]??sceneLayouts.workshop;}
-const sceneColors={crate:'#ab8154',lamp:'#f1bb64',fern:'#86ad67',bench:'#ae8b67',well:'#75aeb7',cloth:'#b57c9f'};
-let scenePending=false;
-const shopDoor={x:184,y:75};
-const people = [
-  {id:'mara', name:'Mara', area:0,x:93,y:86,color:'#dfad66'},
-  {id:'elliot', name:'Elliot', area:0,x:225,y:119,color:'#a4b9d9'},
-  {id:'ren', name:'Ren', area:1,x:153,y:79,color:'#dbad90'},
-  {id:'fern', name:'Talking fern', area:2,x:108,y:96,color:'#8fc982'},
-  {id:'sage', name:'The hermit', area:2,x:242,y:119,color:'#c8b283'}
+const $=id=>document.getElementById(id), canvas=$('game'), ctx=canvas.getContext('2d');
+const mapCanvas=$('map'), mapCtx=mapCanvas.getContext('2d');
+const W=960,H=540,ZONE_W=1200,ZONE_H=800,MAX_LIFE=20;
+const zones=[
+ {id:0,name:'Ash Street',kind:'city',color:'#397381',accent:'#eea85d',links:{right:1,down:3}},
+ {id:1,name:'Canal Ward',kind:'canal',color:'#337c83',accent:'#68d4d2',links:{left:0,down:4,right:2}},
+ {id:2,name:'Old Market',kind:'market',color:'#9a5847',accent:'#f4c463',links:{left:1,down:5}},
+ {id:3,name:'Riverside',kind:'river',color:'#548a65',accent:'#a9df84',links:{up:0,right:4}},
+ {id:4,name:'Alder Woods',kind:'woods',color:'#426749',accent:'#a9d66e',links:{up:1,left:3,right:5}},
+ {id:5,name:'Old Quarry',kind:'quarry',color:'#7c7773',accent:'#e7ae71',links:{up:2,left:4}}
 ];
-const positions = people.map(person => ({...person}));
-const initial = () => ({area:0,x:34,y:112,day:1,world:0,habits:0,visits:[1,0,0],relations:{},facing:[1,0],destroyedObjects:[],life:20,spiderKills:0});
-function load(){
-  try {const saved = JSON.parse(localStorage.getItem(key)); return saved?.relations ? saved : initial();}
-  catch {return initial();}
+const directions={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
+let seed=8374;
+function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
+function initial(){return {zone:0,x:180,y:390,life:20,shots:0,spiderKills:0,broken:[],opened:[],visited:[0],discoveries:[],day:1,mode:0}}
+function load(){try{let s=JSON.parse(localStorage.getItem('gr8skul-adventure-v2'));return s&&Number.isInteger(s.zone)?{...initial(),...s}:initial()}catch{return initial()}}
+let game=load(), keys=new Set(), shots=[],sparks=[],spiders=[],objects=[],people=[],t=0,last=performance.now(),lastFire=0,hurtUntil=0,toastUntil=0,mapVisible=true,runToken=0;
+const shotModes=[{name:'Love',color:'#ff72b6'},{name:'Indifference',color:'#83d9e8'},{name:'Destruction',color:'#ffc65a'}];
+const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+function say(text){let box=$('toast');box.textContent=text;box.classList.add('show');toastUntil=performance.now()+2000;log(text)}
+function log(text){const el=document.createElement('div');el.textContent=text;$('log').prepend(el);while($('log').children.length>10)$('log').lastChild.remove()}
+function save(){try{localStorage.setItem('gr8skul-adventure-v2',JSON.stringify(game))}catch{} updateHud()}
+function destroyed(id){return game.broken.includes(id)}
+function addObj(type,x,y,opts={}){objects.push({id:opts.id||'z'+game.zone+'-'+objects.length,type,x,y,w:opts.w||40,h:opts.h||38,hp:opts.hp??1,solid:opts.solid!==false,breakable:opts.breakable!==false,color:opts.color||null,phase:rand()*6,opened:false})}
+function addPerson(name,x,y,type='neighbor'){people.push({name,x,y,type,phase:rand()*6,trust:0})}
+function buildZone(){
+ seed=7919+game.zone*941;objects=[];spiders=[];people=[];shots=[];sparks=[];
+ const z=zones[game.zone], kind=z.kind;
+ // Architectural perimeter and recognizable district props
+ if(kind==='city'){
+   for(let i=0;i<7;i++)addObj('building',90+i*155,110+((i%2)*20),{w:112,h:130,solid:true,breakable:false});
+   addObj('planter',265,395,{w:52,h:42});addObj('bench',445,415,{w:72,h:30});
+   addObj('crate',590,380,{w:40,h:38,hp:2});addObj('mailbox',730,395,{w:28,h:52});
+   addObj('hydrant',850,410,{w:30,h:48});addObj('lamp',1020,400,{w:24,h:76,breakable:false});
+   addObj('fountain',520,245,{w:110,h:76,breakable:false});
+   addPerson('Mara',320,365);addPerson('Elliot',790,350);
+   for(let i=0;i<8;i++)addObj(i%2?'flower':'trash',120+i*128,490+(i%3)*25,{w:20,h:20});
+ }else if(kind==='canal'){
+   addObj('water',0,140,{w:ZONE_W,h:135,solid:false,breakable:false});
+   for(let x=80;x<1160;x+=170){addObj('bridge',x,245,{w:110,h:44,breakable:false});addObj('lamp',x+58,305,{w:22,h:70,breakable:false})}
+   for(let i=0;i<5;i++)addObj('crate',180+i*195,420+(i%2)*80,{w:42,h:42,hp:2});
+   for(let i=0;i<10;i++)addObj(i%2?'lily':'flower',100+i*100,180+rand()*60,{w:24,h:16,solid:false});
+   addPerson('Canal keeper',930,390);
+ }else if(kind==='market'){
+   for(let i=0;i<5;i++){addObj('stall',140+i*210,145,{w:130,h:100,breakable:false});addObj('crate',150+i*210,390+(i%2)*48,{w:42,h:40,hp:2});addObj('barrel',230+i*210,390,{w:38,h:48,hp:1})}
+   for(let i=0;i<18;i++)addObj(['apple','flower','pot'][i%3],100+i*56,520+(i%4)*30,{w:20,h:22});
+   addPerson('Market singer',840,345);
+ }else if(kind==='river'){
+   addObj('water',0,185,{w:ZONE_W,h:130,solid:false,breakable:false});
+   for(let i=0;i<14;i++){addObj('tree',90+i*78,100+(i%3)*90,{w:46,h:70,breakable:false});if(i%2)addObj('stone',70+i*78,430,{w:42,h:38,hp:2})}
+   addObj('boat',410,225,{w:145,h:58,breakable:false});addPerson('Fisher',760,375);
+ }else if(kind==='woods'){
+   for(let i=0;i<24;i++){
+     const x=70+rand()*1060,y=85+rand()*620;
+     addObj('tree',x,y,{w:58,h:78,breakable:false});
+     if(i%3===0)addObj('mushroom',x+50,y+60,{w:24,h:20});
+   }
+   for(let i=0;i<15;i++)addObj('fern',80+rand()*1040,440+rand()*260,{w:35,h:26});
+   addObj('arch',950,315,{w:100,h:120,breakable:false});
+   addPerson('Wandering monk',490,370);
+ }else{
+   for(let i=0;i<20;i++){let x=70+rand()*1060,y=90+rand()*620;addObj('rock',x,y,{w:45+rand()*30,h:34+rand()*28,hp:3})}
+   for(let i=0;i<7;i++)addObj('crate',180+i*145,430+(i%2)*55,{w:42,h:42,hp:2});
+   addPerson('Quarry worker',760,355);
+ }
+ // Keep changes in this district when the player leaves and returns.
+ objects=objects.filter(o=>!destroyed(o.id));
+ for(let i=0;i<(kind==='woods'?9:5);i++){
+  const sx=90+rand()*1020;spiders.push({id:i,x:sx,homeX:sx,y:180+rand()*550,phase:rand()*6,route:30+rand()*55,alive:true,dx:rand()<.5?-1:1});
+ }
+ if(game.zone===4&&game.discoveries.includes('old-arch')) {
+   // Persist discovered marker and restore it below the arch.
+ }
 }
-let session = null, maraPending = false;
-function showSession(value){
-  session=value;
-  get('signin').hidden=Boolean(value);
-  get('signout').hidden=!value;
-  get('auth-status').textContent=value?'Signed in. Speak to Mara to try AI dialogue.':'Sign in to enable Mara’s AI dialogue.';
+function rect(c,x,y,w,h){ctx.fillStyle=c;ctx.fillRect(Math.round(x),Math.round(y),Math.round(w),Math.round(h))}
+function grad(x,y,w,h,a,b){const g=ctx.createLinearGradient(x,y,x,y+h);g.addColorStop(0,a);g.addColorStop(1,b);ctx.fillStyle=g;ctx.fillRect(x,y,w,h)}
+function rr(c,x,y,w,h,r=8){ctx.fillStyle=c;ctx.beginPath();ctx.roundRect(x,y,w,h,r);ctx.fill()}
+function renderZone(cx,cy){
+ const z=zones[game.zone], kind=z.kind;
+ const top={city:['#77b7c1','#d09a68'],canal:['#74bdc7','#89b6a7'],market:['#efb96e','#d68456'],river:['#86c5b0','#a7cb85'],woods:['#73b991','#617b61'],quarry:['#aab8b4','#c29b74']}[kind];
+ grad(0,0,W,H,top[0],top[1]);
+ // distant skyline / hills: gradient bands and repeated colored windows
+ if(kind==='city'||kind==='canal'||kind==='market'){
+  for(let i=0;i<10;i++){let x=((i*177-cx*.24)%1250+1250)%1250-100, h=65+(i*71%105);grad(x,105-h,118,h,'#657c85','#4c626e');for(let wx=x+15;wx<x+100;wx+=24)for(let wy=115-h;wy<90;wy+=28)rect(i%2?'#ffd384':'#b8dee0',wx,wy,9,12)}
+ }else{
+  for(let i=0;i<14;i++){let x=((i*118-cx*.24)%1300+1300)%1300-100,h=45+(i*31%92);rr(kind==='woods'?'#54785c':kind==='quarry'?'#8f9890':'#68a17a',x,125-h,150,h,45)}
+ }
+ // ground colors / paths
+ if(kind==='city'){grad(0,300,W,240,'#968d78','#66645e');grad(0,375,W,82,'#c4ae82','#897858')}
+ if(kind==='canal'){grad(0,300,W,240,'#c2aa7a','#776b53');grad(0,170,W,110,'#257e94','#185d75');for(let i=0;i<24;i++){let x=(i*53-t*28)%W;rr('#77d0cf',x,198+i%5*13,35,3,2)}}
+ if(kind==='market'){grad(0,300,W,240,'#ad8a60','#725c4c');grad(0,392,W,75,'#dcb779','#9a7156')}
+ if(kind==='river'){grad(0,300,W,240,'#77a96d','#415b47');grad(0,185,W,125,'#53aabc','#23728f');for(let i=0;i<20;i++){let x=(i*72-t*18)%W;rr('#a8e1dc',x,205+i%6*14,44,3,2)}}
+ if(kind==='woods'){grad(0,300,W,240,'#52784e','#294539');grad(0,385,W,85,'#9a8252','#62533d');for(let i=0;i<30;i++){let x=(i*53-t*11)%W;rect(i%2?'#b5c46a':'#e3bb74',x,415+i%4*12,3,3)}}
+ if(kind==='quarry'){grad(0,300,W,240,'#888c86','#4f5555');grad(0,385,W,85,'#b99b73','#746653')}
+ // path edging, scattered ground texture
+ for(let i=0;i<150;i++){let x=((i*71+Math.floor(i/9)*13-cx*.7)%1300+1300)%1300-100,y=355+(i*47%166);rect(i%4?'#ffffff1b':'#16232a22',x,y,2+i%3,1+i%2)}
+ // district-specific static details: facades, trees, stall roofs, arches
+ if(kind==='city')for(let i=0;i<7;i++){let x=((90+i*155-cx)%1300+1300)%1300-100;facade(x,75+((i%2)*18),i)}
+ if(kind==='market')for(let i=0;i<5;i++){let x=((140+i*210-cx)%1300+1300)%1300-100;stall(x,160,i)}
+ if(kind==='woods'||kind==='river')for(let i=0;i<22;i++){let x=((i*67+25-cx*.85)%1300+1300)%1300-80,y=115+(i*59%177);treeSprite(x,y,1+(i%3)*.25)}
+ // Water overlays are drawn after bank details
+ if(kind==='canal'){for(let i=0;i<18;i++){let x=(i*83-t*22)%W;rr('#b4ebe055',x,187+i%7*15,42,2,1)}}
 }
-get('signin').onsubmit=async e=>{
-  e.preventDefault();
-  const client=await supabase;
-  if(!client){get('auth-status').textContent='Sign-in is temporarily unavailable.';return;}
-  const {data,error}=await client.auth.signInWithPassword({email:get('email').value.trim(),password:get('password').value});
-  get('password').value='';
-  if(error){get('auth-status').textContent='Sign-in failed. Check your playtest credentials.';return;}
-  showSession(data.session);
-};
-get('signout').onclick=async ()=>{
-  const client=await supabase;
-  const {error}=await client.auth.signOut();
-  if(error){get('auth-status').textContent='Sign-out failed. Try again.';return;}
-  showSession(null);
-};
-supabase.then(client=>{
-  if(client) client.auth.onAuthStateChange((_event,value)=>showSession(value));
-  else get('auth-status').textContent='Sign-in is temporarily unavailable.';
-});
-let state = load(), dirty = false, lastSave = 0, kick = 0, lastShot = -1000;
-let shots = [], effects = [], debris = [], lastResponse = new Map();
-const down = new Set();
-const clamp = (n,min,max) => Math.min(max,Math.max(min,n));
-const distance = (a,b) => Math.hypot(a.x-b.x,a.y-b.y);
-function remember(){dirty=true;}
-function save(){
-  try {localStorage.setItem(key, JSON.stringify(state));}
-  catch {get('place').title='Browser saving is unavailable';}
-  dirty=false;
+function facade(x,y,i){
+ grad(x,y+10,116,135,i%3===0?'#ba785c':'#d18c66',i%2?'#815546':'#915746');
+ grad(x-6,y,128,18,'#ffd18a','#bd704c');rect('#3b4652',x+9,y+45,23,34);rect('#ffe19a',x+12,y+48,17,26);
+ rect('#394957',x+53,y+45,23,34);rect('#b9e4df',x+56,y+48,17,26);rect('#513e3a',x+87,y+70,22,75);
+ rect('#eab979',x+91,y+74,4,67);for(let k=0;k<3;k++)rect('#4e5962',x+4+k*36,y+102,26,7);
 }
-function log(message){
-  const line=document.createElement('div');
-  line.textContent=message;
-  const panel=get('log');
-  panel.append(line);
-  while(panel.children.length>30) panel.firstChild.remove();
-  panel.scrollTop=panel.scrollHeight;
+function stall(x,y,i){
+ grad(x,y+20,126,84,'#d8ac73','#9b7051');grad(x-5,y,136,25,i%2?'#d87d55':'#537c89','#934b4a');
+ rect('#ebc17c',x-6,y+20,139,4);rect('#684c43',x+9,y+30,5,66);rect('#684c43',x+108,y+30,5,66);
+ for(let k=0;k<4;k++){rect(['#da705d','#7bb69c','#e9c563','#8d82b5'][k],x+16+k*23,y+62,15,19)}
 }
-function relationship(person){
-  return state.relations[person.id] ??= {trust:0, stance:0, gone:0, last:''};
+function treeSprite(x,y,s=1){
+ rr('#533b34',x+19*s,y+26*s,14*s,38*s,5);
+ rr('#285a46',x,y,48*s,39*s,16*s);rr('#397852',x+9*s,y-10*s,43*s,42*s,17*s);rr('#57935c',x+18*s,y-13*s,29*s,25*s,12*s);
+ rect('#9bc96b',x+18*s,y+3*s,5*s,4*s);rect('#a7cd75',x+33*s,y-5*s,4*s,3*s)
 }
-function present(){
-  if(state.area===4 && state.scene)return [{
-    id:'visitor',name:state.scene.visitor,area:4,x:228,y:114,color:'#b2b5db'
-  }];
-  if(state.area===3)return [{...people[0],x:134,y:94}];
-  return positions.filter(p=>p.area===state.area && relationship(p).gone<state.day);
+function drawObjects(cx,cy){
+ for(const o of objects){let x=o.x-cx+W/2,y=o.y-cy+H/2;if(x<-130||x>W+130||y<-130||y>H+130)continue;drawObject(o,x,y)}
 }
-function nearby(){return present().filter(p=>distance(p,state)<32).sort((a,b)=>distance(a,state)-distance(b,state))[0];}
-function behavior(value, person){
-  state.habits=clamp(state.habits+value,-12,12);
-  if(person){
-    const bond=relationship(person);
-    bond.trust=clamp(bond.trust+value,-8,8);
-  }
-  remember();
+function drawObject(o,x,y){
+ if(o.type==='building')facade(x-o.w/2,y-o.h/2,Math.round(o.x)%3);
+ else if(o.type==='tree')treeSprite(x-o.w*.4,y-o.h*.45,o.w/48);
+ else if(o.type==='stall')stall(x-o.w/2,y-o.h/2,Math.round(o.x)%2);
+ else if(o.type==='water'){}
+ else if(o.type==='bridge'){grad(x-o.w/2,y-o.h/2,o.w,o.h,'#b59268','#765b47');rect('#e1bf8e',x-o.w/2,y-o.h/2,o.w,4)}
+ else if(o.type==='crate'){rect('#4a3632',x-o.w/2,y+o.h/4,o.w+8,5);grad(x-o.w/2,y-o.h/2,o.w,o.h,'#e0b36d','#9c633f');rect('#f2d18b',x-o.w/2,y-o.h/2,o.w,3);rect('#b27c4c',x-2,y-o.h/2,4,o.h)}
+ else if(o.type==='barrel'){rr('#81523b',x-o.w/2,y-o.h/2,o.w,o.h,7);rect('#c59a67',x-o.w/2,y-o.h/2+5,o.w,4);rect('#c59a67',x-o.w/2,y+o.h/4,o.w,4)}
+ else if(o.type==='bench'){rect('#734e3a',x-o.w/2,y-o.h/2,o.w,o.h/3);rect('#d39d5c',x-o.w/2,y-o.h/2,o.w,4);rect('#644436',x-o.w/2+8,y-o.h/2+o.h/3,o.w-16,5)}
+ else if(o.type==='planter'||o.type==='pot'){grad(x-o.w/2,y-o.h/2,o.w,o.h,'#cf7957','#884a40');rect('#e5ac77',x-o.w/2,y-o.h/2,o.w,4);rect('#62a26a',x-4,y-o.h/2-11,8,13)}
+ else if(o.type==='flower'||o.type==='fern'||o.type==='mushroom'||o.type==='lily'){rect('#3a694a',x-2,y,4,14);rr(o.type==='mushroom'?'#c6655e':o.type==='lily'?'#e8ebca':'#efb9ce',x-8,y-6,16,9,5);rect('#ffd98b',x-2,y-4,4,4)}
+ else if(o.type==='hydrant'){rr('#bb4847',x-o.w/2,y-o.h/2,o.w,o.h,7);rect('#e8785a',x-o.w/2-5,y-o.h/2+8,o.w+10,7);rect('#ffe09a',x-4,y-o.h/2-4,8,5)}
+ else if(o.type==='mailbox'){rr('#467894',x-o.w/2,y-o.h/2,o.w,o.h,4);rect('#79bfca',x-o.w/2-4,y-o.h/2,o.w+8,11);rect('#ffd17f',x-3,y-o.h/2+2,6,3)}
+ else if(o.type==='lamp'){rect('#354550',x-3,y-o.h/2,6,o.h);rr('#f1be6f',x-11,y-o.h/2-11,22,17,5);rect('#fff0ad',x-6,y-o.h/2-7,12,8)}
+ else if(o.type==='fountain'||o.type==='well'){rr('#72868a',x-o.w/2,y-o.h/2,o.w,o.h,13);rr('#99d5ca',x-o.w/2+8,y-o.h/2+7,o.w-16,o.h-14,10);rect('#f7de9a',x-4,y-o.h/2+4,8,10)}
+ else if(o.type==='stone'||o.type==='rock'){rr('#59696b',x-o.w/2,y-o.h/2,o.w,o.h,14);rr('#8b9a92',x-o.w/3,y-o.h/2,o.w/3,o.h/3,10)}
+ else if(o.type==='boat'){rr('#8e604a',x-o.w/2,y-o.h/2,o.w,o.h,18);rect('#dbb77f',x-o.w/3,y-o.h/2+10,o.w/2,5)}
+ else if(o.type==='arch'){rect('#554841',x-o.w/2,y-o.h/2,o.w,18);rect('#554841',x-o.w/2,y-o.h/2,22,o.h);rect('#554841',x+o.w/2-22,y-o.h/2,22,o.h);rect('#d5bb87',x-o.w/2+22,y-o.h/2+13,5,o.h-13);rect('#d5bb87',x+o.w/2-26,y-o.h/2+13,5,o.h-13)}
+ else if(o.type==='apple'){rr('#e56d56',x-9,y-9,18,18,8);rect('#4f7949',x,y-12,4,5)}
+ else if(o.type==='trash'){rr('#71838a',x-8,y-11,16,22,4)}
+ if(o.opened){rect('#4af1df',x-5,y-o.h/2-17,10,3)}
+ if(o.flashUntil>performance.now()){ctx.strokeStyle='#a5efff';ctx.lineWidth=2;ctx.strokeRect(x-o.w/2-3,y-o.h/2-3,o.w+6,o.h+6)}
 }
-function shift(current,toward,max){return current+clamp(toward-current,-max,max);}
-function dawn(){
-  if(life()===0)return;
-  state.day++;
-  state.world=shift(state.world,state.habits,2);
-  for(const bond of Object.values(state.relations)) bond.stance=shift(bond.stance,bond.trust,2);
-  for(const p of positions) Object.assign(p,people.find(person=>person.id===p.id),{fleeUntil:0});
-  shots=[];effects=[];lastResponse.clear();
-  log('Morning comes. '+(state.world<=-4?'Doors close as you pass. People keep their distance.':state.world>=4?'People linger outside. Someone waves from a doorway.':'You hear footsteps on the road.'));
-  remember();save();
+
+function drawPeople(cx,cy){
+ for(const p of people){const x=p.x-cx+W/2,y=p.y-cy+H/2;if(x<-30||x>W+30||y<-30||y>H+30)continue;
+  rr('#16212c',x-11,y+10,22,6,3);rr(p.type==='neighbor'?'#4c7a9b':'#8872a4',x-8,y-10,16,23,5);
+  rr('#e9c7a0',x-6,y-22,12,12,5);rect('#433c48',x-7,y-24,14,5);
+  ctx.fillStyle='#fff1d1';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(p.name,x,y-29);
+ }
 }
-function attitude(p){return relationship(p).stance+state.world*0.55;}
-async function requestFailure(error, fallback){
-  const result=error?.context;
-  if(!Number.isInteger(result?.status))return fallback;
-  const body=await result.clone().json().catch(()=>null);
-  const message=typeof body?.error==='string'?body.error.slice(0,160):fallback;
-  return message+' (HTTP '+result.status+')';
+function drawSpiders(cx,cy){
+ for(const s of spiders){if(!s.alive)continue;const x=s.x-cx+W/2+Math.sin(t*2+s.phase)*s.route,y=s.y-cy+H/2+Math.cos(t*1.4+s.phase)*12;if(x<-20||x>W+20||y<-20||y>H+20)continue;
+  let walk=Math.sin(t*12+s.phase)>0?2:-2;ctx.strokeStyle='#201923';ctx.lineWidth=3;
+  for(let k=-1;k<=1;k+=2){ctx.beginPath();ctx.moveTo(x+k*5,y);ctx.lineTo(x+k*12,y+walk);ctx.lineTo(x+k*15,y+walk+4);ctx.stroke();ctx.beginPath();ctx.moveTo(x+k*4,y+3);ctx.lineTo(x+k*11,y+5-walk);ctx.lineTo(x+k*14,y+8-walk);ctx.stroke()}
+  rr('#302431',x-6,y-5,12,12,5);rr('#7c4d64',x-3,y-3,6,5,3);rect('#ffdab0',x-3,y-1,2,2);rect('#ffdab0',x+2,y-1,2,2)
+ }
 }
-async function say(tour=false){
-  const input=get('words'), words=tour?'Can you take me inside the tailor shop?':input.value.trim(), person=nearby();
-  if(life()===0 || tour && person?.id!=='mara')return;
-  if(!words) return;
-  if(!person){log('Walk closer to someone before speaking.');return;}
-  if(person.id==='visitor'){
-    input.value='';
-    log('You → '+person.name+' · '+words);
-    log(person.name+' · '+state.scene.greeting);
-    return;
-  }
-  if(person.id==='mara' && maraPending)return;
-  const now=performance.now();
-  if(now-(lastResponse.get(person.id)??-1000)<800) return;
-  input.value='';
-  const bond=relationship(person);
-  const normalized=words.toLowerCase().replace(/[^a-z\s]/g,'').replace(/\s+/g,' ').trim();
-  const hostile=/\b(hate|idiot|stupid|shut up|kill|worthless|ugly|moron)\b/.test(normalized);
-  const kind=/\b(sorry|thank|thanks|help|please|friend|kind|appreciate|forgive|love)\b/.test(normalized);
-  if(normalized && normalized!==bond.last) behavior(hostile?-2:kind?2:0,person);
-  bond.last=normalized;
-  lastResponse.set(person.id,now);
-  log('You → '+person.name+' · '+words);
-  const mood=attitude(person);
-  let reply;
-  if(hostile) reply=mood<0?'Go bother somebody else.':'Why would you say that to me?';
-  else if(mood<=-4) reply=kind?'I heard you. Give me time.':'Keep walking.';
-  else if(mood<0) reply='I need some space today.';
-  else if(person.id==='fern') reply=state.visits[2]>=2?'You came back. Sit awhile. The roots can hear the road.':'I thought you might be the sort who stops.';
-  else if(/\b(woods|forest|countryside|river)\b/.test(normalized)) reply='Follow the road east. The trees start where the pavement ends.';
-  else if(mood>=4) reply='I was hoping you’d come by. Stay a while.';
-  else reply=kind?'I appreciate that.':'I’m listening.';
-  save();
-  if(person.id!=='mara' || !session){log(person.name+' · '+reply);return;}
-  const currentWorld=state;
-  currentWorld.worldId ??= crypto.randomUUID();
-  save();
-  maraPending=true;
-  const button=get('speech').querySelector('button');
-  button.disabled=true;
-  try {
-    const client=await supabase;
-    const {data,error}=await client.functions.invoke('world-turn',{body:{
-      words, event:tour?'request_shop_tour':'speak', worldId:currentWorld.worldId, day:state.day,
-      attitude:mood<0?'wary':mood>=4?'warm':'neutral',
-      shop:state.area===3?'inside':state.shopOpen?'open':'closed'
-    }});
-    if(state!==currentWorld)return;
-    if(error || typeof data?.reply!=='string')throw Error(await requestFailure(error,'Mara’s AI reply couldn’t load.'));
-    log('Mara · '+data.reply);
-    if(data.action==='open_tailor_shop' && !state.shopOpen){
-      state.shopOpen=true;
-      log('Mara heads to the middle doorway on Ash Street and unlocks it. Walk over and tap Enter tailor shop.');
-      save();
-    }
-  } catch(error) {
-    if(state===currentWorld)log(error.message);
-  } finally {
-    maraPending=false;
-    button.disabled=false;
-  }
+function renderMap(){
+ const m=mapCtx;m.clearRect(0,0,480,112);m.fillStyle='#142129';m.fillRect(0,0,480,112);
+ const cells=[[0,0],[1,0],[2,0],[0,1],[1,1],[2,1]];
+ zones.forEach((z,i)=>{let [gx,gy]=cells[i],x=18+gx*151,y=17+gy*47;m.fillStyle=game.visited.includes(i)?z.color:'#27343a';m.fillRect(x,y,126,34);m.strokeStyle=game.zone===i?'#ffe29b':'#63777a';m.lineWidth=game.zone===i?3:1;m.strokeRect(x,y,126,34);m.fillStyle='#edf2dd';m.font='11px system-ui';m.fillText(game.visited.includes(i)?z.name:'???',x+7,y+21)});
 }
-function enterOrLeaveShop(){
-  if(life()===0)return;
-  if(state.area===3){
-    state.area=0;state.x=shopDoor.x;state.y=shopDoor.y+15;
-    log('You step back onto Ash Street.');
-  }else if(state.area===0 && state.shopOpen && distance(state,shopDoor)<29){
-    state.area=3;state.x=160;state.y=147;
-    log('Inside the old tailor shop, folded cloth and spools of thread wait under a dusty lamp.');
-  }else return;
-  shots=[];effects=[];
-  save();
+function render(){
+ const cx=game.x,cy=game.y;renderZone(cx,cy);drawObjects(cx,cy);
+ for(const p of sparks){let x=p.x-cx+W/2,y=p.y-cy+H/2;rect(p.color,x-p.size/2,y-p.size/2,p.size,p.size)}
+ drawSpiders(cx,cy);drawPeople(cx,cy);
+ for(const b of shots){let x=b.x-cx+W/2,y=b.y-cy+H/2;rr(b.color,x-7,y-7,14,14,7);rr('#ffffffaa',x-3,y-3,6,6,3)}
+ // Player shadow and body, with layered highlights for depth.
+ const flash=performance.now()<hurtUntil&&Math.floor(performance.now()/90)%2===0;
+ rr('#121a22a8',W/2-15,H/2+12,30,9,5);
+ if(game.life>0){
+  rr(flash?'#fa3d54':'#324c70',W/2-11,H/2-10,22,29,6);
+  rr(flash?'#ff8290':'#6f9dc4',W/2-8,H/2-8,8,17,3);
+  rr('#e9c49e',W/2-9,H/2-27,18,18,7);
+  rr('#3c343b',W/2-10,H/2-30,20,8,4);rect('#242932',W/2-10,H/2-25,4,7);
+  rect('#fff1cc',W/2-5,H/2-20,3,3);rect('#384149',W/2-4,H/2-19,1,1);
+  const f=directions[game.face||'right'];rr('#e5c998',W/2+f[0]*14-3,H/2+f[1]*14-3,6,6,3)
+ }
+ if(performance.now()<hurtUntil){ctx.fillStyle='#e8463840';ctx.fillRect(0,0,W,H)}
 }
-async function useBackDoor(){
-  if(life()===0)return;
-  if(state.area===4){
-    state.area=3;state.x=160;state.y=64;
-    log('You return to the old tailor shop.');save();return;
-  }
-  if(state.area!==3 || distance(state,backDoor)>35 || scenePending)return;
-  if(!state.scene){
-    if(!session){log('Sign in to open the back door.');return;}
-    const currentWorld=state;
-    currentWorld.worldId ??= crypto.randomUUID();
-    save();
-    scenePending=true;
-    log('Mara pauses beside the back door. Something is moving beyond it.');
-    try {
-      const client=await supabase;
-      const mood=attitude(people[0]);
-      const {data,error}=await client.functions.invoke('world-turn',{body:{
-        event:'open_back_door',worldId:currentWorld.worldId,shop:'inside',day:state.day,
-        attitude:mood<0?'wary':mood>=4?'warm':'neutral',
-        behavior:{placesVisited:state.visits,tendedPlants:state.tendedPlants,shotsFired:state.shotsFired}
-      }});
-      if(state!==currentWorld)return;
-      if(error || !data?.scene)throw Error(await requestFailure(error,data?.reply?'The deployed world-turn replied as Mara instead of generating a room. Deploy the updated function.':'The generated room couldn’t load.'));
-      currentWorld.scene=data.scene;
-      save();
-    } catch(error) {
-      if(state===currentWorld)log(error.message);
-      return;
-    } finally {scenePending=false;}
-  }
-  if(state.area!==3 || distance(state,backDoor)>35)return;
-  state.area=4;state.x=160;state.y=147;shots=[];effects=[];
-  log('You enter '+state.scene.name+'.');
-  log(state.scene.visitor+' · '+state.scene.greeting);
-  save();
+function updateHud(){
+ $('district').textContent=zones[game.zone].name;
+ $('life').value=game.life;$('lifeText').textContent=game.life+' / '+MAX_LIFE;
+ $('score').textContent='Spiders '+game.spiderKills+' · Things '+game.shots;
+ $('mode').textContent=shotModes[game.mode].name;
+ $('mode').style.borderColor=shotModes[game.mode].color;
+ renderMap()
 }
 function interact(){
-  if(life()===0)return;
-  if(state.area===4){
-    if(state.y>135){useBackDoor();return;}
-    const object=sceneProps().findIndex(prop=>distance(state,prop)<24);
-    if(object===1){
-      state.questDiscovered=true;
-      log(state.scene.clue);
-      save();
-      return;
-    }
-    if(object>=0){log('You look closer at the '+state.scene.objects[object]+'.');return;}
-  }
-  if(state.area===3 && distance(state,backDoor)<35){useBackDoor();return;}
-  if(state.area===3 && state.y>132 ||
-     state.area===0 && state.shopOpen && distance(state,shopDoor)<15){
-    enterOrLeaveShop();return;
-  }
-  const person=nearby();
-  if(person){get('words').focus();return;}
-  const prop=state.area===0?{x:160,y:120}:state.area===2?{x:177,y:125}:null;
-  if(!prop || distance(state,prop)>22){log('There is nothing within reach.');return;}
-  const id='place'+state.area;
-  if(state.relations[id]?.day===state.day){log('The soil is still damp.');return;}
-  state.relations[id]={day:state.day,trust:0,stance:0};
-  state.tendedPlants=(state.tendedPlants??0)+1;
-  behavior(2);
-  log(state.area===0?'You water the planter. A neighbor pauses to watch.':'You water the dry roots. The leaves shift toward you.');
-  save();
+ const near=objects.filter(o=>Math.hypot(o.x-game.x,o.y-game.y)<75).sort((a,b)=>d2(a,game)-d2(b,game))[0];
+ if(near){
+   if(near.type==='arch'&&game.zone===4){if(!game.discoveries.includes('old-arch')){game.discoveries.push('old-arch');say('You found the broken arch. Someone scratched GR8SKUL into the stone. A new trail winds north.');}
+     else say('The old arch is quiet. The trail north waits beyond it.');return}
+   const words={tree:'The old tree creaks above you.',bench:'The bench has a good view of the street.',crate:'A sturdy crate. The seams look weak.',mailbox:'A stack of letters rattles inside.',hydrant:'A red hydrant. It looks like trouble.',lamp:'A streetlamp humming in daylight.',fountain:'Coins sparkle beneath the water.',fern:'The fern uncurls toward the sun.',mushroom:'A small mushroom glows faintly.',rock:'A rough stone with bright mineral veins.',boat:'The boat bumps gently against the bank.',water:'The current carries leaves downstream.',apple:'A perfect apple. Probably somebody’s lunch.',stall:'The vendor is humming to themself.',bridge:'The bridge creaks, but holds.',well:'A cool breeze rises from the well.',flower:'A tiny flower grows between the stones.',pot:'A clay pot, painted with blue birds.',barrel:'Something sloshes inside the barrel.',stone:'A pale stripe of quartz crosses the stone.'};
+   say(words[near.type]||'You take a closer look.');
+   if(near.type==='apple'&&!near.opened){near.opened=true;game.life=Math.min(MAX_LIFE,game.life+2);say('You eat the apple. +2 life.');save()}
+   return;
+ }
+ const p=people.filter(a=>d2(a,game)<68).sort((a,b)=>d2(a,game)-d2(b,game))[0];
+ if(p){const lines={
+  'Mara':['You again. The street has a way of keeping people together.','If you find a quiet road, tell me whether it leads anywhere.'],
+  'Elliot':['I keep meaning to fix that crate. It keeps getting shot.','Watch the trees. Roots always know where they are going.'],
+  'Canal keeper':['The water brings everything here eventually.','A boat went out last night. Came back with one extra shadow.'],
+  'Market singer':['I make up a new verse for everyone who passes. Yours is still in progress.','A stranger asked the market where GR8SKUL went. The market pointed everywhere.'],
+  'Fisher':['Some things only show up when you stop looking directly at them.','I caught a shoe once. The shoe had better stories than most people.'],
+  'Wandering monk':['A gentle hand can still move a heavy stone.','You have been walking a long way. The world is wider than it looks.'],
+  'Quarry worker':['We break rocks all day. Sometimes the rocks seem relieved.','There is an old arch in the woods. I would not call it an entrance.']
+ }[p.name]||['It’s a good day to keep moving.','There is always more road.'];
+   say(lines[Math.floor(rand()*lines.length)]);return}
+ say('Nothing here but the road, the wind, and a suspicious number of spiders.')
 }
-function fire(now){
-  if(life()===0)return;
-  if(now-lastShot<420)return;
-  lastShot=now;
-  shots.push({x:state.x+state.facing[0]*6,y:state.y+state.facing[1]*6, dx:state.facing[0],dy:state.facing[1],enemy:false,life:1.5});
-  state.shotsFired=(state.shotsFired??0)+1;
-  behavior(-1);
+function mode(){game.mode=(game.mode+1)%shotModes.length;updateHud();say('You switch to '+shotModes[game.mode].name.toLowerCase()+' shots.')}
+function shoot(now){
+ if(now-lastFire<230||game.life<=0)return;lastFire=now;const [dx,dy]=directions[game.face||'right'];game.shots++;
+ shots.push({x:game.x+dx*20,y:game.y+dy*20,dx,dy,speed:510,life:1.45,color:shotModes[game.mode].color,mode:game.mode});
+ save()
 }
-function hit(p,shot,now){
-  const offset=Math.abs((p.x-shot.x)*shot.dy-(p.y-shot.y)*shot.dx);
-  const direct=offset<3;
-  behavior(direct?-3:-1,p);
-  if(direct){
-    relationship(p).gone=state.day+1;
-    effects.push({x:p.x,y:p.y-7,until:now+850});
-    log(p.name+' disappears in a pixel BOOM.');
-  } else {
-    p.fleeUntil=now+2200;
-    log(p.name+' runs.');
-  }
+function collideCircleRect(x,y,r,o){const px=clamp(x,o.x-o.w/2,o.x+o.w/2),py=clamp(y,o.y-o.h/2,o.y+o.h/2);return Math.hypot(x-px,y-py)<r}
+function spawnBurst(o,bullet){
+ const palette={crate:['#d5a463','#f2d18b','#80523a'],barrel:['#ba7654','#f3ca82','#493a38'],pot:['#db8e70','#f5b782'],planter:['#c77a58','#dfa671','#89bd70'],mailbox:['#77b9c8','#ffd786','#526675'],hydrant:['#eb6b58','#a7e7e5','#ffd786'],flower:['#f4b9d1','#70bd83'],fern:['#76c882','#a8df7f'],mushroom:['#f08070','#ffe5a5'],rock:['#9faead','#e5d3a6','#657b81'],stone:['#b6c9c0','#e6d69b','#6c7672'],apple:['#ea745d','#f5cf7a'],trash:['#9db6b8','#647b83']};
+ const colors=palette[o.type]||['#e8c17f','#8cc9c7','#d97f66'];
+ for(let i=0;i<18;i++)sparks.push({x:o.x,y:o.y,dx:(rand()-.5)*360,dy:-80-rand()*260,life:.55+rand()*.8,size:3+rand()*7,color:colors[i%colors.length]});
 }
-function rect(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
-function gradient(x,y,w,h,top,bottom){
-  const fill=ctx.createLinearGradient(x,y,x,y+h);
-  fill.addColorStop(0,top);fill.addColorStop(1,bottom);
-  ctx.fillStyle=fill;ctx.fillRect(x,y,w,h);
+function objectHit(o,b){
+ if(!o.breakable){if(o.type==='tree'){kick=performance.now()+130;log('The shot thunks against the tree.')}else if(o.type==='building')log('The shot pings off the brick.');else if(o.type==='arch')log('The stone arch shudders.');return}
+ o.hp-=b.mode===2?2:1;
+ if(b.mode===0){game.life=Math.min(MAX_LIFE,game.life+1);o.hp=Math.max(1,o.hp);for(let i=0;i<3;i++)sparks.push({x:o.x,y:o.y,dx:(rand()-.5)*100,dy:-100-rand()*100,life:.5,size:4,color:'#ff9dce'})}
+ if(b.mode===1){o.hp=Math.max(1,o.hp);o.flashUntil=performance.now()+420;}
+ if(o.hp<=0){
+  game.broken.push(o.id);spawnBurst(o,b);objects=objects.filter(q=>q!==o);
+  if(o.type==='apple'||o.type==='flower'||o.type==='fern')say('The '+o.type+' scatters into bright pieces.');
+  else if(o.type==='barrel')say('The barrel bursts. Whatever was inside soaks the ground.');
+  else if(o.type==='hydrant')say('The hydrant erupts in a sparkling fountain of water.');
+  else say('The '+o.type+' bursts into pieces.');
+  save()
+ }else if(o.type==='crate')say('The crate splinters. One more hit should do it.')
 }
-function worldObjects(area=state.area){
-  const items=[];
-  const add=(id,type,x,y,w,h,solid=true,shootable=true)=>items.push({id,type,x,y,w,h,solid,shootable});
-  if(area===0){
-    add('street-planter','planter',152,112,22,15);
-    add('street-bench','bench',42,127,24,10);
-    add('street-crate','crate',102,118,16,15);
-    add('street-mailbox','mailbox',281,109,11,19);
-    add('street-hydrant','hydrant',202,121,10,17);
-  }
-  if(area===1||area===2){
-    const count=area===2?15:6;
-    for(let i=0;i<count;i++){
-      const x=(i*67+13)%310,y=i%3===0?151:31+(i*17)%49;
-      add('tree-'+area+'-'+i,'tree',x-6,y-11,16,26,true,false);
-    }
-  }
-  if(area===2)add('woods-well','well',166,113,22,18);
-  if(area===4 && state.scene){
-    sceneProps().forEach((p,i)=>add('scene-prop-'+i,state.scene.objects[i],p.x-9,p.y-11,18,19,true,true));
-  }
-  return items.filter(item=>!(state.destroyedObjects||[]).includes(item.id));
+function hurt(now,spider){
+ if(now<hurtUntil||game.life<=0)return;game.life--;hurtUntil=now+900;
+ for(let i=0;i<11;i++)sparks.push({x:game.x,y:game.y,dx:(rand()-.5)*200,dy:(rand()-.5)*180,life:.5,size:3+rand()*4,color:'#ff5b60'});
+ if(game.life===0){say('BOOM. Out of life. Press Continue to wake up nearby.');$('continue').hidden=false}
+ else say('A spider nips you. One life gone.');save()
 }
-function overlaps(a,b,padding=0){
-  return a.x+a.w> b.x-padding && a.x < b.x+b.w+padding &&
-    a.y+a.h > b.y-padding && a.y < b.y+b.h+padding;
+function transfer(dir){
+ const next=zones[game.zone].links[dir];if(next===undefined){say('The city edge is blocked here. Look for another road.');game.x=clamp(game.x,70,ZONE_W-70);game.y=clamp(game.y,70,ZONE_H-70);return}
+ game.zone=next;game.visited=Array.from(new Set([...game.visited,next]));
+ if(dir==='right'){game.x=95;game.y=ZONE_H/2}else if(dir==='left'){game.x=ZONE_W-95;game.y=ZONE_H/2}
+ else if(dir==='down'){game.y=95;game.x=ZONE_W/2}else{game.y=ZONE_H-95;game.x=ZONE_W/2}
+ buildZone();say('You enter '+zones[next].name+'.');save()
 }
-function actorBox(x=state.x,y=state.y){return {x:x-4,y:y-3,w:8,h:8};}
-function blockedAt(x,y){
-  return worldObjects().some(item=>item.solid && overlaps(actorBox(x,y),item,0));
+function update(dt,now){
+ t+=dt;const moveX=(keys.has('right')?1:0)-(keys.has('left')?1:0),moveY=(keys.has('down')?1:0)-(keys.has('up')?1:0);
+ if(moveX||moveY){
+  const len=Math.hypot(moveX,moveY),dx=moveX/len,dy=moveY/len;game.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
+  const speed=230, nx=game.x+dx*speed*dt,ny=game.y+dy*speed*dt;
+  const blocked=(x,y)=>objects.some(o=>o.solid&&collideCircleRect(x,y,15,o))||people.some(p=>Math.hypot(x-p.x,y-p.y)<27);
+  if(!blocked(nx,game.y))game.x=nx;if(!blocked(game.x,ny))game.y=ny;
+  if(game.x<45)transfer('left');else if(game.x>ZONE_W-45)transfer('right');else if(game.y<45)transfer('up');else if(game.y>ZONE_H-45)transfer('down');
+ }
+ for(const s of spiders){if(!s.alive)continue;s.x+=s.dx*(22+Math.sin(t+s.phase)*15)*dt;if(Math.abs(s.x-s.homeX)>s.route)s.dx*=-1;s.y+=Math.sin(t*1.7+s.phase)*9*dt}
+ for(const b of shots){
+   b.x+=b.dx*b.speed*dt;b.y+=b.dy*b.speed*dt;b.life-=dt;
+   const obj=objects.find(o=>collideCircleRect(b.x,b.y,5,o));
+   if(obj){objectHit(obj,b);b.life=-1;continue}
+   const spider=spiders.find(s=>s.alive&&Math.hypot(s.x-b.x,s.y-b.y)<17);
+   if(spider){spider.alive=false;game.spiderKills++;for(let i=0;i<15;i++)sparks.push({x:spider.x,y:spider.y,dx:(rand()-.5)*220,dy:(rand()-.5)*220,life:.8,size:3+rand()*4,color:shotModes[b.mode].color});say('Spider BOOM! Spider tally '+game.spiderKills+'.');save();b.life=-1}
+ }
+ shots=shots.filter(b=>b.life>0&&Math.abs(b.x-game.x)<1500&&Math.abs(b.y-game.y)<1000);
+ for(const s of spiders){if(s.alive&&Math.hypot(s.x-game.x,s.y-game.y)<26)hurt(now,s)}
+ for(const p of sparks){p.x+=p.dx*dt;p.y+=p.dy*dt;p.dy+=180*dt;p.life-=dt}sparks=sparks.filter(p=>p.life>0);
+ if(now-toastUntil>$('toast').classList.contains('show')*1){}if(now>toastUntil)$('toast').classList.remove('show');
+ saveThrottle(dt)
 }
-function moveAxis(axis,amount){
-  if(!amount)return;
-  const x=axis==='x'?clamp(state.x+amount,5,315):state.x;
-  const y=axis==='y'?clamp(state.y+amount,areaMin(),165):state.y;
-  if(!blockedAt(x,y)){state.x=x;state.y=y;return;}
-  const tangentX=axis==='y'?clamp(state.x+Math.sign(amount)*2,5,315):state.x;
-  const tangentY=axis==='x'?clamp(state.y+Math.sign(amount)*2,areaMin(),165):state.y;
-  if(!blockedAt(tangentX,tangentY)){state.x=tangentX;state.y=tangentY;}
+let saveTimer=0;function saveThrottle(dt){saveTimer+=dt;if(saveTimer>2){saveTimer=0;save()}}
+function frame(now){const dt=Math.min(.04,(now-last)/1000);last=now;update(dt,now);render();requestAnimationFrame(frame)}
+function bindHold(button,action){
+ const start=e=>{e.preventDefault();action(true);button.classList.add('active');button.setPointerCapture?.(e.pointerId)}
+ const stop=e=>{action(false);button.classList.remove('active')};
+ button.addEventListener('pointerdown',start);button.addEventListener('pointerup',stop);button.addEventListener('pointercancel',stop);button.addEventListener('lostpointercapture',stop)
 }
-function burst(x,y,color,kind){
-  const count=kind==='planter'?10:kind==='bench'?12:8;
-  for(let i=0;i<count;i++)debris.push({x,y,dx:(Math.random()-.5)*90,dy:-Math.random()*80,life:.7+Math.random()*.5,color,size:2+Math.random()*3});
+document.querySelectorAll('[data-move]').forEach(b=>bindHold(b,on=>on?keys.add(b.dataset.move):keys.delete(b.dataset.move)));
+function setKey(e,on){
+ const map={arrowup:'up',w:'up',arrowdown:'down',s:'down',arrowleft:'left',a:'left',arrowright:'right',d:'right'};
+ const k=map[e.key.toLowerCase()];if(k){e.preventDefault();on?keys.add(k):keys.delete(k);if(on)game.face=k}
+ if(on&&!e.repeat){if(e.key===' ')shoot(performance.now());if(e.key.toLowerCase()==='e')interact();if(e.key.toLowerCase()==='q')mode();if(e.key.toLowerCase()==='b')toggleMap()}
 }
-function strikeObject(item,now){
-  if(item.type==='tree'){
-    kick=now+120;log('The shot thunks against the tree trunk.');return false;
-  }
-  state.destroyedObjects??=[];
-  state.destroyedObjects.push(item.id);
-  burst(item.x+item.w/2,item.y+item.h/2,
-    ({planter:'#c77a58',bench:'#b7824f',mailbox:'#9db6c6',hydrant:'#c95753',crate:'#c69b65',lamp:'#ffd073',fern:'#81b96c',cloth:'#bd75a2',well:'#74b9c7'})[item.type]||'#c6a77c',item.type);
-  if(item.type==='hydrant')log('The hydrant bursts open and sprays water across the street.');
-  else if(item.type==='mailbox')log('The mailbox comes apart. Letters scatter across the pavement.');
-  else log('The '+item.type+' bursts into pieces.');
-  state.objectsBroken=(state.objectsBroken||0)+1;
-  save();return true;
-}
-const maxLife=20;
-let spiderHurtUntil=0;
-function life(){return state.life??maxLife;}
-function respawn(){
-  if(life()>0)return;
-  Object.assign(state,{life:maxLife,area:0,x:34,y:112,facing:[1,0]});
-  spiderHurtUntil=performance.now()+900;
-  shots=[];effects=[];down.clear();
-  log('You wake up on Ash Street.');save();
-}
-const spiderRoutes = [
-  {x:67,y:111,phase:0.4},
-  {x:147,y:144,phase:2.1},
-  {x:253,y:103,phase:4.2},
-];
-let spiderWorld=state, spiderArea=state.area, spiderTime=0;
-const hiddenSpiders=new Map();
-function spidersOnScreen(){
-  return spiderRoutes.flatMap((route,index)=>{
-    if((hiddenSpiders.get(index)??0)>spiderTime)return [];
-    const phase=spiderTime*(1.1+index*0.15)+route.phase;
-    return [{index,x:route.x+Math.sin(phase)*22,y:route.y+Math.sin(phase*1.7)*9}];
-  });
-}
-function drawSpiders(){
-  const stride=Math.floor(spiderTime*9)%2;
-  for(const {x,y} of spidersOnScreen()){
-    for(const offset of [-3,-1,1,3]){
-      const swing=offset<0?stride:1-stride;
-      rect('#18171d',x-6,y+offset+swing,4,1);
-      rect('#18171d',x+3,y+offset-swing,4,1);
-    }
-    rect('#201c27',x-3,y-3,7,7);
-    rect('#9b806e',x-1,y-2,3,2);
-  }
-}
-function nowFlashing(){const now=performance.now();return now<spiderHurtUntil && Math.floor(now/80)%2===0;}
-function draw(){
-  const area=state.area, woods=area===2, dark=state.world<=-4;
-  gradient(0,0,320,176,woods?'#235344':dark?'#202b40':'#297289',woods?'#111f27':'#182839');
-  gradient(0,96,320,43,woods?'#827147':'#687d82',woods?'#453d32':'#3e5260');
-  rect('#b3d9c4',0,95,320,1);
-  for(let x=0;x<320;x+=16){
-    rect(woods?'#45412f':'#525654',x,97,8,1);
-    rect(woods?'#45412f':'#525654',x+5,138,7,1);
-  }
-  if(area===0){
-    for(const x of [14,117,220]){
-      rect('#111c29',x+3,20,88,49);
-      gradient(x,24,86,42,'#c98259','#85533f');
-      gradient(x-2,20,90,8,'#f4bc71','#bd704b');
-      rect(dark?'#384960':'#ffe3a0',x+10,34,12,13);
-      rect(dark?'#384960':'#ffc887',x+35,34,12,13);
-      rect('#293546',x+60,43,13,23);
-      rect('#4a6674',x+62,45,3,18);
-      rect('#ffdc9b',x+18,37,2,2);rect('#fff0c2',x+43,38,2,2);
-    }
-    if(!state.destroyedObjects?.includes('street-planter')){
-      rect('#674c42',150,118,26,10);gradient(152,115,22,8,'#e49c62','#9f563f');
-      rect('#77a957',157,111,5,7);rect('#8fc66b',154,108,5,6);rect('#4d8d69',163,110,6,8);
-    }
-  }
-  if(area===0 && !state.destroyedObjects?.includes('street-crate')){
-    rect('#604233',100,130,20,3);gradient(102,117,16,13,'#dcaa68','#98613e');
-    rect('#f2cf87',102,117,16,2);rect('#bf8450',109,119,2,11);
-    rect('#d4a866',103,124,14,1);
-  }
-  if(area===0 && !state.destroyedObjects?.includes('street-bench')){
-    rect('#222d38',40,132,28,3);rect('#9c6346',42,125,24,4);rect('#d4955b',42,124,24,2);
-    rect('#744d3d',45,129,3,8);rect('#744d3d',60,129,3,8);
-  }
-  if(area===0 && !state.destroyedObjects?.includes('street-mailbox')){
-    rect('#385f78',284,111,7,15);rect('#5fa5b5',282,108,11,6);rect('#f8cb78',285,110,4,2);
-  }
-  if(area===0 && !state.destroyedObjects?.includes('street-hydrant')){
-    rect('#b7484c',204,125,8,12);rect('#e36e57',202,122,12,5);rect('#ffe09a',206,120,4,3);
-  }
-  if(area===0 && state.shopOpen){
-    rect('#d19b5b',177,43,13,23);rect('#211e1f',180,44,10,22);
-    rect('#e8c27c',180,65,10,2);
-  }
-  if(area===3){
-    rect('#2e272e',0,0,320,176);
-    rect('#69513f',10,34,300,131);
-    for(let y=44;y<165;y+=12)rect('#594535',10,y,300,1);
-    rect('#a47a55',34,52,78,22);rect('#854f6d',42,47,27,15);
-    rect('#7a9c97',71,49,25,12);rect('#c3a175',212,61,62,16);
-    for(let x=218;x<269;x+=10)rect(x%20===8?'#a45360':'#749e9a',x,56,5,8);
-    rect('#392d30',150,26,20,17);rect('#c9a969',164,34,2,2);
-    rect('#b48456',145,147,30,18);rect('#dfaf68',150,156,20,9);
-  }
-  if(area===4 && state.scene){
-    const floor={wood:'#a06d48',stone:'#697b8d',grass:'#557f55'}[state.scene.floor];
-    gradient(0,0,320,176,'#233746','#17212f');
-    gradient(10,17,300,148,floor,'#493e42');
-    for(let y=24;y<160;y+=12)for(let x=18;x<300;x+=24)rect('#35333b',x+(y%24),y,5,1);
-    sceneProps().forEach((prop,i)=>{
-      rect('#27252b',prop.x-10,prop.y-2,20,9);
-      rect(sceneColors[state.scene.objects[i]],prop.x-8,prop.y-10,16,14);
-      if(i===1)rect('#f0cf80',prop.x-2,prop.y-13,4,4);
-    });
-    rect('#d7aa70',148,157,24,6);
-  }
-  if(area===1 || woods){
-    const trees=woods?15:6;
-    for(let i=0;i<trees;i++){
-      const x=(i*67+13)%310,y=i%3===0?151:31+(i*17)%49;
-      gradient(x,y,5,14,'#a96e42','#583d38');
-      rect('#24745c',x-5,y-8,14,13);rect('#35956c',x-3,y-11,11,8);
-      rect('#73b877',x,y-9,3,3);rect('#58a77a',x-5,y-3,3,3);
-    }
-  }
-  if(woods){rect('#728e53',171,119,12,10);rect('#95b974',175,116,5,5);}
-  const red=nowFlashing();
-  const player=life()>0?[{...state,color:red?'#f3534d':'#f5d595'}]:[];
-  for(const p of [...present(),...player].sort((a,b)=>a.y-b.y)){
-    rect('#202427',p.x-5,p.y+4,11,3);
-    rect(p.color,p.x-3,p.y-2,7,7);
-    rect('#e1ba98',p.x-2,p.y-7,5,5);
-    if(!p.id){rect('#dde8dd',p.x+state.facing[0]*6,p.y-4+state.facing[1]*6,2,2);}
-    if(p.id && distance(p,state)<32) {
-      ctx.font='7px monospace';ctx.fillStyle='#fff0c7';ctx.fillText(p.name,p.x-10,p.y-12);
-    }
-  }
-  for(const s of shots)rect(s.enemy?'#ef8171':'#ffdda1',s.x-1,s.y-1,3,3);
-  for(const piece of debris)rect(piece.color,piece.x-piece.size/2,piece.y-piece.size/2,piece.size,piece.size);
-  for(const e of effects){ctx.font='bold 10px monospace';ctx.fillStyle='#fbb973';ctx.fillText('BOOM',e.x-11,e.y);}
-  drawSpiders();
-  if(kick>performance.now()) {ctx.strokeStyle='#dd7868';ctx.strokeRect(1,1,318,174);}
-}
-function move(dt){
-  if(life()===0)return;
-  const dx=Number(down.has('arrowright')||down.has('d'))-Number(down.has('arrowleft')||down.has('a'));
-  const dy=Number(down.has('arrowdown')||down.has('s'))-Number(down.has('arrowup')||down.has('w'));
-  if(!dx&&!dy)return;
-  const length=Math.hypot(dx,dy);
-  state.facing=[dx/length,dy/length];
-  moveAxis('x',state.facing[0]*78*dt);
-  moveAxis('y',state.facing[1]*78*dt);
-  const next=state.x>315?state.area+1:state.x<5?state.area-1:state.area;
-  if(state.area<3 && next!==state.area && next>=0 && next<3){
-    state.x=next>state.area?8:312;
-    state.area=next;
-    state.visits[next]++;
-    shots=[];effects=[];
-    log(next===2?'The road gives way to moss and roots.':'You enter '+regions[next]+'.');
-    save();
-  }
-  state.x=clamp(state.x,5,315);
-  remember();
-}
-function areaMin(){return state.area===0?73:17;}
-function simulate(dt,now){
-  if(state!==spiderWorld || state.area!==spiderArea){
-    spiderWorld=state;
-    spiderArea=state.area;
-    spiderTime=0;
-    hiddenSpiders.clear();
-  }
-  spiderTime+=dt;
-  const spiders=spidersOnScreen();
-  for(const p of present()){
-    const d=distance(p,state);
-    if(p.fleeUntil>now && d>0){
-      const fleeX=clamp((p.x-state.x)/d*34*dt,-2,2);
-      const fleeY=clamp((p.y-state.y)/d*34*dt,-2,2);
-      const nextX=clamp(p.x+fleeX,8,312), nextY=clamp(p.y+fleeY,areaMin(),165);
-      if(!worldObjects().some(item=>item.solid&&overlaps(actorBox(nextX,p.y),item)))p.x=nextX;
-      if(!worldObjects().some(item=>item.solid&&overlaps(actorBox(p.x,nextY),item)))p.y=nextY;
-    }else if(p.id==='mara' && state.area===0 && state.shopOpen && distance(p,shopDoor)>1){
-      const remaining=distance(p,shopDoor), step=Math.min(remaining,45*dt);
-      const nextX=p.x+(shopDoor.x-p.x)*step/remaining;
-      const nextY=p.y+(shopDoor.y-p.y)*step/remaining;
-      if(!worldObjects().some(item=>item.solid&&overlaps(actorBox(nextX,nextY),item))){
-        p.x=nextX;p.y=nextY;
-      }
-    }else if(p.id!=='fern' && attitude(p)<=-4 && d>20 && d<90 && now>(p.nextShot??0)){
-      p.nextShot=now+3300;
-      const dx=(state.x-p.x)/d,dy=(state.y-p.y)/d;
-      shots.push({x:p.x+dx*6,y:p.y+dy*6,dx,dy,enemy:true,life:1.5});
-    }
-  }
-  shots=shots.filter(s=>{
-    s.x+=s.dx*84*dt;s.y+=s.dy*84*dt;s.life-=dt;
-    if(s.life<0||s.x<0||s.x>320||s.y<0||s.y>176)return false;
-    if(s.enemy && life()>0 && distance(s,state)<6){
-      kick=now+420;
-      state.x=clamp(state.x+s.dx*12,6,314);
-      state.y=clamp(state.y+s.dy*12,areaMin(),165);
-      log('A shot catches you. You stagger back.');
-      return false;
-    }
-    const object=!s.enemy && worldObjects().find(item=>overlaps({x:s.x-1,y:s.y-1,w:3,h:3},item));
-    if(object){strikeObject(object,now);return false;}
-    const person=!s.enemy && present().find(p=>distance(p,s)<6);
-    if(person){hit(person,s,now);return false;}
-    const spider=!s.enemy && spiders.find(candidate=>
-      (hiddenSpiders.get(candidate.index)??0)<=spiderTime && distance(candidate,s)<6
-    );
-    if(spider){
-      hiddenSpiders.set(spider.index,spiderTime+18);
-      effects.push({x:spider.x,y:spider.y-7,until:now+850});
-      state.spiderKills=(state.spiderKills??0)+1;
-      log('A spider drops. Spider tally: '+state.spiderKills+'.');
-      save();
-      return false;
-    }
-    return true;
-  });
-  if(life()>0 && now>=spiderHurtUntil && spidersOnScreen().some(spider=>distance(spider,state)<8)){
-    state.life=life()-1;
-    spiderHurtUntil=now+900;
-    if(life()===0){
-      effects.push({x:state.x,y:state.y-7,until:now+1050});
-      down.clear();shots=[];
-      log('BOOM. You’re out of life. Tap Continue to wake up on Ash Street.');
-    }
-    save();
-  }
-  for(const piece of debris){piece.x+=piece.dx*dt;piece.y+=piece.dy*dt;piece.dy+=140*dt;piece.life-=dt;}
-  debris=debris.filter(piece=>piece.life>0);
-  effects=effects.filter(e=>e.until>now);
-}
-let prev=performance.now();
-function frame(now){
-  const dt=Math.min((now-prev)/1000,0.04);prev=now;
-  move(dt);simulate(dt,now);draw();
-  const place=(state.area===4?state.scene.name:regions[state.area])+' · Day '+state.day+
-    (state.questDiscovered?' · Seek GR8SKUL':'');
-  if(get('place').textContent!==place)get('place').textContent=place;
-  const tally='Spiders: '+(state.spiderKills??0);
-  if(get('spider-tally').textContent!==tally)get('spider-tally').textContent=tally;
-  const count=life()+' / '+maxLife;
-  if(get('life-count').textContent!==count){
-    get('life').value=life();
-    get('life-count').textContent=count;
-  }
-  get('respawn').hidden=life()>0;
-  get('ask-tour').hidden=!(life()>0 && session && state.area===0 && !state.shopOpen && nearby()?.id==='mara');
-  get('ask-tour').disabled=maraPending;
-  const back=get('back-room');
-  const backLabel=state.area===4?'Return to tailor shop':scenePending?'Opening…':'Open back door';
-  if(back.textContent!==backLabel)back.textContent=backLabel;
-  back.hidden=!(state.area===4 || state.area===3 && distance(state,backDoor)<35);
-  back.disabled=scenePending;
-  const door=get('door');
-  door.hidden=!(state.area===3 || state.area===0 && state.shopOpen && distance(state,shopDoor)<29);
-  door.textContent=state.area===3?'Return to Ash Street':'Enter tailor shop';
-  const person=nearby(), target=person?'Speak to '+person.name:'No one within reach';
-  if(get('target').textContent!==target)get('target').textContent=target;
-  if(dirty&&now-lastSave>1100){save();lastSave=now;}
-  requestAnimationFrame(frame);
-}
-const movement=['arrowleft','arrowright','arrowup','arrowdown','w','a','s','d'];
-addEventListener('keydown',e=>{
-  if(e.target.closest('input') || (e.key===' ' && e.target.closest('button')))return;
-  const k=e.key.toLowerCase();
-  if(movement.includes(k)){e.preventDefault();down.add(k);}
-  if(k===' '||k==='e'){e.preventDefault();if(!e.repeat)k==='e'?interact():fire(performance.now());}
-});
-addEventListener('keyup',e=>down.delete(e.key.toLowerCase()));
-addEventListener('blur',()=>down.clear());
-addEventListener('pagehide',save);
-for(const button of document.querySelectorAll('[data-key]')){
-  button.onpointerdown=e=>{e.preventDefault();button.setPointerCapture(e.pointerId);down.add(button.dataset.key);};
-  button.onpointerup=button.onpointercancel=button.onlostpointercapture=()=>down.delete(button.dataset.key);
-}
-get('speech').onsubmit=e=>{e.preventDefault();say();};
-get('interact').onclick=interact;
-get('respawn').onclick=respawn;
-get('ask-tour').onclick=()=>say(true);
-get('door').onclick=enterOrLeaveShop;
-get('back-room').onclick=useBackDoor;
-get('fire').onclick=()=>fire(performance.now());
-get('rest').onclick=dawn;
-get('reset').onclick=()=>{
-  if(!confirm('Erase this world and begin again?'))return;
-  state=initial();spiderHurtUntil=0;
-  for(const p of positions) Object.assign(p,people.find(person=>person.id===p.id),{fleeUntil:0,nextShot:0});
-  shots=[];effects=[];lastResponse.clear();
-  get('log').replaceChildren();log('You arrive on Ash Street.');save();
-};
-log(state.area===4?'You return to '+state.scene.name+'.':state.day===1?'The city stretches east. A shopkeeper stands outside.':'You return to '+regions[state.area]+'.');
-frame(performance.now());
+addEventListener('keydown',e=>setKey(e,true));addEventListener('keyup',e=>setKey(e,false));addEventListener('blur',()=>keys.clear());
+bindHold($('fire'),on=>{if(on){shoot(performance.now());fireHeld=true}});let fireHeld=false;setInterval(()=>{if(fireHeld)shoot(performance.now())},120);
+$('interact').onclick=interact;function toggleMap(){mapVisible=!mapVisible;mapCanvas.hidden=!mapVisible;$('mapToggle').textContent=mapVisible?'Map':'Map'}
+$('reset').onclick=()=>{if(!confirm('Start a completely new world? Your saved progress will be erased.'))return;game=initial();buildZone();save();log('You arrive on Ash Street. Find your own way through.')}
+$('continue').onclick=()=>{game.life=MAX_LIFE;game.x=clamp(game.x+90,90,ZONE_W-90);hurtUntil=performance.now()+1000;$('continue').hidden=true;say('Back on your feet. Keep going.');save()};
+$('mode').onclick=mode;$('mapToggle').onclick=toggleMap;
+buildZone();updateHud();log('A broad road runs east. Somewhere beyond the woods is an old broken arch.');log('Move, explore, look around, and see what your shots do.');frame(performance.now())
 </script>
-</html>
+</body></html>
