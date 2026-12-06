@@ -9,13 +9,14 @@
 <main>
 <noscript><p>Open this game on its hosted browser page to play.</p></noscript>
 <header><h1>GR8SKUL</h1><small id="place"></small><small id="spider-tally">Spiders: 0</small></header>
+<div><label for="life">Life</label> <meter id="life" min="0" max="20" low="6" optimum="20" value="20"></meter> <small id="life-count">20 / 20</small> <button id="respawn" hidden>Continue</button></div>
 <canvas id="scene" width="320" height="176" aria-label="Pixel-art view of your character and surroundings"></canvas>
 <div id="log" role="log" aria-label="What happens around you"></div>
 <form id="speech"><label for="words" id="target"></label><input id="words" maxlength="180" placeholder="Say something…" required autocomplete="off"><button>Speak</button></form>
 <div class="controls" id="directions" aria-label="Movement">
 <button data-key="arrowleft" aria-label="Left">←</button><button data-key="arrowup" aria-label="Up">↑</button><button data-key="arrowdown" aria-label="Down">↓</button><button data-key="arrowright" aria-label="Right">→</button>
 </div>
-<div class="controls"><button id="interact">Interact</button><button id="door" hidden>Enter tailor shop</button><button id="back-room" hidden>Open back door</button><button id="fire">Fire</button><button id="rest">Rest until dawn</button><button id="reset">Start over</button></div>
+<div class="controls"><button id="ask-tour" hidden>Ask Mara to show the shop</button><button id="interact">Interact</button><button id="door" hidden>Enter tailor shop</button><button id="back-room" hidden>Open back door</button><button id="fire">Fire</button><button id="rest">Rest until dawn</button><button id="reset">Start over</button></div>
 <footer>Move with arrows or WASD. E interacts. Space fires. Walk close to a character to speak. Follow the road east to leave the city.</footer>
 </main>
 <details><summary>Mara AI playtest sign-in</summary>
@@ -121,6 +122,7 @@ function behavior(value, person){
 }
 function shift(current,toward,max){return current+clamp(toward-current,-max,max);}
 function dawn(){
+  if(life()===0)return;
   state.day++;
   state.world=shift(state.world,state.habits,2);
   for(const bond of Object.values(state.relations)) bond.stance=shift(bond.stance,bond.trust,2);
@@ -130,8 +132,16 @@ function dawn(){
   remember();save();
 }
 function attitude(p){return relationship(p).stance+state.world*0.55;}
-async function say(){
-  const input=get('words'), words=input.value.trim(), person=nearby();
+async function requestFailure(error, fallback){
+  const result=error?.context;
+  if(!Number.isInteger(result?.status))return fallback;
+  const body=await result.clone().json().catch(()=>null);
+  const message=typeof body?.error==='string'?body.error.slice(0,160):fallback;
+  return message+' (HTTP '+result.status+')';
+}
+async function say(tour=false){
+  const input=get('words'), words=tour?'Can you take me inside the tailor shop?':input.value.trim(), person=nearby();
+  if(life()===0 || tour && person?.id!=='mara')return;
   if(!words) return;
   if(!person){log('Walk closer to someone before speaking.');return;}
   if(person.id==='visitor'){
@@ -172,26 +182,27 @@ async function say(){
   try {
     const client=await supabase;
     const {data,error}=await client.functions.invoke('world-turn',{body:{
-      words, worldId:currentWorld.worldId, day:state.day,
+      words, event:tour?'request_shop_tour':'speak', worldId:currentWorld.worldId, day:state.day,
       attitude:mood<0?'wary':mood>=4?'warm':'neutral',
       shop:state.area===3?'inside':state.shopOpen?'open':'closed'
     }});
     if(state!==currentWorld)return;
-    if(error || typeof data?.reply!=='string') throw Error('Unavailable');
+    if(error || typeof data?.reply!=='string')throw Error(await requestFailure(error,'Mara’s AI reply couldn’t load.'));
     log('Mara · '+data.reply);
     if(data.action==='open_tailor_shop' && !state.shopOpen){
       state.shopOpen=true;
       log('Mara heads to the middle doorway on Ash Street and unlocks it. Walk over and tap Enter tailor shop.');
       save();
     }
-  } catch {
-    if(state===currentWorld)log('Mara’s AI reply couldn’t load. You can try speaking again.');
+  } catch(error) {
+    if(state===currentWorld)log(error.message);
   } finally {
     maraPending=false;
     button.disabled=false;
   }
 }
 function enterOrLeaveShop(){
+  if(life()===0)return;
   if(state.area===3){
     state.area=0;state.x=shopDoor.x;state.y=shopDoor.y+15;
     log('You step back onto Ash Street.');
@@ -203,6 +214,7 @@ function enterOrLeaveShop(){
   save();
 }
 async function useBackDoor(){
+  if(life()===0)return;
   if(state.area===4){
     state.area=3;state.x=160;state.y=64;
     log('You return to the old tailor shop.');save();return;
@@ -224,11 +236,11 @@ async function useBackDoor(){
         behavior:{placesVisited:state.visits,tendedPlants:state.tendedPlants,shotsFired:state.shotsFired}
       }});
       if(state!==currentWorld)return;
-      if(error || !data?.scene)throw Error('Scene unavailable');
+      if(error || !data?.scene)throw Error(await requestFailure(error,data?.reply?'The deployed world-turn replied as Mara instead of generating a room. Deploy the updated function.':'The generated room couldn’t load.'));
       currentWorld.scene=data.scene;
       save();
-    } catch {
-      if(state===currentWorld)log('The back door stays shut. Try again in a moment.');
+    } catch(error) {
+      if(state===currentWorld)log(error.message);
       return;
     } finally {scenePending=false;}
   }
@@ -239,6 +251,7 @@ async function useBackDoor(){
   save();
 }
 function interact(){
+  if(life()===0)return;
   if(state.area===4){
     if(state.y>135){useBackDoor();return;}
     const object=sceneProps().findIndex(prop=>distance(state,prop)<24);
@@ -268,6 +281,7 @@ function interact(){
   save();
 }
 function fire(now){
+  if(life()===0)return;
   if(now-lastShot<420)return;
   lastShot=now;
   shots.push({x:state.x+state.facing[0]*6,y:state.y+state.facing[1]*6, dx:state.facing[0],dy:state.facing[1],enemy:false,life:1.5});
@@ -288,6 +302,16 @@ function hit(p,shot,now){
   }
 }
 function rect(color,x,y,w,h){ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),w,h);}
+const maxLife=20;
+let spiderHurtUntil=0;
+function life(){return state.life??maxLife;}
+function respawn(){
+  if(life()>0)return;
+  Object.assign(state,{life:maxLife,area:0,x:34,y:112,facing:[1,0]});
+  spiderHurtUntil=performance.now()+900;
+  shots=[];effects=[];down.clear();
+  log('You wake up on Ash Street.');save();
+}
 const spiderRoutes = [
   {x:67,y:111,phase:0.4},
   {x:147,y:144,phase:2.1},
@@ -314,6 +338,7 @@ function drawSpiders(){
     rect('#9b806e',x-1,y-2,3,2);
   }
 }
+function nowFlashing(){const now=performance.now();return now<spiderHurtUntil && Math.floor(now/80)%2===0;}
 function draw(){
   const area=state.area, woods=area===2, dark=state.world<=-4;
   rect(woods?'#243728':dark?'#282d37':'#333d3e',0,0,320,176);
@@ -370,7 +395,9 @@ function draw(){
     }
   }
   if(woods){rect('#728e53',171,119,12,10);rect('#95b974',175,116,5,5);}
-  for(const p of [...present(),{...state,color:'#f5d595'}].sort((a,b)=>a.y-b.y)){
+  const red=nowFlashing();
+  const player=life()>0?[{...state,color:red?'#f3534d':'#f5d595'}]:[];
+  for(const p of [...present(),...player].sort((a,b)=>a.y-b.y)){
     rect('#202427',p.x-5,p.y+4,11,3);
     rect(p.color,p.x-3,p.y-2,7,7);
     rect('#e1ba98',p.x-2,p.y-7,5,5);
@@ -385,6 +412,7 @@ function draw(){
   if(kick>performance.now()) {ctx.strokeStyle='#dd7868';ctx.strokeRect(1,1,318,174);}
 }
 function move(dt){
+  if(life()===0)return;
   const dx=Number(down.has('arrowright')||down.has('d'))-Number(down.has('arrowleft')||down.has('a'));
   const dy=Number(down.has('arrowdown')||down.has('s'))-Number(down.has('arrowup')||down.has('w'));
   if(!dx&&!dy)return;
@@ -432,7 +460,7 @@ function simulate(dt,now){
   shots=shots.filter(s=>{
     s.x+=s.dx*84*dt;s.y+=s.dy*84*dt;s.life-=dt;
     if(s.life<0||s.x<0||s.x>320||s.y<0||s.y>176)return false;
-    if(s.enemy && distance(s,state)<6){
+    if(s.enemy && life()>0 && distance(s,state)<6){
       kick=now+420;
       state.x=clamp(state.x+s.dx*12,6,314);
       state.y=clamp(state.y+s.dy*12,areaMin(),165);
@@ -446,6 +474,7 @@ function simulate(dt,now){
     );
     if(spider){
       hiddenSpiders.set(spider.index,spiderTime+18);
+      effects.push({x:spider.x,y:spider.y-7,until:now+850});
       state.spiderKills=(state.spiderKills??0)+1;
       log('A spider drops. Spider tally: '+state.spiderKills+'.');
       save();
@@ -453,6 +482,16 @@ function simulate(dt,now){
     }
     return true;
   });
+  if(life()>0 && now>=spiderHurtUntil && spidersOnScreen().some(spider=>distance(spider,state)<8)){
+    state.life=life()-1;
+    spiderHurtUntil=now+900;
+    if(life()===0){
+      effects.push({x:state.x,y:state.y-7,until:now+1050});
+      down.clear();shots=[];
+      log('BOOM. You’re out of life. Tap Continue to wake up on Ash Street.');
+    }
+    save();
+  }
   effects=effects.filter(e=>e.until>now);
 }
 let prev=performance.now();
@@ -464,6 +503,14 @@ function frame(now){
   if(get('place').textContent!==place)get('place').textContent=place;
   const tally='Spiders: '+(state.spiderKills??0);
   if(get('spider-tally').textContent!==tally)get('spider-tally').textContent=tally;
+  const count=life()+' / '+maxLife;
+  if(get('life-count').textContent!==count){
+    get('life').value=life();
+    get('life-count').textContent=count;
+  }
+  get('respawn').hidden=life()>0;
+  get('ask-tour').hidden=!(life()>0 && session && state.area===0 && !state.shopOpen && nearby()?.id==='mara');
+  get('ask-tour').disabled=maraPending;
   const back=get('back-room');
   const backLabel=state.area===4?'Return to tailor shop':scenePending?'Opening…':'Open back door';
   if(back.textContent!==backLabel)back.textContent=backLabel;
@@ -493,13 +540,15 @@ for(const button of document.querySelectorAll('[data-key]')){
 }
 get('speech').onsubmit=e=>{e.preventDefault();say();};
 get('interact').onclick=interact;
+get('respawn').onclick=respawn;
+get('ask-tour').onclick=()=>say(true);
 get('door').onclick=enterOrLeaveShop;
 get('back-room').onclick=useBackDoor;
 get('fire').onclick=()=>fire(performance.now());
 get('rest').onclick=dawn;
 get('reset').onclick=()=>{
   if(!confirm('Erase this world and begin again?'))return;
-  state=initial();
+  state=initial();spiderHurtUntil=0;
   for(const p of positions) Object.assign(p,people.find(person=>person.id===p.id),{fleeUntil:0,nextShot:0});
   shots=[];effects=[];lastResponse.clear();
   get('log').replaceChildren();log('You arrive on Ash Street.');save();
