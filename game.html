@@ -14,7 +14,7 @@ h1{margin:0;color:var(--gold);font:bold 23px monospace;letter-spacing:.12em}
 #stats{display:flex;align-items:center;gap:12px;padding:5px 2px;font-variant-numeric:tabular-nums}
 #life{width:150px;height:17px;accent-color:#79e19e}
 #playfield{position:relative;border:2px solid #738897;box-shadow:0 8px 32px #0009;background:#17232c}
-canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none;image-rendering:pixelated}
+canvas{display:block;width:100%;height:auto;aspect-ratio:16/9;touch-action:none;image-rendering:auto}
 #toast{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:85%;text-align:center;padding:7px 12px;background:#10191ddb;border:1px solid #728d92;border-radius:4px;color:#fff0c7;pointer-events:none;opacity:0;transition:opacity .2s}
 #toast.show{opacity:1}
 #bottom{display:grid;grid-template-columns:1fr minmax(250px,360px);gap:10px;margin-top:8px}
@@ -36,7 +36,7 @@ footer{color:#aebdb8;font-size:13px;margin:7px 2px}
 <main>
 <header><h1>GR8SKUL</h1><span id="district">Ash Street</span></header>
 <div id="stats"><span>Life</span><meter id="life" min="0" max="20" value="20"></meter><span id="lifeText">20 / 20</span><button id="continue" hidden>Continue</button><span id="score">Spiders 0 · Things 0</span><button id="mapToggle">Map</button><button id="reset">New world</button></div>
-<div id="playfield"><canvas id="game" width="960" height="540" aria-label="Scrolling pixel-art game world"></canvas><div id="toast"></div></div>
+<div id="playfield"><canvas id="game" width="1280" height="720" aria-label="Scrolling pixel-art game world"></canvas><div id="toast"></div></div>
 <section id="bottom"><div id="log" aria-live="polite"></div><canvas id="map" width="480" height="112" aria-label="World map"></canvas></section>
 <div class="controls">
 <div id="pad" aria-label="Movement">
@@ -65,7 +65,8 @@ let seed=8374;
 function rand(){seed=(seed*1664525+1013904223)>>>0;return seed/4294967296}
 function initial(){return {zone:0,x:180,y:390,life:20,shots:0,spiderKills:0,broken:[],opened:[],visited:[0],discoveries:[],day:1,mode:0}}
 function load(){try{let s=JSON.parse(localStorage.getItem('gr8skul-adventure-v2'));return s&&Number.isInteger(s.zone)?{...initial(),...s}:initial()}catch{return initial()}}
-let game=load(), keys=new Set(), shots=[],sparks=[],spiders=[],objects=[],people=[],t=0,last=performance.now(),lastFire=0,hurtUntil=0,toastUntil=0,mapVisible=true,runToken=0;
+let game=load(), keys=new Set(), shots=[],sparks=[],spiders=[],objects=[],people=[],t=0,last=performance.now(),lastFire=0,hurtUntil=0,toastUntil=0,mapVisible=true;
+let camera={x:clamp(game.x,W/2,ZONE_W-W/2),y:clamp(game.y,H/2,ZONE_H-H/2)},lastBoundaryNotice=0;
 const shotModes=[{name:'Love',color:'#ff72b6'},{name:'Indifference',color:'#83d9e8'},{name:'Destruction',color:'#ffc65a'}];
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
@@ -118,7 +119,7 @@ function buildZone(){
  // Keep changes in this district when the player leaves and returns.
  objects=objects.filter(o=>!destroyed(o.id));
  for(let i=0;i<(kind==='woods'?9:5);i++){
-  const sx=90+rand()*1020;spiders.push({id:i,x:sx,homeX:sx,y:180+rand()*550,phase:rand()*6,route:30+rand()*55,alive:true,dx:rand()<.5?-1:1});
+  const sx=90+rand()*1020,sy=180+rand()*550;spiders.push({id:i,x:sx,homeX:sx,y:sy,homeY:sy,phase:rand()*6,route:30+rand()*55,alive:true,dx:rand()<.5?-1:1});
  }
  if(game.zone===4&&game.discoveries.includes('old-arch')) {
    // Persist discovered marker and restore it below the arch.
@@ -154,20 +155,52 @@ function renderZone(cx,cy){
  if(kind==='canal'){for(let i=0;i<18;i++){let x=(i*83-t*22)%W;rr('#b4ebe055',x,187+i%7*15,42,2,1)}}
 }
 function facade(x,y,i){
- grad(x,y+10,116,135,i%3===0?'#ba785c':'#d18c66',i%2?'#815546':'#915746');
- grad(x-6,y,128,18,'#ffd18a','#bd704c');rect('#3b4652',x+9,y+45,23,34);rect('#ffe19a',x+12,y+48,17,26);
- rect('#394957',x+53,y+45,23,34);rect('#b9e4df',x+56,y+48,17,26);rect('#513e3a',x+87,y+70,22,75);
- rect('#eab979',x+91,y+74,4,67);for(let k=0;k<3;k++)rect('#4e5962',x+4+k*36,y+102,26,7);
+ // Deep window reveals, lintels, sill stones, shutters, drainpipe, and warm masonry variation.
+ const wall=['#bf8167','#d5a17d','#b8755f'][i%3];
+ grad(x,y+12,116,135,wall,'#765149');
+ rect('#e9b693',x,y+12,4,135);rect('#75483f',x+110,y+17,6,128);
+ grad(x-6,y,128,20,['#df8d64','#eab776','#bf6d56'][i%3],'#965441');
+ rect('#65453d',x-3,y+16,122,5);
+ for(let row=0;row<3;row++){
+  const wy=y+34+row*34,wx=x+9+(row%2)*4;
+  for(let col=0;col<2;col++){
+   const xx=wx+col*47;
+   rect('#594e52',xx-3,wy-3,30,31);grad(xx,wy,24,24,'#a8d0cd','#577d88');
+   rect('#ffe0a2',xx+2,wy+2,3,3);rect('#d1a273',xx-4,wy+24,32,5);
+   rect('#91594a',xx+11,wy,2,24);rect('#895249',xx,wy+11,24,2);
+  }
+ }
+ const dx=x+84;rect('#543c38',dx-2,y+70,27,78);grad(dx,y+72,22,73,'#8c5949','#4b3838');
+ rect('#d8ac7b',dx+3,y+77,2,65);rr('#e9c57e',dx+15,y+108,3,3,2);
+ rect('#5a483f',x+5,y+123,27,7);rect('#d1a475',x+7,y+124,23,3);
+ // Drainpipe and flowering window box
+ rect('#59646a',x+104,y+22,3,112);rect('#9ba39a',x+102,y+20,6,5);
+ rect('#704d3f',x+4,y+151,39,6);rect('#d58b67',x+4,y+147,39,5);
+ for(let k=0;k<4;k++){let fx=x+9+k*9;rect(['#c9665f','#e8c871','#77ad78','#d58caf'][k],fx,y+139-(k%2)*4,4,6)}
 }
 function stall(x,y,i){
- grad(x,y+20,126,84,'#d8ac73','#9b7051');grad(x-5,y,136,25,i%2?'#d87d55':'#537c89','#934b4a');
- rect('#ebc17c',x-6,y+20,139,4);rect('#684c43',x+9,y+30,5,66);rect('#684c43',x+108,y+30,5,66);
- for(let k=0;k<4;k++){rect(['#da705d','#7bb69c','#e9c563','#8d82b5'][k],x+16+k*23,y+62,15,19)}
+ // Canvas awnings with individually shaded fabric panels and legible produce.
+ grad(x,y+22,126,78,'#e2bd88','#ab7657');
+ grad(x-5,y,136,26,i%2?'#e98a64':'#547f8a','#8d4d4c');
+ for(let k=0;k<6;k++){let px=x-4+k*23;grad(px,y+1,22,22,k%2?'#df7458':'#f2bd78',k%2?'#a94e4d':'#bf704e');}
+ rect('#f6d39a',x-6,y+22,139,4);rect('#795246',x+8,y+28,6,71);rect('#795246',x+111,y+28,6,71);
+ rect('#e5c397',x+9,y+42,108,3);
+ for(let k=0;k<5;k++){
+  let px=x+16+k*20;rr(['#d96b58','#76ad85','#e5b957','#d8829a','#739fb1'][k],px,y+64+(k%2)*3,15,17,5);
+  rect('#f5d89a',px+5,y+67,3,3);
+ }
+ rect('#613f37',x+13,y+88,99,6);rect('#d6a36f',x+15,y+90,95,2);
 }
 function treeSprite(x,y,s=1){
- rr('#533b34',x+19*s,y+26*s,14*s,38*s,5);
- rr('#285a46',x,y,48*s,39*s,16*s);rr('#397852',x+9*s,y-10*s,43*s,42*s,17*s);rr('#57935c',x+18*s,y-13*s,29*s,25*s,12*s);
- rect('#9bc96b',x+18*s,y+3*s,5*s,4*s);rect('#a7cd75',x+33*s,y-5*s,4*s,3*s)
+ // Smooth layered trunk, branching limbs and dense individual leaf clusters.
+ ctx.save();ctx.translate(x,y);ctx.scale(s,s);
+ rr('#182b2d88',2,51,54,12,6);
+ const trunk=ctx.createLinearGradient(20,8,37,64);trunk.addColorStop(0,'#b47750');trunk.addColorStop(.38,'#76503e');trunk.addColorStop(1,'#463c39');
+ ctx.fillStyle=trunk;ctx.beginPath();ctx.moveTo(20,62);ctx.quadraticCurveTo(24,42,19,29);ctx.lineTo(13,20);ctx.lineTo(18,18);ctx.lineTo(27,29);ctx.lineTo(32,4);ctx.lineTo(37,5);ctx.lineTo(36,29);ctx.lineTo(49,17);ctx.lineTo(53,20);ctx.lineTo(38,38);ctx.quadraticCurveTo(40,50,43,63);ctx.closePath();ctx.fill();
+ ctx.strokeStyle='#d29a69';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(31,54);ctx.lineTo(30,21);ctx.moveTo(35,39);ctx.lineTo(47,24);ctx.moveTo(28,34);ctx.lineTo(20,24);ctx.stroke();
+ const leaves=[[-1,8,24,'#285b49'],[17,0,25,'#347655'],[31,7,24,'#43845a'],[4,17,23,'#39724d'],[24,20,27,'#286148'],[11,-8,18,'#63975e'],[36,-4,18,'#6aa367'],[-5,27,18,'#497f51'],[34,29,20,'#36754b']];
+ for(const [lx,ly,r,c] of leaves){ctx.fillStyle=c;ctx.beginPath();ctx.arc(lx+r,ly+r,r,0,Math.PI*2);ctx.fill();ctx.fillStyle='#a9d27b';ctx.beginPath();ctx.ellipse(lx+r*.6,ly+r*.55,r*.23,r*.12,-.6,0,Math.PI*2);ctx.fill();ctx.fillStyle='#79ad69';ctx.beginPath();ctx.arc(lx+r*.28,ly+r*.38,2.3,0,Math.PI*2);ctx.fill()}
+ ctx.restore();
 }
 function drawObjects(cx,cy){
  for(const o of objects){let x=o.x-cx+W/2,y=o.y-cy+H/2;if(x<-130||x>W+130||y<-130||y>H+130)continue;drawObject(o,x,y)}
@@ -197,10 +230,20 @@ function drawObject(o,x,y){
 }
 
 function drawPeople(cx,cy){
- for(const p of people){const x=p.x-cx+W/2,y=p.y-cy+H/2;if(x<-30||x>W+30||y<-30||y>H+30)continue;
-  rr('#16212c',x-11,y+10,22,6,3);rr(p.type==='neighbor'?'#4c7a9b':'#8872a4',x-8,y-10,16,23,5);
-  rr('#e9c7a0',x-6,y-22,12,12,5);rect('#433c48',x-7,y-24,14,5);
-  ctx.fillStyle='#fff1d1';ctx.font='12px system-ui';ctx.textAlign='center';ctx.fillText(p.name,x,y-29);
+ const outfits={neighbor:['#6387a3','#324d69','#534451'],keeper:['#6fb5ac','#355f67','#594c44'],singer:['#d4a14d','#8e4c5b','#443640'],Fisher:['#6c9d92','#365d64','#75614c'],'Wandering monk':['#b8a16f','#685b4d','#53483c'],'Quarry worker':['#d59057','#70513f','#493b37']};
+ for(const p of people){
+  const x=p.x-cx+W/2,y=p.y-cy+H/2;if(x<-50||x>W+50||y<-55||y>H+55)continue;
+  const outfit=outfits[p.name]||outfits.neighbor;
+  rr('#19252c77',x-16,y+16,32,9,5);
+  const legSwing=Math.sin(t*4+p.phase)*1.5;
+  rr('#403a3a',x-9,y+9+legSwing,8,9,4);rr('#403a3a',x+2,y+9-legSwing,8,9,4);
+  const coat=ctx.createLinearGradient(x-12,y-6,x+12,y+17);coat.addColorStop(0,outfit[0]);coat.addColorStop(1,outfit[1]);
+  ctx.fillStyle=coat;ctx.beginPath();ctx.roundRect(x-13,y-8,26,26,8);ctx.fill();
+  ctx.strokeStyle='#f5d8a9';ctx.globalAlpha=.6;ctx.beginPath();ctx.moveTo(x,y-4);ctx.lineTo(x,y+14);ctx.stroke();ctx.globalAlpha=1;
+  rr('#e4b993',x-9,y-29,18,22,7);rr('#f0c8a2',x-6,y-26,12,15,6);
+  ctx.fillStyle=outfit[2];ctx.beginPath();ctx.moveTo(x-10,y-24);ctx.quadraticCurveTo(x-13,y-40,x+3,y-37);ctx.quadraticCurveTo(x+13,y-36,x+10,y-22);ctx.lineTo(x+5,y-29);ctx.lineTo(x-5,y-27);ctx.closePath();ctx.fill();
+  rect('#374953',x-6,y-20,3,2);rect('#374953',x+3,y-20,3,2);
+  ctx.fillStyle='#fff2d8';ctx.font='14px system-ui';ctx.textAlign='center';ctx.shadowColor='#10171c';ctx.shadowBlur=5;ctx.fillText(p.name,x,y-39);ctx.shadowBlur=0;
  }
 }
 function drawSpiders(cx,cy){
@@ -216,20 +259,34 @@ function renderMap(){
  zones.forEach((z,i)=>{let [gx,gy]=cells[i],x=18+gx*151,y=17+gy*47;m.fillStyle=game.visited.includes(i)?z.color:'#27343a';m.fillRect(x,y,126,34);m.strokeStyle=game.zone===i?'#ffe29b':'#63777a';m.lineWidth=game.zone===i?3:1;m.strokeRect(x,y,126,34);m.fillStyle='#edf2dd';m.font='11px system-ui';m.fillText(game.visited.includes(i)?z.name:'???',x+7,y+21)});
 }
 function render(){
- const cx=game.x,cy=game.y;renderZone(cx,cy);drawObjects(cx,cy);
+ ctx.setTransform(canvas.width/W,0,0,canvas.height/H,0,0);
+ const cx=camera.x,cy=camera.y;renderZone(cx,cy);drawObjects(cx,cy);
  for(const p of sparks){let x=p.x-cx+W/2,y=p.y-cy+H/2;rect(p.color,x-p.size/2,y-p.size/2,p.size,p.size)}
  drawSpiders(cx,cy);drawPeople(cx,cy);
  for(const b of shots){let x=b.x-cx+W/2,y=b.y-cy+H/2;rr(b.color,x-7,y-7,14,14,7);rr('#ffffffaa',x-3,y-3,6,6,3)}
- // Player shadow and body, with layered highlights for depth.
+ // The player is drawn with a layered silhouette and smoothly shaded clothing.
+ const heroX=game.x-camera.x+W/2,heroY=game.y-camera.y+H/2;
  const flash=performance.now()<hurtUntil&&Math.floor(performance.now()/90)%2===0;
- rr('#121a22a8',W/2-15,H/2+12,30,9,5);
+ rr('#121a2288',heroX-17,heroY+12,34,10,6);
  if(game.life>0){
-  rr(flash?'#fa3d54':'#324c70',W/2-11,H/2-10,22,29,6);
-  rr(flash?'#ff8290':'#6f9dc4',W/2-8,H/2-8,8,17,3);
-  rr('#e9c49e',W/2-9,H/2-27,18,18,7);
-  rr('#3c343b',W/2-10,H/2-30,20,8,4);rect('#242932',W/2-10,H/2-25,4,7);
-  rect('#fff1cc',W/2-5,H/2-20,3,3);rect('#384149',W/2-4,H/2-19,1,1);
-  const f=directions[game.face||'right'];rr('#e5c998',W/2+f[0]*14-3,H/2+f[1]*14-3,6,6,3)
+  // Boots and moving stride
+  const stride=keys.size?Math.sin(t*12)*2:0;
+  rr('#302d34',heroX-10,heroY+13+stride,9,6,3);rr('#302d34',heroX+2,heroY+13-stride,9,6,3);
+  // Jacket, collar, seam and warm rim light
+  const jacket=ctx.createLinearGradient(heroX-12,heroY-7,heroX+13,heroY+18);
+  jacket.addColorStop(0,flash?'#ff9a93':'#84acd1');jacket.addColorStop(.42,flash?'#f24a5b':'#456f9a');jacket.addColorStop(1,flash?'#b92d51':'#263f60');
+  rr('#202934',heroX-13,heroY-9,26,28,8);ctx.fillStyle=jacket;ctx.beginPath();ctx.roundRect(heroX-11,heroY-10,22,27,7);ctx.fill();
+  ctx.strokeStyle=flash?'#ffcbc3':'#a6c6d4';ctx.lineWidth=1.4;ctx.beginPath();ctx.moveTo(heroX,heroY-6);ctx.lineTo(heroX,heroY+12);ctx.stroke();
+  ctx.fillStyle='#e8d1a2';ctx.beginPath();ctx.moveTo(heroX-6,heroY-9);ctx.lineTo(heroX,heroY-2);ctx.lineTo(heroX-1,heroY+2);ctx.lineTo(heroX-9,heroY-5);ctx.fill();
+  // Face, hair, ears, nose and expressive eyes
+  rr('#d6a981',heroX-9,heroY-29,18,21,7);rr('#f0c6a0',heroX-6,heroY-27,11,14,5);
+  ctx.fillStyle='#342b30';ctx.beginPath();ctx.moveTo(heroX-10,heroY-24);ctx.quadraticCurveTo(heroX-14,heroY-38,heroX+2,heroY-37);ctx.quadraticCurveTo(heroX+13,heroY-36,heroX+10,heroY-22);ctx.lineTo(heroX+4,heroY-29);ctx.lineTo(heroX-5,heroY-27);ctx.closePath();ctx.fill();
+  rr('#49363a',heroX-9,heroY-34,16,5,3);rect('#4c7d90',heroX-6,heroY-21,3,2);rect('#4c7d90',heroX+3,heroY-21,3,2);
+  rect('#252a32',heroX-5,heroY-20,1.5,1.5);rect('#252a32',heroX+4,heroY-20,1.5,1.5);
+  ctx.strokeStyle='#9a604e';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(heroX,heroY-18);ctx.lineTo(heroX+2,heroY-16);ctx.stroke();
+  const f=directions[game.face||'right'];
+  rr('#e8bd8b',heroX+f[0]*14-4,heroY+f[1]*14-4,8,8,4);
+  rr('#f3d6aa',heroX+f[0]*14-2,heroY+f[1]*14-4,4,5,2);
  }
  if(performance.now()<hurtUntil){ctx.fillStyle='#e8463840';ctx.fillRect(0,0,W,H)}
 }
@@ -296,23 +353,32 @@ function hurt(now,spider){
  if(game.life===0){say('BOOM. Out of life. Press Continue to wake up nearby.');$('continue').hidden=false}
  else say('A spider nips you. One life gone.');save()
 }
-function transfer(dir){
- const next=zones[game.zone].links[dir];if(next===undefined){say('The city edge is blocked here. Look for another road.');game.x=clamp(game.x,70,ZONE_W-70);game.y=clamp(game.y,70,ZONE_H-70);return}
+function transfer(dir,now){
+ const next=zones[game.zone].links[dir];if(next===undefined){if(now-lastBoundaryNotice>1300){lastBoundaryNotice=now;say('The city edge is blocked here. Look for another road.');}game.x=clamp(game.x,70,ZONE_W-70);game.y=clamp(game.y,70,ZONE_H-70);return}
  game.zone=next;game.visited=Array.from(new Set([...game.visited,next]));
  if(dir==='right'){game.x=95;game.y=ZONE_H/2}else if(dir==='left'){game.x=ZONE_W-95;game.y=ZONE_H/2}
  else if(dir==='down'){game.y=95;game.x=ZONE_W/2}else{game.y=ZONE_H-95;game.x=ZONE_W/2}
- buildZone();say('You enter '+zones[next].name+'.');save()
+ buildZone();camera.x=clamp(game.x,W/2,ZONE_W-W/2);camera.y=clamp(game.y,H/2,ZONE_H-H/2);say('You enter '+zones[next].name+'.');save()
 }
 function update(dt,now){
- t+=dt;const moveX=(keys.has('right')?1:0)-(keys.has('left')?1:0),moveY=(keys.has('down')?1:0)-(keys.has('up')?1:0);
+ t+=dt;
+ const screenX=game.x-camera.x+W/2,screenY=game.y-camera.y+H/2;
+ let targetX=camera.x,targetY=camera.y;
+ if(screenX>W*.72)targetX=game.x-W*.72+W/2;
+ if(screenX<W*.28)targetX=game.x-W*.28+W/2;
+ if(screenY>H*.72)targetY=game.y-H*.72+H/2;
+ if(screenY<H*.28)targetY=game.y-H*.28+H/2;
+ targetX=clamp(targetX,W/2,ZONE_W-W/2);targetY=clamp(targetY,H/2,ZONE_H-H/2);
+ camera.x+=(targetX-camera.x)*Math.min(1,dt*4);
+ camera.y+=(targetY-camera.y)*Math.min(1,dt*4);const moveX=(keys.has('right')?1:0)-(keys.has('left')?1:0),moveY=(keys.has('down')?1:0)-(keys.has('up')?1:0);
  if(moveX||moveY){
   const len=Math.hypot(moveX,moveY),dx=moveX/len,dy=moveY/len;game.face=Math.abs(dx)>Math.abs(dy)?(dx>0?'right':'left'):(dy>0?'down':'up');
   const speed=230, nx=game.x+dx*speed*dt,ny=game.y+dy*speed*dt;
   const blocked=(x,y)=>objects.some(o=>o.solid&&collideCircleRect(x,y,15,o))||people.some(p=>Math.hypot(x-p.x,y-p.y)<27);
   if(!blocked(nx,game.y))game.x=nx;if(!blocked(game.x,ny))game.y=ny;
-  if(game.x<45)transfer('left');else if(game.x>ZONE_W-45)transfer('right');else if(game.y<45)transfer('up');else if(game.y>ZONE_H-45)transfer('down');
+  if(game.x<45)transfer('left',now);else if(game.x>ZONE_W-45)transfer('right',now);else if(game.y<45)transfer('up',now);else if(game.y>ZONE_H-45)transfer('down',now);
  }
- for(const s of spiders){if(!s.alive)continue;s.x+=s.dx*(22+Math.sin(t+s.phase)*15)*dt;if(Math.abs(s.x-s.homeX)>s.route)s.dx*=-1;s.y+=Math.sin(t*1.7+s.phase)*9*dt}
+ for(const s of spiders){if(!s.alive)continue;s.x+=s.dx*(22+Math.sin(t+s.phase)*15)*dt;if(Math.abs(s.x-s.homeX)>s.route)s.dx*=-1;s.y=s.homeY+Math.sin(t*1.7+s.phase)*7}
  for(const b of shots){
    b.x+=b.dx*b.speed*dt;b.y+=b.dy*b.speed*dt;b.life-=dt;
    const obj=objects.find(o=>collideCircleRect(b.x,b.y,5,o));
@@ -342,7 +408,7 @@ function setKey(e,on){
 addEventListener('keydown',e=>setKey(e,true));addEventListener('keyup',e=>setKey(e,false));addEventListener('blur',()=>keys.clear());
 bindHold($('fire'),on=>{if(on){shoot(performance.now());fireHeld=true}});let fireHeld=false;setInterval(()=>{if(fireHeld)shoot(performance.now())},120);
 $('interact').onclick=interact;function toggleMap(){mapVisible=!mapVisible;mapCanvas.hidden=!mapVisible;$('mapToggle').textContent=mapVisible?'Map':'Map'}
-$('reset').onclick=()=>{if(!confirm('Start a completely new world? Your saved progress will be erased.'))return;game=initial();buildZone();save();log('You arrive on Ash Street. Find your own way through.')}
+$('reset').onclick=()=>{if(!confirm('Start a completely new world? Your saved progress will be erased.'))return;game=initial();camera.x=clamp(game.x,W/2,ZONE_W-W/2);camera.y=clamp(game.y,H/2,ZONE_H-H/2);buildZone();save();log('You arrive on Ash Street. Find your own way through.')}
 $('continue').onclick=()=>{game.life=MAX_LIFE;game.x=clamp(game.x+90,90,ZONE_W-90);hurtUntil=performance.now()+1000;$('continue').hidden=true;say('Back on your feet. Keep going.');save()};
 $('mode').onclick=mode;$('mapToggle').onclick=toggleMap;
 buildZone();updateHud();log('A broad road runs east. Somewhere beyond the woods is an old broken arch.');log('Move, explore, look around, and see what your shots do.');frame(performance.now())
