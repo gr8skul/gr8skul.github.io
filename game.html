@@ -5,7 +5,11 @@
 <title>GR8SKUL · Field</title>
 <style>
 *{box-sizing:border-box}body{margin:0;background:#100d0b;color:#dfcbb6;font:14px system-ui}
-main{max-width:1280px;margin:auto;padding:12px}header{display:flex;justify-content:space-between;gap:12px;margin-bottom:8px}
+main{max-width:1280px;margin:auto;padding:12px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}header button{flex:0 0 auto}
+#gameShell:fullscreen,#gameShell.pseudo-fullscreen{width:100vw;max-width:none;height:100vh;height:100dvh;margin:0;padding:8px 12px;display:flex;flex-direction:column;overflow:hidden;background:#100d0b}
+#gameShell:fullscreen #field,#gameShell.pseudo-fullscreen #field{flex:0 0 auto;align-self:center}
+#gameShell:fullscreen .controls,#gameShell.pseudo-fullscreen .controls{flex:0 0 auto}
+#gameShell.pseudo-fullscreen{position:fixed;inset:0;z-index:999;max-width:none}
 canvas{display:block;width:100%;height:auto;background:linear-gradient(#000,#785037);border:1px solid #503728}
 .controls{display:none;justify-content:space-between;align-items:center;margin-top:12px}
 .pad{display:grid;grid-template-columns:repeat(3,46px);gap:4px}
@@ -18,8 +22,8 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 @keyframes barPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 8px currentColor)}}.hud-pulse{animation:barPulse .42s ease-out}
 @media(pointer:coarse){.controls{display:flex}.keyboard{display:none}}
 </style>
-<main>
-<header><strong>GR8SKUL</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span></header>
+<main id="gameShell">
+<header id="gameHeader"><strong>GR8SKUL</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
 <div class="life-panel"><span>Joy</span><progress id="lifeBar" max="20" value="20" aria-label="Joy"></progress><span id="lifeCount">20 / 20</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><button id="continueRound" type="button" hidden>Continue?</button><button id="restart" type="button" hidden>Play again</button></div>
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
 <div class="controls"><div class="pad">
@@ -31,13 +35,31 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 <script>
 'use strict';
 const canvas=document.querySelector('#field'), ctx=canvas.getContext('2d');
-const hudFx=document.createElement('canvas'),hudFxCtx=hudFx.getContext('2d');hudFx.id='hudFx';document.body.appendChild(hudFx);
+const gameShell=document.querySelector('#gameShell'),fullscreenToggle=document.querySelector('#fullscreenToggle');
+const hudFx=document.createElement('canvas'),hudFxCtx=hudFx.getContext('2d');hudFx.id='hudFx';gameShell.appendChild(hudFx);
 let hudBolts=[];
 function resizeHudFx(){const dpr=Math.max(1,window.devicePixelRatio||1);hudFx.width=Math.round(innerWidth*dpr);hudFx.height=Math.round(innerHeight*dpr);hudFxCtx.setTransform(dpr,0,0,dpr,0,0)}
 resizeHudFx();addEventListener('resize',resizeHudFx);
+function syncFullscreenLayout(){
+ const active=document.fullscreenElement===gameShell||gameShell.classList.contains('pseudo-fullscreen');
+ fullscreenToggle.textContent=active?'Exit full screen':'Full screen';fullscreenToggle.setAttribute('aria-label',active?'Exit full screen':'Enter full screen');
+ if(!active){canvas.style.width='100%';canvas.style.height='auto';canvas.style.margin='0';return}
+ const headerH=document.querySelector('#gameHeader').getBoundingClientRect().height,lifeH=document.querySelector('.life-panel').getBoundingClientRect().height,controlsH=document.querySelector('.controls').getBoundingClientRect().height;
+ const availableH=Math.max(140,innerHeight-headerH-lifeH-controlsH-52),scale=Math.min((innerWidth-24)/W,availableH/H);
+ canvas.style.width=Math.floor(W*scale)+'px';canvas.style.height=Math.floor(H*scale)+'px';canvas.style.margin='auto';
+}
+fullscreenToggle.addEventListener('click',async()=>{
+ if(document.fullscreenElement===gameShell){try{await document.exitFullscreen()}catch{}}
+ else if(gameShell.classList.contains('pseudo-fullscreen'))gameShell.classList.remove('pseudo-fullscreen');
+ else if(gameShell.requestFullscreen){try{await gameShell.requestFullscreen()}catch{gameShell.classList.add('pseudo-fullscreen')}}
+ else gameShell.classList.add('pseudo-fullscreen');
+ syncFullscreenLayout();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&gameShell.classList.contains('pseudo-fullscreen')){gameShell.classList.remove('pseudo-fullscreen');syncFullscreenLayout()}});
+document.addEventListener('fullscreenchange',syncFullscreenLayout);addEventListener('resize',syncFullscreenLayout);syncFullscreenLayout();
 function launchHudBolt(x,y,targetId,color,now){const rect=canvas.getBoundingClientRect(),target=document.getElementById(targetId),bar=target.getBoundingClientRect();hudBolts.push({x1:rect.left+x*rect.width/W,y1:rect.top+y*rect.height/H,x2:bar.left+bar.width/2,y2:bar.top+bar.height/2,start:now,duration:520,color,targetId})}
 function drawHudBolts(now){hudFxCtx.clearRect(0,0,innerWidth,innerHeight);for(let i=hudBolts.length-1;i>=0;i--){const b=hudBolts[i],t=Math.min(1,(now-b.start)/b.duration),ease=1-Math.pow(1-t,2),x=b.x1+(b.x2-b.x1)*ease,y=b.y1+(b.y2-b.y1)*ease,dx=x-b.x1,dy=y-b.y1,len=Math.hypot(dx,dy)||1,n=Math.max(5,Math.ceil(len/20));let seed=(Math.floor(now/22)+i*977)|0;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};hudFxCtx.save();hudFxCtx.globalAlpha=1-t*.55;hudFxCtx.lineCap='round';hudFxCtx.lineJoin='round';hudFxCtx.strokeStyle=b.color;hudFxCtx.shadowColor=b.color;hudFxCtx.shadowBlur=15;hudFxCtx.lineWidth=6;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);for(let j=1;j<n;j++){const q=j/n,off=(rand()-.5)*16;hudFxCtx.lineTo(b.x1+dx*q-dy/len*off,b.y1+dy*q+dx/len*off)}hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.strokeStyle='#fff';hudFxCtx.lineWidth=2;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.restore();if(t>=1){document.getElementById(b.targetId).classList.remove('hud-pulse');void document.getElementById(b.targetId).offsetWidth;document.getElementById(b.targetId).classList.add('hud-pulse');hudBolts.splice(i,1)}}}
-const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=20,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,GOBLIN_EAT_MS=12000;
+const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=20,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000;
 const hero={x:W/2,y:H/2,dx:0,dy:1,yaw:0,phase:0,frame:0};
 const keys=new Set(), touches=new Map(), notes=[];
 let mouseTarget=null,mouseMoveHeld=false,mouseLeftHeld=false,mouseFirePoint=null,mouseHoldTimer=0,mouseAutoFiring=false,fireLocked=false;
@@ -61,6 +83,7 @@ let spiders=[],spiderBursts=[],nextSpiderId=1;
 let life=MAX_LIFE,creativity=MAX_CREATIVITY,hurtUntil=0,whiteFlashUntil=0,nextDamageAt=0,playerDead=false,playerDeathAt=0,playerDeathCause='contact',playerFragments=[],playerConsumed=false,playerSmoke=[],playerShirt=null;
 let robot=null,robotRespawnAt=0,robotBurst=null,robotBolts=[],firePace=0,nextAllowedShotAt=0;
 let roundNumber=1,sheetNoteCount=BASE_SHEET_NOTE_COUNT,notesWrittenThisRound=0,goblinPending=0,goblinRespawnAt=0,roundWon=false,roundWinAt=0;
+let currentSheetPage=0,sheetFlipStartedAt=0;
 let roundClearEffects=[],roundClearConfetti=[];
 let sheetNotes=Array(sheetNoteCount).fill(false),goblin=null,goblinBurst=null,goblinFarts=[],goblinEatenNotes=[];
 const redHeroFrames=new Map(),whiteHeroFrames=new Map();
@@ -445,6 +468,7 @@ function pointerWorld(e){
  return {x:Math.max(0,Math.min(W,(e.clientX-rect.left)*W/rect.width)),y:Math.max(0,Math.min(H,(e.clientY-rect.top)*H/rect.height))};
 }
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('contextmenu',e=>{if(mouseMoveHeld)e.preventDefault()});
 canvas.addEventListener('pointerdown',e=>{
  canvas.focus({preventScroll:true});
  if(e.button===2){e.preventDefault();mouseMoveHeld=true;mouseTarget=pointerWorld(e);canvas.setPointerCapture(e.pointerId);return}
@@ -494,10 +518,20 @@ function move(dt){
  hero.x=Math.max(halfWidth,Math.min(W-halfWidth,nextX));
  hero.y=Math.max(top,Math.min(H-4,nextY));
 }
-function sheetRows(){return Math.ceil(sheetNoteCount/8)}
-function sheetPanelHeight(){return 36+sheetRows()*58}
-function sheetSlotX(index){return 92+(index%8)*110}
-function sheetSlotY(index){return [68,56,44,32,56,68,44,32][index%8]+Math.floor(index/8)*58}
+function sheetRows(){return 1}
+function sheetPanelHeight(){return 94}
+function sheetPageStart(){return currentSheetPage*SHEET_PAGE_SIZE}
+function sheetPageEnd(){return Math.min(sheetNoteCount,sheetPageStart()+SHEET_PAGE_SIZE)}
+function sheetPageCount(){return Math.ceil(sheetNoteCount/SHEET_PAGE_SIZE)}
+function sheetPageIsFull(){const start=sheetPageStart(),end=sheetPageEnd();return end>start&&sheetNotes.slice(start,end).every(Boolean)}
+function updateSheetPage(now){
+ if(sheetFlipStartedAt){
+  if(!sheetPageIsFull()){sheetFlipStartedAt=0;return}
+  if(now-sheetFlipStartedAt>=620){currentSheetPage=Math.min(currentSheetPage+1,sheetPageCount()-1);sheetFlipStartedAt=0}
+ }else if(currentSheetPage<sheetPageCount()-1&&sheetPageIsFull())sheetFlipStartedAt=now;
+}
+function sheetSlotX(index){return 92+(index%SHEET_PAGE_SIZE)*110}
+function sheetSlotY(index){return [68,56,44,32,56,68,44,32][index%SHEET_PAGE_SIZE]}
 function sheetGlyph(index){
  const patterns=[
   ['♩','♪','♩','♪','♩','♪','♩','♪'],
@@ -508,7 +542,7 @@ function sheetGlyph(index){
  return patterns[Math.min(roundNumber-1,patterns.length-1)][index%8];
 }
 function startRound(now=performance.now()){
- sheetNoteCount=Math.min(BASE_SHEET_NOTE_COUNT+(roundNumber-1)*4,32);
+ sheetNoteCount=Math.min(BASE_SHEET_NOTE_COUNT+(roundNumber-1)*4,32);currentSheetPage=0;sheetFlipStartedAt=0;
  const safeY=Math.min(H-22,sheetPanelHeight()+frameHeight*SPRITE_SCALE+8);hero.y=Math.max(hero.y,safeY);
  sheetNotes=Array(sheetNoteCount).fill(false);notesWrittenThisRound=0;goblinPending=0;goblinRespawnAt=0;
  goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];
@@ -591,17 +625,21 @@ function drawRoundBanner(){
  ctx.fillStyle='#ffe8a8';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 27px system-ui';ctx.fillText('ROUND '+roundNumber+' COMPLETE',W/2,H/2-10);ctx.font='14px system-ui';ctx.fillText('Next score: '+Math.min(sheetNoteCount+4,32)+' notes',W/2,H/2+20);ctx.restore();
 }
 function drawMusicSheet(now){
- const rows=sheetRows(),panelH=sheetPanelHeight();
+ const panelH=sheetPanelHeight(),start=sheetPageStart(),end=sheetPageEnd();
  ctx.save();ctx.fillStyle='rgba(247,233,202,.96)';ctx.fillRect(24,7,W-48,panelH);ctx.strokeStyle='#594a3c';ctx.lineWidth=1;ctx.strokeRect(24,7,W-48,panelH);
- ctx.fillStyle='#5a4031';ctx.font='bold 10px system-ui';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('ROUND '+roundNumber+' · '+sheetNotes.filter(Boolean).length+'/'+sheetNoteCount+' NOTES · PLACE WHOLE NOTES',38,17);
+ ctx.fillStyle='#5a4031';ctx.font='bold 10px system-ui';ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('PAGE '+(currentSheetPage+1)+'/'+sheetPageCount()+' · '+sheetNotes.filter(Boolean).length+'/'+sheetNoteCount+' NOTES · PLACE WHOLE NOTES',38,17);
  ctx.strokeStyle='rgba(59,44,34,.72)';ctx.lineWidth=1;
- for(let row=0;row<rows;row++)for(let j=0;j<5;j++){const y=34+row*58+j*10;ctx.beginPath();ctx.moveTo(50,y);ctx.lineTo(W-50,y);ctx.stroke()}
- for(let i=0;i<sheetNoteCount;i++){
-  const x=sheetSlotX(i),y=sheetSlotY(i),glyph=sheetGlyph(i);
+ for(let j=0;j<5;j++){const y=34+j*10;ctx.beginPath();ctx.moveTo(50,y);ctx.lineTo(W-50,y);ctx.stroke()}
+ for(let i=start;i<end;i++){
+  const local=i-start,x=sheetSlotX(local),y=sheetSlotY(local),glyph=sheetGlyph(i);
   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 27px Georgia';
   if(sheetNotes[i]){ctx.fillStyle='#292019';ctx.shadowColor='#d7a64e';ctx.shadowBlur=3;ctx.fillText(glyph,x,y)}
   else{ctx.globalAlpha=.28;ctx.fillStyle='#9b6048';ctx.fillText(glyph,x,y);ctx.globalAlpha=.7;ctx.strokeStyle='#b84c3a';ctx.lineWidth=1.3;ctx.setLineDash([3,3]);ctx.beginPath();ctx.ellipse(x,y,15,18,0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([])}
   ctx.restore();
+ }
+ if(sheetFlipStartedAt){
+  const t=Math.max(0,Math.min(1,(now-sheetFlipStartedAt)/620)),foldX=50+(W-100)*t;
+  ctx.save();ctx.globalAlpha=.5*(1-t*.35);ctx.fillStyle='#fffdf0';ctx.strokeStyle='#b69c75';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(foldX-12,23);ctx.quadraticCurveTo(foldX+20,panelH/2,foldX-12,panelH+4);ctx.lineTo(foldX+4,panelH+4);ctx.quadraticCurveTo(foldX+36,panelH/2,foldX+4,23);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();
  }
  ctx.restore();
 }
@@ -610,20 +648,21 @@ function spawnGoblin(now=performance.now()){
 }
 function eatGoblinNote(now){
  if(!goblin||playerDead)return;
- const index=sheetNotes.findIndex(Boolean);
- if(index<0){consumePlayer(now);return}
- sheetNotes[index]=false;goblin.chompUntil=now+460;goblin.targetX=sheetSlotX(index);goblinEatenNotes.push({x:sheetSlotX(index),y:sheetSlotY(index),start:now});
- const fx=goblin.x-43,fy=goblin.y+42;
- goblinFarts.push({x:fx,y:fy,start:now});
-  spawnSpider(fx,fy);
+ const start=sheetPageStart(),end=sheetPageEnd();let index=-1;
+ for(let i=start;i<end;i++)if(sheetNotes[i]){index=i;break}
+ if(index<0){if(sheetNotes.every(v=>!v))consumePlayer(now);return}
+ const local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
+ sheetNotes[index]=false;sheetFlipStartedAt=0;goblin.chompUntil=now+460;goblin.targetX=x;goblinEatenNotes.push({x,y,start:now});
+ const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);
  if(sheetNotes.every(v=>!v))consumePlayer(now)
 }
 function updateGoblin(dt,now){
  if(!goblin&&goblinPending>0&&now>=goblinRespawnAt){goblinPending--;spawnGoblin(now);goblinRespawnAt=0}
  if(!goblin)return;
  goblin.phase+=dt*2.5;
- const nextIndex=sheetNotes.findIndex(Boolean);
- if(nextIndex>=0)goblin.targetX=sheetSlotX(nextIndex);
+ const start=sheetPageStart(),end=sheetPageEnd();let nextIndex=-1;
+ for(let i=start;i<end;i++)if(sheetNotes[i]){nextIndex=i;break}
+ goblin.targetX=nextIndex>=0?sheetSlotX(nextIndex-start):sheetSlotX(0);
  const dx=goblin.targetX-goblin.x,step=56*dt;
  if(Math.abs(dx)<=step)goblin.x=goblin.targetX;else goblin.x+=Math.sign(dx)*step;
  goblin.y=sheetPanelHeight()+92+Math.sin(goblin.phase)*3;
@@ -648,10 +687,11 @@ function boomGoblin(now){
  creativity=MAX_CREATIVITY;updateLifeDisplay();syncFireCadence();launchHudBolt(x,y,'creativityBar','#baffd8',now);
 }
 function restoreSheetNote(n,now){
- if(n.type!==0)return false;
- for(let i=0;i<sheetNoteCount;i++){
-  if(sheetNotes[i])continue;
-  if(Math.hypot(n.x-sheetSlotX(i),n.y-sheetSlotY(i))>11)continue;
+ if(n.type!==0||sheetFlipStartedAt)return false;
+ const start=sheetPageStart(),end=sheetPageEnd();
+ for(let i=start;i<end;i++){
+  const local=i-start;if(sheetNotes[i])continue;
+  if(Math.hypot(n.x-sheetSlotX(local),n.y-sheetSlotY(local))>11)continue;
   sheetNotes[i]=true;recordWrittenNote(now);return true;
  }
  return false;
@@ -672,6 +712,7 @@ function frame(now){
  updateRobot(dt,now);
  updateGoblin(dt,now);
  updateGoblinEffects(dt,now);
+ updateSheetPage(now);
  checkEnemyContact(now);
  
  updatePlayerDeath(dt,now);
