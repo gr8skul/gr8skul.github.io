@@ -60,6 +60,16 @@ document.addEventListener('fullscreenchange',syncFullscreenLayout);addEventListe
 function launchHudBolt(x,y,targetId,color,now){const rect=canvas.getBoundingClientRect(),target=document.getElementById(targetId),bar=target.getBoundingClientRect();hudBolts.push({x1:rect.left+x*rect.width/W,y1:rect.top+y*rect.height/H,x2:bar.left+bar.width/2,y2:bar.top+bar.height/2,start:now,duration:520,color,targetId})}
 function drawHudBolts(now){hudFxCtx.clearRect(0,0,innerWidth,innerHeight);for(let i=hudBolts.length-1;i>=0;i--){const b=hudBolts[i],t=Math.min(1,(now-b.start)/b.duration),ease=1-Math.pow(1-t,2),x=b.x1+(b.x2-b.x1)*ease,y=b.y1+(b.y2-b.y1)*ease,dx=x-b.x1,dy=y-b.y1,len=Math.hypot(dx,dy)||1,n=Math.max(5,Math.ceil(len/20));let seed=(Math.floor(now/22)+i*977)|0;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};hudFxCtx.save();hudFxCtx.globalAlpha=1-t*.55;hudFxCtx.lineCap='round';hudFxCtx.lineJoin='round';hudFxCtx.strokeStyle=b.color;hudFxCtx.shadowColor=b.color;hudFxCtx.shadowBlur=15;hudFxCtx.lineWidth=6;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);for(let j=1;j<n;j++){const q=j/n,off=(rand()-.5)*16;hudFxCtx.lineTo(b.x1+dx*q-dy/len*off,b.y1+dy*q+dx/len*off)}hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.strokeStyle='#fff';hudFxCtx.lineWidth=2;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.restore();if(t>=1){document.getElementById(b.targetId).classList.remove('hud-pulse');void document.getElementById(b.targetId).offsetWidth;document.getElementById(b.targetId).classList.add('hud-pulse');hudBolts.splice(i,1)}}}
 const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=20,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000;
+function goblinEatInterval(){return Math.max(2800,GOBLIN_EAT_MS-(roundNumber-1)*1400)}
+function goblinPatrolBounds(){return{left:54,right:W-54,top:sheetPanelHeight()+48,bottom:H-42}}
+function goblinPatrolPoint(distance,b=goblinPatrolBounds()){
+ const w=b.right-b.left,h=b.bottom-b.top,perimeter=2*(w+h);let d=((distance%perimeter)+perimeter)%perimeter;
+ if(d<=w)return{x:b.left+d,y:b.top};d-=w;
+ if(d<=h)return{x:b.right,y:b.top+d};d-=h;
+ if(d<=w)return{x:b.right-d,y:b.bottom};d-=w;
+ return{x:b.left,y:b.bottom-d};
+}
+function randomActorEdge(){const top=sheetPanelHeight()+84,bottom=H-80,side=Math.floor(Math.random()*3);if(side===0)return{side:'left',x:-82,y:top+Math.random()*Math.max(1,bottom-top)};if(side===1)return{side:'right',x:W+82,y:top+Math.random()*Math.max(1,bottom-top)};return{side:'bottom',x:80+Math.random()*(W-160),y:H+82};}
 const hero={x:W/2,y:H/2,dx:0,dy:1,yaw:0,phase:0,frame:0};
 const keys=new Set(), touches=new Map(), notes=[];
 let mouseTarget=null,mouseMoveHeld=false,mouseLeftHeld=false,mouseFirePoint=null,mouseHoldTimer=0,mouseAutoFiring=false,fireLocked=false;
@@ -83,9 +93,10 @@ let spiders=[],spiderBursts=[],nextSpiderId=1;
 let life=MAX_LIFE,creativity=MAX_CREATIVITY,hurtUntil=0,whiteFlashUntil=0,nextDamageAt=0,playerDead=false,playerDeathAt=0,playerDeathCause='contact',playerFragments=[],playerConsumed=false,playerSmoke=[],playerShirt=null;
 let robot=null,robotRespawnAt=0,robotBurst=null,robotBolts=[],firePace=0,nextAllowedShotAt=0;
 let roundNumber=1,sheetNoteCount=BASE_SHEET_NOTE_COUNT,notesWrittenThisRound=0,goblinPending=0,goblinRespawnAt=0,roundWon=false,roundWinAt=0;
-let currentSheetPage=0,sheetFlipStartedAt=0;
+let currentSheetPage=0,sheetFlipStartedAt=0,goblinRewoundPage=false;
 let roundClearEffects=[],roundClearConfetti=[];
-let sheetNotes=Array(sheetNoteCount).fill(false),goblin=null,goblinBurst=null,goblinFarts=[],goblinEatenNotes=[];
+let sheetNotes=Array(sheetNoteCount).fill(false),goblin=null,goblinBurst=null,goblinFarts=[],goblinEatenNotes=[],fartClouds=[];
+let goblinEatCount=0;
 const redHeroFrames=new Map(),whiteHeroFrames=new Map();
 function paintField(){
  ground=document.createElement('canvas');
@@ -375,9 +386,7 @@ function facePoint(point){
  return {origin,dx:hero.dx,dy:hero.dy};
 }
 function spawnRobot(now=performance.now()){
- const topY=Math.min(H-115,sheetPanelHeight()+82),spots=[[86,topY],[W-86,topY],[86,H-82],[W-86,H-82]];let p=spots[0],best=-1;
- for(const q of spots){const d=Math.hypot(q[0]-hero.x,q[1]-hero.y);if(d>best){best=d;p=q}}
- robot={x:p[0],y:p[1],hits:ROBOT_MAX_HITS,zapped:0,phase:Math.random()*6.28,nextShot:now+1800,flashUntil:0};robotRespawnAt=0;
+ const p=randomActorEdge();robot={x:p.x,y:p.y,hits:ROBOT_MAX_HITS,zapped:0,phase:Math.random()*6.28,nextShot:now+1800,flashUntil:0};robotRespawnAt=0;
 }
 function pointSegmentDistance(px,py,x1,y1,x2,y2){
  const dx=x2-x1,dy=y2-y1,length2=dx*dx+dy*dy;
@@ -396,8 +405,8 @@ function updateRobot(dt,now){
  if(robot){
    robot.phase+=dt*2;
    const dx=hero.x-robot.x,dy=hero.y-62-robot.y,d=Math.hypot(dx,dy)||1;
-   robot.x=Math.max(76,Math.min(W-76,robot.x+dx/d*13*dt));robot.y=Math.max(sheetPanelHeight()+66,Math.min(H-66,robot.y+dy/d*13*dt));
-   if(now>=robot.nextShot&&!playerDead&&!roundWon){const sx=robot.x+62,sy=robot.y-5;robotBolts.push({x:sx,y:sy,startX:sx,startY:sy,targetX:hero.x,targetY:hero.y-frameHeight*SPRITE_SCALE*.48,age:0,life:Math.hypot(hero.x-robot.x,hero.y-robot.y)/320+.5});robot.nextShot=now+2200+Math.random()*500}
+   const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(sheetPanelHeight()+66,Math.min(H+82,robot.y+dy/d*speed*dt));
+   if(robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon){const sx=robot.x+62,sy=robot.y-5;robotBolts.push({x:sx,y:sy,startX:sx,startY:sy,targetX:hero.x,targetY:hero.y-frameHeight*SPRITE_SCALE*.48,age:0,life:Math.hypot(hero.x-robot.x,hero.y-robot.y)/320+.5});robot.nextShot=now+2200+Math.random()*500}
  }
  for(let i=robotBolts.length-1;i>=0;i--){
    const b=robotBolts[i],dx=b.targetX-b.x,dy=b.targetY-b.y,d=Math.hypot(dx,dy)||1,step=320*dt;
@@ -528,7 +537,7 @@ function updateSheetPage(now){
  if(sheetFlipStartedAt){
   if(!sheetPageIsFull()){sheetFlipStartedAt=0;return}
   if(now-sheetFlipStartedAt>=620){currentSheetPage=Math.min(currentSheetPage+1,sheetPageCount()-1);sheetFlipStartedAt=0}
- }else if(currentSheetPage<sheetPageCount()-1&&sheetPageIsFull())sheetFlipStartedAt=now;
+ }else if(!goblinRewoundPage&&currentSheetPage<sheetPageCount()-1&&sheetPageIsFull())sheetFlipStartedAt=now;
 }
 function sheetSlotX(index){return 92+(index%SHEET_PAGE_SIZE)*110}
 function sheetSlotY(index){return [68,56,44,32,56,68,44,32][index%SHEET_PAGE_SIZE]}
@@ -542,10 +551,10 @@ function sheetGlyph(index){
  return patterns[Math.min(roundNumber-1,patterns.length-1)][index%8];
 }
 function startRound(now=performance.now()){
- sheetNoteCount=Math.min(BASE_SHEET_NOTE_COUNT+(roundNumber-1)*4,32);currentSheetPage=0;sheetFlipStartedAt=0;
+ sheetNoteCount=Math.min(BASE_SHEET_NOTE_COUNT+(roundNumber-1)*4,32);currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
  const safeY=Math.min(H-22,sheetPanelHeight()+frameHeight*SPRITE_SCALE+8);hero.y=Math.max(hero.y,safeY);
  sheetNotes=Array(sheetNoteCount).fill(false);notesWrittenThisRound=0;goblinPending=0;goblinRespawnAt=0;
- goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];
+ goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
  robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);
  spiders=[];spiderBursts=[];notes.length=0;roundWon=false;roundWinAt=0;roundClearEffects=[];roundClearConfetti=[];document.getElementById('continueRound').hidden=true;
 }
@@ -569,7 +578,7 @@ function completeRound(now){
  if(robot)addRoundClearEffect('book',robot.x,robot.y,now);
  if(goblin)addRoundClearEffect('computer',goblin.x,goblin.y,now);
  spiders=[];robot=null;robotRespawnAt=0;goblin=null;goblinPending=0;goblinRespawnAt=0;
- goblinFarts=[];goblinEatenNotes=[];spiderBursts=[];robotBurst=null;goblinBurst=null;
+ goblinFarts=[];goblinEatenNotes=[];fartClouds=[];spiderBursts=[];robotBurst=null;goblinBurst=null;
 }
 function continueRound(){
  if(!roundWon)return;
@@ -644,29 +653,33 @@ function drawMusicSheet(now){
  ctx.restore();
 }
 function spawnGoblin(now=performance.now()){
- goblin={x:W*.72,y:sheetPanelHeight()+92,hits:GOBLIN_MAX_HITS,flashUntil:0,phase:Math.random()*6.28,nextEatAt:now+GOBLIN_EAT_MS,chompUntil:0,targetX:sheetSlotX(0)};
+ const b=goblinPatrolBounds(),w=b.right-b.left,h=b.bottom-b.top,side=Math.floor(Math.random()*3);let distance,origin;
+ if(side===0){const y=b.top+Math.random()*h;distance=2*w+h+(b.bottom-y);origin={x:b.left-82,y}}
+ else if(side===1){const y=b.top+Math.random()*h;distance=w+(y-b.top);origin={x:b.right+82,y}}
+ else{const x=b.left+Math.random()*w;distance=w+h+(b.right-x);origin={x,y:b.bottom+82}}
+ const entry=goblinPatrolPoint(distance,b);
+ goblin={x:origin.x,y:origin.y,entryX:entry.x,entryY:entry.y,pathDistance:distance,entering:true,patrolSpeed:48+Math.min(18,(roundNumber-1)*3),hits:GOBLIN_MAX_HITS,flashUntil:0,phase:Math.random()*6.28,nextEatAt:now+goblinEatInterval(),chompUntil:0,targetX:entry.x};
 }
 function eatGoblinNote(now){
  if(!goblin||playerDead)return;
- const start=sheetPageStart(),end=sheetPageEnd();let index=-1;
- for(let i=start;i<end;i++)if(sheetNotes[i]){index=i;break}
+ const findOnVisiblePage=()=>{const start=sheetPageStart(),end=sheetPageEnd();for(let i=start;i<end;i++)if(sheetNotes[i])return i;return-1};
+ let index=findOnVisiblePage();
+ while(index<0&&currentSheetPage>0){currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;index=findOnVisiblePage()}
  if(index<0){if(sheetNotes.every(v=>!v))consumePlayer(now);return}
- const local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
- sheetNotes[index]=false;sheetFlipStartedAt=0;goblin.chompUntil=now+460;goblin.targetX=x;goblinEatenNotes.push({x,y,start:now});
- const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);
- if(sheetNotes.every(v=>!v))consumePlayer(now)
+ const start=sheetPageStart(),end=sheetPageEnd(),local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
+ sheetNotes[index]=false;goblin.chompUntil=now+460;goblin.targetX=x;goblinEatenNotes.push({x,y,start:now});
+ const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);goblinEatCount++;
+ if(goblinEatCount%2===0)fartClouds.push({x:fx,y:fy,radius:20,speed:42,age:0,phase:Math.random()*6.28});
+ if(sheetNotes.slice(start,end).every(v=>!v)&&currentSheetPage>0){currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0}
+ if(sheetNotes.every(v=>!v))consumePlayer(now);
 }
 function updateGoblin(dt,now){
- if(!goblin&&goblinPending>0&&now>=goblinRespawnAt){goblinPending--;spawnGoblin(now);goblinRespawnAt=0}
+ if(!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){if(goblinPending>0)goblinPending--;spawnGoblin(now);goblinRespawnAt=0}
  if(!goblin)return;
  goblin.phase+=dt*2.5;
- const start=sheetPageStart(),end=sheetPageEnd();let nextIndex=-1;
- for(let i=start;i<end;i++)if(sheetNotes[i]){nextIndex=i;break}
- goblin.targetX=nextIndex>=0?sheetSlotX(nextIndex-start):sheetSlotX(0);
- const dx=goblin.targetX-goblin.x,step=56*dt;
- if(Math.abs(dx)<=step)goblin.x=goblin.targetX;else goblin.x+=Math.sign(dx)*step;
- goblin.y=sheetPanelHeight()+92+Math.sin(goblin.phase)*3;
- if(now>=goblin.nextEatAt){eatGoblinNote(now);if(goblin)goblin.nextEatAt=now+GOBLIN_EAT_MS}
+ if(goblin.entering){const dx=goblin.entryX-goblin.x,dy=goblin.entryY-goblin.y,d=Math.hypot(dx,dy)||1,step=72*dt;if(d<=step){goblin.x=goblin.entryX;goblin.y=goblin.entryY;goblin.entering=false}else{goblin.x+=dx/d*step;goblin.y+=dy/d*step}}
+ else{const b=goblinPatrolBounds(),perimeter=2*((b.right-b.left)+(b.bottom-b.top));goblin.pathDistance=(goblin.pathDistance+goblin.patrolSpeed*dt)%perimeter;const p=goblinPatrolPoint(goblin.pathDistance,b);goblin.x=p.x;goblin.y=p.y}
+ if(now>=goblin.nextEatAt){eatGoblinNote(now);if(goblin)goblin.nextEatAt=now+goblinEatInterval()}
 }
 function drawGoblin(){
  if(!goblin)return;const bob=Math.sin(goblin.phase)*2,w=132,h=122;
@@ -677,13 +690,16 @@ function drawGoblin(){
 function drawGoblinFarts(now){
  for(let i=goblinFarts.length-1;i>=0;i--){const f=goblinFarts[i],age=(now-f.start)/1000;if(age>1){goblinFarts.splice(i,1);continue}ctx.save();ctx.globalAlpha=(1-age)*.55;ctx.fillStyle='#88bc59';ctx.shadowColor='#a4e264';ctx.shadowBlur=12;for(let j=0;j<4;j++){const r=7+age*11+j*2;ctx.beginPath();ctx.arc(f.x+(j-1.5)*8,f.y-Math.sin(age*5+j)*8,r,0,Math.PI*2);ctx.fill()}ctx.restore()}
 }
+function drawChasingFartClouds(){
+ for(const c of fartClouds){ctx.save();ctx.globalAlpha=.62;ctx.fillStyle='#73b83f';ctx.shadowColor='#9be45b';ctx.shadowBlur=17;for(let j=0;j<7;j++){const a=j*Math.PI*2/7+c.phase*.22,r=8+Math.sin(c.phase+j)*3;ctx.beginPath();ctx.arc(c.x+Math.cos(a)*c.radius*.55,c.y+Math.sin(a)*c.radius*.42,r,0,Math.PI*2);ctx.fill()}ctx.restore()}
+}
 function drawGoblinEatenNotes(now){
  for(const n of goblinEatenNotes){const t=Math.min(1,(now-n.start)/600),tx=goblin?goblin.x:goblinBurst?.x??n.x,ty=goblin?goblin.y-28:goblinBurst?.y??n.y,x=n.x+(tx-n.x)*t,y=n.y+(ty-n.y)*t;ctx.save();ctx.globalAlpha=1-t;ctx.fillStyle='#fff0aa';ctx.shadowColor='#ffdc76';ctx.shadowBlur=12;ctx.font='bold 24px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('♩',x,y);ctx.restore()}
 }
 function boomGoblin(now){
  if(!goblin)return;const x=goblin.x,y=goblin.y,pieces=[],colors=['#ff9d34','#f14e45','#a8bf66','#542a39','#fff2bb'];
  for(let i=0;i<28;i++){const a=Math.random()*Math.PI*2,speed=70+Math.random()*220;pieces.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-60,size:4+Math.random()*13,life:.8+Math.random()*.7,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*14})}
- goblinBurst={x,y,start:now,pieces};goblin=null;goblinRespawnAt=goblinPending>0?now+850:0;
+ goblinBurst={x,y,start:now,pieces};goblin=null;goblinRespawnAt=now+10000;
  creativity=MAX_CREATIVITY;updateLifeDisplay();syncFireCadence();launchHudBolt(x,y,'creativityBar','#baffd8',now);
 }
 function restoreSheetNote(n,now){
@@ -692,13 +708,27 @@ function restoreSheetNote(n,now){
  for(let i=start;i<end;i++){
   const local=i-start;if(sheetNotes[i])continue;
   if(Math.hypot(n.x-sheetSlotX(local),n.y-sheetSlotY(local))>11)continue;
-  sheetNotes[i]=true;recordWrittenNote(now);return true;
+  sheetNotes[i]=true;goblinRewoundPage=false;recordWrittenNote(now);return true;
  }
  return false;
 }
 function updateGoblinEffects(dt,now){
  for(let i=goblinEatenNotes.length-1;i>=0;i--)if(now-goblinEatenNotes[i].start>600)goblinEatenNotes.splice(i,1);
  if(goblinBurst){const age=(now-goblinBurst.start)/1000;for(const p of goblinBurst.pieces){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=235*dt;p.angle+=p.spin*dt;p.life-=dt}if(age>1.5)goblinBurst=null}
+ for(let i=fartClouds.length-1;i>=0;i--){
+  const c=fartClouds[i];c.age+=dt;c.phase+=dt*4;
+  let tx=hero.x,ty=hero.y-34,speed=c.speed;
+  if(c.age>=10){
+   c.fleeing=true;speed=105;
+   const edges=[{d:c.x,x:-c.radius-4,y:c.y},{d:W-c.x,x:W+c.radius+4,y:c.y},{d:c.y-sheetPanelHeight(),x:c.x,y:sheetPanelHeight()-c.radius-4},{d:H-c.y,x:c.x,y:H+c.radius+4}];
+   edges.sort((a,b)=>a.d-b.d);tx=edges[0].x;ty=edges[0].y;
+  }
+  const dx=tx-c.x,dy=ty-c.y,d=Math.hypot(dx,dy)||1,step=speed*dt;
+  if(d>step){c.x+=dx/d*step;c.y+=dy/d*step}else{c.x=tx;c.y=ty}
+  if(!playerDead&&Math.hypot(hero.x-c.x,(hero.y-34)-c.y)<=c.radius+23){creativity=Math.max(0,creativity-2);updateLifeDisplay();syncFireCadence();fartClouds.splice(i,1);continue}
+  const top=sheetPanelHeight()+8;
+  if(c.x<-c.radius||c.x>W+c.radius||c.y<top-c.radius||c.y>H+c.radius)fartClouds.splice(i,1);
+ }
 }
 function drawGoblinBurst(now){
  if(!goblinBurst)return;const age=(now-goblinBurst.start)/1000;
@@ -724,6 +754,7 @@ function frame(now){
  drawRobot();
  drawGoblin();
  drawGoblinFarts(now);
+ drawChasingFartClouds();
  drawGoblinEatenNotes(now);
  drawRobotBolts(now);
  drawHero();
