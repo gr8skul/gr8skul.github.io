@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>GR8SKUL · Field</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#100d0b;color:#dfcbb6;font:14px system-ui}
+main{max-width:1280px;margin:auto;padding:12px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}header button{flex:0 0 auto}
+#gameShell:fullscreen,#gameShell.pseudo-fullscreen{width:100vw;max-width:none;height:100vh;height:100dvh;margin:0;padding:8px 12px;display:flex;flex-direction:column;overflow:hidden;background:#100d0b}
+#gameShell:fullscreen #field,#gameShell.pseudo-fullscreen #field{flex:0 0 auto;align-self:center}
+#gameShell:fullscreen .controls,#gameShell.pseudo-fullscreen .controls{flex:0 0 auto}
+#gameShell.pseudo-fullscreen{position:fixed;inset:0;z-index:999;max-width:none}
+canvas{display:block;width:100%;height:auto;background:linear-gradient(#000,#785037);border:1px solid #503728}
+.controls{display:none;justify-content:space-between;align-items:center;margin-top:12px}
+.pad{display:grid;grid-template-columns:repeat(3,46px);gap:4px}
+button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439;border-radius:8px;touch-action:none;font:inherit}
+.life-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;color:#f0d7bc;font-weight:700}
+.life-panel progress{width:min(260px,38vw);height:16px;accent-color:#ef82bd}#lifeBar{accent-color:#ef82bd!important}#creativityBar{accent-color:#8bd9ff!important}
+.life-panel button{padding:0 14px}
+.life-panel button[hidden]{display:none}
+#hudFx{position:fixed;inset:0;width:100vw;height:100vh;z-index:1000;pointer-events:none;background:transparent;border:0}
+@keyframes barPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 8px currentColor)}}.hud-pulse{animation:barPulse .42s ease-out}
+@media(pointer:coarse){.controls{display:flex}.keyboard{display:none}}
+</style>
+<main id="gameShell">
+<header id="gameHeader"><strong>GR8SKUL</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
+<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="20" value="20" aria-label="Joy"></progress><span id="lifeCount">20 / 20</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><button id="restart" type="button" hidden>Play again</button></div>
+<canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
+<div class="controls"><div class="pad">
+<button data-dir="ul" aria-label="Up left">↖</button><button data-dir="u" aria-label="Up">↑</button><button data-dir="ur" aria-label="Up right">↗</button>
+<button data-dir="l" aria-label="Left">←</button><span></span><button data-dir="r" aria-label="Right">→</button>
+<button data-dir="dl" aria-label="Down left">↙</button><button data-dir="d" aria-label="Down">↓</button><button data-dir="dr" aria-label="Down right">↘</button>
+</div><button id="fire">Fire</button></div>
+</main>
+<script>
+'use strict';
+const canvas=document.querySelector('#field'), ctx=canvas.getContext('2d');
+const gameShell=document.querySelector('#gameShell'),fullscreenToggle=document.querySelector('#fullscreenToggle');
+const hudFx=document.createElement('canvas'),hudFxCtx=hudFx.getContext('2d');hudFx.id='hudFx';gameShell.appendChild(hudFx);
+let hudBolts=[];
+function resizeHudFx(){const dpr=Math.max(1,window.devicePixelRatio||1);hudFx.width=Math.round(innerWidth*dpr);hudFx.height=Math.round(innerHeight*dpr);hudFxCtx.setTransform(dpr,0,0,dpr,0,0)}
+resizeHudFx();addEventListener('resize',resizeHudFx);
+function syncFullscreenLayout(){
+ const active=document.fullscreenElement===gameShell||gameShell.classList.contains('pseudo-fullscreen');
+ fullscreenToggle.textContent=active?'Exit full screen':'Full screen';fullscreenToggle.setAttribute('aria-label',active?'Exit full screen':'Enter full screen');
+ if(!active){canvas.style.width='100%';canvas.style.height='auto';canvas.style.margin='0';return}
+ const headerH=document.querySelector('#gameHeader').getBoundingClientRect().height,lifeH=document.querySelector('.life-panel').getBoundingClientRect().height,controlsH=document.querySelector('.controls').getBoundingClientRect().height;
+ const availableH=Math.max(140,innerHeight-headerH-lifeH-controlsH-52),scale=Math.min((innerWidth-24)/W,availableH/H);
+ canvas.style.width=Math.floor(W*scale)+'px';canvas.style.height=Math.floor(H*scale)+'px';canvas.style.margin='auto';
+}
+fullscreenToggle.addEventListener('click',async()=>{
+ if(document.fullscreenElement===gameShell){try{await document.exitFullscreen()}catch{}}
+ else if(gameShell.classList.contains('pseudo-fullscreen'))gameShell.classList.remove('pseudo-fullscreen');
+ else if(gameShell.requestFullscreen){try{await gameShell.requestFullscreen()}catch{gameShell.classList.add('pseudo-fullscreen')}}
+ else gameShell.classList.add('pseudo-fullscreen');
+ syncFullscreenLayout();
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&gameShell.classList.contains('pseudo-fullscreen')){gameShell.classList.remove('pseudo-fullscreen');syncFullscreenLayout()}});
+document.addEventListener('fullscreenchange',syncFullscreenLayout);addEventListener('resize',syncFullscreenLayout);syncFullscreenLayout();
+function launchHudBolt(x,y,targetId,color,now){const rect=canvas.getBoundingClientRect(),target=document.getElementById(targetId),bar=target.getBoundingClientRect();hudBolts.push({x1:rect.left+x*rect.width/W,y1:rect.top+y*rect.height/H,x2:bar.left+bar.width/2,y2:bar.top+bar.height/2,start:now,duration:520,color,targetId})}
+function drawHudBolts(now){hudFxCtx.clearRect(0,0,innerWidth,innerHeight);for(let i=hudBolts.length-1;i>=0;i--){const b=hudBolts[i],t=Math.min(1,(now-b.start)/b.duration),ease=1-Math.pow(1-t,2),x=b.x1+(b.x2-b.x1)*ease,y=b.y1+(b.y2-b.y1)*ease,dx=x-b.x1,dy=y-b.y1,len=Math.hypot(dx,dy)||1,n=Math.max(5,Math.ceil(len/20));let seed=(Math.floor(now/22)+i*977)|0;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};hudFxCtx.save();hudFxCtx.globalAlpha=1-t*.55;hudFxCtx.lineCap='round';hudFxCtx.lineJoin='round';hudFxCtx.strokeStyle=b.color;hudFxCtx.shadowColor=b.color;hudFxCtx.shadowBlur=15;hudFxCtx.lineWidth=6;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);for(let j=1;j<n;j++){const q=j/n,off=(rand()-.5)*16;hudFxCtx.lineTo(b.x1+dx*q-dy/len*off,b.y1+dy*q+dx/len*off)}hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.strokeStyle='#fff';hudFxCtx.lineWidth=2;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.restore();if(t>=1){document.getElementById(b.targetId).classList.remove('hud-pulse');void document.getElementById(b.targetId).offsetWidth;document.getElementById(b.targetId).classList.add('hud-pulse');hudBolts.splice(i,1)}}}
+const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=20,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000;
+function goblinEatInterval(){return Math.max(2800,GOBLIN_EAT_MS-(roundNumber-1)*1400)}
+function goblinPatrolBounds(){return{left:54,right:W-54,top:sheetPanelHeight()+48,bottom:H-42}}
+function goblinPatrolPoint(distance,b=goblinPatrolBounds()){
+ const w=b.right-b.left,h=b.bottom-b.top,perimeter=2*(w+h);let d=((distance%perimeter)+perimeter)%perimeter;
+ if(d<=w)return{x:b.left+d,y:b.top};d-=w;
+ if(d<=h)return{x:b.right,y:b.top+d};d-=h;
+ if(d<=w)return{x:b.right-d,y:b.bottom};d-=w;
+ return{x:b.left,y:b.bottom-d};
+}
+function randomActorEdge(){const top=sheetPanelHeight()+84,bottom=H-80,side=Math.floor(Math.random()*3);if(side===0)return{side:'left',x:-82,y:top+Math.random()*Math.max(1,bottom-top)};if(side===1)return{side:'right',x:W+82,y:top+Math.random()*Math.max(1,bottom-top)};return{side:'bottom',x:80+Math.random()*(W-160),y:H+82};}
+const hero={x:W/2,y:H/2,dx:0,dy:1,yaw:0,phase:0,frame:0};
+const keys=new Set(), touches=new Map(), notes=[];
+let mouseTarget=null,mouseMoveHeld=false,mouseLeftHeld=false,mouseFirePoint=null,mouseHoldTimer=0,mouseAutoFiring=false,fireLocked=false;
+const heroImage=new Image();
