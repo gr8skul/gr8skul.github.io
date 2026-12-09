@@ -1,11 +1,37 @@
 'use strict';
 
 // Staff positions, pitches, and page turns
-function sheetPanelHeight(){return currentLevel().writeTheScore?.reference?250:224}
+function sheetPanelHeight(){
+ if(currentLevel().writeTheScore?.reference)return 250;
+ return currentLevel().clef==='bass'?244:224;
+}
 function sheetStaffBottom(){return currentLevel().writeTheScore?.reference?210:STAFF_BOTTOM}
 function sheetStaffStep(){return currentLevel().writeTheScore?.reference?5:STAFF_STEP}
 const STAFF_LEFT=50, STAFF_RIGHT=W-50;
-let promptedNote=null;
+let promptedNote=null,roundChords=[];
+function prepareChordRound(level){
+ const progression=level.chordProgression;
+ if(!progression)return [];
+ let symbols=progression.sequence;
+ if(!level.hints){
+  const choices=Object.keys(progression.chords);
+  symbols=Array.from({length:symbols.length},()=>choices.splice(Math.floor(Math.random()*choices.length),1)[0]);
+ }
+ let start=0;
+ return symbols.map(symbol=>{
+  const pitches=progression.chords[symbol].map(pitch=>pitchForClef(pitch,level.clef));
+  const chord={symbol,pitches,start};
+  start+=pitches.length;
+  return chord;
+ });
+}
+function activeChord(){
+ return roundChords.find(chord=>chord.pitches.some((pitch,i)=>!sheetNotes[chord.start+i]));
+}
+function chordAt(index){
+ return roundChords.find(chord=>index>=chord.start&&index<chord.start+chord.pitches.length);
+}
+function chordX(chord){return 200+roundChords.indexOf(chord)*190}
 function pickNextPrompt(){
  promptedNote=null;
  if(currentLevel().writeTheScore?.order!=='random')return;
@@ -19,9 +45,10 @@ function scoreTarget(){
  }
  return null;
 }
-function sheetPageStart(){return currentSheetPage*SHEET_PAGE_SIZE}
-function sheetPageEnd(){return Math.min(sheetNoteCount,sheetPageStart()+SHEET_PAGE_SIZE)}
-function sheetPageCount(){return Math.ceil(sheetNoteCount/SHEET_PAGE_SIZE)}
+function sheetPageSize(){return roundChords.length?sheetNoteCount:SHEET_PAGE_SIZE}
+function sheetPageStart(){return currentSheetPage*sheetPageSize()}
+function sheetPageEnd(){return Math.min(sheetNoteCount,sheetPageStart()+sheetPageSize())}
+function sheetPageCount(){return Math.ceil(sheetNoteCount/sheetPageSize())}
 function sheetPageIsFull(){const start=sheetPageStart(),end=sheetPageEnd();return end>start&&sheetNotes.slice(start,end).every(Boolean)}
 function updateSheetPage(now){
  if(sheetFlipStartedAt){
@@ -30,13 +57,18 @@ function updateSheetPage(now){
  }else if(!goblinRewoundPage&&currentSheetPage<sheetPageCount()-1&&sheetPageIsFull())sheetFlipStartedAt=now;
 }
 function showStaffHints(){return currentLevel().hints}
-function sheetPitch(index){return currentLevel().pitches[index%SHEET_PAGE_SIZE]}
+function sheetPitch(index){
+ const chord=chordAt(index);
+ return chord?chord.pitches[index-chord.start]:currentLevel().pitches[index%SHEET_PAGE_SIZE];
+}
 function sheetSlotX(index){
+ const chord=chordAt(index);
+ if(chord)return chordX(chord);
  if(currentLevel().pitches.length===3)return 260+index*220;
  return 154+index*102;
 }
 function sheetSlotY(index){
- return pitchY(sheetPitch(index),sheetStaffBottom(),sheetStaffStep());
+ return pitchY(sheetPitch(index),sheetStaffBottom(),sheetStaffStep(),currentLevel().clef);
 }
 
 function drawMusicSheet(now){
@@ -61,8 +93,11 @@ function restoreSheetNote(n,now){
  if(n.type!==0||sheetFlipStartedAt||n.x<STAFF_LEFT||n.x>STAFF_RIGHT)return false;
  if(n.targetY!==undefined&&n.targetY<=sheetPanelHeight()&&!n.reached)return false;
  const start=sheetPageStart(),end=sheetPageEnd();
+ const chord=activeChord();
+ if(roundChords.length&&!chord)return false;
+ const first=chord?.start??start,last=chord?chord.start+chord.pitches.length:end;
  let closest=-1,distance=Infinity;
- for(let i=start;i<end;i++){
+ for(let i=first;i<last;i++){
   const offset=Math.abs(n.y-sheetSlotY(i-start));
   if(offset<distance){closest=i;distance=offset}
  }

@@ -1,22 +1,26 @@
 'use strict';
 
 const runSaveKey='gr8skul.game-actions.run';
-const runSaveVersion=2;
+const runSaveVersion=3;
 let runSaveWriter=null;
 let nextRunSaveAt=0;
 
 function readRunSave(){
  try{
   const saved=JSON.parse(localStorage.getItem(runSaveKey));
-  if(!saved||![1,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
+  if(!saved||![1,2,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
   if(saved.version===1){
    // Keep existing Schubert runs on the same lesson after removing old Level 17.
    if(saved.roundNumber===17)saved.restartRound=true;
    else if(saved.roundNumber>=18)saved.roundNumber--;
   }
+  if(saved.version<3)saved.roundNumber=saved.roundNumber*2-1;
   const level=levels[saved.roundNumber-1];
-  const expectedNotes=saved.restartRound?32:level?.pitches.length*level?.pages;
-  if(!level||saved.sheetNotes?.length!==expectedNotes)return null;
+  if(!level)return null;
+  const expectedNotes=saved.restartRound?32:level.chordProgression
+   ?saved.roundChords?.reduce((count,chord)=>count+chord.pitches.length,0)
+   :level.pitches.length*level.pages;
+  if(saved.sheetNotes?.length!==expectedNotes)return null;
   return saved;
  }catch{return null}
 }
@@ -28,7 +32,7 @@ function saveRunProgress(claim=false){
   if(claim)runSaveWriter=crypto.randomUUID();
   localStorage.setItem(runSaveKey,JSON.stringify({
    version:runSaveVersion,writer:runSaveWriter,time:gameNow(),
-   roundNumber,hero,life,creativity,score,trophyCounts,hiScoreRunId,
+   roundNumber,hero,life,creativity,score,trophyCounts,hiScoreRunId,roundChords,
    sheetNotes,currentSheetPage,sheetFlipStartedAt,goblinRewoundPage,promptedNote,notesPlacedThisRound,
    roundWon,collectionStartedAt,roundClearEffects,roundClearConfetti,
    spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
@@ -49,6 +53,7 @@ function restoreRunProgress(saved){
   goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,
   currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
  }=saved);
+ roundChords=saved.roundChords??[];
  sheetNoteCount=sheetNotes.length;
  Object.assign(hero,saved.hero);
  Object.assign(score,saved.score);

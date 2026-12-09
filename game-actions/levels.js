@@ -7,8 +7,17 @@ function guidedThenUnguided(level){
  }));
 }
 
+const C_MAJOR_TRIADS={
+ I:['C4','E4','G4'],ii:['D4','F4','A4'],iii:['E4','G4','B4'],
+ IV:['F4','A4','C5'],V:['G4','B4','D5'],vi:['A4','C5','E5'],'vii°':['B4','D5','F5']
+};
+
+function pitchForClef(pitch,clef){
+ return clef==='bass'?pitch.replace(/\d+$/,octave=>Number(octave)-2):pitch;
+}
+
 // Both level selectors and the staff use this catalog.
-const levels=[
+const trebleLessons=[
  ...C_MAJOR_TONES.flatMap((tone,index)=>guidedThenUnguided({
   goal:'Hit the three '+tone+' notes',description:'Find '+tone,
   pitches:(index>=4?[3,4,5]:[4,5,6]).map(octave=>tone+octave),pages:1
@@ -23,7 +32,17 @@ const levels=[
   writeTheScore:{order:'written',reference:{
    meter:[2,2],durations:[2,4,4,4,8,2],dotted:[3],barEnds:[2,5]
   }}
+ }),
+ ...guidedThenUnguided({
+  goal:'Write the chord progression',description:'Chord progressions',
+  chordProgression:{sequence:['I','IV','V','IV'],chords:C_MAJOR_TRIADS},pages:1
  })
 ];
+
+const levels=trebleLessons.flatMap(level=>[
+ {...level,clef:'treble',description:level.description+' · Treble'},
+ {...level,clef:'bass',description:level.description+' · Bass',
+  pitches:level.pitches?.map(pitch=>pitchForClef(pitch,'bass'))}
+]);
 
 function currentLevel(){return levels[roundNumber-1]}
