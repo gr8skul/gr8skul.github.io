@@ -41,8 +41,8 @@ function killPlayer(now,cause='contact'){
   }
  }
 }
- function consumePlayer(now){
- if(playerDead||!canDieThisRound())return;
+ function consumePlayer(now,openingTimeout=false){
+ if(playerDead||(!openingTimeout&&!canDieThisRound()))return;
  playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';stopFire();fireLocked=false;keys.clear();touches.clear();mouseMoveHeld=false;playerFragments=[];playerSmoke=[];
  if(goblin)goblin.chompUntil=now+2600;
  for(let i=0;i<42;i++){

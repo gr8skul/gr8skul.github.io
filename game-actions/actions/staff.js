@@ -100,7 +100,7 @@ function drawMusicSheet(now){
 }
 
 // Accept a correctly placed whole note
-function restoreSheetNote(n){
+function restoreSheetNote(n,now){
  if(n.type!==0||sheetFlipStartedAt||n.x<STAFF_LEFT||n.x>STAFF_RIGHT)return false;
  if(n.targetY!==undefined&&n.targetY<=sheetPanelHeight()&&!n.reached)return false;
  const start=sheetPageStart(),end=sheetPageEnd();
@@ -111,5 +111,7 @@ function restoreSheetNote(n){
  }
  // Resolve the closest pitch before checking whether it is already written.
  if(closest<0||distance>STAFF_HIT_MARGIN||sheetNotes[closest])return false;
- notesPlacedThisRound++;sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');return true;
+ notesPlacedThisRound++;
+ if(notesPlacedThisRound===1)goblinOpeningDeadline=now+GOBLIN_OPENING_MS;
+ sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');return true;
 }

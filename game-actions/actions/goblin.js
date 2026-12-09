@@ -39,6 +39,9 @@ function eatGoblinNote(now){
 function updateGoblin(dt,now){
  if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){spawnGoblin(now);goblinRespawnAt=0}
  if(!goblin)return;
+ if(!roundWon&&!playerDead&&!canDieThisRound()&&now>=goblinOpeningDeadline){
+  consumePlayer(now,true);return;
+ }
  goblin.phase+=dt*2.5;
  if(goblin.entering){const dx=goblin.entryX-goblin.x,dy=goblin.entryY-goblin.y,d=Math.hypot(dx,dy)||1,step=72*dt;if(d<=step){goblin.x=goblin.entryX;goblin.y=goblin.entryY;goblin.entering=false}else{goblin.x+=dx/d*step;goblin.y+=dy/d*step}}
  else{const b=goblinPatrolBounds(),perimeter=2*((b.right-b.left)+(b.bottom-b.top));goblin.pathDistance=(goblin.pathDistance+goblin.patrolSpeed*dt)%perimeter;const p=goblinPatrolPoint(goblin.pathDistance,b);goblin.x=p.x;goblin.y=p.y}
