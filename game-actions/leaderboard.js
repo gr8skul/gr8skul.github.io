@@ -15,6 +15,7 @@ const hiScoreOwnerPassword=document.getElementById('hiScoreOwnerPassword');
 const hiScoreOwnerLogin=document.getElementById('hiScoreOwnerLogin');
 const hiScoreSignOut=document.getElementById('hiScoreSignOut');
 const initialsFormat=/^[A-Z0-9]{1,8}$/;
+const hiScoreNumberFormat=new Intl.NumberFormat('en-US');
 let leaderboardClientPromise;
 let finishedRun=null, hiScoreRunId=null;
 let leaderboardLoad=0;
@@ -72,7 +73,7 @@ async function loadHiScores(){
   for(const entry of entries){
    const row=document.createElement('li');
    const label=document.createElement('span');
-   label.textContent=entry.initials+' · '+entry.score.toLocaleString();
+   label.textContent=entry.initials+' · '+hiScoreNumberFormat.format(entry.score);
    row.append(label);
    if(owner){
     for(const [text,remove] of [['Edit',false],['Delete',true]]){
