@@ -21,6 +21,7 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 #arena{position:relative;width:100%}
 #gameMenu{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:8px;text-align:center;color:#fff3dc}
 #gameMenu h1{font-size:clamp(1.1rem,3vw,2.3rem);margin:0;text-shadow:0 2px 3px #000,0 0 10px #000}
+.menu-controls[hidden]{display:none}
 .menu-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 #gameMenu button{padding:0 18px}
 select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439;border-radius:8px;font:inherit;padding:0 8px}
@@ -61,7 +62,7 @@ select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1p
 <button id="hiScoreSignOut" type="button" hidden>Sign out</button>
 </div>
 </details>
-<span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button" disabled>Pause</button><select id="liveLevel" aria-label="Jump to level" disabled></select>
+<span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button" disabled>Pause</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Jump to level" disabled></select>
 
 </div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
@@ -70,13 +71,17 @@ select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1p
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
 <section id="gameMenu" aria-labelledby="gameMessage">
 <h1 id="gameMessage">gr8skul is ready to write some music!</h1>
-<div class="menu-controls"><button id="startGame" type="button">Start</button><select id="startLevel" aria-label="Starting level"></select></div>
+<div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button><select id="startLevel" aria-label="Starting level"></select></div>
 <form id="hiScoreEntry" hidden>
 <label for="hiScoreInitials">Enter initials for Hi-Score</label>
 <input id="hiScoreInitials" type="text" maxlength="8" pattern="[A-Za-z0-9]{1,8}" required autocomplete="off" autocapitalize="characters" spellcheck="false">
-<button id="hiScoreSubmit" type="submit">Submit score</button>
+<button id="hiScoreSubmit" type="submit">Submit Hi-Score</button>
 <p id="hiScoreResult" role="status"></p>
 </form>
+<div id="quitControls" class="menu-controls" hidden>
+<button id="quitResume" type="button">Resume</button>
+<button id="quitConfirm" type="button">Quit</button>
+</div>
 </section>
 </div>
 <div class="controls"><div class="pad">
@@ -92,19 +97,19 @@ window.addEventListener('error',event=>{
  status.textContent='The game stopped. '+(event.message||'Try reopening the HTML file in your browser.');
 });
 </script>
-<script src="state.js?v=40f6cf77832b"></script>
-<script src="levels.js?v=40f6cf77832b"></script>
-<script src="view.js?v=40f6cf77832b"></script>
-<script src="actions/player.js?v=40f6cf77832b"></script>
-<script src="actions/spider.js?v=40f6cf77832b"></script>
-<script src="actions/robot.js?v=40f6cf77832b"></script>
-<script src="actions/goblin.js?v=40f6cf77832b"></script>
-<script src="actions/notes.js?v=40f6cf77832b"></script>
-<script src="actions/staff.js?v=40f6cf77832b"></script>
-<script src="actions/rounds.js?v=40f6cf77832b"></script>
-<script src="actions/trophies.js?v=40f6cf77832b"></script>
-<script src="actions/input.js?v=40f6cf77832b"></script>
-<script src="leaderboard.js?v=40f6cf77832b"></script>
-<script src="main.js?v=40f6cf77832b"></script>
+<script src="state.js?v=1b2343a20fb1"></script>
+<script src="levels.js?v=1b2343a20fb1"></script>
+<script src="view.js?v=1b2343a20fb1"></script>
+<script src="actions/player.js?v=1b2343a20fb1"></script>
+<script src="actions/spider.js?v=1b2343a20fb1"></script>
+<script src="actions/robot.js?v=1b2343a20fb1"></script>
+<script src="actions/goblin.js?v=1b2343a20fb1"></script>
+<script src="actions/notes.js?v=1b2343a20fb1"></script>
+<script src="actions/staff.js?v=1b2343a20fb1"></script>
+<script src="actions/rounds.js?v=1b2343a20fb1"></script>
+<script src="actions/trophies.js?v=1b2343a20fb1"></script>
+<script src="actions/input.js?v=1b2343a20fb1"></script>
+<script src="leaderboard.js?v=1b2343a20fb1"></script>
+<script src="main.js?v=1b2343a20fb1"></script>
 </body>
 </html>

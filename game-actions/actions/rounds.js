@@ -9,6 +9,7 @@ function roundGoal(){
 
 // Start, clear, and advance a round
 function startRound(now=gameNow()){
+ hiScores.open=false;
  sheetNoteCount=currentLevel().pitches.length*currentLevel().pages;currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
  notesPlacedThisRound=0;resetGoblinOpeningTimer(now);sheetNotes=Array(sheetNoteCount).fill(false);pickNextPrompt();goblinRespawnAt=0;
  goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];

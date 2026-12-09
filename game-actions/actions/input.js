@@ -18,14 +18,13 @@ function clearInputs(){
 }
 addEventListener('blur',clearInputs);
 const pauseButton=document.getElementById('pause');
-pauseButton.addEventListener('click',()=>{
+function setPaused(paused){
  const now=performance.now();
- if(pausedAt===null){
-  pausedAt=now;clearInputs();pauseButton.textContent='Resume';
- }else{
-  pausedDuration+=now-pausedAt;pausedAt=null;pauseButton.textContent='Pause';
- }
-});
+ if(paused&&pausedAt===null){pausedAt=now;clearInputs()}
+ if(!paused&&pausedAt!==null){pausedDuration+=now-pausedAt;pausedAt=null}
+ pauseButton.textContent=paused?'Resume':'Pause';
+}
+pauseButton.addEventListener('click',()=>setPaused(pausedAt===null));
 for(const button of document.querySelectorAll('[data-dir]')){
  button.addEventListener('pointerdown',e=>{if(!gameActive||pausedAt!==null)return;button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.dir)});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>touches.delete(e.pointerId));

@@ -16,7 +16,7 @@ const hiScoreOwnerLogin=document.getElementById('hiScoreOwnerLogin');
 const hiScoreSignOut=document.getElementById('hiScoreSignOut');
 const initialsFormat=/^[A-Z0-9]{1,8}$/;
 let leaderboardClientPromise;
-let finishedRun=null;
+let finishedRun=null, hiScoreRunId=null;
 let leaderboardLoad=0;
 
 function leaderboardClient(){
@@ -91,11 +91,22 @@ async function loadHiScores(){
  }
 }
 
-function showHiScoreEntry(finished){
- hiScoreEntry.hidden=!finished;
+async function showHiScoreEntry(finished,onlyIfQualified=false){
+ const score=totalGameScore();
+ const run=finished&&(!onlyIfQualified||score>0)?{id:(hiScoreRunId??=crypto.randomUUID()),score}:null;
+ finishedRun=run;
+ hiScoreEntry.hidden=!run||onlyIfQualified;
  hiScoreResult.textContent='';
  hiScoreSubmit.disabled=false;
- finishedRun=finished?{id:crypto.randomUUID(),score:totalGameScore()}:null;
+ if(!run||!onlyIfQualified)return;
+ try{
+  const client=await leaderboardClient();
+  if(!client)return;
+  const entries=await leaderboardRpc(client,'game_hi_score_list');
+  if(finishedRun===run&&(entries.length<20||score>entries[19].score))hiScoreEntry.hidden=false;
+ }catch{
+  // Keep Quit available if qualification cannot be confirmed.
+ }
 }
 
 hiScores.addEventListener('toggle',()=>{if(hiScores.open)loadHiScores()});
@@ -106,19 +117,22 @@ hiScoreEntry.addEventListener('submit',async event=>{
  const initials=hiScoreInitials.value.trim().toUpperCase();
  if(!initialsFormat.test(initials)){hiScoreResult.textContent='Use 1–8 letters or numbers.';return}
  hiScoreSubmit.disabled=true;
+ quitResume.disabled=true;
  try{
   const client=await leaderboardClient();
   if(!client){hiScoreResult.textContent='The shared leaderboard is not connected yet.';return}
   const placed=await leaderboardRpc(client,'game_hi_score_submit',{p_id:run.id,p_initials:initials,p_score:run.score});
   if(finishedRun!==run)return;
   finishedRun=null;
+  quitResume.hidden=placed&&!quitControls.hidden;
+  quitResume.disabled=false;
   hiScoreResult.textContent=placed?'Score added to Hi-Score.':'This score fell below the top 20.';
   if(hiScores.open)loadHiScores();
   else hiScores.open=true;
  }catch{
   if(finishedRun===run)hiScoreResult.textContent='Could not submit your score. Try again.';
  }finally{
-  if(finishedRun===run)hiScoreSubmit.disabled=false;
+  if(finishedRun===run){hiScoreSubmit.disabled=false;quitResume.disabled=false}
  }
 });
 hiScoreOwner.addEventListener('submit',async event=>{
