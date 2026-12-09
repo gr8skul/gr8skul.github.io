@@ -37,6 +37,7 @@ function loseJoy(){
 }
 function killPlayer(now,cause='contact'){
  if(playerDead)return;
+ clearRunSave();
  playerDead=true;playerDeathAt=now;playerDeathCause=cause;stopFire();fireLocked=false;mouseAutoFiring=false;mouseLeftHeld=false;mouseFirePoint=null;keys.clear();touches.clear();mouseMoveHeld=false;
  playerFragments=[];playerShirt=null;
  if(cause==='spider'){
@@ -56,6 +57,7 @@ function killPlayer(now,cause='contact'){
 }
  function consumePlayer(now,openingTimeout=false){
  if(playerDead||(!openingTimeout&&!canDieThisRound()))return;
+ clearRunSave();
  playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';stopFire();fireLocked=false;keys.clear();touches.clear();mouseMoveHeld=false;playerFragments=[];playerSmoke=[];
  if(goblin)goblin.chompUntil=now+2600;
  for(let i=0;i<42;i++){
@@ -133,11 +135,14 @@ function drawPlayerDeath(now){
   ctx.closePath();ctx.fillStyle='#f4c34d';ctx.strokeStyle='#59242a';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font=monetized?'bold 20px system-ui':'bold 29px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeText(label,0,1);ctx.fillStyle='#fff5d0';ctx.fillText(label,0,1);ctx.restore();
  }
 }
-function resetPlayer(){
- playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;life=MAX_LIFE;creativity=MAX_CREATIVITY;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
+function resetPlayer(keepRun=false){
+ playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
  hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;
- for(const category of Object.keys(score))score[category]=0;
- for(const kind of trophyKinds)trophyCounts[kind]=0;
+ if(!keepRun){
+  life=MAX_LIFE;creativity=MAX_CREATIVITY;
+  for(const category of Object.keys(score))score[category]=0;
+  for(const kind of trophyKinds)trophyCounts[kind]=0;
+ }
  updateScore();updateLifeDisplay();
 
 }

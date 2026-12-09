@@ -38,10 +38,14 @@ function frame(realNow){
  checkRoundProgress(now);
  drawRoundClearEffects(now);
  drawHudBolts(now);
+ if(realNow>=nextRunSaveAt){
+  nextRunSaveAt=realNow+1000;saveRunProgress();
+ }
  requestAnimationFrame(frame);
 }
 const gameMenu=document.getElementById('gameMenu');
 const startLevel=document.getElementById('startLevel');
+const startButton=document.getElementById('startGame');
 const liveLevel=document.getElementById('liveLevel');
 const gameMessage=document.getElementById('gameMessage');
 const startControls=document.getElementById('startControls');
@@ -55,21 +59,26 @@ function syncLevelSelect(){liveLevel.value=String(roundNumber)}
 function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();
  gameMessage.textContent=message;startLevel.value=String(level);
+ startLevel.disabled=false;startButton.textContent='Start';
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
  showHiScoreEntry(finished);
  pauseButton.disabled=true;liveLevel.disabled=true;quitButton.disabled=true;
 }
-function beginLevel(level){
- if(!Number.isInteger(level)||!levels[level-1])return;
- clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];hiScoreRunId=null;
- roundNumber=level;resetPlayer();startRound(gameNow());paintField();
- gameActive=true;gameMenu.hidden=true;showHiScoreEntry(false);
+function enterPlay(){
+ paintField();gameActive=true;gameMenu.hidden=true;hiScores.open=false;showHiScoreEntry(false);
  pauseButton.textContent='Pause';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
  syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});
 }
+function beginLevel(level,keepRun=false){
+ if(!Number.isInteger(level)||!levels[level-1])return;
+ clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];
+ if(!keepRun)hiScoreRunId=null;
+ roundNumber=level;resetPlayer(keepRun);startRound(gameNow());
+ enterPlay();saveRunProgress(!keepRun);
+}
 
 quitButton.addEventListener('click',()=>{
- if(!gameActive||!quitControls.hidden)return;
+ if(!gameActive||playerDead||!quitControls.hidden)return;
  quitWasPaused=pausedAt!==null;setPaused(true);
  hiScores.open=false;
  gameMessage.textContent='Quit game?';startControls.hidden=true;quitControls.hidden=false;
@@ -83,7 +92,7 @@ quitResume.addEventListener('click',()=>{
  setPaused(quitWasPaused);canvas.focus({preventScroll:true});
 });
 document.getElementById('quitConfirm').addEventListener('click',()=>{
- showGameMenu(startMessage,1);
+ clearRunSave();showGameMenu(startMessage,1);
 });
 
 for(const select of [startLevel,liveLevel]){
@@ -95,14 +104,30 @@ for(const select of [startLevel,liveLevel]){
  }
  select.value='1';
 }
-document.getElementById('startGame').addEventListener('click',()=>beginLevel(Number(startLevel.value)));
-liveLevel.addEventListener('change',()=>beginLevel(Number(liveLevel.value)));
+let savedRun=readRunSave();
+startButton.addEventListener('click',()=>{
+ if(savedRun){
+  const currentSave=readRunSave();
+  savedRun=null;
+  if(currentSave){restoreRunProgress(currentSave);enterPlay();saveRunProgress(true)}
+  else showGameMenu(startMessage,1);
+  return;
+ }
+ beginLevel(Number(startLevel.value));
+});
+liveLevel.addEventListener('change',()=>{
+ if(playerDead){syncLevelSelect();return}
+ beginLevel(Number(liveLevel.value),true);
+});
 const previewTime=gameNow();
 startRound(previewTime);paintField();drawFieldBackground(previewTime);drawHero();
 playerSprite.addEventListener('load',()=>{
  if(!gameActive&&!playerDead&&!roundWon){drawFieldBackground(gameNow());drawHero()}
 });
-showGameMenu(startMessage,1);
+if(savedRun){
+ showGameMenu('Resume your run · Level '+savedRun.roundNumber,savedRun.roundNumber);
+ startButton.textContent='Resume';startLevel.disabled=true;
+}else showGameMenu(startMessage,1);
 syncFullscreenLayout();
 updateLifeDisplay();
 requestAnimationFrame(frame);

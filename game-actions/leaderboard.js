@@ -125,6 +125,7 @@ hiScoreEntry.addEventListener('submit',async event=>{
   if(finishedRun!==run)return;
   finishedRun=null;
   quitResume.hidden=placed&&!quitControls.hidden;
+  if(quitResume.hidden)clearRunSave();
   quitResume.disabled=false;
   hiScoreResult.textContent=placed?'Score added to Hi-Score.':'This score fell below the top 20.';
   if(hiScores.open)loadHiScores();

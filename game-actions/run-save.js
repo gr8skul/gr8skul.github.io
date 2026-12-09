@@ -1,0 +1,66 @@
+'use strict';
+
+const runSaveKey='gr8skul.game-actions.run';
+const runSaveVersion=1;
+let runSaveWriter=null;
+let nextRunSaveAt=0;
+
+function readRunSave(){
+ try{
+  const saved=JSON.parse(localStorage.getItem(runSaveKey));
+  if(saved?.version!==runSaveVersion||!saved.writer||!Number.isFinite(saved.time))return null;
+  const level=levels[saved.roundNumber-1];
+  if(!level||saved.sheetNotes?.length!==level.pitches.length*level.pages)return null;
+  return saved;
+ }catch{return null}
+}
+
+function saveRunProgress(claim=false){
+ if(!gameActive||playerDead)return;
+ try{
+  if(!claim&&(!runSaveWriter||readRunSave()?.writer!==runSaveWriter))return;
+  if(claim)runSaveWriter=crypto.randomUUID();
+  localStorage.setItem(runSaveKey,JSON.stringify({
+   version:runSaveVersion,writer:runSaveWriter,time:gameNow(),
+   roundNumber,hero,life,creativity,score,trophyCounts,hiScoreRunId,
+   sheetNotes,currentSheetPage,sheetFlipStartedAt,goblinRewoundPage,promptedNote,notesPlacedThisRound,
+   roundWon,collectionStartedAt,roundClearEffects,roundClearConfetti,
+   spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
+   goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,
+   notes,currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
+  }));
+ }catch{
+  // Play continues when the browser blocks storage or reaches its quota.
+ }
+}
+
+function restoreRunProgress(saved){
+ ({
+  roundNumber,life,creativity,hiScoreRunId,
+  sheetNotes,currentSheetPage,sheetFlipStartedAt,goblinRewoundPage,promptedNote,notesPlacedThisRound,
+  roundWon,collectionStartedAt,roundClearEffects,roundClearConfetti,
+  spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
+  goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,
+  currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
+ }=saved);
+ sheetNoteCount=sheetNotes.length;
+ Object.assign(hero,saved.hero);
+ Object.assign(score,saved.score);
+ Object.assign(trophyCounts,saved.trophyCounts);
+ notes.length=0;notes.push(...saved.notes);
+ // Resume at the saved game time, regardless of how long the tab was closed.
+ pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
+ updateScore();updateLifeDisplay();
+}
+
+function clearRunSave(){
+ try{
+  if(runSaveWriter&&readRunSave()?.writer===runSaveWriter)localStorage.removeItem(runSaveKey);
+ }catch{}
+ runSaveWriter=null;
+}
+
+addEventListener('pagehide',()=>saveRunProgress());
+document.addEventListener('visibilitychange',()=>{
+ if(document.visibilityState==='hidden')saveRunProgress();
+});
