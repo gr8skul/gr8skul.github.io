@@ -7,8 +7,24 @@ const playerHitSprite=new Image();
 playerHitSprite.src='assets/characters/player/guitarist-hit.webp';
 // Atlas rows are first step, opposite step, and strum follow-through.
 const playerMotionSprite=new Image();
-playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=f903b5c30f76';
-let strumUntil=0;
+playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=915d758724fa';
+const AUTO_STRUM_MIN_PERIOD=180;
+let strumUntil=0,autoStrumStart=0,autoStrumPeriod=0,autoStrumThrough=0;
+
+function playStrum(now,shotInterval,automatic){
+ if(!automatic){
+  autoStrumThrough=0;
+  strumUntil=now+Math.min(115,shotInterval*.65);
+  return;
+ }
+ const period=Math.max(AUTO_STRUM_MIN_PERIOD,shotInterval);
+ if(now>autoStrumThrough||period!==autoStrumPeriod){
+  autoStrumStart=Math.max(now,strumUntil);
+  autoStrumPeriod=period;
+ }
+ // Let the hand keep a steady rhythm between the faster projectile ticks.
+ autoStrumThrough=now+shotInterval+50;
+}
 
 // Skull landmarks in a 256-pixel-tall reference frame: center offset, width, crown, chin.
 const idleHead=[
@@ -17,12 +33,16 @@ const idleHead=[
 ];
 const motionHeads=[
  [[0,40,6,59],[0,50,6,58],[0,48,5,57],[.5,39,6,50],[.5,47,5,58],[0,48,6,59]],
- [[-.5,37,5,56],[.5,45,5,54],[0,44,6,56],[-.5,39,6,48],[.5,45,6,56],[.5,45,6,56]],
+ [[-.5,37,5,56],[0,46,5,59],[-.5,51,6,58],[-.5,39,6,48],[.5,49,5,57],[0,48,6,58]],
  [[0,38,5,57],[.5,45,6,54],[0,42,6,55],[0,40,5,50],[-.5,43,6,55],[0,44,6,57]]
 ];
 
 function playerMotionRow(now){
  if(now<strumUntil)return 2;
+ if(fireHeld&&now>=autoStrumStart&&now<autoStrumThrough){
+  const progress=(now-autoStrumStart)%autoStrumPeriod;
+  if(progress<Math.min(115,autoStrumPeriod*.55))return 2;
+ }
  if(!hero.phase)return -1;
  return Math.floor(hero.phase/Math.PI)%2;
 }
@@ -197,7 +217,7 @@ function drawPlayerDeath(now){
 }
 function resetPlayer(keepRun=false){
  playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
- hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;strumUntil=0;
+ hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;strumUntil=0;autoStrumThrough=0;
  if(!keepRun){
   life=MAX_LIFE;creativity=MAX_CREATIVITY;
   for(const category of Object.keys(score))score[category]=0;

@@ -20,10 +20,10 @@ function allowedNoteIndex(){return creativity>=7?4:creativity>=5?3:creativity>=3
 function autoNoteIndex(){return allowedNoteIndex()}
 function noteDamageForEnemy(baseHits,power=creativity){const loss=MAX_CREATIVITY-Math.max(0,Math.min(MAX_CREATIVITY,power));return baseHits/(baseHits+loss)}
 function noteTierLabel(){return ['whole notes only','half notes or slower','quarter notes or slower','eighth notes or slower','all note values'][allowedNoteIndex()]}
-function syncFireCadence(){if(!fireHeld)return;clearInterval(fireTimer);currentNote=fireLocked?autoNoteIndex():Math.min(currentNote,allowedNoteIndex());const cadence=fireLocked?noteTypes[currentNote].interval:Math.max(noteTypes[currentNote].interval,noteTypes[allowedNoteIndex()].interval);fireTimer=setInterval(()=>{if(fireHeld)fire(gameNow(),null,mouseAutoFiring?mouseFirePoint:null)},cadence)}
+function syncFireCadence(){if(!fireHeld)return;clearInterval(fireTimer);currentNote=fireLocked?autoNoteIndex():Math.min(currentNote,allowedNoteIndex());const cadence=fireLocked?noteTypes[currentNote].interval:Math.max(noteTypes[currentNote].interval,noteTypes[allowedNoteIndex()].interval);fireTimer=setInterval(()=>{if(fireHeld)fire(gameNow(),null,mouseAutoFiring?mouseFirePoint:null,true)},cadence)}
 
 // Aim and fire a note or start and stop autofire
-function fire(now=gameNow(),direction=null,targetPoint=null){
+function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false){
  if(playerDead||roundWon||now<nextAllowedShotAt)return false;
  let aimed;
  if(targetPoint)aimed=facePoint(targetPoint);
@@ -38,7 +38,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null){
  if(targetPoint){shot.targetX=targetPoint.x;shot.targetY=targetPoint.y;shot.life=Math.hypot(targetPoint.x-shot.x,targetPoint.y-shot.y)/420+.5}
  notes.push(shot);
  const cooldown=noteTypes[fireLocked?autoNoteIndex():allowedNoteIndex()].interval;
- strumUntil=now+Math.min(115,cooldown*.65);
+ playStrum(now,cooldown,automatic);
  nextAllowedShotAt=now+cooldown;
  return true;
 }
@@ -47,7 +47,7 @@ function startFire(){
  fireHeld=true;fire();
  syncFireCadence();
 }
-function stopFire(){fireHeld=false;fireLocked=false;clearInterval(fireTimer);clearTimeout(mouseHoldTimer);mouseHoldTimer=0}
+function stopFire(){fireHeld=false;fireLocked=false;autoStrumThrough=0;clearInterval(fireTimer);clearTimeout(mouseHoldTimer);mouseHoldTimer=0}
 
 // Advance shots, apply hit checks in their original order, and draw flying notes.
 function updateAndDrawNotes(dt,now){
