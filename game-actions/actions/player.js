@@ -88,7 +88,8 @@ function drawHero(){
  if(playerDead&&(!playerConsumed||dissolveAge>=.62))return;
  ctx.save();if(playerConsumed)ctx.globalAlpha=Math.max(0,1-dissolveAge/.62);
  const bob=.9*Math.sin(hero.phase)**2;
- if(now<hurtUntil&&playerHitSprite.naturalWidth){
+ const reacting=playerConsumed||now<hurtUntil;
+ if(reacting&&playerHitSprite.naturalWidth){
   const height=frameHeight*SPRITE_SCALE*1.05;
   const width=height*playerHitSprite.naturalWidth/playerHitSprite.naturalHeight;
   ctx.translate(hero.x,hero.y+2+bob);
@@ -102,7 +103,7 @@ function drawHero(){
   const height=frameHeight*SPRITE_SCALE;
   const baseY=hero.y+2+bob;
   if(now<whiteFlashUntil)ctx.filter='brightness(0) invert(1)';
-  else if(now<hurtUntil&&Math.floor(now/95)%2===0)ctx.filter='sepia(1) saturate(8) hue-rotate(315deg)';
+  else if(reacting&&Math.floor(now/95)%2===0)ctx.filter='sepia(1) saturate(8) hue-rotate(315deg)';
   if(useMotion)drawRegisteredMotion(motionRow,baseY,height);
   else{
    const sourceWidth=playerSprite.naturalWidth/6,width=frameWidth*SPRITE_SCALE;
@@ -112,7 +113,7 @@ function drawHero(){
   ctx.restore();return;
  }
  const centerY=hero.y+2+bob-frameHeight*SPRITE_SCALE*.48;
- const color=now<whiteFlashUntil?'#fff':now<hurtUntil&&Math.floor(now/95)%2===0?'#ff3c42':'#e4ba79';
+ const color=now<whiteFlashUntil?'#fff':reacting&&Math.floor(now/95)%2===0?'#ff3c42':'#e4ba79';
  drawLetter('M',hero.x,centerY,72,color);
  // Keep the facing cue in the letter fallback.
  const muzzle=muzzlePoint();
