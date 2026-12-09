@@ -99,7 +99,10 @@ function drawSelloutShirt(now){
  ctx.shadowColor='#120a07';ctx.shadowBlur=12;ctx.fillStyle='#eee8d8';ctx.strokeStyle='#493d36';ctx.lineWidth=3;
  ctx.beginPath();ctx.moveTo(-23,-34);ctx.lineTo(-9,-43);ctx.lineTo(-3,-32);ctx.lineTo(3,-32);ctx.lineTo(9,-43);ctx.lineTo(23,-34);ctx.lineTo(41,-17);ctx.lineTo(29,-4);ctx.lineTo(20,-12);ctx.lineTo(20,42);ctx.lineTo(-20,42);ctx.lineTo(-20,-12);ctx.lineTo(-29,-4);ctx.lineTo(-41,-17);ctx.closePath();ctx.fill();ctx.stroke();ctx.shadowBlur=0;
  ctx.fillStyle='#d4cdbd';ctx.beginPath();ctx.ellipse(0,-32,7,4,0,0,Math.PI*2);ctx.fill();
- drawLetter('M',0,-10,23,'#493d36');
+ if(playerSprite.complete&&playerSprite.naturalWidth){
+  const sourceWidth=playerSprite.naturalWidth/6;
+  ctx.drawImage(playerSprite,0,0,sourceWidth,playerSprite.naturalHeight,-11,-30,22,44);
+ }else drawLetter('M',0,-10,23,'#493d36');
  ctx.fillStyle='#a5343a';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('sellout',0,22);
  ctx.restore();
 }
