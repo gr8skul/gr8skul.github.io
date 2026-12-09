@@ -24,6 +24,17 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 .menu-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 #gameMenu button{padding:0 18px}
 select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439;border-radius:8px;font:inherit;padding:0 8px}
+#hiScores{position:relative}
+#hiScores summary{cursor:pointer;padding:8px 10px;color:#ffe4cb}
+#hiScorePanel{position:absolute;top:100%;left:0;z-index:2;width:min(290px,85vw);max-height:55vh;overflow:auto;padding:10px 14px;background:#302219;border:1px solid #795439;border-radius:8px;color:#ffe4cb}
+#hiScoreList{margin:4px 0 10px;padding-left:24px}
+#hiScoreList li{margin:3px 0}
+#hiScoreList button{min-height:30px;margin-left:5px;padding:0 6px}
+#hiScoreEntry[hidden],#hiScoreOwner[hidden],#hiScoreSignOut[hidden]{display:none}
+#hiScoreEntry label,#hiScoreOwner label{display:block;margin-bottom:4px}
+#hiScoreEntry input,#hiScoreOwner input{min-height:38px;max-width:100%;font:inherit}
+#hiScoreInitials{width:8ch;text-align:center;text-transform:uppercase}
+#hiScoreResult{margin:3px 0 0;color:#fff3dc;text-shadow:0 1px 3px #000}
 #hudFx{position:fixed;inset:0;width:100vw;height:100vh;z-index:1000;pointer-events:none;background:transparent;border:0}
 @keyframes barPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 8px currentColor)}}.hud-pulse{animation:barPulse .42s ease-out}
 @media(pointer:coarse){.controls{display:flex}.keyboard{display:none}}
@@ -31,7 +42,23 @@ select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1p
 <body>
 <main id="gameShell">
 <header id="gameHeader"><strong>GR8SKUL</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
-<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button" disabled>Pause</button><select id="liveLevel" aria-label="Jump to level" disabled></select></div>
+<div class="life-panel">
+<details id="hiScores">
+<summary>Hi-Score</summary>
+<div id="hiScorePanel">
+<ol id="hiScoreList"></ol>
+<p id="hiScoreStatus" role="status"></p>
+<form id="hiScoreOwner" hidden>
+<label for="hiScoreOwnerEmail">Owner email</label>
+<input id="hiScoreOwnerEmail" type="email" required autocomplete="email">
+<button type="submit">Send sign-in link</button>
+</form>
+<button id="hiScoreSignOut" type="button" hidden>Sign out</button>
+</div>
+</details>
+<span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button" disabled>Pause</button><select id="liveLevel" aria-label="Jump to level" disabled></select>
+
+</div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
 <noscript>Open this HTML file in a browser with JavaScript enabled to play.</noscript>
 <div id="arena">
@@ -39,6 +66,12 @@ select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1p
 <section id="gameMenu" aria-labelledby="gameMessage">
 <h1 id="gameMessage">gr8skul is ready to write some music!</h1>
 <div class="menu-controls"><button id="startGame" type="button">Start</button><select id="startLevel" aria-label="Starting level"></select></div>
+<form id="hiScoreEntry" hidden>
+<label for="hiScoreInitials">Enter initials for Hi-Score</label>
+<input id="hiScoreInitials" type="text" maxlength="8" pattern="[A-Za-z0-9]{1,8}" required autocomplete="off" autocapitalize="characters" spellcheck="false">
+<button id="hiScoreSubmit" type="submit">Submit score</button>
+<p id="hiScoreResult" role="status"></p>
+</form>
 </section>
 </div>
 <div class="controls"><div class="pad">
@@ -54,18 +87,19 @@ window.addEventListener('error',event=>{
  status.textContent='The game stopped. '+(event.message||'Try reopening the HTML file in your browser.');
 });
 </script>
-<script src="state.js?v=8c8e17670cbb"></script>
-<script src="levels.js?v=8c8e17670cbb"></script>
-<script src="view.js?v=8c8e17670cbb"></script>
-<script src="actions/player.js?v=8c8e17670cbb"></script>
-<script src="actions/spider.js?v=8c8e17670cbb"></script>
-<script src="actions/robot.js?v=8c8e17670cbb"></script>
-<script src="actions/goblin.js?v=8c8e17670cbb"></script>
-<script src="actions/notes.js?v=8c8e17670cbb"></script>
-<script src="actions/staff.js?v=8c8e17670cbb"></script>
-<script src="actions/rounds.js?v=8c8e17670cbb"></script>
-<script src="actions/trophies.js?v=8c8e17670cbb"></script>
-<script src="actions/input.js?v=8c8e17670cbb"></script>
-<script src="main.js?v=8c8e17670cbb"></script>
+<script src="state.js?v=0aecf215c0bb"></script>
+<script src="levels.js?v=0aecf215c0bb"></script>
+<script src="view.js?v=0aecf215c0bb"></script>
+<script src="actions/player.js?v=0aecf215c0bb"></script>
+<script src="actions/spider.js?v=0aecf215c0bb"></script>
+<script src="actions/robot.js?v=0aecf215c0bb"></script>
+<script src="actions/goblin.js?v=0aecf215c0bb"></script>
+<script src="actions/notes.js?v=0aecf215c0bb"></script>
+<script src="actions/staff.js?v=0aecf215c0bb"></script>
+<script src="actions/rounds.js?v=0aecf215c0bb"></script>
+<script src="actions/trophies.js?v=0aecf215c0bb"></script>
+<script src="actions/input.js?v=0aecf215c0bb"></script>
+<script src="leaderboard.js?v=0aecf215c0bb"></script>
+<script src="main.js?v=0aecf215c0bb"></script>
 </body>
 </html>

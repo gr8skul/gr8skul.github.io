@@ -87,10 +87,13 @@ function drawLetter(letter,x,y,size,color){
  ctx.restore();
 }
 
-function updateScore(){
+function totalGameScore(){
  const actionTotal=Object.entries(score).reduce((total,[category,count])=>total+count*actionPoints[category],0);
  const trophyTotal=trophyKinds.reduce((total,kind)=>total+trophyCounts[kind]*trophyPoints[kind],0);
- document.getElementById('totalScore').textContent='Score: '+(actionTotal+trophyTotal).toLocaleString();
+ return actionTotal+trophyTotal;
+}
+function updateScore(){
+ document.getElementById('totalScore').textContent='Score: '+totalGameScore().toLocaleString();
  document.getElementById('score').textContent=Object.entries(score).map(([label,count])=>label+': '+count).join(' · ');
 }
 function recordScore(category){

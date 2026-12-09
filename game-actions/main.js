@@ -46,17 +46,17 @@ const liveLevel=document.getElementById('liveLevel');
 const gameMessage=document.getElementById('gameMessage');
 
 function syncLevelSelect(){liveLevel.value=String(roundNumber)}
-function showGameMenu(message,level){
+function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();
  gameMessage.textContent=message;startLevel.value=String(level);
- gameMenu.hidden=false;
+ gameMenu.hidden=false;showHiScoreEntry(finished);
  pauseButton.disabled=true;liveLevel.disabled=true;
 }
 function beginLevel(level){
  if(!Number.isInteger(level)||!levels[level-1])return;
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];
  roundNumber=level;resetPlayer();startRound(gameNow());paintField();
- gameActive=true;gameMenu.hidden=true;
+ gameActive=true;gameMenu.hidden=true;showHiScoreEntry(false);
  pauseButton.textContent='Pause';pauseButton.disabled=false;liveLevel.disabled=false;
  syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});
 }

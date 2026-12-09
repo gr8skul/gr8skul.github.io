@@ -5,7 +5,7 @@ const arrow={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',KeyW:'u',Key
 
 // Keyboard, touch, and mouse bindings
 addEventListener('keydown',e=>{
- if(!gameActive||pausedAt!==null||e.target?.tagName==='SELECT')return;
+ if(!gameActive||pausedAt!==null||['INPUT','SELECT'].includes(e.target?.tagName))return;
  if(e.target?.tagName==='BUTTON'&&!arrow[e.code])return;
  if(arrow[e.code]||e.code==='Space'||e.key===' ')e.preventDefault();
  if(arrow[e.code])keys.add(arrow[e.code]);
