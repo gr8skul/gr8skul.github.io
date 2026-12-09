@@ -2,6 +2,8 @@
 
 const robotSprite=new Image();
 robotSprite.src='assets/characters/robot/robot.webp?v=bd4326adbe3a';
+const robotStepSprite=new Image();
+robotStepSprite.src='assets/characters/robot/robot-step.webp?v=81efcc16de07';
 const robotHitSprite=new Image();
 robotHitSprite.src='assets/characters/robot/robot-hit.webp?v=5bd61ba14d08';
 const ROBOT_BEAM_HOLD_MS=1200;
@@ -36,9 +38,11 @@ function applyRobotBoltHit(now){
 function updateRobot(dt,now){
  if(!roundWon&&!robot&&robotRespawnAt&&now>=robotRespawnAt)spawnRobot(now);
  if(robot){
+   const x=robot.x,y=robot.y;
    robot.phase+=dt*2;
    const dx=hero.x-robot.x,dy=hero.y-62-robot.y,d=Math.hypot(dx,dy)||1;
    const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(35,Math.min(H+82,robot.y+dy/d*speed*dt));
+   advanceEnemyWalk(robot,x,y);
    if(!robotBolts.length&&robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon){
     const side=robotFacing(),arm=robotLaserArm(side);
     robotBolts.push({x:arm.x,y:arm.y,startX:arm.x,startY:arm.y,side,
@@ -78,7 +82,8 @@ function drawRobot(){
  if(!robot)return;const bob=Math.sin(robot.phase)*2.5;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(robot.x,robot.y+40,43,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow();
  const reacting=now<robot.flashUntil;
- if(!drawEnemySprite(robotSprite,robotHitSprite,robot.x,robot.y+bob,145,132,reacting,robotFacing()<0)){
+ const pose=robotBolts.length?robotSprite:enemyWalkSprite(robot,robotSprite,robotStepSprite,6);
+ if(!drawEnemySprite(pose,robotHitSprite,robot.x,robot.y+bob,145,132,reacting,robotFacing()<0)){
   drawLetter('R',robot.x,robot.y+bob,82,reacting?'#fff':'#93dcff');
  }
  if(robot.hits<ROBOT_MAX_HITS)drawEnemyHealthBar(robot.x,robot.y-77,robot.hits/ROBOT_MAX_HITS,68,'#ff685d');

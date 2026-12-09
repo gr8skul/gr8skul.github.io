@@ -2,6 +2,8 @@
 
 const goblinSprite=new Image();
 goblinSprite.src='assets/characters/goblin/goblin.webp?v=9de36da2a94f';
+const goblinStepSprite=new Image();
+goblinStepSprite.src='assets/characters/goblin/goblin-step.webp?v=5aa69ad368d9';
 const goblinHitSprite=new Image();
 goblinHitSprite.src='assets/characters/goblin/goblin-hit.webp?v=d2fb9edcc804';
 
@@ -53,9 +55,11 @@ function updateGoblin(dt,now){
  if(!roundWon&&!playerDead&&!canDieThisRound()&&now>=goblinOpeningDeadline){
   consumePlayer(now,true);return;
  }
+ const x=goblin.x,y=goblin.y;
  goblin.phase+=dt*2.5;
  if(goblin.entering){const dx=goblin.entryX-goblin.x,dy=goblin.entryY-goblin.y,d=Math.hypot(dx,dy)||1,step=72*dt;if(d<=step){goblin.x=goblin.entryX;goblin.y=goblin.entryY;goblin.entering=false}else{goblin.x+=dx/d*step;goblin.y+=dy/d*step}}
  else{const b=goblinPatrolBounds(),perimeter=2*((b.right-b.left)+(b.bottom-b.top));goblin.pathDistance=(goblin.pathDistance+goblin.patrolSpeed*dt)%perimeter;const p=goblinPatrolPoint(goblin.pathDistance,b);goblin.x=p.x;goblin.y=p.y}
+ advanceEnemyWalk(goblin,x,y);
  if(now>=goblin.nextEatAt){eatGoblinNote(now);if(goblin)goblin.nextEatAt=now+GOBLIN_EAT_MS}
 }
 
@@ -65,7 +69,8 @@ function drawGoblin(){
  ctx.save();ctx.globalAlpha=.36;ctx.fillStyle='#160d10';ctx.beginPath();ctx.ellipse(goblin.x,goblin.y+49,46,11,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow(),chomp=now<goblin.chompUntil&&Math.floor(now/70)%2===0?-3:0;
  const reacting=now<goblin.flashUntil;
- if(!drawEnemySprite(goblinSprite,goblinHitSprite,goblin.x,goblin.y+bob+chomp,132,122,reacting,hero.x<goblin.x)){
+ const pose=enemyWalkSprite(goblin,goblinSprite,goblinStepSprite,13);
+ if(!drawEnemySprite(pose,goblinHitSprite,goblin.x,goblin.y+bob+chomp,132,122,reacting,hero.x<goblin.x)){
   drawLetter('G',goblin.x,goblin.y+bob+chomp,78,reacting?'#fff':'#f2ad74');
  }
  if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(goblin.x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');

@@ -93,6 +93,14 @@ function flower(x,y,size,light,dark){
  }
  oval(x,y,size*.29,size*.29,shade(x,y,size*.31,'#e3c574','#6b592b'));
 }
+function advanceEnemyWalk(enemy,x,y){
+ const distance=Math.hypot(enemy.x-x,enemy.y-y);
+ enemy.walking=distance>.001;
+ if(enemy.walking)enemy.walkDistance=(enemy.walkDistance??0)+distance;
+}
+function enemyWalkSprite(enemy,idle,step,stepDistance){
+ return enemy.walking&&step.complete&&step.naturalWidth&&Math.floor(enemy.walkDistance/stepDistance)%2?step:idle;
+}
 function drawEnemySprite(sprite,hitSprite,x,y,width,height,reacting,flipped=false){
  const pose=reacting&&hitSprite.complete&&hitSprite.naturalWidth?hitSprite:sprite;
  if(!pose.complete||!pose.naturalWidth)return false;
