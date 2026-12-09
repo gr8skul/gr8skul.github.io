@@ -105,19 +105,24 @@ for(const select of [startLevel,liveLevel]){
  select.value='1';
 }
 let savedRun=readRunSave();
+startLevel.addEventListener('change',()=>{
+ if(savedRun)startButton.textContent=Number(startLevel.value)===savedRun.roundNumber?'Resume':'Start selected level';
+});
 startButton.addEventListener('click',()=>{
- if(savedRun){
-  const currentSave=readRunSave();
-  savedRun=null;
-  if(currentSave){
-   restoreRunProgress(currentSave);
-   if(currentSave.restartRound)startRound(gameNow());
-   enterPlay();saveRunProgress(true);
-  }
-  else showGameMenu(startMessage,1);
-  return;
+ const selectedLevel=Number(startLevel.value);
+ if(!savedRun){beginLevel(selectedLevel);return}
+ const changeLevel=selectedLevel!==savedRun.roundNumber;
+ const currentSave=readRunSave();
+ savedRun=null;
+ if(!currentSave){beginLevel(selectedLevel);return}
+
+ restoreRunProgress(currentSave);
+ if(changeLevel&&selectedLevel!==roundNumber)beginLevel(selectedLevel,true);
+ else{
+  if(currentSave.restartRound)startRound(gameNow());
+  enterPlay();
  }
- beginLevel(Number(startLevel.value));
+ saveRunProgress(true);
 });
 liveLevel.addEventListener('change',()=>{
  if(playerDead){syncLevelSelect();return}
@@ -130,7 +135,7 @@ playerSprite.addEventListener('load',()=>{
 });
 if(savedRun){
  showGameMenu('Resume your run · Level '+savedRun.roundNumber,savedRun.roundNumber);
- startButton.textContent='Resume';startLevel.disabled=true;
+ startButton.textContent='Resume';
 }else showGameMenu(startMessage,1);
 syncFullscreenLayout();
 updateLifeDisplay();
