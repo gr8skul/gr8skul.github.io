@@ -2,6 +2,8 @@
 
 const goblinSprite=new Image();
 goblinSprite.src='assets/characters/goblin/goblin.webp?v=9de36da2a94f';
+const goblinHitSprite=new Image();
+goblinHitSprite.src='assets/characters/goblin/goblin-hit.webp?v=d2fb9edcc804';
 
 // Opening deadline, reset at round start and after the first note.
 const GOBLIN_OPENING_MS=5000;
@@ -62,9 +64,9 @@ function drawGoblin(){
  if(!goblin)return;const bob=Math.sin(goblin.phase)*2;
  ctx.save();ctx.globalAlpha=.36;ctx.fillStyle='#160d10';ctx.beginPath();ctx.ellipse(goblin.x,goblin.y+49,46,11,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow(),chomp=now<goblin.chompUntil&&Math.floor(now/70)%2===0?-3:0;
- const flashing=now<goblin.flashUntil&&Math.floor(now/75)%2===0;
- if(!drawEnemySprite(goblinSprite,goblin.x,goblin.y+bob+chomp,132,122,flashing,hero.x<goblin.x)){
-  drawLetter('G',goblin.x,goblin.y+bob+chomp,78,flashing?'#fff':'#f2ad74');
+ const reacting=now<goblin.flashUntil;
+ if(!drawEnemySprite(goblinSprite,goblinHitSprite,goblin.x,goblin.y+bob+chomp,132,122,reacting,hero.x<goblin.x)){
+  drawLetter('G',goblin.x,goblin.y+bob+chomp,78,reacting?'#fff':'#f2ad74');
  }
  if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(goblin.x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');
 }

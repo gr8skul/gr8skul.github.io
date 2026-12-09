@@ -2,6 +2,8 @@
 
 const robotSprite=new Image();
 robotSprite.src='assets/characters/robot/robot.webp?v=bd4326adbe3a';
+const robotHitSprite=new Image();
+robotHitSprite.src='assets/characters/robot/robot-hit.webp?v=5bd61ba14d08';
 const ROBOT_BEAM_HOLD_MS=1200;
 
 function robotFacing(){
@@ -75,9 +77,9 @@ function drawLightning(x1,y1,x2,y2,seed=1,color='#8ceaff',width=5){
 function drawRobot(){
  if(!robot)return;const bob=Math.sin(robot.phase)*2.5;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(robot.x,robot.y+40,43,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow();
- const flashing=now<robot.flashUntil&&Math.floor(now/80)%2===0;
- if(!drawEnemySprite(robotSprite,robot.x,robot.y+bob,145,132,flashing,robotFacing()<0)){
-  drawLetter('R',robot.x,robot.y+bob,82,flashing?'#fff':'#93dcff');
+ const reacting=now<robot.flashUntil;
+ if(!drawEnemySprite(robotSprite,robotHitSprite,robot.x,robot.y+bob,145,132,reacting,robotFacing()<0)){
+  drawLetter('R',robot.x,robot.y+bob,82,reacting?'#fff':'#93dcff');
  }
  if(robot.hits<ROBOT_MAX_HITS)drawEnemyHealthBar(robot.x,robot.y-77,robot.hits/ROBOT_MAX_HITS,68,'#ff685d');
 }
