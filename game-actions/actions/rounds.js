@@ -9,7 +9,7 @@ function roundGoal(){
 }
 
 // Start, clear, and advance a round
-function startRound(now=performance.now()){
+function startRound(now=gameNow()){
  sheetNoteCount=roundNumber===1?1:roundNumber===2?4:Math.min((roundNumber-1)*SHEET_PAGE_SIZE,32);currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
  const safeY=Math.min(H-22,sheetPanelHeight()+frameHeight*SPRITE_SCALE+8);hero.y=Math.max(hero.y,safeY);
  sheetNotes=Array(sheetNoteCount).fill(false);notesWrittenThisRound=0;goblinPending=0;goblinRespawnAt=0;
@@ -18,7 +18,7 @@ function startRound(now=performance.now()){
  spiders=[];spiderBursts=[];notes.length=0;roundWon=false;roundClearEffects=[];roundClearConfetti=[];
 }
 function recordWrittenNote(now){
- notesWrittenThisRound++;
+ notesWrittenThisRound++;recordScore('Notes');
  if(notesWrittenThisRound%3!==0)return;
  if(goblin||goblinPending>0||goblinRespawnAt>now)goblinPending++;
  else spawnGoblin(now);

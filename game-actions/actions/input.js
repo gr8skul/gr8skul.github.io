@@ -5,18 +5,32 @@ const arrow={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',KeyW:'u',Key
 
 // Keyboard, touch, mouse, and restart bindings
 addEventListener('keydown',e=>{
+ if(e.target?.tagName==='BUTTON'||pausedAt!==null)return;
  if(arrow[e.code]||e.code==='Space'||e.key===' ')e.preventDefault();
  if(arrow[e.code])keys.add(arrow[e.code]);
  if((e.code==='Space'||e.key===' ')&&!e.repeat)startFire();
 });
 addEventListener('keyup',e=>{keys.delete(arrow[e.code]);if((e.code==='Space'||e.key===' ')&&!fireLocked)stopFire()});
-addEventListener('blur',()=>{keys.clear();touches.clear();mouseLeftHeld=false;mouseFirePoint=null;mouseAutoFiring=false;mouseMoveHeld=false;stopFire()});
+function clearInputs(){
+ keys.clear();touches.clear();mouseLeftHeld=false;mouseFirePoint=null;
+ mouseAutoFiring=false;mouseMoveHeld=false;mouseTarget=null;stopFire();
+}
+addEventListener('blur',clearInputs);
+const pauseButton=document.getElementById('pause');
+pauseButton.addEventListener('click',()=>{
+ const now=performance.now();
+ if(pausedAt===null){
+  pausedAt=now;clearInputs();pauseButton.textContent='Resume';
+ }else{
+  pausedDuration+=now-pausedAt;pausedAt=null;pauseButton.textContent='Pause';
+ }
+});
 for(const button of document.querySelectorAll('[data-dir]')){
- button.addEventListener('pointerdown',e=>{button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.dir)});
+ button.addEventListener('pointerdown',e=>{if(pausedAt!==null)return;button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.dir)});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>touches.delete(e.pointerId));
 }
 const fireButton=document.querySelector('#fire');
-fireButton.addEventListener('pointerdown',e=>{e.preventDefault();fireButton.setPointerCapture(e.pointerId);startFire()});
+fireButton.addEventListener('pointerdown',e=>{if(pausedAt!==null)return;e.preventDefault();fireButton.setPointerCapture(e.pointerId);startFire()});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])fireButton.addEventListener(event,stopFire);
 document.getElementById('restart').addEventListener('click',restartGame);
 updateLifeDisplay();
@@ -27,13 +41,14 @@ function pointerWorld(e){
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>{if(mouseMoveHeld)e.preventDefault()});
 canvas.addEventListener('pointerdown',e=>{
+ if(pausedAt!==null)return;
  canvas.focus({preventScroll:true});
  if(e.button===2){e.preventDefault();mouseMoveHeld=true;mouseTarget=pointerWorld(e);canvas.setPointerCapture(e.pointerId);return}
  if(e.button===0){e.preventDefault();beginMouseFire(e)}
 });
 function fireTowardPointer(e){
  const p=pointerWorld(e);mouseFirePoint=p;
- fire(performance.now(),null,p);
+ fire(gameNow(),null,p);
 }
 function beginMouseFire(e){
  if(mouseLeftHeld)return;
@@ -44,7 +59,7 @@ function beginMouseFire(e){
  mouseHoldTimer=setTimeout(()=>{
    if(!mouseLeftHeld||playerDead||roundWon)return;
    mouseAutoFiring=true;fireLocked=true;fireHeld=true;currentNote=autoNoteIndex();
-   nextAllowedShotAt=performance.now()+noteTypes[currentNote].interval;
+   nextAllowedShotAt=gameNow()+noteTypes[currentNote].interval;
    syncFireCadence();
  },180);
 }

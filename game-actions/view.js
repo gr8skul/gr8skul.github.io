@@ -68,6 +68,14 @@ function drawLetter(letter,x,y,size,color){
  ctx.restore();
 }
 
+function updateScore(){
+ document.getElementById('score').textContent=Object.entries(score).map(([label,count])=>label+': '+count).join(' · ');
+}
+function recordScore(category){
+ score[category]++;
+ updateScore();
+}
+
 // Life and creativity indicators
 function updateLifeDisplay(){
  const bar=document.getElementById('lifeBar'),count=document.getElementById('lifeCount');

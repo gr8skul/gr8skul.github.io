@@ -6,6 +6,7 @@ function spawnSpider(x,y){
   spiders.push({id:nextSpiderId++,x:x+offset,y:y-offset,radius:38,hp:SPIDER_MAX_HITS,flashUntil:0,phase:Math.random()*Math.PI*2});
  }
  function burstSpider(spider,now){
+  recordScore('Spiders');
   const pieces=[];
   for(let i=0;i<8;i++){
     const angle=(Math.PI*2*i/8)+Math.random()*.25,speed=90+Math.random()*170;
@@ -47,7 +48,7 @@ function spawnSpider(x,y){
   for(const spider of spiders){
    const bob=Math.sin(spider.phase)*2;
    ctx.save();ctx.globalAlpha=.34;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(spider.x,spider.y+20,34,9,0,0,Math.PI*2);ctx.fill();ctx.restore();
-   drawLetter('S',spider.x,spider.y+bob,60,performance.now()<spider.flashUntil?'#fff':'#a4e264');
+   drawLetter('S',spider.x,spider.y+bob,60,gameNow()<spider.flashUntil?'#fff':'#a4e264');
    if(spider.hp<SPIDER_MAX_HITS)drawEnemyHealthBar(spider.x,spider.y-52,spider.hp/SPIDER_MAX_HITS,48,'#ff9b62');
   }
  }

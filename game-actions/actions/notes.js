@@ -5,10 +5,10 @@ function allowedNoteIndex(){return creativity>=7?4:creativity>=5?3:creativity>=3
 function autoNoteIndex(){return allowedNoteIndex()}
 function noteDamageForEnemy(baseHits,power=creativity){const loss=MAX_CREATIVITY-Math.max(0,Math.min(MAX_CREATIVITY,power));return baseHits/(baseHits+loss)}
 function noteTierLabel(){return ['whole notes only','half notes or slower','quarter notes or slower','eighth notes or slower','all note values'][allowedNoteIndex()]}
-function syncFireCadence(){if(!fireHeld)return;clearInterval(fireTimer);currentNote=fireLocked?autoNoteIndex():Math.min(currentNote,allowedNoteIndex());const cadence=fireLocked?noteTypes[currentNote].interval:Math.max(noteTypes[currentNote].interval,noteTypes[allowedNoteIndex()].interval);fireTimer=setInterval(()=>{if(fireHeld)fire(performance.now(),null,mouseAutoFiring?mouseFirePoint:null)},cadence)}
+function syncFireCadence(){if(!fireHeld)return;clearInterval(fireTimer);currentNote=fireLocked?autoNoteIndex():Math.min(currentNote,allowedNoteIndex());const cadence=fireLocked?noteTypes[currentNote].interval:Math.max(noteTypes[currentNote].interval,noteTypes[allowedNoteIndex()].interval);fireTimer=setInterval(()=>{if(fireHeld)fire(gameNow(),null,mouseAutoFiring?mouseFirePoint:null)},cadence)}
 
 // Aim and fire a note or start and stop autofire
-function fire(now=performance.now(),direction=null,targetPoint=null){
+function fire(now=gameNow(),direction=null,targetPoint=null){
  if(playerDead||roundWon||now<nextAllowedShotAt)return false;
  let aimed;
  if(targetPoint)aimed=facePoint(targetPoint);

@@ -1,7 +1,9 @@
 'use strict';
 
 // Frame order and startup.
-function frame(now){
+function frame(realNow){
+ if(pausedAt!==null){requestAnimationFrame(frame);return}
+ const now=gameNow(realNow);
  const dt=last?Math.min(.04,(now-last)/1000):0;last=now;
  move(dt);
  updateSpider(dt,now);
@@ -37,7 +39,7 @@ function frame(now){
 roundNumber=1;
 syncFullscreenLayout();
 const startedAt=performance.now();
-startRound(startedAt);
+startRound(gameNow(startedAt));
 paintField();
 updateLifeDisplay();
 frame(startedAt);

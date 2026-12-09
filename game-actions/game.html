@@ -25,7 +25,7 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 <body>
 <main id="gameShell">
 <header id="gameHeader"><strong>GR8SKUL</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
-<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="20" value="10" aria-label="Joy"></progress><span id="lifeCount">10 / 20</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><button id="restart" type="button" hidden>Play again</button></div>
+<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="10" value="10" aria-label="Joy"></progress><span id="lifeCount">10 / 10</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button">Pause</button><button id="restart" type="button" hidden>Play again</button></div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
 <noscript>Open this HTML file in a browser with JavaScript enabled to play.</noscript>
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>

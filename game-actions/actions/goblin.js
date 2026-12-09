@@ -12,7 +12,7 @@ function goblinPatrolPoint(distance,b=goblinPatrolBounds()){
 }
 
 // Spawn, eat notes, spawn spiders, and patrol
-function spawnGoblin(now=performance.now()){
+function spawnGoblin(now=gameNow()){
  const b=goblinPatrolBounds(),w=b.right-b.left,h=b.bottom-b.top,side=Math.floor(Math.random()*3);let distance,origin;
  if(side===0){const y=b.top+Math.random()*h;distance=2*w+h+(b.bottom-y);origin={x:b.left-82,y}}
  else if(side===1){const y=b.top+Math.random()*h;distance=w+(y-b.top);origin={x:b.right+82,y}}
@@ -30,7 +30,10 @@ function eatGoblinNote(now){
  sheetNotes[index]=false;goblin.chompUntil=now+460;goblin.targetX=x;goblinEatenNotes.push({x,y,start:now});
  const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);goblinEatCount++;
  if(goblinEatCount%2===0)fartClouds.push({x:fx,y:fy,radius:20,speed:42,age:0,phase:Math.random()*6.28});
- if(sheetNotes.slice(start,end).every(v=>!v)&&currentSheetPage>0){currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0}
+ if(sheetNotes.slice(start,end).every(v=>!v)&&currentSheetPage>0){
+  currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;
+  if(sheetPageIsFull())sheetNotes[sheetPageEnd()-1]=false;
+ }
  if(sheetNotes.every(v=>!v))consumePlayer(now);
 }
 function updateGoblin(dt,now){
@@ -46,7 +49,7 @@ function updateGoblin(dt,now){
 function drawGoblin(){
  if(!goblin)return;const bob=Math.sin(goblin.phase)*2;
  ctx.save();ctx.globalAlpha=.36;ctx.fillStyle='#160d10';ctx.beginPath();ctx.ellipse(goblin.x,goblin.y+49,46,11,0,0,Math.PI*2);ctx.fill();ctx.restore();
- const now=performance.now(),chomp=now<goblin.chompUntil&&Math.floor(now/70)%2===0?-3:0;
+ const now=gameNow(),chomp=now<goblin.chompUntil&&Math.floor(now/70)%2===0?-3:0;
  drawLetter('G',goblin.x,goblin.y+bob+chomp,78,now<goblin.flashUntil&&Math.floor(now/75)%2===0?'#fff':'#f2ad74');
  if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(goblin.x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');
 }
@@ -62,7 +65,7 @@ function drawGoblinEatenNotes(now){
 
 // Burst, update effects, and chase the player with clouds
 function boomGoblin(now){
- if(!goblin)return;const x=goblin.x,y=goblin.y,pieces=[],colors=['#ff9d34','#f14e45','#a8bf66','#542a39','#fff2bb'];
+ if(!goblin)return;recordScore('Goblins');const x=goblin.x,y=goblin.y,pieces=[],colors=['#ff9d34','#f14e45','#a8bf66','#542a39','#fff2bb'];
  for(let i=0;i<28;i++){const a=Math.random()*Math.PI*2,speed=70+Math.random()*220;pieces.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-60,size:4+Math.random()*13,life:.8+Math.random()*.7,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*14})}
  goblinBurst={x,y,start:now,pieces};goblin=null;goblinRespawnAt=now+10000;
  creativity=MAX_CREATIVITY;updateLifeDisplay();syncFireCadence();launchHudBolt(x,y,'creativityBar','#baffd8',now);

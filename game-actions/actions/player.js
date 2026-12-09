@@ -2,7 +2,7 @@
 
 // Render the player and facing cue
 function drawHero(){
- const now=performance.now(),dissolveAge=playerConsumed?(now-playerDeathAt)/1000:0;
+ const now=gameNow(),dissolveAge=playerConsumed?(now-playerDeathAt)/1000:0;
  if(playerDead&&(!playerConsumed||dissolveAge>=.62))return;
  ctx.save();if(playerConsumed)ctx.globalAlpha=Math.max(0,1-dissolveAge/.62);
  const bob=keys.size||touches.size?Math.abs(Math.sin(hero.phase))*2.2:0;
@@ -114,9 +114,9 @@ function drawPlayerDeath(now){
  }
 }
 function restartGame(){
- playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;life=STARTING_JOY;creativity=MAX_CREATIVITY;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
+ playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;life=MAX_LIFE;creativity=MAX_CREATIVITY;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
  hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;
- fireLocked=false;stopFire();mouseTarget=null;mouseMoveHeld=false;roundNumber=1;for(const kind of trophyKinds)trophyCounts[kind]=0;startRound(performance.now());document.getElementById('restart').hidden=true;updateLifeDisplay();
+ fireLocked=false;stopFire();mouseTarget=null;mouseMoveHeld=false;roundNumber=1;for(const category of Object.keys(score))score[category]=0;updateScore();for(const kind of trophyKinds)trophyCounts[kind]=0;startRound(gameNow());document.getElementById('restart').hidden=true;updateLifeDisplay();
 }
 
 // Facing, aiming, and muzzle position
