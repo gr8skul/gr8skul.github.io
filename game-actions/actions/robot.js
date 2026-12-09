@@ -32,7 +32,7 @@ function updateRobot(dt,now){
    const nx=d<=step?b.targetX:b.x+dx/d*step,ny=d<=step?b.targetY:b.y+dy/d*step;
    b.age+=dt;
    const playerY=hero.y-frameHeight*SPRITE_SCALE*.48;
-   if(!playerDead&&pointSegmentDistance(hero.x,playerY,b.x,b.y,nx,ny)<=28){b.x=nx;b.y=ny;robotBolts.splice(i,1);applyRobotBoltHit(now);continue}
+   if(!playerDead&&pointSegmentDistance(hero.x,playerY,b.startX,b.startY,nx,ny)<=28){b.x=nx;b.y=ny;robotBolts.splice(i,1);applyRobotBoltHit(now);continue}
    if(d<=step){b.x=b.targetX;b.y=b.targetY;robotBolts.splice(i,1);continue}
    b.x=nx;b.y=ny;if(b.age>b.life)robotBolts.splice(i,1);
  }
