@@ -1,5 +1,18 @@
 'use strict';
 
+// Image order matches the projectile types in state.js.
+const noteSprites=[
+ 'whole.png?v=57b154251331',
+ 'half.png?v=8805015348d0',
+ 'quarter.png?v=497c6ede91f5',
+ 'eighth.png?v=11e60b3a543a',
+ 'sixteenth.png?v=fea6c906f1cc'
+].map(file=>{
+ const image=new Image();
+ image.src='assets/notes/'+file;
+ return image;
+});
+
 // Creativity, note power, and automatic firing cadence
 function allowedNoteIndex(){return creativity>=7?4:creativity>=5?3:creativity>=3?2:creativity>=2?1:0}
 function autoNoteIndex(){return allowedNoteIndex()}
@@ -49,11 +62,19 @@ function updateAndDrawNotes(dt,now){
    const note=noteTypes[n.type];
    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.shadowColor='#ffe39b';ctx.shadowBlur=15;ctx.fillStyle='#fff0b9';
-   ctx.font='bold '+Math.round(23*note.size)+'px Georgia';
-   if(n.y<=sheetPanelHeight()){
-    ctx.lineWidth=2;ctx.strokeStyle='#392b24';ctx.strokeText('N',n.x,n.y);
+   const sprite=noteSprites[n.type];
+   if(sprite.complete&&sprite.naturalWidth){
+    // The PNGs are rasterized at three times their original display size.
+    const width=sprite.naturalWidth/3,height=sprite.naturalHeight/3;
+    if(n.y<=sheetPanelHeight())ctx.filter='drop-shadow(0 0 1px #392b24)';
+    ctx.drawImage(sprite,n.x-width/2,n.y-height/2,width,height);
+   }else{
+    ctx.font='bold '+Math.round(23*note.size)+'px Georgia';
+    if(n.y<=sheetPanelHeight()){
+     ctx.lineWidth=2;ctx.strokeStyle='#392b24';ctx.strokeText(note.glyph,n.x,n.y);
+    }
+    ctx.fillText(note.glyph,n.x,n.y);
    }
-   ctx.fillText('N',n.x,n.y);
    ctx.restore();
    if(n.reached)notes.splice(i,1);
  }
