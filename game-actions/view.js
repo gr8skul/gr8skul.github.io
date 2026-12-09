@@ -110,7 +110,9 @@ function drawPointAwards(now){
   const y=Math.max(22,award.y-12-award.offset-elapsed*.032);
   ctx.save();
   ctx.globalAlpha=Math.min(1,(850-elapsed)/280);
-  ctx.font=elapsed<140?'bold 28px system-ui':'bold 24px system-ui';
+  const height=elapsed<140?28:24;
+  if(y>sheetPanelHeight()&&drawTitlePoints(ctx,award.points,award.x,y,height)){ctx.restore();continue}
+  ctx.font='bold '+height+'px system-ui';
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   ctx.lineWidth=4;ctx.strokeStyle='#241811';ctx.fillStyle=elapsed<140?'#fff8ce':'#ffcf65';
   const label='+'+award.points;
