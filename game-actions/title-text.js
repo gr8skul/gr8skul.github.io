@@ -3,19 +3,20 @@
 const titleTextSelectors=[
  '#gameHeader strong','#gameMessage','#totalScore','#score',
  '#lifeCount','#creativityCount','.meter-label',
- '#hiScores summary','#hiScoreList li > span','#hiScoreEntry label',
+ '#hiScores summary','#hiScoreList li > span','#hiScoreEntry label','#hiScoreOwner label',
  'button:not([data-dir])'
 ].join(',');
 
 function makeTitleWord(word,atlas){
  const group=document.createElement('span');
  group.className='title-word';
+ const numeric=/^[+-]?\d[\d,./:]*[!?]?$/.test(word);
  for(const character of word.toUpperCase()){
   const glyph=atlas.glyphs[character];
   const letter=document.createElement('span');
   if(glyph){
    const [x,y,width]=glyph;
-   letter.className='title-letter';
+   letter.className=numeric&&/[0-9]/.test(character)?'title-letter title-digit':'title-letter';
    letter.style.width=width/atlas.glyphHeight+'em';
    letter.style.backgroundPosition=(-x/atlas.glyphHeight)+'em '+(-y/atlas.glyphHeight)+'em';
   }else{
@@ -44,6 +45,26 @@ function applyTitleText(element,atlas){
  element.replaceChildren(source,styled);
 }
 
+// The cream palette shares the original glyph pixels, alpha, and spacing.
+function makeCreamTitleAtlas(image){
+ const bitmap=document.createElement('canvas');
+ bitmap.width=image.naturalWidth;bitmap.height=image.naturalHeight;
+ const context=bitmap.getContext('2d');
+ context.drawImage(image,0,0);
+ const pixels=context.getImageData(0,0,bitmap.width,bitmap.height);
+ const data=pixels.data;
+ for(let i=0;i<data.length;i+=4){
+  if(!data[i+3])continue;
+  // The original atlas blends red fill (green 63) into peach outline (green 171).
+  const edge=Math.max(0,Math.min(1,(data[i+1]-63)/108));
+  data[i]=255+(26-255)*edge;
+  data[i+1]=241+(20-241)*edge;
+  data[i+2]=209+(18-209)*edge;
+ }
+ context.putImageData(pixels,0,0);
+ return bitmap;
+}
+
 let titleCanvasAtlas=null;
 function drawTitlePoints(context,points,x,y,height){
  if(!titleCanvasAtlas)return false;
@@ -54,7 +75,7 @@ function drawTitlePoints(context,points,x,y,height){
  let left=x-width/2;
  context.font='900 '+height+'px system-ui';
  context.textAlign='left';context.textBaseline='middle';
- context.lineWidth=2;context.strokeStyle='#ffab7a';context.fillStyle='#cd3f42';
+ context.lineWidth=3;context.strokeStyle='#1a1412';context.fillStyle='#fff1d1';
  context.strokeText('+',left,y);context.fillText('+',left,y);left+=plus;
  for(const [sx,sy,w] of digits){
   context.drawImage(bitmap,sx,sy,w,glyphHeight,left,y-height/2,w*scale,height);
@@ -73,8 +94,10 @@ async function loadTitleText(){
   preloaded.src=url.href;
   await preloaded.decode();
   if(atlas.width!==preloaded.naturalWidth||atlas.height!==preloaded.naturalHeight)return;
-  titleCanvasAtlas={...atlas,bitmap:preloaded};
+  const cream=makeCreamTitleAtlas(preloaded);
+  titleCanvasAtlas={...atlas,bitmap:cream};
   gameShell.style.setProperty('--title-atlas','url("'+url.href+'")');
+  gameShell.style.setProperty('--title-atlas-cream','url("'+cream.toDataURL()+'")');
   gameShell.style.setProperty('--title-atlas-size',(atlas.width/atlas.glyphHeight)+'em '+(atlas.height/atlas.glyphHeight)+'em');
 
   for(const element of gameShell.querySelectorAll(titleTextSelectors))applyTitleText(element,atlas);

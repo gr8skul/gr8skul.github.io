@@ -34,14 +34,16 @@ select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1p
 #hiScoreEntry[hidden],#hiScoreOwnerLogin[hidden],#hiScoreSignOut[hidden]{display:none}
 #hiScoreEntry label,#hiScoreOwner label{display:block;margin-bottom:4px}
 #hiScoreEntry input,#hiScoreOwner input{min-height:38px;max-width:100%;font:inherit}
-#hiScoreInitials{width:8ch;text-align:center;text-transform:uppercase}
+#hiScoreInitials{width:8ch;text-align:center;text-transform:uppercase;background:#302219;color:#fff1d1;border:1px solid #795439;border-radius:5px;font-weight:800}
 #hiScoreResult{margin:3px 0 0;color:#fff3dc;text-shadow:0 1px 3px #000}
 /* Bitmap title lettering. Native text stays available to screen readers. */
 .title-text-source{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 .title-text-visual{line-height:1.34}
 .title-word{display:inline-flex;align-items:center;gap:.045em;vertical-align:middle;white-space:nowrap}
 .title-letter{display:inline-block;height:1em;background-image:var(--title-atlas);background-size:var(--title-atlas-size);background-repeat:no-repeat;flex:none}
+button .title-letter,.title-letter.title-digit,#hiScores .title-letter,#hiScoreEntry .title-letter{background-image:var(--title-atlas-cream,var(--title-atlas))}
 .title-punctuation{color:#ffac7d;font-weight:900;line-height:1}
+button .title-punctuation,#hiScores .title-punctuation,#hiScoreEntry .title-punctuation{color:#fff1d1}
 #gameHeader strong .title-text-visual{font-size:1.45em}
 #hudFx{position:fixed;inset:0;width:100vw;height:100vh;z-index:1000;pointer-events:none;background:transparent;border:0}
 @keyframes barPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 8px currentColor)}}.hud-pulse{animation:barPulse .42s ease-out}
@@ -105,22 +107,22 @@ window.addEventListener('error',event=>{
 });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
-<script src="state.js?v=919028354cf1"></script>
-<script src="levels.js?v=919028354cf1"></script>
-<script src="view.js?v=919028354cf1"></script>
-<script src="actions/player.js?v=919028354cf1"></script>
-<script src="actions/spider.js?v=919028354cf1"></script>
-<script src="actions/robot.js?v=919028354cf1"></script>
-<script src="actions/goblin.js?v=919028354cf1"></script>
-<script src="actions/notes.js?v=919028354cf1"></script>
-<script src="notation.js?v=919028354cf1"></script>
-<script src="actions/staff.js?v=919028354cf1"></script>
-<script src="actions/rounds.js?v=919028354cf1"></script>
-<script src="actions/trophies.js?v=919028354cf1"></script>
-<script src="actions/input.js?v=919028354cf1"></script>
-<script src="leaderboard.js?v=919028354cf1"></script>
-<script src="run-save.js?v=919028354cf1"></script>
-<script src="main.js?v=919028354cf1"></script>
-<script src="title-text.js?v=919028354cf1"></script>
+<script src="state.js?v=c18b553a9c6c"></script>
+<script src="levels.js?v=c18b553a9c6c"></script>
+<script src="view.js?v=c18b553a9c6c"></script>
+<script src="actions/player.js?v=c18b553a9c6c"></script>
+<script src="actions/spider.js?v=c18b553a9c6c"></script>
+<script src="actions/robot.js?v=c18b553a9c6c"></script>
+<script src="actions/goblin.js?v=c18b553a9c6c"></script>
+<script src="actions/notes.js?v=c18b553a9c6c"></script>
+<script src="notation.js?v=c18b553a9c6c"></script>
+<script src="actions/staff.js?v=c18b553a9c6c"></script>
+<script src="actions/rounds.js?v=c18b553a9c6c"></script>
+<script src="actions/trophies.js?v=c18b553a9c6c"></script>
+<script src="actions/input.js?v=c18b553a9c6c"></script>
+<script src="leaderboard.js?v=c18b553a9c6c"></script>
+<script src="run-save.js?v=c18b553a9c6c"></script>
+<script src="main.js?v=c18b553a9c6c"></script>
+<script src="title-text.js?v=c18b553a9c6c"></script>
 </body>
 </html>
