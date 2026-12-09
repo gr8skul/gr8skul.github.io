@@ -38,7 +38,7 @@ const trophyLabels={computer:'DOS',book:'Books',record:'Records'};
 const trophyKinds=Object.keys(trophyLabels);
 const C_MAJOR_SCALE=['C4','D4','E4','F4','G4','A4','B4','C5'];
 const C_MAJOR_TONES=['C','D','E','F','G','A','B'];
-const STAFF_PITCHES=[4,5,6].flatMap(octave=>C_MAJOR_TONES.map(tone=>tone+octave));
+const STAFF_PITCHES=[3,4,5,6].flatMap(octave=>C_MAJOR_TONES.map(tone=>tone+octave));
 const STAFF_BOTTOM=184, STAFF_STEP=6.5, STAFF_HIT_MARGIN=STAFF_STEP*.75;
 let sheetNotes=Array(sheetNoteCount).fill(false),goblin=null,goblinBurst=null,goblinFarts=[],goblinEatenNotes=[],fartClouds=[];
 let goblinEatCount=0;

@@ -20,7 +20,7 @@ function sheetSlotX(index){
  return 154+index*102;
 }
 function sheetSlotY(index){
- const diatonicStep=STAFF_PITCHES.indexOf(sheetPitch(index));
+ const diatonicStep=STAFF_PITCHES.indexOf(sheetPitch(index))-STAFF_PITCHES.indexOf('C4');
  return STAFF_BOTTOM+(2-diatonicStep)*STAFF_STEP;
 }
 function drawLedgerLines(x,y){
