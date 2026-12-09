@@ -3,14 +3,13 @@
 // Round prompts
 function roundGoal(){
  if(roundWon)return 'Collect the trophies';
- if(roundNumber<=2)return 'Hit the three C notes';
- if(roundNumber<=4)return 'Make a C chord';
+ if(roundNumber<=14)return 'Hit the three '+roundTone()+' notes';
  return 'Write the C major scale';
 }
 
 // Start, clear, and advance a round
 function startRound(now=gameNow()){
- sheetNoteCount=roundNumber<=4?3:Math.min((roundNumber-4)*SHEET_PAGE_SIZE,32);currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
+ sheetNoteCount=roundNumber<=14?3:Math.min(Math.max(1,roundNumber-15)*SHEET_PAGE_SIZE,32);currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
  sheetNotes=Array(sheetNoteCount).fill(false);goblinRespawnAt=0;
  goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
  robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);spawnGoblin(now);

@@ -1,7 +1,7 @@
 'use strict';
 
 // Staff positions, pitches, and page turns
-function sheetPanelHeight(){return 190}
+function sheetPanelHeight(){return 224}
 const STAFF_LEFT=50, STAFF_RIGHT=W-50;
 function sheetPageStart(){return currentSheetPage*SHEET_PAGE_SIZE}
 function sheetPageEnd(){return Math.min(sheetNoteCount,sheetPageStart()+SHEET_PAGE_SIZE)}
@@ -13,15 +13,14 @@ function updateSheetPage(now){
   if(now-sheetFlipStartedAt>=620){currentSheetPage=Math.min(currentSheetPage+1,sheetPageCount()-1);sheetFlipStartedAt=0}
  }else if(!goblinRewoundPage&&currentSheetPage<sheetPageCount()-1&&sheetPageIsFull())sheetFlipStartedAt=now;
 }
-function showStaffHints(){return roundNumber!==2&&roundNumber!==4}
+function roundTone(){return C_MAJOR_TONES[Math.floor((roundNumber-1)/2)]}
+function showStaffHints(){return roundNumber<=14?roundNumber%2===1:roundNumber!==16}
 function sheetPitch(index){
- if(roundNumber<=2)return ['C4','C5','C6'][index];
- if(roundNumber<=4)return ['C4','E4','G4'][index];
+ if(roundNumber<=14)return roundTone()+(4+index);
  return C_MAJOR_SCALE[index%SHEET_PAGE_SIZE];
 }
 function sheetSlotX(index){
- if(roundNumber<=2)return 260+index*220;
- if(roundNumber<=4)return W/2;
+ if(roundNumber<=14)return 260+index*220;
  return 154+index*102;
 }
 function sheetSlotY(index){
@@ -91,6 +90,12 @@ function drawMusicSheet(now){
    ctx.textAlign='left';ctx.font='bold 12px system-ui';ctx.fillText(sheetPitch(local)[0],x+23,y);
   }
  }
+ if(roundNumber===16){
+  ctx.textAlign='center';ctx.font='bold 12px system-ui';
+  for(let i=start;i<end;i++){
+   if(!sheetNotes[i])ctx.fillText(sheetPitch(i-start),sheetSlotX(i-start),212);
+  }
+ }
  if(sheetFlipStartedAt){
   const t=Math.min(1,(now-sheetFlipStartedAt)/620);
   ctx.globalAlpha=.36;ctx.fillStyle='#fffdf0';ctx.fillRect(50+(W-100)*t,64,13,112);
@@ -103,10 +108,12 @@ function restoreSheetNote(n){
  if(n.type!==0||sheetFlipStartedAt||n.x<STAFF_LEFT||n.x>STAFF_RIGHT)return false;
  if(n.targetY!==undefined&&n.targetY<=sheetPanelHeight()&&!n.reached)return false;
  const start=sheetPageStart(),end=sheetPageEnd();
+ let closest=-1,distance=Infinity;
  for(let i=start;i<end;i++){
-  const local=i-start;if(sheetNotes[i])continue;
-  if(Math.abs(n.y-sheetSlotY(local))>STAFF_STEP/2)continue;
-  sheetNotes[i]=true;goblinRewoundPage=false;recordScore('Notes');return true;
+  const offset=Math.abs(n.y-sheetSlotY(i-start));
+  if(offset<distance){closest=i;distance=offset}
  }
- return false;
+ // Resolve the closest pitch before checking whether it is already written.
+ if(closest<0||distance>STAFF_HIT_MARGIN||sheetNotes[closest])return false;
+ sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');return true;
 }
