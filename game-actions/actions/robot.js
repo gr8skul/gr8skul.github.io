@@ -16,7 +16,7 @@ function pointSegmentDistance(px,py,x1,y1,x2,y2){
 function applyRobotBoltHit(now){
  if(playerDead)return;
  if(creativity>0){creativity--;if(robot)robot.zapped++}
- life=Math.max(0,life-1);hurtUntil=now+850;whiteFlashUntil=now+420;nextDamageAt=now+1050;
+ loseJoy();hurtUntil=now+850;whiteFlashUntil=now+420;nextDamageAt=now+1050;
  updateLifeDisplay();syncFireCadence();if(life===0)killPlayer(now,'youbot');
 }
 function updateRobot(dt,now){

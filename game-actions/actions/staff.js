@@ -111,5 +111,5 @@ function restoreSheetNote(n){
  }
  // Resolve the closest pitch before checking whether it is already written.
  if(closest<0||distance>STAFF_HIT_MARGIN||sheetNotes[closest])return false;
- sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');return true;
+ notesPlacedThisRound++;sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');return true;
 }
