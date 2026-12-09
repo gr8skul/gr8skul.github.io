@@ -1,7 +1,7 @@
 'use strict';
 
 // Staff positions, pitches, and page turns
-function sheetPanelHeight(){return 126}
+function sheetPanelHeight(){return 190}
 function sheetPageStart(){return currentSheetPage*SHEET_PAGE_SIZE}
 function sheetPageEnd(){return Math.min(sheetNoteCount,sheetPageStart()+SHEET_PAGE_SIZE)}
 function sheetPageCount(){return Math.ceil(sheetNoteCount/SHEET_PAGE_SIZE)}
@@ -12,24 +12,34 @@ function updateSheetPage(now){
   if(now-sheetFlipStartedAt>=620){currentSheetPage=Math.min(currentSheetPage+1,sheetPageCount()-1);sheetFlipStartedAt=0}
  }else if(!goblinRewoundPage&&currentSheetPage<sheetPageCount()-1&&sheetPageIsFull())sheetFlipStartedAt=now;
 }
+function showStaffHints(){return roundNumber!==2&&roundNumber!==4}
 function sheetPitch(index){
- if(roundNumber===1)return 'C4';
- if(roundNumber===2)return ['E4','F4','B4','C5'][index];
+ if(roundNumber<=2)return ['C4','C5','C6'][index];
+ if(roundNumber<=4)return ['C4','E4','G4'][index];
  return C_MAJOR_SCALE[index%SHEET_PAGE_SIZE];
 }
 function sheetSlotX(index){
- if(roundNumber===1)return W/2;
- if(roundNumber===2)return [265,350,610,695][index];
+ if(roundNumber<=2)return 260+index*220;
+ if(roundNumber<=4)return W/2;
  return 154+index*102;
 }
 function sheetSlotY(index){
- const diatonicStep=C_MAJOR_SCALE.indexOf(sheetPitch(index));
+ const diatonicStep=STAFF_PITCHES.indexOf(sheetPitch(index));
  return STAFF_BOTTOM+(2-diatonicStep)*STAFF_STEP;
+}
+function drawLedgerLines(x,y){
+ const gap=STAFF_STEP*2,top=STAFF_BOTTOM-4*gap;
+ for(const [edge,direction] of [[top,-1],[STAFF_BOTTOM,1]]){
+  for(let lineY=edge+direction*gap;direction*(y-lineY)>=0;lineY+=direction*gap){
+   ctx.beginPath();ctx.moveTo(x-15,lineY);ctx.lineTo(x+15,lineY);ctx.stroke();
+  }
+ }
 }
 
 // Draw the clef, notes, staff, and goals
 function drawTrebleClef(){
  ctx.save();
+ ctx.translate(0,STAFF_BOTTOM-88);
  ctx.lineWidth=2.8;ctx.lineCap='round';ctx.lineJoin='round';
  ctx.beginPath();
  ctx.moveTo(78,76);
@@ -52,48 +62,52 @@ function drawWholeNote(x,y){
 function drawMusicSheet(now){
  const start=sheetPageStart(),end=sheetPageEnd();
  ctx.save();
- ctx.fillStyle='rgba(247,233,202,.96)';ctx.fillRect(24,25,W-48,sheetPanelHeight()-20);
- ctx.strokeStyle='#594a3c';ctx.lineWidth=1;ctx.strokeRect(24,25,W-48,sheetPanelHeight()-20);
+ ctx.fillStyle='rgba(247,233,202,.96)';ctx.fillRect(24,25,W-48,sheetPanelHeight()-25);
+ ctx.strokeStyle='#594a3c';ctx.lineWidth=1;ctx.strokeRect(24,25,W-48,sheetPanelHeight()-25);
  for(const kind of trophyKinds){
   ctx.fillStyle='#ffe5b5';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
   ctx.fillText(trophyLabels[kind]+': '+trophyCounts[kind],trophyTallyX(kind),13);
  }
  ctx.fillStyle='#292019';ctx.strokeStyle='#40332a';ctx.font='bold 16px system-ui';
- ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(roundGoal(),W/2,37);
- ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.fillText('C major',38,37);
- ctx.textAlign='right';ctx.fillText('Round '+roundNumber+' · '+(currentSheetPage+1)+'/'+sheetPageCount(),W-38,37);
+ ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(roundGoal(),W/2,43);
+ ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.fillText('C major',38,43);
+ ctx.textAlign='right';ctx.fillText('Round '+roundNumber,W-38,43);
  for(let j=0;j<5;j++){
   const y=STAFF_BOTTOM-j*STAFF_STEP*2;
   ctx.beginPath();ctx.moveTo(50,y);ctx.lineTo(W-50,y);ctx.stroke();
  }
  drawTrebleClef();
+ const hints=showStaffHints();
  for(let i=start;i<end;i++){
+  const filled=sheetNotes[i];
+  if(!filled&&!hints)continue;
   const local=i-start,x=sheetSlotX(local),y=sheetSlotY(local);
   ctx.save();
-  if(y>=STAFF_BOTTOM+STAFF_STEP*2){
-   ctx.beginPath();ctx.moveTo(x-18,y);ctx.lineTo(x+18,y);ctx.stroke();
-  }
-  if(!sheetNotes[i]){ctx.strokeStyle='#9b6048';ctx.setLineDash([3,2]);ctx.globalAlpha=.76}
+  if(!filled){ctx.strokeStyle='#9b6048';ctx.setLineDash([3,2]);ctx.globalAlpha=.76}
+  drawLedgerLines(x,y);
   drawWholeNote(x,y);
   ctx.restore();
-  ctx.textAlign='center';ctx.font='bold 11px system-ui';ctx.fillText(sheetPitch(local)[0],x,117);
+  if(hints){
+   ctx.textAlign='left';ctx.font='bold 12px system-ui';ctx.fillText(sheetPitch(local)[0],x+23,y);
+  }
  }
  if(sheetFlipStartedAt){
   const t=Math.min(1,(now-sheetFlipStartedAt)/620);
-  ctx.globalAlpha=.36;ctx.fillStyle='#fffdf0';ctx.fillRect(50+(W-100)*t,44,13,76);
+  ctx.globalAlpha=.36;ctx.fillStyle='#fffdf0';ctx.fillRect(50+(W-100)*t,64,13,112);
  }
  ctx.restore();
 }
 
 // Accept a correctly placed whole note
-function restoreSheetNote(n,now){
+function restoreSheetNote(n){
  if(n.type!==0||sheetFlipStartedAt)return false;
  if(n.targetY!==undefined&&n.targetY<=sheetPanelHeight()&&!n.reached)return false;
  const start=sheetPageStart(),end=sheetPageEnd();
  for(let i=start;i<end;i++){
   const local=i-start;if(sheetNotes[i])continue;
-  if(Math.abs(n.x-sheetSlotX(local))>18||Math.abs(n.y-sheetSlotY(local))>5)continue;
-  sheetNotes[i]=true;goblinRewoundPage=false;recordWrittenNote(now);return true;
+  const hitsColumn=showStaffHints()?Math.abs(n.x-sheetSlotX(local))<=18:n.x>=110&&n.x<=W-50;
+  if(!hitsColumn||Math.abs(n.y-sheetSlotY(local))>STAFF_STEP/2)continue;
+  sheetNotes[i]=true;goblinRewoundPage=false;recordScore('Notes');return true;
  }
  return false;
 }

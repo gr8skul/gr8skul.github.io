@@ -44,7 +44,7 @@ function updateAndDrawNotes(dt,now){
    let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(Math.hypot(n.x-spider.x,n.y-spider.y)<=spider.radius+n.contactRadius){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;spider.flashUntil=now+120;if(spider.hp<=0)burstSpider(spider,now);notes.splice(i,1);hitSpider=true;break}}if(hitSpider)continue
    if(robot&&Math.hypot(n.x-robot.x,n.y-robot.y)<=60+n.contactRadius){robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;robot.flashUntil=now+95;if(robot.hits<=0)hitRobot(now);notes.splice(i,1);continue}
    if(goblin&&Math.hypot(n.x-goblin.x,n.y-goblin.y)<=58+n.contactRadius){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;goblin.flashUntil=now+110;if(goblin.hits<=0)boomGoblin(now);notes.splice(i,1);continue}
-   if(restoreSheetNote(n,now)){notes.splice(i,1);continue}
+   if(restoreSheetNote(n)){notes.splice(i,1);continue}
    if(n.age>(n.life||2.4)||n.x<-100||n.y<-100||n.x>W+100||n.y>H+100){notes.splice(i,1);continue}
    const note=noteTypes[n.type];
    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';

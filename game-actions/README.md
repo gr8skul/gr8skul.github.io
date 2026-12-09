@@ -14,7 +14,7 @@ Open `game.html` in a browser after extracting the entire ZIP. Keep `game.html`,
 | Robot approach, lightning, damage, and respawn | `actions/robot.js` | `updateRobot`, `applyRobotBoltHit`, `spawnRobot`, `hitRobot` |
 | Goblin patrol, note theft, spider spawn, and chasing clouds | `actions/goblin.js` | `goblinPatrolPoint`, `goblinEatInterval`, `eatGoblinNote`, `updateGoblin`, `updateGoblinEffects`, `boomGoblin` |
 | Staff pitch positions, whole-note placement, and page turns | `actions/staff.js` | `sheetPitch`, `sheetSlotX`, `sheetSlotY`, `restoreSheetNote`, `updateSheetPage` |
-| Round prompts, clear conditions, and advancement | `actions/rounds.js` | `roundGoal`, `startRound`, `recordWrittenNote`, `checkRoundProgress`, `completeRound`, `continueRound` |
+| Round prompts, clear conditions, and advancement | `actions/rounds.js` | `roundGoal`, `startRound`, `checkRoundProgress`, `completeRound`, `continueRound` |
 | Trophy flight, collection, and tally | `actions/trophies.js` | `trophyPosition`, `addRoundClearEffect`, `updateRoundClearEffects` |
 | Field colors, fullscreen, HUD, and letter drawing | `view.js` | `paintField`, `syncFullscreenLayout`, `drawLetter`, `updateLifeDisplay` |
 | Order of operations each frame | `main.js` | `frame` |

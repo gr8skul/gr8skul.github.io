@@ -25,7 +25,7 @@ function eatGoblinNote(now){
  const findOnVisiblePage=()=>{const start=sheetPageStart(),end=sheetPageEnd();for(let i=start;i<end;i++)if(sheetNotes[i])return i;return-1};
  let index=findOnVisiblePage();
  while(index<0&&currentSheetPage>0){currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;index=findOnVisiblePage()}
- if(index<0){if(sheetNotes.every(v=>!v))consumePlayer(now);return}
+ if(index<0)return;
  const start=sheetPageStart(),end=sheetPageEnd(),local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
  sheetNotes[index]=false;goblin.chompUntil=now+460;goblin.targetX=x;goblinEatenNotes.push({x,y,start:now});
  const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);goblinEatCount++;
@@ -37,7 +37,7 @@ function eatGoblinNote(now){
  if(sheetNotes.every(v=>!v))consumePlayer(now);
 }
 function updateGoblin(dt,now){
- if(!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){if(goblinPending>0)goblinPending--;spawnGoblin(now);goblinRespawnAt=0}
+ if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){spawnGoblin(now);goblinRespawnAt=0}
  if(!goblin)return;
  goblin.phase+=dt*2.5;
  if(goblin.entering){const dx=goblin.entryX-goblin.x,dy=goblin.entryY-goblin.y,d=Math.hypot(dx,dy)||1,step=72*dt;if(d<=step){goblin.x=goblin.entryX;goblin.y=goblin.entryY;goblin.entering=false}else{goblin.x+=dx/d*step;goblin.y+=dy/d*step}}
@@ -67,7 +67,7 @@ function drawGoblinEatenNotes(now){
 function boomGoblin(now){
  if(!goblin)return;recordScore('Goblins');const x=goblin.x,y=goblin.y,pieces=[],colors=['#ff9d34','#f14e45','#a8bf66','#542a39','#fff2bb'];
  for(let i=0;i<28;i++){const a=Math.random()*Math.PI*2,speed=70+Math.random()*220;pieces.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-60,size:4+Math.random()*13,life:.8+Math.random()*.7,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*14})}
- goblinBurst={x,y,start:now,pieces};goblin=null;goblinRespawnAt=now+10000;
+ goblinBurst={x,y,start:now,pieces};goblin=null;goblinRespawnAt=now+ENEMY_RESPAWN_MS;
  creativity=MAX_CREATIVITY;updateLifeDisplay();syncFireCadence();launchHudBolt(x,y,'creativityBar','#baffd8',now);
 }
 function updateGoblinEffects(dt,now){

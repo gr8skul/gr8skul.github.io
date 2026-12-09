@@ -7,7 +7,7 @@ const hudFx=document.createElement('canvas'),hudFxCtx=hudFx.getContext('2d');hud
 let hudBolts=[];
 
 // Game dimensions, health limits, and timing
-const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=10,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000;
+const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=8,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000,ENEMY_RESPAWN_MS=10000;
 
 // Shared game state and note types
 const hero={x:W/2,y:H/2,dx:0,dy:1,yaw:0,phase:0,frame:0};
@@ -25,7 +25,7 @@ let ground,last=0,lastShot=0,fireHeld=false,fireTimer=0,currentNote=0,lastFireIn
 let spiders=[],spiderBursts=[],nextSpiderId=1;
 let life=MAX_LIFE,creativity=MAX_CREATIVITY,hurtUntil=0,whiteFlashUntil=0,nextDamageAt=0,playerDead=false,playerDeathAt=0,playerDeathCause='contact',playerFragments=[],playerConsumed=false,playerSmoke=[],playerShirt=null;
 let robot=null,robotRespawnAt=0,robotBurst=null,robotBolts=[],firePace=0,nextAllowedShotAt=0;
-let roundNumber=1,sheetNoteCount=BASE_SHEET_NOTE_COUNT,notesWrittenThisRound=0,goblinPending=0,goblinRespawnAt=0,roundWon=false;
+let roundNumber=1,sheetNoteCount=BASE_SHEET_NOTE_COUNT,goblinRespawnAt=0,roundWon=false;
 let currentSheetPage=0,sheetFlipStartedAt=0,goblinRewoundPage=false;
 let roundClearEffects=[],roundClearConfetti=[],collectionStartedAt=0;
 let pausedAt=null, pausedDuration=0;
@@ -37,6 +37,7 @@ const trophyCounts={computer:0,book:0,record:0};
 const trophyLabels={computer:'DOS',book:'Books',record:'Records'};
 const trophyKinds=Object.keys(trophyLabels);
 const C_MAJOR_SCALE=['C4','D4','E4','F4','G4','A4','B4','C5'];
-const STAFF_BOTTOM=88, STAFF_STEP=6;
+const STAFF_PITCHES=[...C_MAJOR_SCALE,'D5','E5','F5','G5','A5','B5','C6'];
+const STAFF_BOTTOM=155, STAFF_STEP=6.5;
 let sheetNotes=Array(sheetNoteCount).fill(false),goblin=null,goblinBurst=null,goblinFarts=[],goblinEatenNotes=[],fartClouds=[];
 let goblinEatCount=0;

@@ -3,25 +3,19 @@
 // Round prompts
 function roundGoal(){
  if(roundWon)return 'Collect the trophies';
- if(roundNumber===1)return 'Hit the tonic of C major';
- if(roundNumber===2)return 'Write all the semitones in C major';
+ if(roundNumber<=2)return 'Hit the three C notes';
+ if(roundNumber<=4)return 'Make a C chord';
  return 'Write the C major scale';
 }
 
 // Start, clear, and advance a round
 function startRound(now=gameNow()){
- sheetNoteCount=roundNumber===1?1:roundNumber===2?4:Math.min((roundNumber-1)*SHEET_PAGE_SIZE,32);currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
+ sheetNoteCount=roundNumber<=4?3:Math.min((roundNumber-4)*SHEET_PAGE_SIZE,32);currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
  const safeY=Math.min(H-22,sheetPanelHeight()+frameHeight*SPRITE_SCALE+8);hero.y=Math.max(hero.y,safeY);
- sheetNotes=Array(sheetNoteCount).fill(false);notesWrittenThisRound=0;goblinPending=0;goblinRespawnAt=0;
+ sheetNotes=Array(sheetNoteCount).fill(false);goblinRespawnAt=0;
  goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
- robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);
+ robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);spawnGoblin(now);
  spiders=[];spiderBursts=[];notes.length=0;roundWon=false;roundClearEffects=[];roundClearConfetti=[];
-}
-function recordWrittenNote(now){
- notesWrittenThisRound++;recordScore('Notes');
- if(notesWrittenThisRound%3!==0)return;
- if(goblin||goblinPending>0||goblinRespawnAt>now)goblinPending++;
- else spawnGoblin(now);
 }
 function checkRoundProgress(now){
  if(roundWon||playerDead)return;
@@ -44,7 +38,7 @@ function completeRound(now){
   recordScore('Goblins');
   addRoundClearEffect('computer',goblin.x,goblin.y,now);
  }
- spiders=[];robot=null;robotRespawnAt=0;goblin=null;goblinPending=0;goblinRespawnAt=0;
+ spiders=[];robot=null;robotRespawnAt=0;goblin=null;goblinRespawnAt=0;
  goblinFarts=[];goblinEatenNotes=[];fartClouds=[];spiderBursts=[];robotBurst=null;goblinBurst=null;
 }
 function continueRound(now){

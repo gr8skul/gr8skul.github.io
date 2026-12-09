@@ -25,7 +25,7 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 <body>
 <main id="gameShell">
 <header id="gameHeader"><strong>GR8SKUL</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
-<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="10" value="10" aria-label="Joy"></progress><span id="lifeCount">10 / 10</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button">Pause</button><button id="restart" type="button" hidden>Play again</button></div>
+<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button">Pause</button><button id="restart" type="button" hidden>Play again</button></div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
 <noscript>Open this HTML file in a browser with JavaScript enabled to play.</noscript>
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
@@ -42,17 +42,17 @@ window.addEventListener('error',event=>{
  status.textContent='The game stopped. '+(event.message||'Try reopening the HTML file in your browser.');
 });
 </script>
-<script src="state.js?v=15dbfb2732fe"></script>
-<script src="view.js?v=15dbfb2732fe"></script>
-<script src="actions/player.js?v=15dbfb2732fe"></script>
-<script src="actions/spider.js?v=15dbfb2732fe"></script>
-<script src="actions/robot.js?v=15dbfb2732fe"></script>
-<script src="actions/goblin.js?v=15dbfb2732fe"></script>
-<script src="actions/notes.js?v=15dbfb2732fe"></script>
-<script src="actions/staff.js?v=15dbfb2732fe"></script>
-<script src="actions/rounds.js?v=15dbfb2732fe"></script>
-<script src="actions/trophies.js?v=15dbfb2732fe"></script>
-<script src="actions/input.js?v=15dbfb2732fe"></script>
-<script src="main.js?v=15dbfb2732fe"></script>
+<script src="state.js?v=bd74f5b91bfa"></script>
+<script src="view.js?v=bd74f5b91bfa"></script>
+<script src="actions/player.js?v=bd74f5b91bfa"></script>
+<script src="actions/spider.js?v=bd74f5b91bfa"></script>
+<script src="actions/robot.js?v=bd74f5b91bfa"></script>
+<script src="actions/goblin.js?v=bd74f5b91bfa"></script>
+<script src="actions/notes.js?v=bd74f5b91bfa"></script>
+<script src="actions/staff.js?v=bd74f5b91bfa"></script>
+<script src="actions/rounds.js?v=bd74f5b91bfa"></script>
+<script src="actions/trophies.js?v=bd74f5b91bfa"></script>
+<script src="actions/input.js?v=bd74f5b91bfa"></script>
+<script src="main.js?v=bd74f5b91bfa"></script>
 </body>
 </html>
