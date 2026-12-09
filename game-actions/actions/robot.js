@@ -2,6 +2,15 @@
 
 const robotSprite=new Image();
 robotSprite.src='assets/characters/robot/robot.webp?v=bd4326adbe3a';
+const ROBOT_BEAM_HOLD_MS=1200;
+
+function robotFacing(){
+ return robotBolts[0]?.side??(hero.x<robot.x?-1:1);
+}
+function robotLaserArm(side){
+ return {x:robot.x+side*50,y:robot.y+Math.sin(robot.phase)*2.5-12};
+}
+
 
 // Pick an edge spawn point
 function randomActorEdge(){const top=40,bottom=H-80,side=Math.floor(Math.random()*3);if(side===0)return{side:'left',x:-82,y:top+Math.random()*Math.max(1,bottom-top)};if(side===1)return{side:'right',x:W+82,y:top+Math.random()*Math.max(1,bottom-top)};return{side:'bottom',x:80+Math.random()*(W-160),y:H+82};}
@@ -28,16 +37,32 @@ function updateRobot(dt,now){
    robot.phase+=dt*2;
    const dx=hero.x-robot.x,dy=hero.y-62-robot.y,d=Math.hypot(dx,dy)||1;
    const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(35,Math.min(H+82,robot.y+dy/d*speed*dt));
-   if(robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon){const sx=robot.x+62,sy=robot.y-5;robotBolts.push({x:sx,y:sy,startX:sx,startY:sy,targetX:hero.x,targetY:hero.y-frameHeight*SPRITE_SCALE*.48,age:0,life:Math.hypot(hero.x-robot.x,hero.y-robot.y)/320+.5});robot.nextShot=now+2200+Math.random()*500}
+   if(!robotBolts.length&&robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon){
+    const side=robotFacing(),arm=robotLaserArm(side);
+    robotBolts.push({x:arm.x,y:arm.y,startX:arm.x,startY:arm.y,side,
+     targetX:hero.x,targetY:hero.y-frameHeight*SPRITE_SCALE*.48});
+    robot.nextShot=now+2200+Math.random()*500;
+   }
  }
  for(let i=robotBolts.length-1;i>=0;i--){
-   const b=robotBolts[i],dx=b.targetX-b.x,dy=b.targetY-b.y,d=Math.hypot(dx,dy)||1,step=320*dt;
-   const nx=d<=step?b.targetX:b.x+dx/d*step,ny=d<=step?b.targetY:b.y+dy/d*step;
-   b.age+=dt;
+   const beam=robotBolts[i];
+   if(!robot||now>=beam.holdUntil){robotBolts.splice(i,1);continue}
+   // Older saved beams carry an endpoint but no facing field.
+   beam.side??=beam.targetX<robot.x?-1:1;
+   const arm=robotLaserArm(beam.side);
+   beam.startX=arm.x;beam.startY=arm.y;
+   const dx=beam.targetX-beam.x,dy=beam.targetY-beam.y,distance=Math.hypot(dx,dy),step=320*dt;
+   if(distance<=step){
+    beam.x=beam.targetX;beam.y=beam.targetY;
+    beam.holdUntil??=now+ROBOT_BEAM_HOLD_MS;
+   }else{
+    beam.x+=dx/distance*step;beam.y+=dy/distance*step;
+   }
    const playerY=hero.y-frameHeight*SPRITE_SCALE*.48;
-   if(!playerDead&&pointSegmentDistance(hero.x,playerY,b.startX,b.startY,nx,ny)<=28){b.x=nx;b.y=ny;robotBolts.splice(i,1);applyRobotBoltHit(now);continue}
-   if(d<=step){b.x=b.targetX;b.y=b.targetY;robotBolts.splice(i,1);continue}
-   b.x=nx;b.y=ny;if(b.age>b.life)robotBolts.splice(i,1);
+   if(!playerDead&&!beam.hit&&pointSegmentDistance(hero.x,playerY,beam.startX,beam.startY,beam.x,beam.y)<=28){
+    beam.hit=true;
+    applyRobotBoltHit(now);
+   }
  }
  if(robotBurst){const age=(now-robotBurst.start)/1000;for(const p of robotBurst.pieces){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=230*dt;p.angle+=p.spin*dt;p.life-=dt}if(age>1.5)robotBurst=null}
 }
@@ -51,7 +76,7 @@ function drawRobot(){
  if(!robot)return;const bob=Math.sin(robot.phase)*2.5;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(robot.x,robot.y+40,43,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow();
  const flashing=now<robot.flashUntil&&Math.floor(now/80)%2===0;
- if(!drawEnemySprite(robotSprite,robot.x,robot.y+bob,145,132,flashing)){
+ if(!drawEnemySprite(robotSprite,robot.x,robot.y+bob,145,132,flashing,robotFacing()<0)){
   drawLetter('R',robot.x,robot.y+bob,82,flashing?'#fff':'#93dcff');
  }
  if(robot.hits<ROBOT_MAX_HITS)drawEnemyHealthBar(robot.x,robot.y-77,robot.hits/ROBOT_MAX_HITS,68,'#ff685d');
