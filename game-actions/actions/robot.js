@@ -84,7 +84,7 @@ function drawRobot(){
  if(!robot)return;const bob=Math.sin(robot.phase)*2.5;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(robot.x,robot.y+40,43,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow();
  const reacting=now<robot.flashUntil;
- const phase=robotBolts.length?0:enemyWalkPhase(robot,6);
+ const phase=enemyWalkPhase(robot,6);
  const pose=enemyWalkSprite(phase,robotSprite,robotStepSprite,robotOppositeStepSprite);
  if(!drawEnemySprite(pose,robotHitSprite,robot.x,robot.y+bob,145,132,reacting,robotFacing()<0)){
   drawLetter('R',robot.x,robot.y+bob,82,reacting?'#fff':'#93dcff');
