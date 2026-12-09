@@ -7,7 +7,7 @@ const hudFx=document.createElement('canvas'),hudFxCtx=hudFx.getContext('2d');hud
 let hudBolts=[];
 
 // Game dimensions, health limits, and timing
-const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=20,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000;
+const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=20,STARTING_JOY=10,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000;
 
 // Shared game state and note types
 const hero={x:W/2,y:H/2,dx:0,dy:1,yaw:0,phase:0,frame:0};
@@ -23,7 +23,7 @@ const noteTypes=[
 ];
 let ground,last=0,lastShot=0,fireHeld=false,fireTimer=0,currentNote=0,lastFireInput=0;
 let spiders=[],spiderBursts=[],nextSpiderId=1;
-let life=MAX_LIFE,creativity=MAX_CREATIVITY,hurtUntil=0,whiteFlashUntil=0,nextDamageAt=0,playerDead=false,playerDeathAt=0,playerDeathCause='contact',playerFragments=[],playerConsumed=false,playerSmoke=[],playerShirt=null;
+let life=STARTING_JOY,creativity=MAX_CREATIVITY,hurtUntil=0,whiteFlashUntil=0,nextDamageAt=0,playerDead=false,playerDeathAt=0,playerDeathCause='contact',playerFragments=[],playerConsumed=false,playerSmoke=[],playerShirt=null;
 let robot=null,robotRespawnAt=0,robotBurst=null,robotBolts=[],firePace=0,nextAllowedShotAt=0;
 let roundNumber=1,sheetNoteCount=BASE_SHEET_NOTE_COUNT,notesWrittenThisRound=0,goblinPending=0,goblinRespawnAt=0,roundWon=false;
 let currentSheetPage=0,sheetFlipStartedAt=0,goblinRewoundPage=false;

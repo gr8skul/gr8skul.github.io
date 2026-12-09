@@ -114,7 +114,7 @@ function drawPlayerDeath(now){
  }
 }
 function restartGame(){
- playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;life=MAX_LIFE;creativity=MAX_CREATIVITY;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
+ playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;life=STARTING_JOY;creativity=MAX_CREATIVITY;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
  hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;
  fireLocked=false;stopFire();mouseTarget=null;mouseMoveHeld=false;roundNumber=1;for(const kind of trophyKinds)trophyCounts[kind]=0;startRound(performance.now());document.getElementById('restart').hidden=true;updateLifeDisplay();
 }

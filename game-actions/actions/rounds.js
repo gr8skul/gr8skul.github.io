@@ -14,7 +14,7 @@ function startRound(now=performance.now()){
  const safeY=Math.min(H-22,sheetPanelHeight()+frameHeight*SPRITE_SCALE+8);hero.y=Math.max(hero.y,safeY);
  sheetNotes=Array(sheetNoteCount).fill(false);notesWrittenThisRound=0;goblinPending=0;goblinRespawnAt=0;
  goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
- robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now,{x:W*.78,y:H*.58});
+ robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);
  spiders=[];spiderBursts=[];notes.length=0;roundWon=false;roundClearEffects=[];roundClearConfetti=[];
 }
 function recordWrittenNote(now){

@@ -4,8 +4,8 @@
 function randomActorEdge(){const top=sheetPanelHeight()+84,bottom=H-80,side=Math.floor(Math.random()*3);if(side===0)return{side:'left',x:-82,y:top+Math.random()*Math.max(1,bottom-top)};if(side===1)return{side:'right',x:W+82,y:top+Math.random()*Math.max(1,bottom-top)};return{side:'bottom',x:80+Math.random()*(W-160),y:H+82};}
 
 // Spawn, approach, fire lightning, and detect hits
-function spawnRobot(now=performance.now(),position=randomActorEdge()){
- const p=position;robot={x:p.x,y:p.y,hits:ROBOT_MAX_HITS,zapped:0,phase:Math.random()*6.28,nextShot:now+1800,flashUntil:0};robotRespawnAt=0;
+function spawnRobot(now=performance.now()){
+ const p=randomActorEdge();robot={x:p.x,y:p.y,hits:ROBOT_MAX_HITS,zapped:0,phase:Math.random()*6.28,nextShot:now+1800,flashUntil:0};robotRespawnAt=0;
 }
 function pointSegmentDistance(px,py,x1,y1,x2,y2){
  const dx=x2-x1,dy=y2-y1,length2=dx*dx+dy*dy;
