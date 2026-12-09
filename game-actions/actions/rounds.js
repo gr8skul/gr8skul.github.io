@@ -3,13 +3,14 @@
 // Round prompts
 function roundGoal(){
  if(roundWon)return 'Collect the trophies';
+ if(promptedNote!==null)return 'Hit '+sheetPitch(promptedNote-sheetPageStart());
  return currentLevel().goal;
 }
 
 // Start, clear, and advance a round
 function startRound(now=gameNow()){
  sheetNoteCount=currentLevel().pitches.length*currentLevel().pages;currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
- notesPlacedThisRound=0;resetGoblinOpeningTimer(now);sheetNotes=Array(sheetNoteCount).fill(false);goblinRespawnAt=0;
+ notesPlacedThisRound=0;resetGoblinOpeningTimer(now);sheetNotes=Array(sheetNoteCount).fill(false);pickNextPrompt();goblinRespawnAt=0;
  goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
  robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);spawnGoblin(now);
  spiders=[];spiderBursts=[];notes.length=0;roundWon=false;roundClearEffects=[];roundClearConfetti=[];

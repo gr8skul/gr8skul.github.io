@@ -3,6 +3,13 @@
 // Staff positions, pitches, and page turns
 function sheetPanelHeight(){return 224}
 const STAFF_LEFT=50, STAFF_RIGHT=W-50;
+let promptedNote=null;
+function pickNextPrompt(){
+ promptedNote=null;
+ if(!currentLevel().randomPrompt)return;
+ const remaining=sheetNotes.flatMap((written,index)=>written?[]:[index]);
+ if(remaining.length)promptedNote=remaining[Math.floor(Math.random()*remaining.length)];
+}
 function sheetPageStart(){return currentSheetPage*SHEET_PAGE_SIZE}
 function sheetPageEnd(){return Math.min(sheetNoteCount,sheetPageStart()+SHEET_PAGE_SIZE)}
 function sheetPageCount(){return Math.ceil(sheetNoteCount/SHEET_PAGE_SIZE)}
@@ -86,12 +93,6 @@ function drawMusicSheet(now){
    ctx.textAlign='left';ctx.font='bold 12px system-ui';ctx.fillText(sheetPitch(local)[0],x+23,y);
   }
  }
- if(currentLevel().checklist){
-  ctx.textAlign='center';ctx.font='bold 12px system-ui';
-  for(let i=start;i<end;i++){
-   if(!sheetNotes[i])ctx.fillText(sheetPitch(i-start),sheetSlotX(i-start),212);
-  }
- }
  if(sheetFlipStartedAt){
   const t=Math.min(1,(now-sheetFlipStartedAt)/620);
   ctx.globalAlpha=.36;ctx.fillStyle='#fffdf0';ctx.fillRect(50+(W-100)*t,64,13,112);
@@ -111,7 +112,10 @@ function restoreSheetNote(n,now){
  }
  // Resolve the closest pitch before checking whether it is already written.
  if(closest<0||distance>STAFF_HIT_MARGIN||sheetNotes[closest])return false;
+ if(currentLevel().randomPrompt&&closest!==promptedNote)return false;
  notesPlacedThisRound++;
  if(notesPlacedThisRound===1)resetGoblinOpeningTimer(now);
- sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');return true;
+ sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');
+ if(currentLevel().randomPrompt)pickNextPrompt();
+ return true;
 }
