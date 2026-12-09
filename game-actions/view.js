@@ -26,7 +26,13 @@ fullscreenToggle.addEventListener('click',async()=>{
 document.addEventListener('keydown',e=>{if(e.key==='Escape'&&gameShell.classList.contains('pseudo-fullscreen')){gameShell.classList.remove('pseudo-fullscreen');finishFullscreenChange()}});
 document.addEventListener('fullscreenchange',finishFullscreenChange);addEventListener('resize',syncFullscreenLayout);
 function launchHudBolt(x,y,targetId,color,now){const rect=canvas.getBoundingClientRect(),target=document.getElementById(targetId),bar=target.getBoundingClientRect();hudBolts.push({x1:rect.left+x*rect.width/W,y1:rect.top+y*rect.height/H,x2:bar.left+bar.width/2,y2:bar.top+bar.height/2,start:now,duration:520,color,targetId})}
-function drawHudBolts(now){hudFxCtx.clearRect(0,0,innerWidth,innerHeight);for(let i=hudBolts.length-1;i>=0;i--){const b=hudBolts[i],t=Math.min(1,(now-b.start)/b.duration),ease=1-Math.pow(1-t,2),x=b.x1+(b.x2-b.x1)*ease,y=b.y1+(b.y2-b.y1)*ease,dx=x-b.x1,dy=y-b.y1,len=Math.hypot(dx,dy)||1,n=Math.max(5,Math.ceil(len/20));let seed=(Math.floor(now/22)+i*977)|0;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};hudFxCtx.save();hudFxCtx.globalAlpha=1-t*.55;hudFxCtx.lineCap='round';hudFxCtx.lineJoin='round';hudFxCtx.strokeStyle=b.color;hudFxCtx.shadowColor=b.color;hudFxCtx.shadowBlur=15;hudFxCtx.lineWidth=6;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);for(let j=1;j<n;j++){const q=j/n,off=(rand()-.5)*16;hudFxCtx.lineTo(b.x1+dx*q-dy/len*off,b.y1+dy*q+dx/len*off)}hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.strokeStyle='#fff';hudFxCtx.lineWidth=2;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.restore();if(t>=1){document.getElementById(b.targetId).classList.remove('hud-pulse');void document.getElementById(b.targetId).offsetWidth;document.getElementById(b.targetId).classList.add('hud-pulse');hudBolts.splice(i,1)}}}
+function pulseHud(id){
+ const target=document.getElementById(id);
+ target.classList.remove('hud-pulse');
+ void target.offsetWidth;
+ target.classList.add('hud-pulse');
+}
+function drawHudBolts(now){hudFxCtx.clearRect(0,0,innerWidth,innerHeight);for(let i=hudBolts.length-1;i>=0;i--){const b=hudBolts[i],t=Math.min(1,(now-b.start)/b.duration),ease=1-Math.pow(1-t,2),x=b.x1+(b.x2-b.x1)*ease,y=b.y1+(b.y2-b.y1)*ease,dx=x-b.x1,dy=y-b.y1,len=Math.hypot(dx,dy)||1,n=Math.max(5,Math.ceil(len/20));let seed=(Math.floor(now/22)+i*977)|0;const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296};hudFxCtx.save();hudFxCtx.globalAlpha=1-t*.55;hudFxCtx.lineCap='round';hudFxCtx.lineJoin='round';hudFxCtx.strokeStyle=b.color;hudFxCtx.shadowColor=b.color;hudFxCtx.shadowBlur=15;hudFxCtx.lineWidth=6;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);for(let j=1;j<n;j++){const q=j/n,off=(rand()-.5)*16;hudFxCtx.lineTo(b.x1+dx*q-dy/len*off,b.y1+dy*q+dx/len*off)}hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.strokeStyle='#fff';hudFxCtx.lineWidth=2;hudFxCtx.beginPath();hudFxCtx.moveTo(b.x1,b.y1);hudFxCtx.lineTo(x,y);hudFxCtx.stroke();hudFxCtx.restore();if(t>=1){pulseHud(b.targetId);hudBolts.splice(i,1)}}}
 
 // Field, drawing primitives, and character letters
 function paintField(){
@@ -94,7 +100,11 @@ function totalGameScore(){
 }
 function updateScore(){
  document.getElementById('totalScore').textContent='Score: '+totalGameScore().toLocaleString();
- document.getElementById('score').textContent=Object.entries(score).map(([label,count])=>label+': '+count).join(' · ');
+ for(const [label,count] of Object.entries(score)){
+  const tally=document.getElementById('tally'+label),text=label+': '+count;
+  if(tally.querySelector('.title-text-source')?.textContent===text||tally.textContent===text)continue;
+  tally.textContent=text;
+ }
 }
 const pointAwards=[];
 function flashPoints(points,x,y,now){

@@ -17,6 +17,7 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 .life-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;color:#f0d7bc;font-weight:700}
 .life-panel progress{width:min(260px,38vw);height:16px;accent-color:#ef82bd}#lifeBar{accent-color:#ef82bd!important}#creativityBar{accent-color:#8bd9ff!important}
 .life-panel button{padding:0 14px}
+#score{display:inline-flex;flex-wrap:wrap;gap:4px 10px}
 .life-panel button[hidden],#gameMenu[hidden]{display:none}
 #arena{position:relative;width:100%}
 #gameMenu{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;padding:8px;text-align:center;color:#fff3dc}
@@ -71,7 +72,7 @@ button .title-punctuation,#hiScores .title-punctuation,#hiScoreEntry .title-punc
 <button id="hiScoreSignOut" type="button" hidden>Sign out</button>
 </div>
 </details>
-<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span class="meter-label">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button" disabled>Pause</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Jump to level" disabled></select>
+<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span class="meter-label">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Jump to level" disabled></select>
 
 </div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
@@ -79,7 +80,7 @@ button .title-punctuation,#hiScores .title-punctuation,#hiScoreEntry .title-punc
 <div id="arena">
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
 <section id="gameMenu" aria-labelledby="gameMessage">
-<h1 id="gameMessage">gr8skul is ready to write some music!</h1>
+<h1 id="gameMessage">WRITE SOME MUSIC</h1>
 <div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button><select id="startLevel" aria-label="Starting level"></select></div>
 <form id="hiScoreEntry" hidden>
 <label for="hiScoreInitials">Enter initials for Hi-Score</label>
@@ -107,22 +108,22 @@ window.addEventListener('error',event=>{
 });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
-<script src="state.js?v=c18b553a9c6c"></script>
-<script src="levels.js?v=c18b553a9c6c"></script>
-<script src="view.js?v=c18b553a9c6c"></script>
-<script src="actions/player.js?v=c18b553a9c6c"></script>
-<script src="actions/spider.js?v=c18b553a9c6c"></script>
-<script src="actions/robot.js?v=c18b553a9c6c"></script>
-<script src="actions/goblin.js?v=c18b553a9c6c"></script>
-<script src="actions/notes.js?v=c18b553a9c6c"></script>
-<script src="notation.js?v=c18b553a9c6c"></script>
-<script src="actions/staff.js?v=c18b553a9c6c"></script>
-<script src="actions/rounds.js?v=c18b553a9c6c"></script>
-<script src="actions/trophies.js?v=c18b553a9c6c"></script>
-<script src="actions/input.js?v=c18b553a9c6c"></script>
-<script src="leaderboard.js?v=c18b553a9c6c"></script>
-<script src="run-save.js?v=c18b553a9c6c"></script>
-<script src="main.js?v=c18b553a9c6c"></script>
-<script src="title-text.js?v=c18b553a9c6c"></script>
+<script src="state.js?v=a29a6677a430"></script>
+<script src="levels.js?v=a29a6677a430"></script>
+<script src="view.js?v=a29a6677a430"></script>
+<script src="actions/player.js?v=a29a6677a430"></script>
+<script src="actions/spider.js?v=a29a6677a430"></script>
+<script src="actions/robot.js?v=a29a6677a430"></script>
+<script src="actions/goblin.js?v=a29a6677a430"></script>
+<script src="actions/notes.js?v=a29a6677a430"></script>
+<script src="notation.js?v=a29a6677a430"></script>
+<script src="actions/staff.js?v=a29a6677a430"></script>
+<script src="actions/rounds.js?v=a29a6677a430"></script>
+<script src="actions/trophies.js?v=a29a6677a430"></script>
+<script src="actions/input.js?v=a29a6677a430"></script>
+<script src="leaderboard.js?v=a29a6677a430"></script>
+<script src="run-save.js?v=a29a6677a430"></script>
+<script src="main.js?v=a29a6677a430"></script>
+<script src="title-text.js?v=a29a6677a430"></script>
 </body>
 </html>

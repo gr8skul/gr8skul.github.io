@@ -1,17 +1,12 @@
 'use strict';
 
 // Convert enemies into trophies, collect them, and update the tally
-function trophyTallyX(kind){return W/2+(trophyKinds.indexOf(kind)-1)*143}
+const TROPHY_FLIGHT_MS=420;
 function trophyPosition(trophy,now){
- if(trophy.pickedAt!==null){
-  const t=Math.min(1,(now-trophy.pickedAt)/420),travel=t*t;
-  return {x:trophy.pickupX+(trophyTallyX(trophy.kind)-trophy.pickupX)*travel,
-          y:trophy.pickupY+(14-trophy.pickupY)*travel,scale:1-.76*t};
- }
  const amount=Math.min(1,(now-trophy.start)/350);
  const bob=Math.sin(now/175+trophy.phase)*3*amount;
  return {x:trophy.originX+(trophy.x-trophy.originX)*amount,
-         y:trophy.originY+(trophy.y-trophy.originY)*amount+bob,scale:1};
+         y:trophy.originY+(trophy.y-trophy.originY)*amount+bob};
 }
 function addRoundClearEffect(kind,x,y,now){
  const margin=kind==='computer'?82:48;
@@ -30,8 +25,9 @@ function updateRoundClearEffects(dt,now){
   for(let i=roundClearEffects.length-1;i>=0;i--){
    const trophy=roundClearEffects[i];
    if(trophy.pickedAt!==null){
-    if(now-trophy.pickedAt>=420){
+    if(now-trophy.pickedAt>=TROPHY_FLIGHT_MS){
      trophyCounts[trophy.kind]++;
+     pulseHud(trophyTallyIds[trophy.kind]);
      updateScore();flashPoints(trophyPoints[trophy.kind],trophy.pickupX,trophy.pickupY,now);
      roundClearEffects.splice(i,1);
     }
@@ -52,12 +48,10 @@ function updateRoundClearEffects(dt,now){
  }
 }
 
-// Draw floating trophies and confetti
-function drawRoundClearEffects(now){
- if(!roundWon)return;
- for(const e of roundClearEffects){
-  const age=(now-e.start)/1000,position=trophyPosition(e,now);
-  ctx.save();ctx.translate(position.x,position.y);ctx.scale(position.scale,position.scale);
+// Share the trophy artwork between the arena and the HUD overlay.
+function drawTrophy(ctx,e,now,x,y,scale){
+ const age=(now-e.start)/1000;
+ ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
   if(e.kind==='record'){
    const spin=age*.85;ctx.rotate(spin);ctx.shadowColor='#09090d';ctx.shadowBlur=10;ctx.fillStyle='#17171c';ctx.beginPath();ctx.arc(0,0,37,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
    ctx.strokeStyle='#45454d';ctx.lineWidth=1;for(let r=30;r>=14;r-=4){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke()}
@@ -75,7 +69,29 @@ function drawRoundClearEffects(now){
    ctx.fillStyle='#4e1824';ctx.fillRect(-44,-56,12,105);ctx.strokeStyle='#e2c774';ctx.lineWidth=1;ctx.strokeRect(-38,-49,66,91);ctx.beginPath();ctx.moveTo(-43,-43);ctx.lineTo(31,-43);ctx.moveTo(-43,35);ctx.lineTo(31,35);ctx.stroke();
    ctx.fillStyle='#e8ce7f';ctx.beginPath();ctx.arc(-1,-3,17,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6f2430';ctx.font='bold 25px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('▶',-1,-3);
   }
-  ctx.restore();
+ ctx.restore();
+}
+
+function drawTrophyFlights(now){
+ if(!roundWon)return;
+ const field=canvas.getBoundingClientRect(),scale=field.width/W;
+ for(const trophy of roundClearEffects){
+  if(trophy.pickedAt===null)continue;
+  const tally=document.getElementById(trophyTallyIds[trophy.kind]).getBoundingClientRect();
+  const startX=field.left+trophy.pickupX*scale,startY=field.top+trophy.pickupY*field.height/H;
+  const t=Math.min(1,(now-trophy.pickedAt)/TROPHY_FLIGHT_MS),travel=t*t;
+  const x=startX+(tally.left+tally.width/2-startX)*travel;
+  const y=startY+(tally.top+tally.height/2-startY)*travel;
+  drawTrophy(hudFxCtx,trophy,now,x,y,scale*(1-.76*t));
+ }
+}
+
+function drawRoundClearEffects(now){
+ if(!roundWon)return;
+ for(const trophy of roundClearEffects){
+  if(trophy.pickedAt!==null)continue;
+  const {x,y}=trophyPosition(trophy,now);
+  drawTrophy(ctx,trophy,now,x,y,1);
  }
  for(const p of roundClearConfetti){
   const alpha=Math.max(0,Math.min(1,p.life/p.maxLife));ctx.save();ctx.globalAlpha=alpha;ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size*.65);ctx.restore();

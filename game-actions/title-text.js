@@ -1,7 +1,7 @@
 'use strict';
 
 const titleTextSelectors=[
- '#gameHeader strong','#gameMessage','#totalScore','#score',
+ '#gameHeader strong','#gameMessage','#totalScore','#score > span',
  '#lifeCount','#creativityCount','.meter-label',
  '#hiScores summary','#hiScoreList li > span','#hiScoreEntry label','#hiScoreOwner label',
  'button:not([data-dir])'

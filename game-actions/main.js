@@ -37,7 +37,7 @@ function frame(realNow){
  drawPlayerDeath(now);
  checkRoundProgress(now);
  drawRoundClearEffects(now);
- drawPointAwards(now);drawHudBolts(now);
+ drawPointAwards(now);drawHudBolts(now);drawTrophyFlights(now);
  if(realNow>=nextRunSaveAt){
   nextRunSaveAt=realNow+1000;saveRunProgress();
  }
@@ -53,7 +53,7 @@ const quitButton=document.getElementById('quit');
 const quitControls=document.getElementById('quitControls');
 const quitResume=document.getElementById('quitResume');
 let quitWasPaused=false;
-const startMessage='gr8skul is ready to write some music!';
+const startMessage='WRITE SOME MUSIC';
 
 function syncLevelSelect(){liveLevel.value=String(roundNumber)}
 function showGameMenu(message,level,finished=false){
