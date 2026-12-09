@@ -100,7 +100,15 @@ function updateGoblinEffects(dt,now){
   }
   const dx=tx-c.x,dy=ty-c.y,d=Math.hypot(dx,dy)||1,step=speed*dt;
   if(d>step){c.x+=dx/d*step;c.y+=dy/d*step}else{c.x=tx;c.y=ty}
-  if(!playerDead&&Math.hypot(hero.x-c.x,(hero.y-34)-c.y)<=c.radius+23){creativity=Math.max(0,creativity-2);updateLifeDisplay();syncFireCadence();fartClouds.splice(i,1);continue}
+  if(!playerDead&&Math.hypot(hero.x-c.x,(hero.y-34)-c.y)<=c.radius+23){
+   creativity=Math.max(0,creativity-4);
+   hurtUntil=Math.max(hurtUntil,now+850);
+   updateLifeDisplay();
+   syncFireCadence();
+   pulseHud('creativityBar');
+   fartClouds.splice(i,1);
+   continue;
+  }
   if(c.x<-c.radius||c.x>W+c.radius||c.y<-c.radius||c.y>H+c.radius)fartClouds.splice(i,1);
  }
 }
