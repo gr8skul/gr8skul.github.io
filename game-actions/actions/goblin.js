@@ -1,5 +1,12 @@
 'use strict';
 
+// Opening deadline, reset at round start and after the first note.
+const GOBLIN_OPENING_MS=5000;
+let goblinOpeningDeadline=0;
+function resetGoblinOpeningTimer(now){
+ goblinOpeningDeadline=now+GOBLIN_OPENING_MS;
+}
+
 // Patrol path and note-eating cadence
 function goblinEatInterval(){return Math.max(2800,GOBLIN_EAT_MS-(roundNumber-1)*1400)}
 function goblinPatrolBounds(){return{left:54,right:W-54,top:48,bottom:H-42}}

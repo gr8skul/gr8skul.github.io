@@ -112,6 +112,6 @@ function restoreSheetNote(n,now){
  // Resolve the closest pitch before checking whether it is already written.
  if(closest<0||distance>STAFF_HIT_MARGIN||sheetNotes[closest])return false;
  notesPlacedThisRound++;
- if(notesPlacedThisRound===1)goblinOpeningDeadline=now+GOBLIN_OPENING_MS;
+ if(notesPlacedThisRound===1)resetGoblinOpeningTimer(now);
  sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');return true;
 }

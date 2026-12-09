@@ -7,7 +7,7 @@ const hudFx=document.createElement('canvas'),hudFxCtx=hudFx.getContext('2d');hud
 let hudBolts=[];
 
 // Game dimensions, health limits, and timing
-const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=8,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000,GOBLIN_OPENING_MS=10000,ENEMY_RESPAWN_MS=10000;
+const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=8,MAX_CREATIVITY=8,ROBOT_MAX_HITS=30,SPIDER_MAX_HITS=3,GOBLIN_MAX_HITS=90,BASE_SHEET_NOTE_COUNT=8,SHEET_PAGE_SIZE=8,GOBLIN_EAT_MS=12000,ENEMY_RESPAWN_MS=10000;
 
 // Shared game state and note types
 const hero={x:W/2,y:H/2,dx:0,dy:1,yaw:0,phase:0,frame:0};
@@ -41,4 +41,4 @@ const C_MAJOR_TONES=['C','D','E','F','G','A','B'];
 const STAFF_PITCHES=[3,4,5,6].flatMap(octave=>C_MAJOR_TONES.map(tone=>tone+octave));
 const STAFF_BOTTOM=184, STAFF_STEP=6.5, STAFF_HIT_MARGIN=STAFF_STEP*.75;
 let sheetNotes=Array(sheetNoteCount).fill(false),goblin=null,goblinBurst=null,goblinFarts=[],goblinEatenNotes=[],fartClouds=[];
-let goblinEatCount=0, notesPlacedThisRound=0, goblinOpeningDeadline=0;
+let goblinEatCount=0, notesPlacedThisRound=0;
