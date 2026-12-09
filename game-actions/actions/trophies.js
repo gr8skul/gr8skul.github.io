@@ -2,6 +2,16 @@
 
 // Convert enemies into trophies, collect them, and update the tally
 const TROPHY_FLIGHT_MS=420;
+// Existing trophy keys also identify their scores and saved pickups.
+const trophyArtwork={
+ record:{name:'Boombox',width:142,height:104,file:'boombox.png?v=fa172cb5bf6d'},
+ book:{name:'Holy Bible',width:106,height:124,file:'holy-bible.png?v=f9ad62e244c3'},
+ computer:{name:'DOS Computer',width:160,height:140,file:'dos-computer.png?v=695f779de521'}
+};
+for(const artwork of Object.values(trophyArtwork)){
+ artwork.image=new Image();
+ artwork.image.src='assets/trophies/'+artwork.file;
+}
 function trophyPosition(trophy,now){
  const amount=Math.min(1,(now-trophy.start)/350);
  const bob=Math.sin(now/175+trophy.phase)*3*amount;
@@ -9,10 +19,10 @@ function trophyPosition(trophy,now){
          y:trophy.originY+(trophy.y-trophy.originY)*amount+bob};
 }
 function addRoundClearEffect(kind,x,y,now){
- const margin=kind==='computer'?82:48;
+ const artwork=trophyArtwork[kind],margin=artwork.width/2+4;
  roundClearEffects.push({kind,originX:x,originY:y,
   x:Math.max(margin,Math.min(W-margin,x)),
-  y:Math.max(65,Math.min(H-87,y)),
+  y:Math.max(65,artwork.height/2+4,Math.min(H-87,y)),
   start:now,pickedAt:null,phase:Math.random()*Math.PI*2});
  const colors=['#f3d36d','#f5f1dd','#54b779','#f27b5f','#7bc9e3','#cc83be'];
  for(let i=0;i<38;i++){
@@ -50,25 +60,18 @@ function updateRoundClearEffects(dt,now){
 
 // Share the trophy artwork between the arena and the HUD overlay.
 function drawTrophy(ctx,e,now,x,y,scale){
- const age=(now-e.start)/1000;
+ const {image,name,width,height}=trophyArtwork[e.kind];
  ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);
-  if(e.kind==='record'){
-   const spin=age*.85;ctx.rotate(spin);ctx.shadowColor='#09090d';ctx.shadowBlur=10;ctx.fillStyle='#17171c';ctx.beginPath();ctx.arc(0,0,37,0,Math.PI*2);ctx.fill();ctx.shadowBlur=0;
-   ctx.strokeStyle='#45454d';ctx.lineWidth=1;for(let r=30;r>=14;r-=4){ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.stroke()}
-   ctx.fillStyle='#dfbd69';ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();ctx.fillStyle='#392b23';ctx.beginPath();ctx.arc(0,0,2.5,0,Math.PI*2);ctx.fill();ctx.fillStyle='#8a3944';ctx.beginPath();ctx.arc(0,0,4.5,0,Math.PI*2);ctx.fill();
-  }else if(e.kind==='computer'){
-   ctx.shadowColor='#000';ctx.shadowBlur=12;ctx.fillStyle='#a99672';ctx.strokeStyle='#544635';ctx.lineWidth=3;ctx.fillRect(-74,-54,148,106);ctx.strokeRect(-74,-54,148,106);ctx.shadowBlur=0;
-   ctx.fillStyle='#514b3e';ctx.fillRect(-63,-45,126,61);ctx.fillStyle='#071b13';ctx.fillRect(-58,-41,116,52);ctx.strokeStyle='#527d45';ctx.lineWidth=1;ctx.strokeRect(-58,-41,116,52);
-   ctx.fillStyle='#9de78b';ctx.textAlign='left';ctx.textBaseline='top';ctx.font='bold 9px monospace';ctx.fillText('MS-DOS 3.3',-51,-35);ctx.font='10px monospace';ctx.fillText('C:\\> DIR',-51,-20);ctx.fillText('C:\\> _',-51,-7);
-   ctx.fillStyle='#c5b28b';ctx.fillRect(-78,53,156,30);ctx.strokeStyle='#65543b';ctx.strokeRect(-78,53,156,30);
-   for(let row=0;row<2;row++)for(let col=0;col<11;col++){ctx.fillStyle='#e1d3b1';ctx.fillRect(-69+col*13,58+row*10,10,6)}
-   ctx.fillStyle='#eee0bd';ctx.fillRect(-28,73,56,5);
-  }else if(e.kind==='book'){
-   ctx.rotate(Math.sin(now/230+e.phase)*.035);ctx.shadowColor='#000';ctx.shadowBlur=12;ctx.fillStyle='#d9d0b2';ctx.fillRect(-37,-50,78,102);ctx.shadowBlur=0;
-   ctx.fillStyle='#6f2430';ctx.strokeStyle='#d4b65f';ctx.lineWidth=2;ctx.fillRect(-44,-56,78,105);ctx.strokeRect(-44,-56,78,105);
-   ctx.fillStyle='#4e1824';ctx.fillRect(-44,-56,12,105);ctx.strokeStyle='#e2c774';ctx.lineWidth=1;ctx.strokeRect(-38,-49,66,91);ctx.beginPath();ctx.moveTo(-43,-43);ctx.lineTo(31,-43);ctx.moveTo(-43,35);ctx.lineTo(31,35);ctx.stroke();
-   ctx.fillStyle='#e8ce7f';ctx.beginPath();ctx.arc(-1,-3,17,0,Math.PI*2);ctx.fill();ctx.fillStyle='#6f2430';ctx.font='bold 25px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('▶',-1,-3);
-  }
+ ctx.rotate(Math.sin(now/230+e.phase)*.035);
+ if(image.complete&&image.naturalWidth){
+  const fit=Math.min(width/image.naturalWidth,height/image.naturalHeight);
+  const w=image.naturalWidth*fit,h=image.naturalHeight*fit;
+  ctx.drawImage(image,-w/2,-h/2,w,h);
+ }else{
+  ctx.font='bold 14px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.lineWidth=3;ctx.strokeStyle='#261c16';ctx.fillStyle='#fff1d1';
+  ctx.strokeText(name,0,0);ctx.fillText(name,0,0);
+ }
  ctx.restore();
 }
 
