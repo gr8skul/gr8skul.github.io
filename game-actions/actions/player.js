@@ -5,13 +5,24 @@ const playerSprite=new Image();
 playerSprite.src='assets/characters/player/guitarist.webp?v=06ef83330888';
 const playerHitSprite=new Image();
 playerHitSprite.src='assets/characters/player/guitarist-hit.webp';
+// Atlas rows are first step, opposite step, and strum follow-through.
+const playerMotionSprite=new Image();
+playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=f903b5c30f76';
+let strumUntil=0;
+
+function playerMotionRow(now){
+ if(now<strumUntil)return 2;
+ if(!hero.phase)return -1;
+ const step=Math.floor(hero.phase*2/Math.PI)%4;
+ return step===0?0:step===2?1:-1;
+}
 
 // Render the player, with a letter fallback if the sprite is unavailable.
 function drawHero(){
  const now=gameNow(),dissolveAge=playerConsumed?(now-playerDeathAt)/1000:0;
  if(playerDead&&(!playerConsumed||dissolveAge>=.62))return;
  ctx.save();if(playerConsumed)ctx.globalAlpha=Math.max(0,1-dissolveAge/.62);
- const bob=keys.size||touches.size?Math.abs(Math.sin(hero.phase))*2.2:0;
+ const bob=Math.abs(Math.sin(hero.phase))*2.2;
  if(now<hurtUntil&&playerHitSprite.naturalWidth){
   const height=frameHeight*SPRITE_SCALE*1.05;
   const width=height*playerHitSprite.naturalWidth/playerHitSprite.naturalHeight;
@@ -20,12 +31,16 @@ function drawHero(){
   ctx.drawImage(playerHitSprite,-width*.25,-height,width,height);
   ctx.restore();return;
  }
- if(playerSprite.complete&&playerSprite.naturalWidth){
-  const sourceWidth=playerSprite.naturalWidth/6,sourceHeight=playerSprite.naturalHeight;
-  const width=frameWidth*SPRITE_SCALE,height=frameHeight*SPRITE_SCALE;
+ const motionRow=playerMotionRow(now);
+ const useMotion=motionRow>=0&&playerMotionSprite.naturalWidth;
+ const sprite=useMotion?playerMotionSprite:playerSprite;
+ if(sprite.naturalWidth){
+  const sourceWidth=sprite.naturalWidth/6,sourceHeight=sprite.naturalHeight/(useMotion?3:1);
+  const height=frameHeight*SPRITE_SCALE;
+  const width=useMotion?height*sourceWidth/sourceHeight:frameWidth*SPRITE_SCALE;
   if(now<whiteFlashUntil)ctx.filter='brightness(0) invert(1)';
   else if(now<hurtUntil&&Math.floor(now/95)%2===0)ctx.filter='sepia(1) saturate(8) hue-rotate(315deg)';
-  ctx.drawImage(playerSprite,hero.frame*sourceWidth,0,sourceWidth,sourceHeight,
+  ctx.drawImage(sprite,hero.frame*sourceWidth,(useMotion?motionRow:0)*sourceHeight,sourceWidth,sourceHeight,
     hero.x-width/2,hero.y+2+bob-height,width,height);
   ctx.restore();return;
  }
@@ -147,7 +162,7 @@ function drawPlayerDeath(now){
 }
 function resetPlayer(keepRun=false){
  playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
- hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;
+ hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;strumUntil=0;
  if(!keepRun){
   life=MAX_LIFE;creativity=MAX_CREATIVITY;
   for(const category of Object.keys(score))score[category]=0;
@@ -217,9 +232,11 @@ function move(dt){
  if(target===null){hero.phase=0;return}
  const diff=Math.atan2(Math.sin(target-hero.yaw),Math.cos(target-hero.yaw));
  hero.yaw+=diff*Math.min(1,dt*19);
- hero.phase+=dt*15;
  const step=215*dt,nextX=hero.x+hero.dx*step,nextY=hero.y+hero.dy*step;
  const halfWidth=frameWidth*SPRITE_SCALE/2,top=frameHeight*SPRITE_SCALE*.7;
- hero.x=Math.max(halfWidth,Math.min(W-halfWidth,nextX));
- hero.y=Math.max(top,Math.min(H-4,nextY));
+ const x=Math.max(halfWidth,Math.min(W-halfWidth,nextX));
+ const y=Math.max(top,Math.min(H-4,nextY));
+ const distance=Math.hypot(x-hero.x,y-hero.y);
+ hero.phase=distance?hero.phase+distance*15/215:0;
+ hero.x=x;hero.y=y;
 }
