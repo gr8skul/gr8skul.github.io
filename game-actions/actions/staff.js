@@ -1,7 +1,9 @@
 'use strict';
 
 // Staff positions, pitches, and page turns
-function sheetPanelHeight(){return 224}
+function sheetPanelHeight(){return currentLevel().writeTheScore?.reference?250:224}
+function sheetStaffBottom(){return currentLevel().writeTheScore?.reference?210:STAFF_BOTTOM}
+function sheetStaffStep(){return currentLevel().writeTheScore?.reference?5:STAFF_STEP}
 const STAFF_LEFT=50, STAFF_RIGHT=W-50;
 let promptedNote=null;
 function pickNextPrompt(){
@@ -34,94 +36,7 @@ function sheetSlotX(index){
  return 154+index*102;
 }
 function sheetSlotY(index){
- const diatonicStep=STAFF_PITCHES.indexOf(sheetPitch(index))-STAFF_PITCHES.indexOf('C4');
- return STAFF_BOTTOM+(2-diatonicStep)*STAFF_STEP;
-}
-function drawLedgerLines(x,y){
- const gap=STAFF_STEP*2,top=STAFF_BOTTOM-4*gap;
- for(const [edge,direction] of [[top,-1],[STAFF_BOTTOM,1]]){
-  for(let lineY=edge+direction*gap;direction*(y-lineY)>=0;lineY+=direction*gap){
-   ctx.beginPath();ctx.moveTo(x-15,lineY);ctx.lineTo(x+15,lineY);ctx.stroke();
-  }
- }
-}
-
-// Draw the clef, notes, staff, and goals
-function drawTrebleClef(){
- ctx.save();
- ctx.translate(0,STAFF_BOTTOM-88);
- ctx.lineWidth=2.8;ctx.lineCap='round';ctx.lineJoin='round';
- ctx.beginPath();
- ctx.moveTo(78,76);
- ctx.bezierCurveTo(64,68,72,57,83,58);
- ctx.bezierCurveTo(104,60,99,83,81,83);
- ctx.bezierCurveTo(61,83,55,65,69,53);
- ctx.bezierCurveTo(79,44,96,33,88,24);
- ctx.bezierCurveTo(80,20,76,38,79,51);
- ctx.bezierCurveTo(81,66,92,91,87,100);
- ctx.bezierCurveTo(83,108,70,105,72,98);
- ctx.stroke();
- ctx.beginPath();ctx.arc(74,98,3.7,0,Math.PI*2);ctx.fill();
- ctx.restore();
-}
-function drawWholeNote(x,y){
- ctx.save();ctx.lineWidth=2.5;
- ctx.beginPath();ctx.ellipse(x,y,9,5.2,-.14,0,Math.PI*2);ctx.stroke();
- ctx.restore();
-}
-function drawMelodyNote(index,reference){
- const x=sheetSlotX(index),y=sheetSlotY(index),duration=reference.durations[index];
- const stemDown=y<STAFF_BOTTOM-4*STAFF_STEP;
- const stemX=x+(stemDown?-5.5:5.5),stemEnd=y+(stemDown?23:-23);
- drawLedgerLines(x,y);
- ctx.save();
- ctx.lineWidth=1.8;ctx.beginPath();ctx.ellipse(x,y,5.5,3.6,-.22,0,Math.PI*2);
- if(duration<=2){
-  ctx.fillStyle='#f7e9ca';ctx.fill();ctx.stroke();ctx.fillStyle=ctx.strokeStyle;
- }else ctx.fill();
- if(duration!==1){
-  ctx.beginPath();ctx.moveTo(stemX,y);ctx.lineTo(stemX,stemEnd);ctx.stroke();
-  if(duration===8){
-   const side=stemDown?-1:1;
-   ctx.beginPath();ctx.moveTo(stemX,stemEnd);
-   ctx.quadraticCurveTo(stemX+9,stemEnd+side*5,stemX+7,stemEnd+side*11);ctx.stroke();
-  }
- }
- if(reference.dotted.includes(index)){
-  ctx.beginPath();ctx.arc(x+10,y,1.5,0,Math.PI*2);ctx.fill();
- }
- ctx.restore();
-}
-
-function drawStaffLines(){
- for(let j=0;j<5;j++){
-  const y=STAFF_BOTTOM-j*STAFF_STEP*2;
-  ctx.beginPath();ctx.moveTo(STAFF_LEFT,y);ctx.lineTo(STAFF_RIGHT,y);ctx.stroke();
- }
- drawTrebleClef();
-}
-
-function drawMelodyBars(reference){
- ctx.save();
- ctx.font='bold 18px serif';ctx.textAlign='center';
- ctx.fillText(reference.meter[0],112,STAFF_BOTTOM-6*STAFF_STEP);
- ctx.fillText(reference.meter[1],112,STAFF_BOTTOM-2*STAFF_STEP);
- for(const index of reference.barEnds){
-  const x=sheetSlotX(index)+51;
-  ctx.beginPath();ctx.moveTo(x,STAFF_BOTTOM-8*STAFF_STEP);ctx.lineTo(x,STAFF_BOTTOM);ctx.stroke();
- }
- ctx.restore();
-}
-
-function drawMelodyReference(reference){
- ctx.save();ctx.translate(0,-18);ctx.scale(1,.65);
- drawStaffLines();drawMelodyBars(reference);
- const next=scoreTarget();
- for(let i=sheetPageStart();i<sheetPageEnd();i++){
-  ctx.strokeStyle=ctx.fillStyle=i===next?'#963a20':'#40332a';
-  drawMelodyNote(i-sheetPageStart(),reference);
- }
- ctx.restore();
+ return pitchY(sheetPitch(index),sheetStaffBottom(),sheetStaffStep());
 }
 
 function drawMusicSheet(now){
@@ -137,24 +52,7 @@ function drawMusicSheet(now){
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(roundGoal(),W/2,43);
  ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.fillText('C major',38,43);
  ctx.textAlign='right';ctx.fillText('Round '+roundNumber,W-38,43);
- const reference=currentLevel().writeTheScore?.reference;
- if(reference)drawMelodyReference(reference);
- drawStaffLines();
- if(reference)drawMelodyBars(reference);
- const hints=showStaffHints();
- for(let i=start;i<end;i++){
-  const filled=sheetNotes[i];
-  const local=i-start,x=sheetSlotX(local),y=sheetSlotY(local);
-  if(reference){if(filled)drawMelodyNote(local,reference);continue}
-  ctx.save();
-  if(!filled&&hints){ctx.strokeStyle='#9b6048';ctx.setLineDash([3,2]);ctx.globalAlpha=.76}
-  drawLedgerLines(x,y);
-  if(filled||hints)drawWholeNote(x,y);
-  ctx.restore();
-  if(hints){
-   ctx.textAlign='left';ctx.font='bold 12px system-ui';ctx.fillText(sheetPitch(local)[0],x+23,y);
-  }
- }
+ drawNotation(start,end);
  if(sheetFlipStartedAt){
   const t=Math.min(1,(now-sheetFlipStartedAt)/620);
   ctx.globalAlpha=.36;ctx.fillStyle='#fffdf0';ctx.fillRect(50+(W-100)*t,64,13,112);
@@ -174,7 +72,7 @@ function restoreSheetNote(n,now){
  }
  // Resolve the closest pitch before checking whether it is already written.
  const mode=currentLevel().writeTheScore;
- if(closest<0||distance>STAFF_HIT_MARGIN)return false;
+ if(closest<0||distance>sheetStaffStep()/STAFF_STEP*STAFF_HIT_MARGIN)return false;
  // Compare pitches so a repeated pitch can fill a later slot in a melody.
  if(mode){
   const target=scoreTarget();
