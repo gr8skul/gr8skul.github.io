@@ -37,7 +37,7 @@ function frame(realNow){
  drawPlayerDeath(now);
  checkRoundProgress(now);
  drawRoundClearEffects(now);
- drawHudBolts(now);
+ drawPointAwards(now);drawHudBolts(now);
  if(realNow>=nextRunSaveAt){
   nextRunSaveAt=realNow+1000;saveRunProgress();
  }
@@ -71,7 +71,7 @@ function enterPlay(){
 }
 function beginLevel(level,keepRun=false){
  if(!Number.isInteger(level)||!levels[level-1])return;
- clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];
+ clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
  if(!keepRun)hiScoreRunId=null;
  roundNumber=level;resetPlayer(keepRun);startRound(gameNow());
  enterPlay();saveRunProgress(!keepRun);

@@ -26,15 +26,15 @@ function completeRound(now){
  stopFire();mouseAutoFiring=false;mouseLeftHeld=false;mouseFirePoint=null;
  roundClearEffects=[];roundClearConfetti=[];
  for(const spider of spiders){
-  recordScore('Spiders');
+  recordScore('Spiders',spider.x,spider.y,now);
   addRoundClearEffect('record',spider.x,spider.y,now);
  }
  if(robot){
-  recordScore('Robots');
+  recordScore('Robots',robot.x,robot.y,now);
   addRoundClearEffect('book',robot.x,robot.y,now);
  }
  if(goblin){
-  recordScore('Goblins');
+  recordScore('Goblins',goblin.x,goblin.y,now);
   addRoundClearEffect('computer',goblin.x,goblin.y,now);
  }
  spiders=[];robot=null;robotRespawnAt=0;goblin=null;goblinRespawnAt=0;

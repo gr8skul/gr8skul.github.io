@@ -9,7 +9,7 @@ function spawnSpider(x,y){
   spiders.push({id:nextSpiderId++,x:x+offset,y:y-offset,radius:38,hp:SPIDER_MAX_HITS,flashUntil:0,phase:Math.random()*Math.PI*2});
  }
  function burstSpider(spider,now){
-  recordScore('Spiders');
+  recordScore('Spiders',spider.x,spider.y,now);
   const pieces=[];
   for(let i=0;i<8;i++){
     const angle=(Math.PI*2*i/8)+Math.random()*.25,speed=90+Math.random()*170;

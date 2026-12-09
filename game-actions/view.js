@@ -96,9 +96,30 @@ function updateScore(){
  document.getElementById('totalScore').textContent='Score: '+totalGameScore().toLocaleString();
  document.getElementById('score').textContent=Object.entries(score).map(([label,count])=>label+': '+count).join(' · ');
 }
-function recordScore(category){
+const pointAwards=[];
+function flashPoints(points,x,y,now){
+ const left=Math.max(40,Math.min(W-40,x));
+ const top=Math.max(48,Math.min(H-12,y));
+ const nearby=pointAwards.filter(award=>now-award.start<250&&Math.abs(award.x-left)<50&&Math.abs(award.y-top)<42).length;
+ pointAwards.push({points,x:left,y:top,start:now,offset:nearby*19});
+}
+function drawPointAwards(now){
+ for(let i=pointAwards.length-1;i>=0;i--){
+  const award=pointAwards[i],elapsed=now-award.start;
+  if(elapsed>=850){pointAwards.splice(i,1);continue}
+  const y=Math.max(22,award.y-12-award.offset-elapsed*.032);
+  ctx.save();
+  ctx.globalAlpha=Math.min(1,(850-elapsed)/280);
+  ctx.font=elapsed<140?'bold 28px system-ui':'bold 24px system-ui';
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.lineWidth=4;ctx.strokeStyle='#241811';ctx.fillStyle=elapsed<140?'#fff8ce':'#ffcf65';
+  const label='+'+award.points;
+  ctx.strokeText(label,award.x,y);ctx.fillText(label,award.x,y);ctx.restore();
+ }
+}
+function recordScore(category,x,y,now){
  score[category]++;
- updateScore();
+ updateScore();flashPoints(actionPoints[category],x,y,now);
 }
 
 // Life and creativity indicators

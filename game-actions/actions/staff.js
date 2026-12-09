@@ -82,7 +82,7 @@ function restoreSheetNote(n,now){
  if(sheetNotes[closest])return false;
  notesPlacedThisRound++;
  if(notesPlacedThisRound===1)resetGoblinOpeningTimer(now);
- sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes');
+ sheetNotes[closest]=true;goblinRewoundPage=false;recordScore('Notes',sheetSlotX(closest-start),sheetSlotY(closest-start),now);
  if(mode?.order==='random')pickNextPrompt();
  return true;
 }

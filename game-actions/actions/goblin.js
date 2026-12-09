@@ -80,7 +80,7 @@ function drawGoblinEatenNotes(now){
 
 // Burst, update effects, and chase the player with clouds
 function boomGoblin(now){
- if(!goblin)return;recordScore('Goblins');const x=goblin.x,y=goblin.y,pieces=[],colors=['#ff9d34','#f14e45','#a8bf66','#542a39','#fff2bb'];
+ if(!goblin)return;recordScore('Goblins',goblin.x,goblin.y,now);const x=goblin.x,y=goblin.y,pieces=[],colors=['#ff9d34','#f14e45','#a8bf66','#542a39','#fff2bb'];
  for(let i=0;i<28;i++){const a=Math.random()*Math.PI*2,speed=70+Math.random()*220;pieces.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-60,size:4+Math.random()*13,life:.8+Math.random()*.7,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*14})}
  goblinBurst={x,y,start:now,pieces};goblin=null;goblinRespawnAt=now+ENEMY_RESPAWN_MS;
  creativity=MAX_CREATIVITY;updateLifeDisplay();syncFireCadence();launchHudBolt(x,y,'creativityBar','#baffd8',now);
