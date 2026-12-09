@@ -7,7 +7,7 @@ const playerHitSprite=new Image();
 playerHitSprite.src='assets/characters/player/guitarist-hit.webp';
 // Atlas rows are first step, opposite step, and strum follow-through.
 const playerMotionSprite=new Image();
-playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=915d758724fa';
+playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=f1f1957d43b3';
 const AUTO_STRUM_MIN_PERIOD=180;
 let strumUntil=0,autoStrumStart=0,autoStrumPeriod=0,autoStrumThrough=0;
 
@@ -33,7 +33,7 @@ const idleHead=[
 ];
 const motionHeads=[
  [[0,40,6,59],[0,50,6,58],[0,48,5,57],[.5,39,6,50],[.5,47,5,58],[0,48,6,59]],
- [[-.5,37,5,56],[0,46,5,59],[-.5,51,6,58],[-.5,39,6,48],[.5,49,5,57],[0,48,6,58]],
+ [[-.5,37,5,56],[0,46,5,59],[-.5,51,6,58],[-.5,39,6,48],[2.5,41,16,66],[-2.5,37,20,66]],
  [[0,38,5,57],[.5,45,6,54],[0,42,6,55],[0,40,5,50],[-.5,43,6,55],[0,44,6,57]]
 ];
 
