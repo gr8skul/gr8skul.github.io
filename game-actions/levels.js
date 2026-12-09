@@ -29,7 +29,7 @@ const trebleLessons=[
   description:'Schubert’s Ninth (opening melody)',
   pitches:['C4','D4','E4','A3','B3','C4'],pages:1,
   // First two measures of the first movement’s opening horn theme (D. 944).
-  writeTheScore:{order:'written',reference:{
+  writeTheScore:{order:'written',rhythm:{
    meter:[2,2],durations:[2,4,4,4,8,2],dotted:[3],barEnds:[2,5]
   }}
  }),

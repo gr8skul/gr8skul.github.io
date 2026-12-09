@@ -1,6 +1,6 @@
 'use strict';
 
-// VexFlow engraves both the reference score and the player's staff with Leland.
+// VexFlow engraves the game's staff with Leland.
 const notationLayer=document.createElement('canvas');
 const notationContext=notationLayer.getContext('2d');
 let notationKey='';
@@ -11,7 +11,7 @@ function pitchY(pitch,bottom,step,clef){
  return bottom-diatonicStep*step;
 }
 
-function drawEngravedStaff({bottom,scale,clef,reference,notes}){
+function drawEngravedStaff({bottom,scale,clef,rhythm,notes}){
  const {Barline,CanvasContext,Dot,ModifierContext,Stave,StaveNote,TickContext}=Vex.Flow;
  notationContext.save();
  notationContext.translate(STAFF_LEFT,bottom-40*scale);
@@ -22,7 +22,7 @@ function drawEngravedStaff({bottom,scale,clef,reference,notes}){
   space_above_staff_ln:0,left_bar:false,right_bar:false,fill_style:'#40332a'
  });
  stave.addClef(clef);
- if(reference)stave.addTimeSignature(reference.meter.join('/'));
+ if(rhythm)stave.addTimeSignature(rhythm.meter.join('/'));
  stave.setContext(context).draw();
 
  for(const entry of notes){
@@ -37,15 +37,15 @@ function drawEngravedStaff({bottom,scale,clef,reference,notes}){
    for(const head of note.noteHeads)head.setX(note.getNoteHeadBeginX());
    note.drawLedgerLines();
   }else{
-   const ink=entry.guide?'#826157':entry.active?'#963a20':'#40332a';
+   const ink=entry.active?'#963a20':entry.guide?'#826157':'#40332a';
    note.setStyle({fillStyle:ink,strokeStyle:ink});
    note.setLedgerLineStyle({strokeStyle:ink});
    note.draw();
   }
  }
 
- if(reference){
-  for(const index of reference.barEnds){
+ if(rhythm){
+  for(const index of rhythm.barEnds){
    const bar=new Barline(Barline.type.SINGLE);
    bar.setX((sheetSlotX(index)+42-STAFF_LEFT)/scale).draw(stave);
   }
@@ -57,22 +57,21 @@ function drawNotation(start,end){
  const key=[roundNumber,currentSheetPage,sheetNotes.join(''),scoreTarget(),roundChords.map(chord=>chord.symbol)].join(':');
  if(key!==notationKey){
   const {clef,writeTheScore}=currentLevel();
-  const reference=writeTheScore?.reference;
+  const rhythm=writeTheScore?.rhythm;
   notationLayer.width=W*2;
   notationLayer.height=sheetPanelHeight()*2;
   notationContext.setTransform(2,0,0,2,0,0);
-  const written=[],example=[];
+  const written=[];
   const next=scoreTarget();
   for(let i=start;!roundChords.length&&i<end;i++){
    const local=i-start;
    const note={
     pitch:sheetPitch(local),x:sheetSlotX(local),
-    duration:reference?.durations[local]??1,dotted:reference?.dotted.includes(local)
+    duration:rhythm?.durations[local]??1,dotted:rhythm?.dotted.includes(local)
    };
-   if(reference)example.push({...note,active:i===next});
    if(sheetNotes[i])written.push(note);
-   else if(showStaffHints()&&(!reference||i===next))written.push({...note,guide:true});
-   else if(!reference)written.push({...note,ledgerOnly:true});
+   else if(showStaffHints())written.push({...note,guide:true,active:Boolean(rhythm)&&i===next});
+   else if(!rhythm)written.push({...note,ledgerOnly:true});
   }
   if(roundChords.length){
    const current=activeChord();
@@ -86,18 +85,17 @@ function drawNotation(start,end){
     }
    }
   }
-  if(reference)drawEngravedStaff({bottom:112,scale:1,clef,reference,notes:example});
-  drawEngravedStaff({bottom:sheetStaffBottom(),scale:sheetStaffStep()/5,clef,reference,notes:written});
+  drawEngravedStaff({bottom:STAFF_BOTTOM,scale:STAFF_STEP/5,clef,rhythm,notes:written});
 
   notationContext.fillStyle='#69483c';
   notationContext.font='bold 12px system-ui';
   notationContext.textBaseline='middle';
   for(const note of written){
-   if(showStaffHints()&&(!reference||note.guide)){
+   if(showStaffHints()&&(!rhythm||note.guide)){
     if(roundChords.length&&!note.guide)continue;
     for(const pitch of note.pitches??[note.pitch]){
-     const label=reference||roundChords.length?pitch:pitch[0];
-     const x=note.x+23,y=pitchY(pitch,sheetStaffBottom(),sheetStaffStep(),clef);
+     const label=rhythm||roundChords.length?pitch:pitch[0];
+     const x=note.x+23,y=pitchY(pitch,STAFF_BOTTOM,STAFF_STEP,clef);
      notationContext.strokeStyle='#f7e9ca';notationContext.lineWidth=3;notationContext.lineJoin='round';
      notationContext.strokeText(label,x,y);
      notationContext.fillText(label,x,y);

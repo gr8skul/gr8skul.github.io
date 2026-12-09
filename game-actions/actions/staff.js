@@ -1,12 +1,7 @@
 'use strict';
 
 // Staff positions, pitches, and page turns
-function sheetPanelHeight(){
- if(currentLevel().writeTheScore?.reference)return 250;
- return currentLevel().clef==='bass'?244:224;
-}
-function sheetStaffBottom(){return currentLevel().writeTheScore?.reference?210:STAFF_BOTTOM}
-function sheetStaffStep(){return currentLevel().writeTheScore?.reference?5:STAFF_STEP}
+function sheetPanelHeight(){return currentLevel().clef==='bass'?244:224}
 const STAFF_LEFT=50, STAFF_RIGHT=W-50;
 let promptedNote=null,roundChords=[];
 function prepareChordRound(level){
@@ -68,7 +63,7 @@ function sheetSlotX(index){
  return 154+index*102;
 }
 function sheetSlotY(index){
- return pitchY(sheetPitch(index),sheetStaffBottom(),sheetStaffStep(),currentLevel().clef);
+ return pitchY(sheetPitch(index),STAFF_BOTTOM,STAFF_STEP,currentLevel().clef);
 }
 
 function drawMusicSheet(now){
@@ -103,7 +98,7 @@ function restoreSheetNote(n,now){
  }
  // Resolve the closest pitch before checking whether it is already written.
  const mode=currentLevel().writeTheScore;
- if(closest<0||distance>sheetStaffStep()/STAFF_STEP*STAFF_HIT_MARGIN)return false;
+ if(closest<0||distance>STAFF_HIT_MARGIN)return false;
  // Compare pitches so a repeated pitch can fill a later slot in a melody.
  if(mode){
   const target=scoreTarget();
