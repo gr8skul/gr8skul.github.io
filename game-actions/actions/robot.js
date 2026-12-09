@@ -1,5 +1,8 @@
 'use strict';
 
+const robotSprite=new Image();
+robotSprite.src='assets/characters/robot/robot.webp?v=bd4326adbe3a';
+
 // Pick an edge spawn point
 function randomActorEdge(){const top=40,bottom=H-80,side=Math.floor(Math.random()*3);if(side===0)return{side:'left',x:-82,y:top+Math.random()*Math.max(1,bottom-top)};if(side===1)return{side:'right',x:W+82,y:top+Math.random()*Math.max(1,bottom-top)};return{side:'bottom',x:80+Math.random()*(W-160),y:H+82};}
 
@@ -47,7 +50,10 @@ function drawLightning(x1,y1,x2,y2,seed=1,color='#8ceaff',width=5){
 function drawRobot(){
  if(!robot)return;const bob=Math.sin(robot.phase)*2.5;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(robot.x,robot.y+40,43,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow();
- drawLetter('R',robot.x,robot.y+bob,82,now<robot.flashUntil&&Math.floor(now/80)%2===0?'#fff':'#93dcff');
+ const flashing=now<robot.flashUntil&&Math.floor(now/80)%2===0;
+ if(!drawEnemySprite(robotSprite,robot.x,robot.y+bob,145,132,flashing)){
+  drawLetter('R',robot.x,robot.y+bob,82,flashing?'#fff':'#93dcff');
+ }
  if(robot.hits<ROBOT_MAX_HITS)drawEnemyHealthBar(robot.x,robot.y-77,robot.hits/ROBOT_MAX_HITS,68,'#ff685d');
 }
 function drawRobotBolts(now){for(const b of robotBolts){drawLightning(b.startX,b.startY,b.x,b.y,Math.floor(now/24)+b.x,'#70eaff',4);ctx.save();ctx.fillStyle='#e6ffff';ctx.shadowColor='#6eeaff';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();ctx.restore()}}

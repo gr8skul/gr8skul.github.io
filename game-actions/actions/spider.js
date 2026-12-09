@@ -1,5 +1,8 @@
 'use strict';
 
+const spiderSprite=new Image();
+spiderSprite.src='assets/characters/spider/spider.webp?v=d44734bb43c5';
+
 // Spawn and burst a spider
 function spawnSpider(x,y){
   const offset=(spiders.length%5)*7;
@@ -48,7 +51,10 @@ function spawnSpider(x,y){
   for(const spider of spiders){
    const bob=Math.sin(spider.phase)*2;
    ctx.save();ctx.globalAlpha=.34;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(spider.x,spider.y+20,34,9,0,0,Math.PI*2);ctx.fill();ctx.restore();
-   drawLetter('S',spider.x,spider.y+bob,60,gameNow()<spider.flashUntil?'#fff':'#a4e264');
+   const flashing=gameNow()<spider.flashUntil;
+   if(!drawEnemySprite(spiderSprite,spider.x,spider.y+bob-4,114,76,flashing)){
+    drawLetter('S',spider.x,spider.y+bob,60,flashing?'#fff':'#a4e264');
+   }
    if(spider.hp<SPIDER_MAX_HITS)drawEnemyHealthBar(spider.x,spider.y-52,spider.hp/SPIDER_MAX_HITS,48,'#ff9b62');
   }
  }

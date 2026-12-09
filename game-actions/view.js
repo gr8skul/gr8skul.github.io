@@ -65,6 +65,17 @@ function flower(x,y,size,light,dark){
  }
  oval(x,y,size*.29,size*.29,shade(x,y,size*.31,'#e3c574','#6b592b'));
 }
+function drawEnemySprite(sprite,x,y,width,height,flashing,flipped=false){
+ if(!sprite.complete||!sprite.naturalWidth)return false;
+ ctx.save();
+ ctx.translate(x,y);
+ if(flipped)ctx.scale(-1,1);
+ if(flashing)ctx.filter='brightness(2.3)';
+ ctx.drawImage(sprite,-width/2,-height/2,width,height);
+ ctx.restore();
+ return true;
+}
+
 function drawLetter(letter,x,y,size,color){
  ctx.save();
  ctx.font='bold '+size+'px system-ui';
