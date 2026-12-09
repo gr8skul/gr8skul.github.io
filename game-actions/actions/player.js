@@ -128,11 +128,11 @@ function drawPlayerDeath(now){
   }else{ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size)}
   ctx.restore();
  }
- if(age<.78){
-  const monetized=playerDeathCause==='youbot',scale=1+age*.22,label=monetized?'MONOTIZED':'BOOM!';ctx.save();ctx.translate(hero.x,hero.y-78);ctx.scale(scale,scale);ctx.beginPath();
-  const outer=monetized?70:52,inner=monetized?56:38;
+ if(age<.78&&playerDeathCause==='youbot'){
+  const scale=1+age*.22,label='MONOTIZED';ctx.save();ctx.translate(hero.x,hero.y-78);ctx.scale(scale,scale);ctx.beginPath();
+  const outer=70,inner=56;
   for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?inner:outer,x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
-  ctx.closePath();ctx.fillStyle='#f4c34d';ctx.strokeStyle='#59242a';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font=monetized?'bold 20px system-ui':'bold 29px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeText(label,0,1);ctx.fillStyle='#fff5d0';ctx.fillText(label,0,1);ctx.restore();
+  ctx.closePath();ctx.fillStyle='#f4c34d';ctx.strokeStyle='#59242a';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeText(label,0,1);ctx.fillStyle='#fff5d0';ctx.fillText(label,0,1);ctx.restore();
  }
 }
 function resetPlayer(keepRun=false){

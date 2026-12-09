@@ -31,9 +31,9 @@ function frame(realNow){
  drawRobotBolts(now);
  drawHero();
  updateAndDrawNotes(dt,now);
- drawSpiderBurst(now);
- drawRobotBurst(now);
- drawGoblinBurst(now);
+ drawSpiderBurst();
+ drawRobotBurst();
+ drawGoblinBurst();
  drawPlayerDeath(now);
  checkRoundProgress(now);
  drawRoundClearEffects(now);

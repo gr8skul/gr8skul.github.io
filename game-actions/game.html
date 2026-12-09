@@ -3,19 +3,30 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>GR8SKUL · Field</title>
+<script>
+if(window.top===window&&location.protocol==='https:'&&/^\/(?:game-actions)\/game\.html$/.test(location.pathname)){
+ location.replace('/?view=game');
+}
+</script>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#100d0b;color:#dfcbb6;font:14px system-ui}
+*{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font:14px system-ui}
 main{max-width:1280px;margin:auto;padding:12px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:8px}header button{flex:0 0 auto}
-#gameShell:fullscreen,#gameShell.pseudo-fullscreen{width:100vw;max-width:none;height:100vh;height:100dvh;margin:0;padding:8px 12px;display:flex;flex-direction:column;overflow:hidden;background:#100d0b}
+#gameShell:fullscreen,#gameShell.pseudo-fullscreen{width:100vw;max-width:none;height:100vh;height:100dvh;margin:0;padding:8px 12px;display:flex;flex-direction:column;overflow:hidden;background:#fff}
 #gameShell:fullscreen #arena,#gameShell.pseudo-fullscreen #arena{flex:0 0 auto;align-self:center}
 #gameShell:fullscreen .controls,#gameShell.pseudo-fullscreen .controls{flex:0 0 auto}
 #gameShell.pseudo-fullscreen{position:fixed;inset:0;z-index:999;max-width:none}
-canvas{display:block;width:100%;height:auto;background:linear-gradient(#000,#785037);border:1px solid #503728}
+body.game-embedded main{max-width:none;padding:8px}
+body.game-embedded #gameHeader{justify-content:flex-end;margin-bottom:4px}
+body.game-embedded #gameHeader strong{display:none}
+body.game-embedded #gameHeader .keyboard{margin-right:auto}
+body.game-embedded #arena{margin:auto}
+canvas{display:block;width:100%;height:auto;background:linear-gradient(#000,#fff);border:1px solid #888}
 .controls{display:none;justify-content:space-between;align-items:center;margin-top:12px}
 .pad{display:grid;grid-template-columns:repeat(3,46px);gap:4px}
-button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439;border-radius:8px;touch-action:none;font:inherit}
-.life-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;color:#f0d7bc;font-weight:700}
-.life-panel progress{width:min(260px,38vw);height:16px;accent-color:#ef82bd}#lifeBar{accent-color:#ef82bd!important}#creativityBar{accent-color:#8bd9ff!important}
+button:hover:not(:disabled){background:#606060}
+button{min-height:44px;background:#484848;color:#fff;border:1px solid #626262;border-radius:8px;touch-action:none;font:inherit}
+.life-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;color:#111;font-weight:700}
+.life-panel progress{width:min(260px,38vw);height:16px;accent-color:#505050}#lifeBar{accent-color:#505050!important}#creativityBar{accent-color:#777!important}
 .life-panel button{padding:0 14px}
 #score{display:inline-flex;flex-wrap:wrap;gap:4px 10px}
 .life-panel button[hidden],#gameMenu[hidden]{display:none}
@@ -25,17 +36,17 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 .menu-controls[hidden]{display:none}
 .menu-controls{display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
 #gameMenu button{padding:0 18px}
-select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439;border-radius:8px;font:inherit;padding:0 8px}
+select{max-width:100%;min-height:44px;background:#484848;color:#fff;border:1px solid #626262;border-radius:8px;font:inherit;padding:0 8px}
 #hiScores{position:relative}
-#hiScores summary{cursor:pointer;padding:8px 10px;color:#ffe4cb}
-#hiScorePanel{position:absolute;top:100%;left:0;z-index:2;width:min(290px,85vw);max-height:55vh;overflow:auto;padding:10px 14px;background:#302219;border:1px solid #795439;border-radius:8px;color:#ffe4cb}
+#hiScores summary{cursor:pointer;padding:8px 10px;color:#fff}
+#hiScorePanel{position:absolute;top:100%;left:0;z-index:2;width:min(290px,85vw);max-height:55vh;overflow:auto;padding:10px 14px;background:#484848;border:1px solid #626262;border-radius:8px;color:#fff}
 #hiScoreList{margin:4px 0 10px;padding-left:24px}
 #hiScoreList li{margin:3px 0}
 #hiScoreList button{min-height:30px;margin-left:5px;padding:0 6px}
 #hiScoreEntry[hidden],#hiScoreOwnerLogin[hidden],#hiScoreSignOut[hidden]{display:none}
 #hiScoreEntry label,#hiScoreOwner label{display:block;margin-bottom:4px}
 #hiScoreEntry input,#hiScoreOwner input{min-height:38px;max-width:100%;font:inherit}
-#hiScoreInitials{width:8ch;text-align:center;text-transform:uppercase;background:#302219;color:#fff1d1;border:1px solid #795439;border-radius:5px;font-weight:800}
+#hiScoreInitials{width:8ch;text-align:center;text-transform:uppercase;background:#484848;color:#fff1d1;border:1px solid #626262;border-radius:5px;font-weight:800}
 #hiScoreResult{margin:3px 0 0;color:#fff3dc;text-shadow:0 1px 3px #000}
 /* Bitmap title lettering. Native text stays available to screen readers. */
 .title-text-source{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
@@ -108,22 +119,22 @@ window.addEventListener('error',event=>{
 });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
-<script src="state.js?v=78584d67af2e"></script>
-<script src="levels.js?v=78584d67af2e"></script>
-<script src="view.js?v=78584d67af2e"></script>
-<script src="actions/player.js?v=78584d67af2e"></script>
-<script src="actions/spider.js?v=78584d67af2e"></script>
-<script src="actions/robot.js?v=78584d67af2e"></script>
-<script src="actions/goblin.js?v=78584d67af2e"></script>
-<script src="actions/notes.js?v=78584d67af2e"></script>
-<script src="notation.js?v=78584d67af2e"></script>
-<script src="actions/staff.js?v=78584d67af2e"></script>
-<script src="actions/rounds.js?v=78584d67af2e"></script>
-<script src="actions/trophies.js?v=78584d67af2e"></script>
-<script src="actions/input.js?v=78584d67af2e"></script>
-<script src="leaderboard.js?v=78584d67af2e"></script>
-<script src="run-save.js?v=78584d67af2e"></script>
-<script src="main.js?v=78584d67af2e"></script>
-<script src="title-text.js?v=78584d67af2e"></script>
+<script src="state.js?v=be7b243b1972"></script>
+<script src="levels.js?v=be7b243b1972"></script>
+<script src="view.js?v=be7b243b1972"></script>
+<script src="actions/player.js?v=be7b243b1972"></script>
+<script src="actions/spider.js?v=be7b243b1972"></script>
+<script src="actions/robot.js?v=be7b243b1972"></script>
+<script src="actions/goblin.js?v=be7b243b1972"></script>
+<script src="actions/notes.js?v=be7b243b1972"></script>
+<script src="notation.js?v=be7b243b1972"></script>
+<script src="actions/staff.js?v=be7b243b1972"></script>
+<script src="actions/rounds.js?v=be7b243b1972"></script>
+<script src="actions/trophies.js?v=be7b243b1972"></script>
+<script src="actions/input.js?v=be7b243b1972"></script>
+<script src="leaderboard.js?v=be7b243b1972"></script>
+<script src="run-save.js?v=be7b243b1972"></script>
+<script src="main.js?v=be7b243b1972"></script>
+<script src="title-text.js?v=be7b243b1972"></script>
 </body>
 </html>

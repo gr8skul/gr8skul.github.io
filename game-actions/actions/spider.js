@@ -60,18 +60,13 @@ function spawnSpider(x,y){
    if(spider.hp<SPIDER_MAX_HITS)drawEnemyHealthBar(spider.x,spider.y-52,spider.hp/SPIDER_MAX_HITS,48,'#ff9b62');
   }
  }
- function drawSpiderBurst(now){
+ function drawSpiderBurst(){
   for(const burst of spiderBursts){
-   const age=(now-burst.start)/1000;
    for(const p of burst.pieces){if(p.life<=0)continue;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.translate(p.x,p.y);ctx.rotate(p.angle);
     if(p.kind==='leg'){ctx.strokeStyle='#392431';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-p.length/2,0);ctx.lineTo(p.length/2,0);ctx.stroke();ctx.strokeStyle='#a35f6b';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-p.length/2,0);ctx.lineTo(p.length/2,0);ctx.stroke()}
     else{ctx.fillStyle='#75414e';ctx.beginPath();ctx.ellipse(0,0,p.size,p.size*.65,0,0,Math.PI*2);ctx.fill()}
     ctx.restore();
    }
-   if(age<.72){
-    const pulse=1+age*.25,cx=burst.x,cy=burst.y-8;ctx.save();ctx.translate(cx,cy);ctx.scale(pulse,pulse);ctx.beginPath();
-    for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?34:48,px=Math.cos(a)*r,py=Math.sin(a)*r;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}
-    ctx.closePath();ctx.fillStyle='#f4c34d';ctx.strokeStyle='#59242a';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font='bold 21px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=3;ctx.strokeText('BOOM!',0,0);ctx.fillStyle='#fff5d0';ctx.fillText('BOOM!',0,0);ctx.restore();
-   }
+
   }
  }

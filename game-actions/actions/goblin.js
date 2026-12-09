@@ -104,8 +104,7 @@ function updateGoblinEffects(dt,now){
   if(c.x<-c.radius||c.x>W+c.radius||c.y<-c.radius||c.y>H+c.radius)fartClouds.splice(i,1);
  }
 }
-function drawGoblinBurst(now){
- if(!goblinBurst)return;const age=(now-goblinBurst.start)/1000;
+function drawGoblinBurst(){
+ if(!goblinBurst)return;
  for(const p of goblinBurst.pieces){if(p.life<=0)continue;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size);ctx.restore()}
- if(age<.75){ctx.save();ctx.translate(goblinBurst.x,goblinBurst.y-12);ctx.scale(1+age*.2,1+age*.2);ctx.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?31:44,x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}ctx.closePath();ctx.fillStyle='#ffd347';ctx.strokeStyle='#54242a';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font='bold 24px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#3b1b17';ctx.fillText('BOOM!',0,0);ctx.restore()}
 }

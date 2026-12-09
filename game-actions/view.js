@@ -4,12 +4,33 @@
 function resizeHudFx(){const dpr=Math.max(1,window.devicePixelRatio||1);hudFx.width=Math.round(innerWidth*dpr);hudFx.height=Math.round(innerHeight*dpr);hudFxCtx.setTransform(dpr,0,0,dpr,0,0)}
 resizeHudFx();addEventListener('resize',resizeHudFx);
 const arena=document.getElementById('arena');
+const embeddedGame=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1';
+let hostFullscreen=false,hostPausedRun=false;
+if(embeddedGame)document.body.classList.add('game-embedded');
+function setHostFullscreen(active){
+ try{
+  if(typeof window.parent.gr8skulGameFullscreen==='function'){
+   window.parent.gr8skulGameFullscreen(active);
+   return true;
+  }
+ }catch{}
+ return false;
+}
+if(embeddedGame)window.addEventListener('message',event=>{
+ if(event.origin!==location.origin||event.source!==window.parent||event.data?.type!=='gr8skul-game-view')return;
+ hostFullscreen=event.data.fullscreen;
+ if(gameActive&&!playerDead){
+  if(!event.data.active&&pausedAt===null){hostPausedRun=true;setPaused(true);saveRunProgress()}
+  if(event.data.active&&hostPausedRun){hostPausedRun=false;setPaused(false)}
+ }else hostPausedRun=false;
+ syncFullscreenLayout();
+});
 function syncFullscreenLayout(){
- const active=document.fullscreenElement===gameShell||gameShell.classList.contains('pseudo-fullscreen');
+ const active=hostFullscreen||document.fullscreenElement===gameShell||gameShell.classList.contains('pseudo-fullscreen');
  fullscreenToggle.textContent=active?'Exit full screen':'Full screen';fullscreenToggle.setAttribute('aria-label',active?'Exit full screen':'Enter full screen');
- if(!active){arena.style.width='100%';return}
+ if(!active&&!embeddedGame){arena.style.width='100%';return}
  const headerH=document.querySelector('#gameHeader').getBoundingClientRect().height,lifeH=document.querySelector('.life-panel').getBoundingClientRect().height,controlsH=document.querySelector('.controls').getBoundingClientRect().height;
- const availableH=Math.max(140,innerHeight-headerH-lifeH-controlsH-52),scale=Math.min((innerWidth-24)/W,availableH/H);
+ const availableH=Math.max(110,innerHeight-headerH-lifeH-controlsH-46),scale=Math.min((innerWidth-24)/W,availableH/H);
  arena.style.width=Math.floor(W*scale)+'px';
 }
 function finishFullscreenChange(){
@@ -17,13 +38,18 @@ function finishFullscreenChange(){
  if(gameActive)canvas.focus({preventScroll:true});
 }
 fullscreenToggle.addEventListener('click',async()=>{
+ if(embeddedGame&&setHostFullscreen(!hostFullscreen)){if(gameActive)canvas.focus({preventScroll:true});return}
  if(document.fullscreenElement===gameShell){try{await document.exitFullscreen()}catch{}}
  else if(gameShell.classList.contains('pseudo-fullscreen'))gameShell.classList.remove('pseudo-fullscreen');
  else if(gameShell.requestFullscreen){try{await gameShell.requestFullscreen()}catch{gameShell.classList.add('pseudo-fullscreen')}}
  else gameShell.classList.add('pseudo-fullscreen');
  finishFullscreenChange();
 });
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&gameShell.classList.contains('pseudo-fullscreen')){gameShell.classList.remove('pseudo-fullscreen');finishFullscreenChange()}});
+document.addEventListener('keydown',e=>{
+ if(e.key!=='Escape')return;
+ if(embeddedGame&&hostFullscreen&&setHostFullscreen(false))return;
+ if(gameShell.classList.contains('pseudo-fullscreen')){gameShell.classList.remove('pseudo-fullscreen');finishFullscreenChange()}
+});
 document.addEventListener('fullscreenchange',finishFullscreenChange);addEventListener('resize',syncFullscreenLayout);
 function launchHudBolt(x,y,targetId,color,now){const rect=canvas.getBoundingClientRect(),target=document.getElementById(targetId),bar=target.getBoundingClientRect();hudBolts.push({x1:rect.left+x*rect.width/W,y1:rect.top+y*rect.height/H,x2:bar.left+bar.width/2,y2:bar.top+bar.height/2,start:now,duration:520,color,targetId})}
 function pulseHud(id){
@@ -41,14 +67,14 @@ function paintField(){
  const g=ground.getContext('2d');
  g.scale(1.5,1.5);
  const dusk=g.createLinearGradient(0,0,0,H);
- dusk.addColorStop(0,'#000'); dusk.addColorStop(.18,'#090503');
- dusk.addColorStop(.52,'#352115'); dusk.addColorStop(1,'#805437');
+ dusk.addColorStop(0,'#000'); dusk.addColorStop(.18,'#191919');
+ dusk.addColorStop(.52,'#828282'); dusk.addColorStop(1,'#fff');
  g.fillStyle=dusk;g.fillRect(0,0,W,H);
  let seed=54031;
  function random(){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296}
  for(let i=0;i<6800;i++){
    const x=random()*W,y=random()*H,depth=y/H;
-   g.fillStyle=random()<.5?'#d6a17a':'#0f0805';
+   g.fillStyle=random()<.5?'#eee':'#191919';
    g.globalAlpha=depth*(.02+random()*.15);
    g.fillRect(x,y,.3+random()*depth*4,.35+depth*.65);
  }
