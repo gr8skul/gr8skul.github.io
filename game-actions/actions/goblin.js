@@ -11,7 +11,6 @@ function resetGoblinOpeningTimer(now){
 }
 
 // Patrol path and note-eating cadence
-function goblinEatInterval(){return Math.max(2800,GOBLIN_EAT_MS-(roundNumber-1)*1400)}
 function goblinPatrolBounds(){return{left:54,right:W-54,top:48,bottom:H-42}}
 function goblinPatrolPoint(distance,b=goblinPatrolBounds()){
  const w=b.right-b.left,h=b.bottom-b.top,perimeter=2*(w+h);let d=((distance%perimeter)+perimeter)%perimeter;
@@ -28,7 +27,7 @@ function spawnGoblin(now=gameNow()){
  else if(side===1){const y=b.top+Math.random()*h;distance=w+(y-b.top);origin={x:b.right+82,y}}
  else{const x=b.left+Math.random()*w;distance=w+h+(b.right-x);origin={x,y:b.bottom+82}}
  const entry=goblinPatrolPoint(distance,b);
- goblin={x:origin.x,y:origin.y,entryX:entry.x,entryY:entry.y,pathDistance:distance,entering:true,patrolSpeed:48+Math.min(18,(roundNumber-1)*3),hits:GOBLIN_MAX_HITS,flashUntil:0,phase:Math.random()*6.28,nextEatAt:now+goblinEatInterval(),chompUntil:0,targetX:entry.x};
+ goblin={x:origin.x,y:origin.y,entryX:entry.x,entryY:entry.y,pathDistance:distance,entering:true,patrolSpeed:48+Math.min(18,(roundNumber-1)*3),hits:GOBLIN_MAX_HITS,flashUntil:0,phase:Math.random()*6.28,nextEatAt:now+GOBLIN_EAT_MS,chompUntil:0,targetX:entry.x};
 }
 function eatGoblinNote(now){
  if(!goblin||playerDead)return;
@@ -55,7 +54,7 @@ function updateGoblin(dt,now){
  goblin.phase+=dt*2.5;
  if(goblin.entering){const dx=goblin.entryX-goblin.x,dy=goblin.entryY-goblin.y,d=Math.hypot(dx,dy)||1,step=72*dt;if(d<=step){goblin.x=goblin.entryX;goblin.y=goblin.entryY;goblin.entering=false}else{goblin.x+=dx/d*step;goblin.y+=dy/d*step}}
  else{const b=goblinPatrolBounds(),perimeter=2*((b.right-b.left)+(b.bottom-b.top));goblin.pathDistance=(goblin.pathDistance+goblin.patrolSpeed*dt)%perimeter;const p=goblinPatrolPoint(goblin.pathDistance,b);goblin.x=p.x;goblin.y=p.y}
- if(now>=goblin.nextEatAt){eatGoblinNote(now);if(goblin)goblin.nextEatAt=now+goblinEatInterval()}
+ if(now>=goblin.nextEatAt){eatGoblinNote(now);if(goblin)goblin.nextEatAt=now+GOBLIN_EAT_MS}
 }
 
 // Draw the goblin, fart clouds, and stolen notes
