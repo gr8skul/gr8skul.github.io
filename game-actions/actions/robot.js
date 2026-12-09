@@ -1,0 +1,55 @@
+'use strict';
+
+// Pick an edge spawn point
+function randomActorEdge(){const top=sheetPanelHeight()+84,bottom=H-80,side=Math.floor(Math.random()*3);if(side===0)return{side:'left',x:-82,y:top+Math.random()*Math.max(1,bottom-top)};if(side===1)return{side:'right',x:W+82,y:top+Math.random()*Math.max(1,bottom-top)};return{side:'bottom',x:80+Math.random()*(W-160),y:H+82};}
+
+// Spawn, approach, fire lightning, and detect hits
+function spawnRobot(now=performance.now(),position=randomActorEdge()){
+ const p=position;robot={x:p.x,y:p.y,hits:ROBOT_MAX_HITS,zapped:0,phase:Math.random()*6.28,nextShot:now+1800,flashUntil:0};robotRespawnAt=0;
+}
+function pointSegmentDistance(px,py,x1,y1,x2,y2){
+ const dx=x2-x1,dy=y2-y1,length2=dx*dx+dy*dy;
+ if(length2===0)return Math.hypot(px-x1,py-y1);
+ const t=Math.max(0,Math.min(1,((px-x1)*dx+(py-y1)*dy)/length2));
+ return Math.hypot(px-(x1+t*dx),py-(y1+t*dy));
+}
+function applyRobotBoltHit(now){
+ if(playerDead)return;
+ if(creativity>0){creativity--;if(robot)robot.zapped++}
+ life=Math.max(0,life-1);hurtUntil=now+850;whiteFlashUntil=now+420;nextDamageAt=now+1050;
+ updateLifeDisplay();syncFireCadence();if(life===0)killPlayer(now,'youbot');
+}
+function updateRobot(dt,now){
+ if(!roundWon&&!robot&&robotRespawnAt&&now>=robotRespawnAt)spawnRobot(now);
+ if(robot){
+   robot.phase+=dt*2;
+   const dx=hero.x-robot.x,dy=hero.y-62-robot.y,d=Math.hypot(dx,dy)||1;
+   const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(sheetPanelHeight()+66,Math.min(H+82,robot.y+dy/d*speed*dt));
+   if(robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon){const sx=robot.x+62,sy=robot.y-5;robotBolts.push({x:sx,y:sy,startX:sx,startY:sy,targetX:hero.x,targetY:hero.y-frameHeight*SPRITE_SCALE*.48,age:0,life:Math.hypot(hero.x-robot.x,hero.y-robot.y)/320+.5});robot.nextShot=now+2200+Math.random()*500}
+ }
+ for(let i=robotBolts.length-1;i>=0;i--){
+   const b=robotBolts[i],dx=b.targetX-b.x,dy=b.targetY-b.y,d=Math.hypot(dx,dy)||1,step=320*dt;
+   const nx=d<=step?b.targetX:b.x+dx/d*step,ny=d<=step?b.targetY:b.y+dy/d*step;
+   b.age+=dt;
+   const playerY=hero.y-frameHeight*SPRITE_SCALE*.48;
+   if(!playerDead&&pointSegmentDistance(hero.x,playerY,b.x,b.y,nx,ny)<=28){b.x=nx;b.y=ny;robotBolts.splice(i,1);applyRobotBoltHit(now);continue}
+   if(d<=step){b.x=b.targetX;b.y=b.targetY;robotBolts.splice(i,1);continue}
+   b.x=nx;b.y=ny;if(b.age>b.life)robotBolts.splice(i,1);
+ }
+ if(robotBurst){const age=(now-robotBurst.start)/1000;for(const p of robotBurst.pieces){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=230*dt;p.angle+=p.spin*dt;p.life-=dt}if(age>1.5)robotBurst=null}
+}
+
+// Draw the robot, lightning, and destruction effects
+function drawLightning(x1,y1,x2,y2,seed=1,color='#8ceaff',width=5){
+ const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,n=Math.max(5,Math.ceil(len/22));let q=(seed|0)||1;const rand=()=>{q=(Math.imul(q,1664525)+1013904223)>>>0;return q/4294967296};
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor=color;ctx.shadowBlur=14;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);for(let i=1;i<n;i++){const t=i/n,off=(rand()-.5)*22;ctx.lineTo(x1+dx*t-dy/len*off,y1+dy*t+dx/len*off)}ctx.lineTo(x2,y2);ctx.stroke();ctx.strokeStyle='#f5ffff';ctx.lineWidth=Math.max(1,width*.34);ctx.beginPath();ctx.moveTo(x1,y1);for(let i=1;i<n;i++){const t=i/n,off=(rand()-.5)*10;ctx.lineTo(x1+dx*t-dy/len*off,y1+dy*t+dx/len*off)}ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+}
+function drawRobot(){
+ if(!robot)return;const bob=Math.sin(robot.phase)*2.5;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(robot.x,robot.y+40,43,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ const now=performance.now();
+ drawLetter('R',robot.x,robot.y+bob,82,now<robot.flashUntil&&Math.floor(now/80)%2===0?'#fff':'#93dcff');
+ if(robot.hits<ROBOT_MAX_HITS)drawEnemyHealthBar(robot.x,robot.y-77,robot.hits/ROBOT_MAX_HITS,68,'#ff685d');
+}
+function drawRobotBolts(now){for(const b of robotBolts){drawLightning(b.startX,b.startY,b.x,b.y,Math.floor(now/24)+b.x,'#70eaff',4);ctx.save();ctx.fillStyle='#e6ffff';ctx.shadowColor='#6eeaff';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();ctx.restore()}}
+function hitRobot(now){if(!robot)return;const x=robot.x,y=robot.y,zapped=robot.zapped,pieces=[];const colors=['#d6e0e7','#596477','#fb534a','#fff2b2'];for(let i=0;i<24;i++){const a=Math.random()*Math.PI*2,speed=65+Math.random()*205;pieces.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-65,size:4+Math.random()*12,life:.75+Math.random()*.65,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*14})}robotBurst={x,y,start:now,pieces};robot=null;robotRespawnAt=now+10000;robotBolts.length=0;creativity=Math.min(MAX_CREATIVITY,creativity+1);updateLifeDisplay();syncFireCadence();whiteFlashUntil=now+520;launchHudBolt(x,y,'creativityBar','#baffd8',now);}
+function drawRobotBurst(now){if(!robotBurst)return;const age=(now-robotBurst.start)/1000;for(const p of robotBurst.pieces){if(p.life<=0)continue;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size);ctx.restore()}if(age<.7){const{x,y}=robotBurst;ctx.save();ctx.translate(x,y-10);ctx.scale(1+age*.2,1+age*.2);ctx.beginPath();for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?28:39,px=Math.cos(a)*r,py=Math.sin(a)*r;if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py)}ctx.closePath();ctx.fillStyle='#ffd347';ctx.strokeStyle='#55272b';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font='bold 22px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#3b1b17';ctx.fillText('BOOM!',0,0);ctx.restore()}}
