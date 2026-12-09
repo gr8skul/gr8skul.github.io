@@ -5,9 +5,9 @@ const playerSprite=new Image();
 playerSprite.src='assets/characters/player/guitarist.webp?v=06ef83330888';
 const playerHitSprite=new Image();
 playerHitSprite.src='assets/characters/player/guitarist-hit.webp';
-// Atlas rows are first step, opposite step, and strum follow-through.
+// Atlas rows are first step, opposite step, strum follow-through, and passing step.
 const playerMotionSprite=new Image();
-playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=f1f1957d43b3';
+playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=ce736017693e';
 const AUTO_STRUM_MIN_PERIOD=180;
 let strumUntil=0,autoStrumStart=0,autoStrumPeriod=0,autoStrumThrough=0;
 
@@ -34,7 +34,8 @@ const idleHead=[
 const motionHeads=[
  [[0,40,6,59],[0,50,6,58],[0,48,5,57],[.5,39,6,50],[.5,47,5,58],[0,48,6,59]],
  [[-.5,37,5,56],[0,46,5,59],[-.5,51,6,58],[-.5,39,6,48],[2.5,41,16,66],[-2.5,37,20,66]],
- [[0,38,5,57],[.5,45,6,54],[0,42,6,55],[0,40,5,50],[-.5,43,6,55],[0,44,6,57]]
+ [[0,38,5,57],[.5,45,6,54],[0,42,6,55],[0,40,5,50],[-.5,43,6,55],[0,44,6,57]],
+ [[0,36,6,55],[.5,43,5,55],[.5,43,6,54],[0,38,6,49],[.5,43,5,53],[0,42,6,55]]
 ];
 
 function playerMotionRow(now){
@@ -44,30 +45,41 @@ function playerMotionRow(now){
   if(progress<Math.min(115,autoStrumPeriod*.55))return 2;
  }
  if(!hero.phase)return -1;
- return Math.floor(hero.phase/Math.PI)%2;
+ const step=hero.phase/Math.PI;
+ return step%1>=.76?3:Math.floor(step)%2;
 }
 
 function drawRegisteredMotion(row,baseY,height){
  const facing=hero.frame;
- const frameWidth=playerMotionSprite.naturalWidth/6,frameHeight=playerMotionSprite.naturalHeight/3;
+ // Share the same gait in both directions. The strum keeps its original guitar handedness.
+ const mirror=row!==2&&facing>=4;
+ const sourceFacing=mirror?6-facing:facing;
+ const frameWidth=playerMotionSprite.naturalWidth/6,frameHeight=playerMotionSprite.naturalHeight/motionHeads.length;
  const [idleX,idleWidth,idleCrown,idleChin]=idleHead[facing];
- const [motionX,motionWidth,motionCrown,motionChin]=motionHeads[row][facing];
+ const [headX,motionWidth,motionCrown,motionChin]=motionHeads[row][sourceFacing];
+ const motionX=mirror?-headX:headX;
  const unit=height/256;
  const widthScale=idleWidth/motionWidth;
  const headScale=(idleChin-idleCrown)/(motionChin-motionCrown);
  const width=height*frameWidth/frameHeight*widthScale;
  const x=hero.x+(idleX-motionX*widthScale)*unit-width/2;
  const y=baseY-height+(idleCrown-motionCrown*headScale)*unit;
- const sourceY=row*frameHeight,sourceX=facing*frameWidth;
+ const sourceY=row*frameHeight,sourceX=sourceFacing*frameWidth;
 
  // Keep the skull aligned and stretch the lower part to the same foot baseline.
  const split=motionChin+3;
  const sourceSplit=split*frameHeight/256;
  const headHeight=split*unit*headScale;
  const seam=y+headHeight;
+ if(mirror){
+  ctx.save();
+  ctx.translate(2*x+width,0);
+  ctx.scale(-1,1);
+ }
  ctx.drawImage(playerMotionSprite,sourceX,sourceY,frameWidth,sourceSplit,x,y,width,headHeight);
  ctx.drawImage(playerMotionSprite,sourceX,sourceY+sourceSplit,frameWidth,frameHeight-sourceSplit,
   x,seam,width,baseY-seam);
+ if(mirror)ctx.restore();
 }
 
 // Render the player, with a letter fallback if the sprite is unavailable.
@@ -75,7 +87,7 @@ function drawHero(){
  const now=gameNow(),dissolveAge=playerConsumed?(now-playerDeathAt)/1000:0;
  if(playerDead&&(!playerConsumed||dissolveAge>=.62))return;
  ctx.save();if(playerConsumed)ctx.globalAlpha=Math.max(0,1-dissolveAge/.62);
- const bob=Math.abs(Math.sin(hero.phase))*1.5;
+ const bob=.9*Math.sin(hero.phase)**2;
  if(now<hurtUntil&&playerHitSprite.naturalWidth){
   const height=frameHeight*SPRITE_SCALE*1.05;
   const width=height*playerHitSprite.naturalWidth/playerHitSprite.naturalHeight;
