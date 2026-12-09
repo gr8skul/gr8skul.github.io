@@ -17,7 +17,7 @@ function addRoundClearEffect(kind,x,y,now){
  const margin=kind==='computer'?82:48;
  roundClearEffects.push({kind,originX:x,originY:y,
   x:Math.max(margin,Math.min(W-margin,x)),
-  y:Math.max(sheetPanelHeight()+85,Math.min(H-87,y)),
+  y:Math.max(65,Math.min(H-87,y)),
   start:now,pickedAt:null,phase:Math.random()*Math.PI*2});
  const colors=['#f3d36d','#f5f1dd','#54b779','#f27b5f','#7bc9e3','#cc83be'];
  for(let i=0;i<38;i++){

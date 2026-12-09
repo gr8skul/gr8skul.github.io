@@ -64,6 +64,9 @@ function drawLetter(letter,x,y,size,color){
  ctx.save();
  ctx.font='bold '+size+'px system-ui';
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=color;
+ if(y<=sheetPanelHeight()){
+  ctx.lineWidth=3;ctx.strokeStyle='#392b24';ctx.strokeText(letter,x,y);
+ }
  ctx.fillText(letter,x,y);
  ctx.restore();
 }

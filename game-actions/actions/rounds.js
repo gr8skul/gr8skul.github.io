@@ -11,7 +11,6 @@ function roundGoal(){
 // Start, clear, and advance a round
 function startRound(now=gameNow()){
  sheetNoteCount=roundNumber<=4?3:Math.min((roundNumber-4)*SHEET_PAGE_SIZE,32);currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
- const safeY=Math.min(H-22,sheetPanelHeight()+frameHeight*SPRITE_SCALE+8);hero.y=Math.max(hero.y,safeY);
  sheetNotes=Array(sheetNoteCount).fill(false);goblinRespawnAt=0;
  goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
  robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);spawnGoblin(now);

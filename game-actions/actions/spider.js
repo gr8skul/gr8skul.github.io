@@ -34,7 +34,7 @@ function spawnSpider(x,y){
   const spider=spiders[i],dx=hero.x-spider.x,dy=hero.y-28-spider.y,d=Math.hypot(dx,dy)||1;
   let vx=dx/d*62+forces[i].x,vy=dy/d*62+forces[i].y,speed=Math.hypot(vx,vy);
   if(speed>118){vx=vx/speed*118;vy=vy/speed*118}
-  spider.x=Math.max(spider.radius,Math.min(W-spider.radius,spider.x+vx*dt));spider.y=Math.max(sheetPanelHeight()+spider.radius,Math.min(H-spider.radius,spider.y+vy*dt));spider.phase+=dt*9;
+  spider.x=Math.max(spider.radius,Math.min(W-spider.radius,spider.x+vx*dt));spider.y=Math.max(spider.radius,Math.min(H-spider.radius,spider.y+vy*dt));spider.phase+=dt*9;
  }
  for(let i=spiderBursts.length-1;i>=0;i--){
   const burst=spiderBursts[i],age=(now-burst.start)/1000;

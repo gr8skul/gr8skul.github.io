@@ -2,7 +2,7 @@
 
 // Patrol path and note-eating cadence
 function goblinEatInterval(){return Math.max(2800,GOBLIN_EAT_MS-(roundNumber-1)*1400)}
-function goblinPatrolBounds(){return{left:54,right:W-54,top:sheetPanelHeight()+48,bottom:H-42}}
+function goblinPatrolBounds(){return{left:54,right:W-54,top:48,bottom:H-42}}
 function goblinPatrolPoint(distance,b=goblinPatrolBounds()){
  const w=b.right-b.left,h=b.bottom-b.top,perimeter=2*(w+h);let d=((distance%perimeter)+perimeter)%perimeter;
  if(d<=w)return{x:b.left+d,y:b.top};d-=w;
@@ -78,14 +78,13 @@ function updateGoblinEffects(dt,now){
   let tx=hero.x,ty=hero.y-34,speed=c.speed;
   if(c.age>=10){
    c.fleeing=true;speed=105;
-   const edges=[{d:c.x,x:-c.radius-4,y:c.y},{d:W-c.x,x:W+c.radius+4,y:c.y},{d:c.y-sheetPanelHeight(),x:c.x,y:sheetPanelHeight()-c.radius-4},{d:H-c.y,x:c.x,y:H+c.radius+4}];
+   const edges=[{d:c.x,x:-c.radius-4,y:c.y},{d:W-c.x,x:W+c.radius+4,y:c.y},{d:c.y,x:c.x,y:-c.radius-4},{d:H-c.y,x:c.x,y:H+c.radius+4}];
    edges.sort((a,b)=>a.d-b.d);tx=edges[0].x;ty=edges[0].y;
   }
   const dx=tx-c.x,dy=ty-c.y,d=Math.hypot(dx,dy)||1,step=speed*dt;
   if(d>step){c.x+=dx/d*step;c.y+=dy/d*step}else{c.x=tx;c.y=ty}
   if(!playerDead&&Math.hypot(hero.x-c.x,(hero.y-34)-c.y)<=c.radius+23){creativity=Math.max(0,creativity-2);updateLifeDisplay();syncFireCadence();fartClouds.splice(i,1);continue}
-  const top=sheetPanelHeight()+8;
-  if(c.x<-c.radius||c.x>W+c.radius||c.y<top-c.radius||c.y>H+c.radius)fartClouds.splice(i,1);
+  if(c.x<-c.radius||c.x>W+c.radius||c.y<-c.radius||c.y>H+c.radius)fartClouds.splice(i,1);
  }
 }
 function drawGoblinBurst(now){

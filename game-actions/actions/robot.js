@@ -1,7 +1,7 @@
 'use strict';
 
 // Pick an edge spawn point
-function randomActorEdge(){const top=sheetPanelHeight()+84,bottom=H-80,side=Math.floor(Math.random()*3);if(side===0)return{side:'left',x:-82,y:top+Math.random()*Math.max(1,bottom-top)};if(side===1)return{side:'right',x:W+82,y:top+Math.random()*Math.max(1,bottom-top)};return{side:'bottom',x:80+Math.random()*(W-160),y:H+82};}
+function randomActorEdge(){const top=40,bottom=H-80,side=Math.floor(Math.random()*3);if(side===0)return{side:'left',x:-82,y:top+Math.random()*Math.max(1,bottom-top)};if(side===1)return{side:'right',x:W+82,y:top+Math.random()*Math.max(1,bottom-top)};return{side:'bottom',x:80+Math.random()*(W-160),y:H+82};}
 
 // Spawn, approach, fire lightning, and detect hits
 function spawnRobot(now=gameNow()){
@@ -24,7 +24,7 @@ function updateRobot(dt,now){
  if(robot){
    robot.phase+=dt*2;
    const dx=hero.x-robot.x,dy=hero.y-62-robot.y,d=Math.hypot(dx,dy)||1;
-   const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(sheetPanelHeight()+66,Math.min(H+82,robot.y+dy/d*speed*dt));
+   const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(35,Math.min(H+82,robot.y+dy/d*speed*dt));
    if(robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon){const sx=robot.x+62,sy=robot.y-5;robotBolts.push({x:sx,y:sy,startX:sx,startY:sy,targetX:hero.x,targetY:hero.y-frameHeight*SPRITE_SCALE*.48,age:0,life:Math.hypot(hero.x-robot.x,hero.y-robot.y)/320+.5});robot.nextShot=now+2200+Math.random()*500}
  }
  for(let i=robotBolts.length-1;i>=0;i--){

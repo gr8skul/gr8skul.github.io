@@ -49,7 +49,11 @@ function updateAndDrawNotes(dt,now){
    const note=noteTypes[n.type];
    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.shadowColor='#ffe39b';ctx.shadowBlur=15;ctx.fillStyle='#fff0b9';
-   ctx.font='bold '+Math.round(23*note.size)+'px Georgia';ctx.fillText('N',n.x,n.y);
+   ctx.font='bold '+Math.round(23*note.size)+'px Georgia';
+   if(n.y<=sheetPanelHeight()){
+    ctx.lineWidth=2;ctx.strokeStyle='#392b24';ctx.strokeText('N',n.x,n.y);
+   }
+   ctx.fillText('N',n.x,n.y);
    ctx.restore();
    if(n.reached)notes.splice(i,1);
  }

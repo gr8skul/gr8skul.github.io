@@ -181,7 +181,7 @@ function move(dt){
  hero.yaw+=diff*Math.min(1,dt*19);
  hero.phase+=dt*15;
  const step=215*dt,nextX=hero.x+hero.dx*step,nextY=hero.y+hero.dy*step;
- const halfWidth=frameWidth*SPRITE_SCALE/2,top=Math.min(H-22,sheetPanelHeight()+frameHeight*SPRITE_SCALE+8);
+ const halfWidth=frameWidth*SPRITE_SCALE/2,top=frameHeight*SPRITE_SCALE*.7;
  hero.x=Math.max(halfWidth,Math.min(W-halfWidth,nextX));
  hero.y=Math.max(top,Math.min(H-4,nextY));
 }

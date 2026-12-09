@@ -2,6 +2,7 @@
 
 // Staff positions, pitches, and page turns
 function sheetPanelHeight(){return 190}
+const STAFF_LEFT=50, STAFF_RIGHT=W-50;
 function sheetPageStart(){return currentSheetPage*SHEET_PAGE_SIZE}
 function sheetPageEnd(){return Math.min(sheetNoteCount,sheetPageStart()+SHEET_PAGE_SIZE)}
 function sheetPageCount(){return Math.ceil(sheetNoteCount/SHEET_PAGE_SIZE)}
@@ -74,18 +75,17 @@ function drawMusicSheet(now){
  ctx.textAlign='right';ctx.fillText('Round '+roundNumber,W-38,43);
  for(let j=0;j<5;j++){
   const y=STAFF_BOTTOM-j*STAFF_STEP*2;
-  ctx.beginPath();ctx.moveTo(50,y);ctx.lineTo(W-50,y);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(STAFF_LEFT,y);ctx.lineTo(STAFF_RIGHT,y);ctx.stroke();
  }
  drawTrebleClef();
  const hints=showStaffHints();
  for(let i=start;i<end;i++){
   const filled=sheetNotes[i];
-  if(!filled&&!hints)continue;
   const local=i-start,x=sheetSlotX(local),y=sheetSlotY(local);
   ctx.save();
-  if(!filled){ctx.strokeStyle='#9b6048';ctx.setLineDash([3,2]);ctx.globalAlpha=.76}
+  if(!filled&&hints){ctx.strokeStyle='#9b6048';ctx.setLineDash([3,2]);ctx.globalAlpha=.76}
   drawLedgerLines(x,y);
-  drawWholeNote(x,y);
+  if(filled||hints)drawWholeNote(x,y);
   ctx.restore();
   if(hints){
    ctx.textAlign='left';ctx.font='bold 12px system-ui';ctx.fillText(sheetPitch(local)[0],x+23,y);
@@ -100,13 +100,12 @@ function drawMusicSheet(now){
 
 // Accept a correctly placed whole note
 function restoreSheetNote(n){
- if(n.type!==0||sheetFlipStartedAt)return false;
+ if(n.type!==0||sheetFlipStartedAt||n.x<STAFF_LEFT||n.x>STAFF_RIGHT)return false;
  if(n.targetY!==undefined&&n.targetY<=sheetPanelHeight()&&!n.reached)return false;
  const start=sheetPageStart(),end=sheetPageEnd();
  for(let i=start;i<end;i++){
   const local=i-start;if(sheetNotes[i])continue;
-  const hitsColumn=showStaffHints()?Math.abs(n.x-sheetSlotX(local))<=18:n.x>=110&&n.x<=W-50;
-  if(!hitsColumn||Math.abs(n.y-sheetSlotY(local))>STAFF_STEP/2)continue;
+  if(Math.abs(n.y-sheetSlotY(local))>STAFF_STEP/2)continue;
   sheetNotes[i]=true;goblinRewoundPage=false;recordScore('Notes');return true;
  }
  return false;
