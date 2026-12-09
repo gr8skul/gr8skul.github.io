@@ -1,14 +1,14 @@
 'use strict';
 
 const runSaveKey='gr8skul.game-actions.run';
-const runSaveVersion=3;
+const runSaveVersion=4;
 let runSaveWriter=null;
 let nextRunSaveAt=0;
 
 function readRunSave(){
  try{
   const saved=JSON.parse(localStorage.getItem(runSaveKey));
-  if(!saved||![1,2,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
+  if(!saved||![1,2,3,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
   if(saved.version===1){
    // Keep existing Schubert runs on the same lesson after removing old Level 17.
    if(saved.roundNumber===17)saved.restartRound=true;
@@ -21,6 +21,10 @@ function readRunSave(){
    ?saved.roundChords?.reduce((count,chord)=>count+chord.pitches.length,0)
    :level.pitches.length*level.pages;
   if(saved.sheetNotes?.length!==expectedNotes)return null;
+  if(saved.version===3&&level.clef==='bass'&&level.findNote&&/^[GAB]2$/.test(level.pitches[0])&&!saved.roundWon){
+   // Carry over the two unchanged pitches. The highest pitch is new.
+   saved.sheetNotes=saved.sheetNotes.slice(1).concat(false);
+  }
   return saved;
  }catch{return null}
 }

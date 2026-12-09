@@ -3,7 +3,6 @@
 // Fullscreen layout and HUD animation
 function resizeHudFx(){const dpr=Math.max(1,window.devicePixelRatio||1);hudFx.width=Math.round(innerWidth*dpr);hudFx.height=Math.round(innerHeight*dpr);hudFxCtx.setTransform(dpr,0,0,dpr,0,0)}
 resizeHudFx();addEventListener('resize',resizeHudFx);
-const arena=document.getElementById('arena');
 const embeddedGame=window.parent!==window&&new URLSearchParams(location.search).get('embedded')==='1';
 let hostFullscreen=false,hostPausedRun=false;
 if(embeddedGame)document.body.classList.add('game-embedded');
@@ -28,10 +27,7 @@ if(embeddedGame)window.addEventListener('message',event=>{
 function syncFullscreenLayout(){
  const active=hostFullscreen||document.fullscreenElement===gameShell||gameShell.classList.contains('pseudo-fullscreen');
  fullscreenToggle.textContent=active?'Exit full screen':'Full screen';fullscreenToggle.setAttribute('aria-label',active?'Exit full screen':'Enter full screen');
- if(!active&&!embeddedGame){arena.style.width='100%';return}
- const headerH=document.querySelector('#gameHeader').getBoundingClientRect().height,lifeH=document.querySelector('.life-panel').getBoundingClientRect().height,controlsH=document.querySelector('.controls').getBoundingClientRect().height;
- const availableH=Math.max(110,innerHeight-headerH-lifeH-controlsH-46),scale=Math.min((innerWidth-24)/W,availableH/H);
- arena.style.width=Math.floor(W*scale)+'px';
+
 }
 function finishFullscreenChange(){
  syncFullscreenLayout();
@@ -50,7 +46,7 @@ document.addEventListener('keydown',e=>{
  if(embeddedGame&&hostFullscreen&&setHostFullscreen(false))return;
  if(gameShell.classList.contains('pseudo-fullscreen')){gameShell.classList.remove('pseudo-fullscreen');finishFullscreenChange()}
 });
-document.addEventListener('fullscreenchange',finishFullscreenChange);addEventListener('resize',syncFullscreenLayout);
+document.addEventListener('fullscreenchange',finishFullscreenChange);
 function launchHudBolt(x,y,targetId,color,now){const rect=canvas.getBoundingClientRect(),target=document.getElementById(targetId),bar=target.getBoundingClientRect();hudBolts.push({x1:rect.left+x*rect.width/W,y1:rect.top+y*rect.height/H,x2:bar.left+bar.width/2,y2:bar.top+bar.height/2,start:now,duration:520,color,targetId})}
 function pulseHud(id){
  const target=document.getElementById(id);

@@ -3,6 +3,8 @@
 // Six facing frames in the same order as setFacing.
 const playerSprite=new Image();
 playerSprite.src='assets/characters/player/guitarist.webp?v=06ef83330888';
+const playerHitSprite=new Image();
+playerHitSprite.src='assets/characters/player/guitarist-hit.webp';
 
 // Render the player, with a letter fallback if the sprite is unavailable.
 function drawHero(){
@@ -10,6 +12,14 @@ function drawHero(){
  if(playerDead&&(!playerConsumed||dissolveAge>=.62))return;
  ctx.save();if(playerConsumed)ctx.globalAlpha=Math.max(0,1-dissolveAge/.62);
  const bob=keys.size||touches.size?Math.abs(Math.sin(hero.phase))*2.2:0;
+ if(now<hurtUntil&&playerHitSprite.naturalWidth){
+  const height=frameHeight*SPRITE_SCALE*1.05;
+  const width=height*playerHitSprite.naturalWidth/playerHitSprite.naturalHeight;
+  ctx.translate(hero.x,hero.y+2+bob);
+  if(hero.dx<0)ctx.scale(-1,1);
+  ctx.drawImage(playerHitSprite,-width*.25,-height,width,height);
+  ctx.restore();return;
+ }
  if(playerSprite.complete&&playerSprite.naturalWidth){
   const sourceWidth=playerSprite.naturalWidth/6,sourceHeight=playerSprite.naturalHeight;
   const width=frameWidth*SPRITE_SCALE,height=frameHeight*SPRITE_SCALE;

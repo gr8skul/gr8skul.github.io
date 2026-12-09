@@ -795,17 +795,25 @@ body.art-mode #playerApp{padding-bottom:var(--footer-space,190px)}
 #gameView{display:flex;flex:1;min-height:0}
 #gameFrame{display:block;flex:1;width:100%;min-height:0;border:0}
 body.game-mode{overflow:hidden;background:#fff}
-body.game-mode #playerApp{height:100dvh;min-height:0;max-width:1320px;padding:0 10px var(--footer-height,170px);background:#fff}
-body.game-mode #playerApp:fullscreen{width:100%;max-width:none}
-body.game-mode #playerApp .header{padding-top:10px}
-body.game-mode #playerApp h1{margin:0 0 10px}
-body.game-mode #playerApp h1 img{height:30px}
-body.game-mode #viewTabs{margin:0 0 4px}
+body.game-mode #playerApp{height:100dvh;min-height:0;max-width:none;padding:0 4px var(--footer-height,170px);background:#fff}
+body.game-mode #playerApp .header{
+ display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-top:3px
+}
+body.game-mode #playerApp h1{margin:0;justify-self:start;font-size:11px;letter-spacing:0}
+body.game-mode #playerApp h1 .gr8skul-logo-wrap{display:flex;align-items:center;gap:4px}
+body.game-mode #playerApp h1 img{height:16px;margin:0}
+.game-logo-label{display:none}
+body.game-mode.game-fullscreen .game-logo-label{display:inline}
+body.game-mode #viewTabs{margin:0;gap:clamp(5px,2vw,15px)}
 body.game-mode #playerApp .header > :not(h1):not(#viewTabs),
 body.game-mode .track-search-wrap,body.game-mode #trackList,body.game-mode .gr8skul-preview-ribbon{display:none!important}
-body.game-mode.game-fullscreen #playerApp .header{padding-top:4px}
-body.game-mode.game-fullscreen #playerApp .header h1{display:none}
-body.game-mode #playerApp .player{width:min(100%,700px)}
+body.game-mode #playerApp .player{
+ display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;
+ width:min(100%,700px);padding:4px 10px max(4px,env(safe-area-inset-bottom))
+}
+body.game-mode #playerApp .now-playing{grid-column:1/-1;margin-bottom:0}
+body.game-mode #playerApp .footer-controls{gap:clamp(0px,1vw,12px)}
+body.game-mode #playerApp .footer-controls button{padding-inline:5px}
 .player{padding:10px 20px max(10px,env(safe-area-inset-bottom));box-shadow:0 -3px 12px #00000008}
 .player audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .player .now-playing{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;margin:0 0 8px;min-height:0;font-size:13px;overflow-wrap:anywhere}
@@ -865,7 +873,7 @@ body.game-mode #playerApp .player{width:min(100%,700px)}
 <div class="header">
 
 <h1><span class="gr8skul-logo-wrap">
-<img src="https://gr8skul.github.io/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL">
+<img src="https://gr8skul.github.io/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL"><span class="game-logo-label">Game</span>
 
 </span></h1>
 <nav id="viewTabs" aria-label="GR8SKUL sections"><button id="musicTab" aria-pressed="true">Music</button><span aria-hidden="true">|</span><button id="artTab" aria-pressed="false">Art</button><span aria-hidden="true">|</span><button id="gameTab" aria-pressed="false">Game</button></nav>
@@ -1043,7 +1051,7 @@ REGION(S): ALL </span>
      ========================= -->
 
 <section id="artView" hidden><iframe id="artFrame" title="GR8SKUL Art gallery" data-src="/gallery.html?embedded=1"></iframe></section>
-<section id="gameView" hidden><iframe id="gameFrame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=6ec018ec3360"></iframe></section>
+<section id="gameView" hidden><iframe id="gameFrame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=c084eb175612"></iframe></section>
 <div class="player"><div class="now-playing" id="nowPlaying"></div><div class="footer-progress"><input id="footerSeek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Playback position" disabled><div class="footer-times"><span id="footerElapsed">0:00</span><span id="footerDuration">0:00</span></div></div><div class="footer-controls"><button
 id="shuffleButton"
 type="button">

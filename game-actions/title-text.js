@@ -45,8 +45,8 @@ function applyTitleText(element,atlas){
  element.replaceChildren(source,styled);
 }
 
-// The cream palette shares the original glyph pixels, alpha, and spacing.
-function makeCreamTitleAtlas(image){
+// Each palette shares the original glyph pixels, alpha, and spacing.
+function tintTitleAtlas(image,[red,green,blue]){
  const bitmap=document.createElement('canvas');
  bitmap.width=image.naturalWidth;bitmap.height=image.naturalHeight;
  const context=bitmap.getContext('2d');
@@ -57,9 +57,9 @@ function makeCreamTitleAtlas(image){
   if(!data[i+3])continue;
   // The original atlas blends red fill (green 63) into peach outline (green 171).
   const edge=Math.max(0,Math.min(1,(data[i+1]-63)/108));
-  data[i]=255+(26-255)*edge;
-  data[i+1]=241+(20-241)*edge;
-  data[i+2]=209+(18-209)*edge;
+  data[i]=red+(26-red)*edge;
+  data[i+1]=green+(20-green)*edge;
+  data[i+2]=blue+(18-blue)*edge;
  }
  context.putImageData(pixels,0,0);
  return bitmap;
@@ -94,9 +94,11 @@ async function loadTitleText(){
   preloaded.src=url.href;
   await preloaded.decode();
   if(atlas.width!==preloaded.naturalWidth||atlas.height!==preloaded.naturalHeight)return;
-  const cream=makeCreamTitleAtlas(preloaded);
+  const cream=tintTitleAtlas(preloaded,[255,241,209]);
+  const button=tintTitleAtlas(preloaded,[94,122,134]);
   titleCanvasAtlas={...atlas,bitmap:cream};
   gameShell.style.setProperty('--title-atlas','url("'+url.href+'")');
+  gameShell.style.setProperty('--title-atlas-button','url("'+button.toDataURL()+'")');
   gameShell.style.setProperty('--title-atlas-cream','url("'+cream.toDataURL()+'")');
   gameShell.style.setProperty('--title-atlas-size',(atlas.width/atlas.glyphHeight)+'em '+(atlas.height/atlas.glyphHeight)+'em');
 

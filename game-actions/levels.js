@@ -19,7 +19,7 @@ function pitchForClef(pitch,clef){
 // Both level selectors and the staff use this catalog.
 const trebleLessons=[
  ...C_MAJOR_TONES.flatMap((tone,index)=>guidedThenUnguided({
-  goal:'Hit the three '+tone+' notes',description:'Find '+tone,
+  goal:'Hit the three '+tone+' notes',description:'Find '+tone,findNote:true,
   pitches:(index>=4?[3,4,5]:[4,5,6]).map(octave=>tone+octave),pages:1
  })),
  {goal:'Write the C major scale',description:'C major scale (guided)',pitches:C_MAJOR_SCALE,hints:true,pages:1},
@@ -42,7 +42,10 @@ const trebleLessons=[
 const levels=trebleLessons.flatMap(level=>[
  {...level,clef:'treble',description:level.description+' · Treble'},
  {...level,clef:'bass',description:level.description+' · Bass',
-  pitches:level.pitches?.map(pitch=>pitchForClef(pitch,'bass'))}
+  // C2 is the second ledger line below bass clef. Keep all three octaves playable.
+  pitches:level.findNote
+   ?[2,3,4].map(octave=>level.pitches[0][0]+octave)
+   :level.pitches?.map(pitch=>pitchForClef(pitch,'bass'))}
 ]);
 
 function currentLevel(){return levels[roundNumber-1]}
