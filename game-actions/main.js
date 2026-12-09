@@ -2,7 +2,7 @@
 
 // Frame order and startup.
 function frame(realNow){
- if(pausedAt!==null){requestAnimationFrame(frame);return}
+ if(!gameActive||pausedAt!==null){requestAnimationFrame(frame);return}
  const now=gameNow(realNow);
  const dt=last?Math.min(.04,(now-last)/1000):0;last=now;
  move(dt);
@@ -36,11 +36,40 @@ function frame(realNow){
  drawHudBolts(now);
  requestAnimationFrame(frame);
 }
-roundNumber=1;
+const gameMenu=document.getElementById('gameMenu');
+const startLevel=document.getElementById('startLevel');
+const liveLevel=document.getElementById('liveLevel');
+const gameMessage=document.getElementById('gameMessage');
+
+function syncLevelSelect(){liveLevel.value=String(roundNumber)}
+function showGameMenu(message,level){
+ gameActive=false;clearInputs();
+ gameMessage.textContent=message;startLevel.value=String(level);
+ gameMenu.hidden=false;canvas.hidden=true;
+ pauseButton.disabled=true;liveLevel.disabled=true;
+}
+function beginLevel(level){
+ if(!Number.isInteger(level)||!levels[level-1])return;
+ clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];
+ roundNumber=level;resetPlayer();startRound(gameNow());paintField();
+ gameActive=true;gameMenu.hidden=true;canvas.hidden=false;
+ pauseButton.textContent='Pause';pauseButton.disabled=false;liveLevel.disabled=false;
+ syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});
+}
+
+for(const select of [startLevel,liveLevel]){
+ for(const [index,level] of levels.entries()){
+  const option=document.createElement('option');
+  option.value=String(index+1);
+  option.textContent='Level '+(index+1)+' · '+level.description;
+  select.appendChild(option);
+ }
+ select.value='1';
+}
+document.getElementById('startGame').addEventListener('click',()=>beginLevel(Number(startLevel.value)));
+liveLevel.addEventListener('change',()=>beginLevel(Number(liveLevel.value)));
+showGameMenu('gr8skul is ready to write some music!',1);
 syncFullscreenLayout();
-const startedAt=performance.now();
-startRound(gameNow(startedAt));
-paintField();
 updateLifeDisplay();
-frame(startedAt);
+requestAnimationFrame(frame);
 document.getElementById('startupStatus').hidden=true;

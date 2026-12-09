@@ -17,7 +17,11 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 .life-panel{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0 10px;color:#f0d7bc;font-weight:700}
 .life-panel progress{width:min(260px,38vw);height:16px;accent-color:#ef82bd}#lifeBar{accent-color:#ef82bd!important}#creativityBar{accent-color:#8bd9ff!important}
 .life-panel button{padding:0 14px}
-.life-panel button[hidden]{display:none}
+.life-panel button[hidden],#field[hidden],#gameMenu[hidden]{display:none}
+#gameMenu{margin:20px 0;padding:24px;text-align:center;background:#302219;border:1px solid #795439}
+#gameMenu h1{font-size:1.35rem;margin:0 0 16px}
+#gameMenu button{padding:0 18px;margin-right:8px}
+select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439;border-radius:8px;font:inherit;padding:0 8px}
 #hudFx{position:fixed;inset:0;width:100vw;height:100vh;z-index:1000;pointer-events:none;background:transparent;border:0}
 @keyframes barPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 8px currentColor)}}.hud-pulse{animation:barPulse .42s ease-out}
 @media(pointer:coarse){.controls{display:flex}.keyboard{display:none}}
@@ -25,10 +29,14 @@ button{min-height:44px;background:#302219;color:#ffe4cb;border:1px solid #795439
 <body>
 <main id="gameShell">
 <header id="gameHeader"><strong>GR8SKUL</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
-<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button">Pause</button><button id="restart" type="button" hidden>Play again</button></div>
+<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button" disabled>Pause</button><select id="liveLevel" aria-label="Jump to level" disabled></select></div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
 <noscript>Open this HTML file in a browser with JavaScript enabled to play.</noscript>
-<canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
+<section id="gameMenu" aria-labelledby="gameMessage">
+<h1 id="gameMessage">gr8skul is ready to write some music!</h1>
+<button id="startGame" type="button">Start</button><select id="startLevel" aria-label="Starting level"></select>
+</section>
+<canvas id="field" hidden width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
 <div class="controls"><div class="pad">
 <button data-dir="ul" aria-label="Up left">↖</button><button data-dir="u" aria-label="Up">↑</button><button data-dir="ur" aria-label="Up right">↗</button>
 <button data-dir="l" aria-label="Left">←</button><span></span><button data-dir="r" aria-label="Right">→</button>
@@ -42,17 +50,18 @@ window.addEventListener('error',event=>{
  status.textContent='The game stopped. '+(event.message||'Try reopening the HTML file in your browser.');
 });
 </script>
-<script src="state.js?v=f09be252d671"></script>
-<script src="view.js?v=f09be252d671"></script>
-<script src="actions/player.js?v=f09be252d671"></script>
-<script src="actions/spider.js?v=f09be252d671"></script>
-<script src="actions/robot.js?v=f09be252d671"></script>
-<script src="actions/goblin.js?v=f09be252d671"></script>
-<script src="actions/notes.js?v=f09be252d671"></script>
-<script src="actions/staff.js?v=f09be252d671"></script>
-<script src="actions/rounds.js?v=f09be252d671"></script>
-<script src="actions/trophies.js?v=f09be252d671"></script>
-<script src="actions/input.js?v=f09be252d671"></script>
-<script src="main.js?v=f09be252d671"></script>
+<script src="state.js?v=e971725742b5"></script>
+<script src="levels.js?v=e971725742b5"></script>
+<script src="view.js?v=e971725742b5"></script>
+<script src="actions/player.js?v=e971725742b5"></script>
+<script src="actions/spider.js?v=e971725742b5"></script>
+<script src="actions/robot.js?v=e971725742b5"></script>
+<script src="actions/goblin.js?v=e971725742b5"></script>
+<script src="actions/notes.js?v=e971725742b5"></script>
+<script src="actions/staff.js?v=e971725742b5"></script>
+<script src="actions/rounds.js?v=e971725742b5"></script>
+<script src="actions/trophies.js?v=e971725742b5"></script>
+<script src="actions/input.js?v=e971725742b5"></script>
+<script src="main.js?v=e971725742b5"></script>
 </body>
 </html>

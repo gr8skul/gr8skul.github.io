@@ -3,9 +3,9 @@
 // Keyboard movement bindings
 const arrow={ArrowUp:'u',ArrowDown:'d',ArrowLeft:'l',ArrowRight:'r',KeyW:'u',KeyS:'d',KeyA:'l',KeyD:'r'};
 
-// Keyboard, touch, mouse, and restart bindings
+// Keyboard, touch, and mouse bindings
 addEventListener('keydown',e=>{
- if(e.target?.tagName==='BUTTON'||pausedAt!==null)return;
+ if(!gameActive||pausedAt!==null||['BUTTON','SELECT'].includes(e.target?.tagName))return;
  if(arrow[e.code]||e.code==='Space'||e.key===' ')e.preventDefault();
  if(arrow[e.code])keys.add(arrow[e.code]);
  if((e.code==='Space'||e.key===' ')&&!e.repeat)startFire();
@@ -26,13 +26,12 @@ pauseButton.addEventListener('click',()=>{
  }
 });
 for(const button of document.querySelectorAll('[data-dir]')){
- button.addEventListener('pointerdown',e=>{if(pausedAt!==null)return;button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.dir)});
+ button.addEventListener('pointerdown',e=>{if(!gameActive||pausedAt!==null)return;button.setPointerCapture(e.pointerId);touches.set(e.pointerId,button.dataset.dir)});
  for(const event of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(event,e=>touches.delete(e.pointerId));
 }
 const fireButton=document.querySelector('#fire');
-fireButton.addEventListener('pointerdown',e=>{if(pausedAt!==null)return;e.preventDefault();fireButton.setPointerCapture(e.pointerId);startFire()});
+fireButton.addEventListener('pointerdown',e=>{if(!gameActive||pausedAt!==null)return;e.preventDefault();fireButton.setPointerCapture(e.pointerId);startFire()});
 for(const event of ['pointerup','pointercancel','lostpointercapture'])fireButton.addEventListener(event,stopFire);
-document.getElementById('restart').addEventListener('click',restartGame);
 updateLifeDisplay();
 function pointerWorld(e){
  const rect=canvas.getBoundingClientRect();
@@ -41,7 +40,7 @@ function pointerWorld(e){
 canvas.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('contextmenu',e=>{if(mouseMoveHeld)e.preventDefault()});
 canvas.addEventListener('pointerdown',e=>{
- if(pausedAt!==null)return;
+ if(!gameActive||pausedAt!==null)return;
  canvas.focus({preventScroll:true});
  if(e.button===2){e.preventDefault();mouseMoveHeld=true;mouseTarget=pointerWorld(e);canvas.setPointerCapture(e.pointerId);return}
  if(e.button===0){e.preventDefault();beginMouseFire(e)}

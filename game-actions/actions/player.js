@@ -68,12 +68,12 @@ function updatePlayerDeath(dt,now){
    p.x+=dx/d*step-dy/d*drift*dt;p.y+=dy/d*step+dx/d*drift*dt;p.life-=dt;
    if(p.life<=0)playerSmoke.splice(i,1);
   }
-  if(age>2.7)document.getElementById('restart').hidden=false;
+  if(age>2.7)showGameMenu('Game over',roundNumber);
   return;
  }
  if(playerShirt){playerShirt.x+=playerShirt.vx*dt;playerShirt.y+=playerShirt.vy*dt;playerShirt.vy+=105*dt;playerShirt.angle+=playerShirt.spin*dt;playerShirt.life-=dt}
  for(const p of playerFragments){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=200*dt;p.angle+=p.spin*dt;p.life-=dt}
- if(age>(playerDeathCause==='spider'?3.2:1.2))document.getElementById('restart').hidden=false;
+ if(age>(playerDeathCause==='spider'?3.2:1.2))showGameMenu('Game over',roundNumber);
 }
 function drawSelloutShirt(now){
  if(!playerShirt||playerShirt.life<=0)return;
@@ -113,10 +113,13 @@ function drawPlayerDeath(now){
   ctx.closePath();ctx.fillStyle='#f4c34d';ctx.strokeStyle='#59242a';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font=monetized?'bold 20px system-ui':'bold 29px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeText(label,0,1);ctx.fillStyle='#fff5d0';ctx.fillText(label,0,1);ctx.restore();
  }
 }
-function restartGame(){
+function resetPlayer(){
  playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;life=MAX_LIFE;creativity=MAX_CREATIVITY;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
  hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;
- fireLocked=false;stopFire();mouseTarget=null;mouseMoveHeld=false;roundNumber=1;for(const category of Object.keys(score))score[category]=0;updateScore();for(const kind of trophyKinds)trophyCounts[kind]=0;startRound(gameNow());document.getElementById('restart').hidden=true;updateLifeDisplay();
+ for(const category of Object.keys(score))score[category]=0;
+ for(const kind of trophyKinds)trophyCounts[kind]=0;
+ updateScore();updateLifeDisplay();
+
 }
 
 // Facing, aiming, and muzzle position

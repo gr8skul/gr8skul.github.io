@@ -28,7 +28,7 @@ let robot=null,robotRespawnAt=0,robotBurst=null,robotBolts=[],firePace=0,nextAll
 let roundNumber=1,sheetNoteCount=BASE_SHEET_NOTE_COUNT,goblinRespawnAt=0,roundWon=false;
 let currentSheetPage=0,sheetFlipStartedAt=0,goblinRewoundPage=false;
 let roundClearEffects=[],roundClearConfetti=[],collectionStartedAt=0;
-let pausedAt=null, pausedDuration=0;
+let gameActive=false, pausedAt=null, pausedDuration=0;
 function gameNow(realNow=performance.now()){
  return (pausedAt ?? realNow)-pausedDuration;
 }

@@ -13,14 +13,10 @@ function updateSheetPage(now){
   if(now-sheetFlipStartedAt>=620){currentSheetPage=Math.min(currentSheetPage+1,sheetPageCount()-1);sheetFlipStartedAt=0}
  }else if(!goblinRewoundPage&&currentSheetPage<sheetPageCount()-1&&sheetPageIsFull())sheetFlipStartedAt=now;
 }
-function roundTone(){return C_MAJOR_TONES[Math.floor((roundNumber-1)/2)]}
-function showStaffHints(){return roundNumber<=14?roundNumber%2===1:roundNumber!==16}
-function sheetPitch(index){
- if(roundNumber<=14)return roundTone()+(4+index);
- return C_MAJOR_SCALE[index%SHEET_PAGE_SIZE];
-}
+function showStaffHints(){return currentLevel().hints}
+function sheetPitch(index){return currentLevel().pitches[index%SHEET_PAGE_SIZE]}
 function sheetSlotX(index){
- if(roundNumber<=14)return 260+index*220;
+ if(currentLevel().pitches.length===3)return 260+index*220;
  return 154+index*102;
 }
 function sheetSlotY(index){
@@ -90,7 +86,7 @@ function drawMusicSheet(now){
    ctx.textAlign='left';ctx.font='bold 12px system-ui';ctx.fillText(sheetPitch(local)[0],x+23,y);
   }
  }
- if(roundNumber===16){
+ if(currentLevel().checklist){
   ctx.textAlign='center';ctx.font='bold 12px system-ui';
   for(let i=start;i<end;i++){
    if(!sheetNotes[i])ctx.fillText(sheetPitch(i-start),sheetSlotX(i-start),212);
