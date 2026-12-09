@@ -10,11 +10,44 @@ const playerMotionSprite=new Image();
 playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=f903b5c30f76';
 let strumUntil=0;
 
+// Skull landmarks in a 256-pixel-tall reference frame: center offset, width, crown, chin.
+const idleHead=[
+ [1,34,8,55],[.5,41,8,55],[-12,38,8,56],
+ [1,36,8,50],[13.5,39,8,56],[-.5,39,7,55]
+];
+const motionHeads=[
+ [[0,40,6,59],[0,50,6,58],[0,48,5,57],[.5,39,6,50],[.5,47,5,58],[0,48,6,59]],
+ [[-.5,37,5,56],[.5,45,5,54],[0,44,6,56],[-.5,39,6,48],[.5,45,6,56],[.5,45,6,56]],
+ [[0,38,5,57],[.5,45,6,54],[0,42,6,55],[0,40,5,50],[-.5,43,6,55],[0,44,6,57]]
+];
+
 function playerMotionRow(now){
  if(now<strumUntil)return 2;
  if(!hero.phase)return -1;
- const step=Math.floor(hero.phase*2/Math.PI)%4;
- return step===0?0:step===2?1:-1;
+ return Math.floor(hero.phase/Math.PI)%2;
+}
+
+function drawRegisteredMotion(row,baseY,height){
+ const facing=hero.frame;
+ const frameWidth=playerMotionSprite.naturalWidth/6,frameHeight=playerMotionSprite.naturalHeight/3;
+ const [idleX,idleWidth,idleCrown,idleChin]=idleHead[facing];
+ const [motionX,motionWidth,motionCrown,motionChin]=motionHeads[row][facing];
+ const unit=height/256;
+ const widthScale=idleWidth/motionWidth;
+ const headScale=(idleChin-idleCrown)/(motionChin-motionCrown);
+ const width=height*frameWidth/frameHeight*widthScale;
+ const x=hero.x+(idleX-motionX*widthScale)*unit-width/2;
+ const y=baseY-height+(idleCrown-motionCrown*headScale)*unit;
+ const sourceY=row*frameHeight,sourceX=facing*frameWidth;
+
+ // Keep the skull aligned and stretch the lower part to the same foot baseline.
+ const split=motionChin+3;
+ const sourceSplit=split*frameHeight/256;
+ const headHeight=split*unit*headScale;
+ const seam=y+headHeight;
+ ctx.drawImage(playerMotionSprite,sourceX,sourceY,frameWidth,sourceSplit,x,y,width,headHeight);
+ ctx.drawImage(playerMotionSprite,sourceX,sourceY+sourceSplit,frameWidth,frameHeight-sourceSplit,
+  x,seam,width,baseY-seam);
 }
 
 // Render the player, with a letter fallback if the sprite is unavailable.
@@ -22,7 +55,7 @@ function drawHero(){
  const now=gameNow(),dissolveAge=playerConsumed?(now-playerDeathAt)/1000:0;
  if(playerDead&&(!playerConsumed||dissolveAge>=.62))return;
  ctx.save();if(playerConsumed)ctx.globalAlpha=Math.max(0,1-dissolveAge/.62);
- const bob=Math.abs(Math.sin(hero.phase))*2.2;
+ const bob=Math.abs(Math.sin(hero.phase))*1.5;
  if(now<hurtUntil&&playerHitSprite.naturalWidth){
   const height=frameHeight*SPRITE_SCALE*1.05;
   const width=height*playerHitSprite.naturalWidth/playerHitSprite.naturalHeight;
@@ -33,15 +66,17 @@ function drawHero(){
  }
  const motionRow=playerMotionRow(now);
  const useMotion=motionRow>=0&&playerMotionSprite.naturalWidth;
- const sprite=useMotion?playerMotionSprite:playerSprite;
- if(sprite.naturalWidth){
-  const sourceWidth=sprite.naturalWidth/6,sourceHeight=sprite.naturalHeight/(useMotion?3:1);
+ if(useMotion||playerSprite.naturalWidth){
   const height=frameHeight*SPRITE_SCALE;
-  const width=useMotion?height*sourceWidth/sourceHeight:frameWidth*SPRITE_SCALE;
+  const baseY=hero.y+2+bob;
   if(now<whiteFlashUntil)ctx.filter='brightness(0) invert(1)';
   else if(now<hurtUntil&&Math.floor(now/95)%2===0)ctx.filter='sepia(1) saturate(8) hue-rotate(315deg)';
-  ctx.drawImage(sprite,hero.frame*sourceWidth,(useMotion?motionRow:0)*sourceHeight,sourceWidth,sourceHeight,
-    hero.x-width/2,hero.y+2+bob-height,width,height);
+  if(useMotion)drawRegisteredMotion(motionRow,baseY,height);
+  else{
+   const sourceWidth=playerSprite.naturalWidth/6,width=frameWidth*SPRITE_SCALE;
+   ctx.drawImage(playerSprite,hero.frame*sourceWidth,0,sourceWidth,playerSprite.naturalHeight,
+    hero.x-width/2,baseY-height,width,height);
+  }
   ctx.restore();return;
  }
  const centerY=hero.y+2+bob-frameHeight*SPRITE_SCALE*.48;
