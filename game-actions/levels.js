@@ -15,7 +15,6 @@ const levels=[
  })),
  {goal:'Write the C major scale',description:'C major scale (guided)',pitches:C_MAJOR_SCALE,hints:true,pages:1},
  {goal:'Write the C major scale',description:'C major scale (random pitches)',pitches:C_MAJOR_SCALE,hints:false,writeTheScore:{order:'random'},pages:1},
- {goal:'Write the C major scale',description:'C major scale (4 staffs)',pitches:C_MAJOR_SCALE,hints:true,pages:4},
  ...guidedThenUnguided({
   goal:'Write the melody · Schubert’s Ninth',
   description:'Schubert’s Ninth (opening melody)',

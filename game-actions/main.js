@@ -109,7 +109,11 @@ startButton.addEventListener('click',()=>{
  if(savedRun){
   const currentSave=readRunSave();
   savedRun=null;
-  if(currentSave){restoreRunProgress(currentSave);enterPlay();saveRunProgress(true)}
+  if(currentSave){
+   restoreRunProgress(currentSave);
+   if(currentSave.restartRound)startRound(gameNow());
+   enterPlay();saveRunProgress(true);
+  }
   else showGameMenu(startMessage,1);
   return;
  }
