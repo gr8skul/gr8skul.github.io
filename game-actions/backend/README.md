@@ -1,7 +1,7 @@
 # Shared Hi-Score
 
 1. Apply `leaderboard.sql` in the GR8SKUL Game Supabase project.
-2. In Supabase Auth, add the game page URL to the allowed redirect URLs. The owner email template should send a magic sign-in link.
+2. Use the existing GR8SKUL Game Auth account with email and password for owner sign-in.
 3. Add the existing owner's Auth user ID to `public.game_hi_score_owners`. Only that user can revise initials or delete entries.
 4. Set the project's public URL and publishable key in `leaderboard.js`, then publish the test game. Keep administrative keys out of browser code.
 

@@ -1,7 +1,7 @@
 'use strict';
 
 // Only use this project's browser-safe URL and publishable key.
-const leaderboardConfig={url:'',publishableKey:''};
+const leaderboardConfig={url:'https://ycgaojujbhxarvdobymb.supabase.co',publishableKey:'sb_publishable_nM5gQIstbqiHwkM8_jpdag_dBgwaOTW'};
 const hiScores=document.getElementById('hiScores');
 const hiScoreList=document.getElementById('hiScoreList');
 const hiScoreStatus=document.getElementById('hiScoreStatus');
@@ -11,6 +11,8 @@ const hiScoreResult=document.getElementById('hiScoreResult');
 const hiScoreSubmit=document.getElementById('hiScoreSubmit');
 const hiScoreOwner=document.getElementById('hiScoreOwner');
 const hiScoreOwnerEmail=document.getElementById('hiScoreOwnerEmail');
+const hiScoreOwnerPassword=document.getElementById('hiScoreOwnerPassword');
+const hiScoreOwnerLogin=document.getElementById('hiScoreOwnerLogin');
 const hiScoreSignOut=document.getElementById('hiScoreSignOut');
 const initialsFormat=/^[A-Z0-9]{1,8}$/;
 let leaderboardClientPromise;
@@ -20,9 +22,9 @@ let leaderboardLoad=0;
 function leaderboardClient(){
  if(!leaderboardConfig.url||!leaderboardConfig.publishableKey)return Promise.resolve(null);
  if(!leaderboardClientPromise){
-  leaderboardClientPromise=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm')
+  leaderboardClientPromise=import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/+esm')
    .then(({createClient})=>createClient(leaderboardConfig.url,leaderboardConfig.publishableKey,{
-    auth:{storageKey:'gr8skul-hi-score-owner'}
+    auth:{storageKey:'gr8skul-hi-score-owner',detectSessionInUrl:false}
    }))
    .catch(error=>{leaderboardClientPromise=null;throw error});
  }
@@ -66,7 +68,7 @@ async function loadHiScores(){
   if(request!==leaderboardLoad)return;
   hiScoreList.replaceChildren();
   hiScoreSignOut.hidden=!session;
-  hiScoreOwner.hidden=Boolean(session);
+  hiScoreOwnerLogin.hidden=Boolean(session);
   for(const entry of entries){
    const row=document.createElement('li');
    const label=document.createElement('span');
@@ -124,15 +126,15 @@ hiScoreOwner.addEventListener('submit',async event=>{
  try{
   const client=await leaderboardClient();
   if(!client)return;
-  const emailRedirectTo=new URL(location.pathname,location.origin).href;
-  const {error}=await client.auth.signInWithOtp({
-   email:hiScoreOwnerEmail.value.trim(),
-   options:{shouldCreateUser:false,emailRedirectTo}
+  const {error}=await client.auth.signInWithPassword({
+   email:hiScoreOwnerEmail.value.trim(),password:hiScoreOwnerPassword.value
   });
   if(error)throw error;
-  hiScoreStatus.textContent='Check your email for the sign-in link.';
+  await loadHiScores();
  }catch{
-  hiScoreStatus.textContent='Could not send the owner sign-in link.';
+  hiScoreStatus.textContent='Could not sign in. Use your game admin email and password.';
+ }finally{
+  hiScoreOwnerPassword.value='';
  }
 });
 hiScoreSignOut.addEventListener('click',async()=>{
@@ -145,4 +147,3 @@ hiScoreSignOut.addEventListener('click',async()=>{
   hiScoreStatus.textContent='Could not sign out.';
  }
 });
-if(location.hash||new URLSearchParams(location.search).has('code'))hiScores.open=true;

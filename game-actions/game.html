@@ -30,7 +30,7 @@ select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1p
 #hiScoreList{margin:4px 0 10px;padding-left:24px}
 #hiScoreList li{margin:3px 0}
 #hiScoreList button{min-height:30px;margin-left:5px;padding:0 6px}
-#hiScoreEntry[hidden],#hiScoreOwner[hidden],#hiScoreSignOut[hidden]{display:none}
+#hiScoreEntry[hidden],#hiScoreOwnerLogin[hidden],#hiScoreSignOut[hidden]{display:none}
 #hiScoreEntry label,#hiScoreOwner label{display:block;margin-bottom:4px}
 #hiScoreEntry input,#hiScoreOwner input{min-height:38px;max-width:100%;font:inherit}
 #hiScoreInitials{width:8ch;text-align:center;text-transform:uppercase}
@@ -48,11 +48,16 @@ select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1p
 <div id="hiScorePanel">
 <ol id="hiScoreList"></ol>
 <p id="hiScoreStatus" role="status"></p>
-<form id="hiScoreOwner" hidden>
+<details id="hiScoreOwnerLogin" hidden>
+<summary>Owner sign-in</summary>
+<form id="hiScoreOwner">
 <label for="hiScoreOwnerEmail">Owner email</label>
-<input id="hiScoreOwnerEmail" type="email" required autocomplete="email">
-<button type="submit">Send sign-in link</button>
+<input id="hiScoreOwnerEmail" type="email" required autocomplete="username">
+<label for="hiScoreOwnerPassword">Password</label>
+<input id="hiScoreOwnerPassword" type="password" required autocomplete="current-password">
+<button type="submit">Sign in</button>
 </form>
+</details>
 <button id="hiScoreSignOut" type="button" hidden>Sign out</button>
 </div>
 </details>
@@ -87,19 +92,19 @@ window.addEventListener('error',event=>{
  status.textContent='The game stopped. '+(event.message||'Try reopening the HTML file in your browser.');
 });
 </script>
-<script src="state.js?v=0aecf215c0bb"></script>
-<script src="levels.js?v=0aecf215c0bb"></script>
-<script src="view.js?v=0aecf215c0bb"></script>
-<script src="actions/player.js?v=0aecf215c0bb"></script>
-<script src="actions/spider.js?v=0aecf215c0bb"></script>
-<script src="actions/robot.js?v=0aecf215c0bb"></script>
-<script src="actions/goblin.js?v=0aecf215c0bb"></script>
-<script src="actions/notes.js?v=0aecf215c0bb"></script>
-<script src="actions/staff.js?v=0aecf215c0bb"></script>
-<script src="actions/rounds.js?v=0aecf215c0bb"></script>
-<script src="actions/trophies.js?v=0aecf215c0bb"></script>
-<script src="actions/input.js?v=0aecf215c0bb"></script>
-<script src="leaderboard.js?v=0aecf215c0bb"></script>
-<script src="main.js?v=0aecf215c0bb"></script>
+<script src="state.js?v=a5e65df4a62c"></script>
+<script src="levels.js?v=a5e65df4a62c"></script>
+<script src="view.js?v=a5e65df4a62c"></script>
+<script src="actions/player.js?v=a5e65df4a62c"></script>
+<script src="actions/spider.js?v=a5e65df4a62c"></script>
+<script src="actions/robot.js?v=a5e65df4a62c"></script>
+<script src="actions/goblin.js?v=a5e65df4a62c"></script>
+<script src="actions/notes.js?v=a5e65df4a62c"></script>
+<script src="actions/staff.js?v=a5e65df4a62c"></script>
+<script src="actions/rounds.js?v=a5e65df4a62c"></script>
+<script src="actions/trophies.js?v=a5e65df4a62c"></script>
+<script src="actions/input.js?v=a5e65df4a62c"></script>
+<script src="leaderboard.js?v=a5e65df4a62c"></script>
+<script src="main.js?v=a5e65df4a62c"></script>
 </body>
 </html>
