@@ -4,6 +4,8 @@ const goblinSprite=new Image();
 goblinSprite.src='assets/characters/goblin/goblin.webp?v=9de36da2a94f';
 const goblinStepSprite=new Image();
 goblinStepSprite.src='assets/characters/goblin/goblin-step.webp?v=5aa69ad368d9';
+const goblinOppositeStepSprite=new Image();
+goblinOppositeStepSprite.src='assets/characters/goblin/goblin-opposite-step.webp?v=478a1188d572';
 const goblinHitSprite=new Image();
 goblinHitSprite.src='assets/characters/goblin/goblin-hit.webp?v=d2fb9edcc804';
 
@@ -69,7 +71,7 @@ function drawGoblin(){
  ctx.save();ctx.globalAlpha=.36;ctx.fillStyle='#160d10';ctx.beginPath();ctx.ellipse(goblin.x,goblin.y+49,46,11,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow(),chomp=now<goblin.chompUntil&&Math.floor(now/70)%2===0?-3:0;
  const reacting=now<goblin.flashUntil;
- const pose=enemyWalkSprite(goblin,goblinSprite,goblinStepSprite,13);
+ const pose=enemyWalkSprite(enemyWalkPhase(goblin,13),goblinSprite,goblinStepSprite,goblinOppositeStepSprite);
  if(!drawEnemySprite(pose,goblinHitSprite,goblin.x,goblin.y+bob+chomp,132,122,reacting,hero.x<goblin.x)){
   drawLetter('G',goblin.x,goblin.y+bob+chomp,78,reacting?'#fff':'#f2ad74');
  }

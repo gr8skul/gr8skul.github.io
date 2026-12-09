@@ -98,8 +98,12 @@ function advanceEnemyWalk(enemy,x,y){
  enemy.walking=distance>.001;
  if(enemy.walking)enemy.walkDistance=(enemy.walkDistance??0)+distance;
 }
-function enemyWalkSprite(enemy,idle,step,stepDistance){
- return enemy.walking&&step.complete&&step.naturalWidth&&Math.floor(enemy.walkDistance/stepDistance)%2?step:idle;
+function enemyWalkPhase(enemy,stepDistance){
+ return enemy.walking?Math.floor(enemy.walkDistance/stepDistance)%4:0;
+}
+function enemyWalkSprite(phase,idle,step,opposite=step){
+ const pose=phase===1?step:phase===3?opposite:idle;
+ return pose.complete&&pose.naturalWidth?pose:idle;
 }
 function drawEnemySprite(sprite,hitSprite,x,y,width,height,reacting,flipped=false){
  const pose=reacting&&hitSprite.complete&&hitSprite.naturalWidth?hitSprite:sprite;

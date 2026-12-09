@@ -4,6 +4,8 @@ const robotSprite=new Image();
 robotSprite.src='assets/characters/robot/robot.webp?v=bd4326adbe3a';
 const robotStepSprite=new Image();
 robotStepSprite.src='assets/characters/robot/robot-step.webp?v=81efcc16de07';
+const robotOppositeStepSprite=new Image();
+robotOppositeStepSprite.src='assets/characters/robot/robot-opposite-step.webp?v=c5e3cbb13a92';
 const robotHitSprite=new Image();
 robotHitSprite.src='assets/characters/robot/robot-hit.webp?v=5bd61ba14d08';
 const ROBOT_BEAM_HOLD_MS=1200;
@@ -82,7 +84,8 @@ function drawRobot(){
  if(!robot)return;const bob=Math.sin(robot.phase)*2.5;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(robot.x,robot.y+40,43,10,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow();
  const reacting=now<robot.flashUntil;
- const pose=robotBolts.length?robotSprite:enemyWalkSprite(robot,robotSprite,robotStepSprite,6);
+ const phase=robotBolts.length?0:enemyWalkPhase(robot,6);
+ const pose=enemyWalkSprite(phase,robotSprite,robotStepSprite,robotOppositeStepSprite);
  if(!drawEnemySprite(pose,robotHitSprite,robot.x,robot.y+bob,145,132,reacting,robotFacing()<0)){
   drawLetter('R',robot.x,robot.y+bob,82,reacting?'#fff':'#93dcff');
  }

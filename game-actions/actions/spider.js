@@ -58,8 +58,10 @@ function spawnSpider(x,y){
    const bob=Math.sin(spider.phase)*2;
    ctx.save();ctx.globalAlpha=.34;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(spider.x,spider.y+20,34,9,0,0,Math.PI*2);ctx.fill();ctx.restore();
    const reacting=gameNow()<spider.flashUntil;
-   const pose=enemyWalkSprite(spider,spiderSprite,spiderStepSprite,13);
-   if(!drawEnemySprite(pose,spiderHitSprite,spider.x,spider.y+bob-4,114,76,reacting)){
+   const phase=enemyWalkPhase(spider,13);
+   const pose=enemyWalkSprite(phase,spiderSprite,spiderStepSprite);
+   const opposite=phase===3&&pose===spiderStepSprite&&!reacting;
+   if(!drawEnemySprite(pose,spiderHitSprite,spider.x,spider.y+bob-4,114,76,reacting,opposite)){
     drawLetter('S',spider.x,spider.y+bob,60,reacting?'#fff':'#a4e264');
    }
    if(spider.hp<SPIDER_MAX_HITS)drawEnemyHealthBar(spider.x,spider.y-52,spider.hp/SPIDER_MAX_HITS,48,'#ff9b62');
