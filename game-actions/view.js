@@ -88,6 +88,9 @@ function drawLetter(letter,x,y,size,color){
 }
 
 function updateScore(){
+ const actionTotal=Object.entries(score).reduce((total,[category,count])=>total+count*actionPoints[category],0);
+ const trophyTotal=trophyKinds.reduce((total,kind)=>total+trophyCounts[kind]*trophyPoints[kind],0);
+ document.getElementById('totalScore').textContent='Score: '+(actionTotal+trophyTotal).toLocaleString();
  document.getElementById('score').textContent=Object.entries(score).map(([label,count])=>label+': '+count).join(' · ');
 }
 function recordScore(category){

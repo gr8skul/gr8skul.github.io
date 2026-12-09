@@ -33,6 +33,8 @@ function gameNow(realNow=performance.now()){
  return (pausedAt ?? realNow)-pausedDuration;
 }
 const score={Notes:0,Spiders:0,Robots:0,Goblins:0};
+const actionPoints={Notes:1,Spiders:15,Robots:25,Goblins:100};
+const trophyPoints={record:30,book:50,computer:200};
 const trophyCounts={computer:0,book:0,record:0};
 const trophyLabels={computer:'DOS',book:'Books',record:'Records'};
 const trophyKinds=Object.keys(trophyLabels);

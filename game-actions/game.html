@@ -31,7 +31,7 @@ select{max-width:100%;min-height:44px;background:#302219;color:#ffe4cb;border:1p
 <body>
 <main id="gameShell">
 <header id="gameHeader"><strong>GR8SKUL</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
-<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button" disabled>Pause</button><select id="liveLevel" aria-label="Jump to level" disabled></select></div>
+<div class="life-panel"><span>Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span>Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score">Notes: 0 · Spiders: 0 · Robots: 0 · Goblins: 0</span><button id="pause" type="button" disabled>Pause</button><select id="liveLevel" aria-label="Jump to level" disabled></select></div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
 <noscript>Open this HTML file in a browser with JavaScript enabled to play.</noscript>
 <div id="arena">
@@ -54,18 +54,18 @@ window.addEventListener('error',event=>{
  status.textContent='The game stopped. '+(event.message||'Try reopening the HTML file in your browser.');
 });
 </script>
-<script src="state.js?v=58f266b90fbf"></script>
-<script src="levels.js?v=58f266b90fbf"></script>
-<script src="view.js?v=58f266b90fbf"></script>
-<script src="actions/player.js?v=58f266b90fbf"></script>
-<script src="actions/spider.js?v=58f266b90fbf"></script>
-<script src="actions/robot.js?v=58f266b90fbf"></script>
-<script src="actions/goblin.js?v=58f266b90fbf"></script>
-<script src="actions/notes.js?v=58f266b90fbf"></script>
-<script src="actions/staff.js?v=58f266b90fbf"></script>
-<script src="actions/rounds.js?v=58f266b90fbf"></script>
-<script src="actions/trophies.js?v=58f266b90fbf"></script>
-<script src="actions/input.js?v=58f266b90fbf"></script>
-<script src="main.js?v=58f266b90fbf"></script>
+<script src="state.js?v=710429b8c674"></script>
+<script src="levels.js?v=710429b8c674"></script>
+<script src="view.js?v=710429b8c674"></script>
+<script src="actions/player.js?v=710429b8c674"></script>
+<script src="actions/spider.js?v=710429b8c674"></script>
+<script src="actions/robot.js?v=710429b8c674"></script>
+<script src="actions/goblin.js?v=710429b8c674"></script>
+<script src="actions/notes.js?v=710429b8c674"></script>
+<script src="actions/staff.js?v=710429b8c674"></script>
+<script src="actions/rounds.js?v=710429b8c674"></script>
+<script src="actions/trophies.js?v=710429b8c674"></script>
+<script src="actions/input.js?v=710429b8c674"></script>
+<script src="main.js?v=710429b8c674"></script>
 </body>
 </html>

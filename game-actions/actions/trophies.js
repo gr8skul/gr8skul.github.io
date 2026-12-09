@@ -32,6 +32,7 @@ function updateRoundClearEffects(dt,now){
    if(trophy.pickedAt!==null){
     if(now-trophy.pickedAt>=420){
      trophyCounts[trophy.kind]++;
+     updateScore();
      roundClearEffects.splice(i,1);
     }
     continue;
