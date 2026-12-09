@@ -74,6 +74,9 @@ document.getElementById('startGame').addEventListener('click',()=>beginLevel(Num
 liveLevel.addEventListener('change',()=>beginLevel(Number(liveLevel.value)));
 const previewTime=gameNow();
 startRound(previewTime);paintField();drawFieldBackground(previewTime);drawHero();
+playerSprite.addEventListener('load',()=>{
+ if(!gameActive&&!playerDead&&!roundWon){drawFieldBackground(gameNow());drawHero()}
+});
 showGameMenu('gr8skul is ready to write some music!',1);
 syncFullscreenLayout();
 updateLifeDisplay();

@@ -1,15 +1,28 @@
 'use strict';
 
-// Render the player and facing cue
+// Six facing frames in the same order as setFacing.
+const playerSprite=new Image();
+playerSprite.src='assets/characters/player/guitarist.webp?v=06ef83330888';
+
+// Render the player, with a letter fallback if the sprite is unavailable.
 function drawHero(){
  const now=gameNow(),dissolveAge=playerConsumed?(now-playerDeathAt)/1000:0;
  if(playerDead&&(!playerConsumed||dissolveAge>=.62))return;
  ctx.save();if(playerConsumed)ctx.globalAlpha=Math.max(0,1-dissolveAge/.62);
  const bob=keys.size||touches.size?Math.abs(Math.sin(hero.phase))*2.2:0;
+ if(playerSprite.complete&&playerSprite.naturalWidth){
+  const sourceWidth=playerSprite.naturalWidth/6,sourceHeight=playerSprite.naturalHeight;
+  const width=frameWidth*SPRITE_SCALE,height=frameHeight*SPRITE_SCALE;
+  if(now<whiteFlashUntil)ctx.filter='brightness(0) invert(1)';
+  else if(now<hurtUntil&&Math.floor(now/95)%2===0)ctx.filter='sepia(1) saturate(8) hue-rotate(315deg)';
+  ctx.drawImage(playerSprite,hero.frame*sourceWidth,0,sourceWidth,sourceHeight,
+    hero.x-width/2,hero.y+2+bob-height,width,height);
+  ctx.restore();return;
+ }
  const centerY=hero.y+2+bob-frameHeight*SPRITE_SCALE*.48;
  const color=now<whiteFlashUntil?'#fff':now<hurtUntil&&Math.floor(now/95)%2===0?'#ff3c42':'#e4ba79';
  drawLetter('M',hero.x,centerY,72,color);
- // Keep a visible facing cue where the guitar used to fire.
+ // Keep the facing cue in the letter fallback.
  const muzzle=muzzlePoint();
  ctx.strokeStyle=color;ctx.lineWidth=3;ctx.beginPath();
  ctx.moveTo(muzzle.x-hero.dx*9,muzzle.y-hero.dy*9+bob);
