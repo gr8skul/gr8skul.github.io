@@ -1,6 +1,5 @@
 'use strict';
 
-const ENEMY_HIT_POSE_MS=180;
 const HEAVY_ENEMY_HIT_POSE_MS=120,HEAVY_ENEMY_HIT_RECOVERY_MS=110;
 
 function showHeavyEnemyHitPose(enemy,now){
@@ -70,7 +69,7 @@ function updateAndDrawNotes(dt,now){
      if(distance<=step){n.x=n.targetX;n.y=n.targetY;n.reached=true}
      else if(distance>0){n.x+=dx/distance*step;n.y+=dy/distance*step}
    }else{n.x+=n.dx*420*dt;n.y+=n.dy*420*dt}
-   let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(Math.hypot(n.x-spider.x,n.y-spider.y)<=spider.radius+n.contactRadius){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;spider.flashUntil=now+ENEMY_HIT_POSE_MS;if(spider.hp<=0)burstSpider(spider,now);notes.splice(i,1);hitSpider=true;break}}if(hitSpider)continue
+   let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(Math.hypot(n.x-spider.x,n.y-spider.y)<=spider.radius+n.contactRadius){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;showSpiderHitPose(spider,now);if(spider.hp<=0)burstSpider(spider,now);notes.splice(i,1);hitSpider=true;break}}if(hitSpider)continue
    if(robot&&Math.hypot(n.x-robot.x,n.y-robot.y)<=60+n.contactRadius){robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);notes.splice(i,1);continue}
    if(goblin&&Math.hypot(n.x-goblin.x,n.y-goblin.y)<=58+n.contactRadius){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);notes.splice(i,1);continue}
    if(restoreSheetNote(n,now)){notes.splice(i,1);continue}

@@ -82,7 +82,9 @@ function eatGoblinNote(now){
   currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;
   if(sheetPageIsFull())sheetNotes[sheetPageEnd()-1]=false;
  }
- if(sheetNotes.every(v=>!v))consumePlayer(now);
+ if(!sheetNotes.some(Boolean)){
+  goblin.emptySheetBiteAt=goblin.biteSwallowAt+BITE_CHEW_FRAME_MS*BITE_CHEW_FRAMES;
+ }
 }
 function updateGoblin(dt,now){
  if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){spawnGoblin(now);goblinRespawnAt=0}
@@ -93,6 +95,14 @@ function updateGoblin(dt,now){
  goblin.pathDistance=(goblin.pathDistance+goblin.patrolSpeed*dt)%perimeter;
  const location=goblinPatrolPoint(goblin.pathDistance,b);
  goblin.x=location.x;goblin.y=location.y;
+ if(!roundWon&&!playerDead&&goblin.emptySheetBiteAt!==undefined){
+  if(!sheetNotes.some(Boolean)){
+   if(now<goblin.emptySheetBiteAt)return;
+   consumePlayer(now);
+  }
+  delete goblin.emptySheetBiteAt;
+  if(playerDead)return;
+ }
  if(!roundWon&&!playerDead&&!canDieThisRound()&&now>=goblinOpeningDeadline){
   consumePlayer(now,true);return;
  }

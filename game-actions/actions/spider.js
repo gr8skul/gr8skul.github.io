@@ -6,6 +6,13 @@ const spiderStepSprite=new Image();
 spiderStepSprite.src='assets/characters/spider/spider-step.webp?v=86ecb4018aac';
 const spiderHitSprite=new Image();
 spiderHitSprite.src='assets/characters/spider/spider-hit.webp?v=26148660fbcd';
+const spiderRecoilSprite=new Image();
+spiderRecoilSprite.src='assets/characters/spider/spider-recoil.webp?v=1';
+const SPIDER_HIT_FRAME_MS=72;
+
+function showSpiderHitPose(spider,now){
+ if(now>=spider.flashUntil)spider.flashUntil=now+SPIDER_HIT_FRAME_MS*3;
+}
 
 // Spawn and burst a spider
 function spawnSpider(x,y){
@@ -58,14 +65,19 @@ function spawnSpider(x,y){
 
 // Draw spiders and their bursts
  function drawSpider(){
+  const now=gameNow();
   for(const spider of spiders){
    const bob=Math.sin(spider.phase)*2;
    ctx.save();ctx.globalAlpha=.34;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(spider.x,spider.y+20,34,9,0,0,Math.PI*2);ctx.fill();ctx.restore();
-   const reacting=gameNow()<spider.flashUntil;
+   const hitTimeLeft=spider.flashUntil-now;
+   const reacting=hitTimeLeft>0;
+   const peak=hitTimeLeft>SPIDER_HIT_FRAME_MS&&hitTimeLeft<=SPIDER_HIT_FRAME_MS*2&&spiderRecoilSprite.complete&&spiderRecoilSprite.naturalWidth;
+   const hitPose=peak?spiderRecoilSprite:spiderHitSprite;
+   const size=peak?1.23:1;
    const phase=enemyWalkPhase(spider,13);
    const pose=enemyWalkSprite(phase,spiderSprite,spiderStepSprite);
    const opposite=phase===3&&pose===spiderStepSprite&&!reacting;
-   if(!drawEnemySprite(pose,spiderHitSprite,spider.x,spider.y+bob-4,114,76,reacting,opposite)){
+   if(!drawEnemySprite(pose,hitPose,spider.x,spider.y+bob-4,114*size,76*size,reacting,opposite)){
     drawLetter('S',spider.x,spider.y+bob,60,reacting?'#fff':'#a4e264');
    }
    if(spider.hp<SPIDER_MAX_HITS)drawEnemyHealthBar(spider.x,spider.y-52,spider.hp/SPIDER_MAX_HITS,48,'#ff9b62');
