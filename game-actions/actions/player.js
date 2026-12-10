@@ -82,11 +82,14 @@ function drawRegisteredMotion(row,baseY,height){
  if(mirror)ctx.restore();
 }
 
+const PLAYER_SWALLOW_MS=1120;
+let playerSwallow=null;
+
 // Render the player, with a letter fallback if the sprite is unavailable.
 function drawHero(){
- const now=gameNow(),dissolveAge=playerConsumed?(now-playerDeathAt)/1000:0;
- if(playerDead&&(!playerConsumed||dissolveAge>=.62))return;
- ctx.save();if(playerConsumed)ctx.globalAlpha=Math.max(0,1-dissolveAge/.62);
+ const now=gameNow(),swallowProgress=playerConsumed?(now-playerDeathAt)/PLAYER_SWALLOW_MS:0;
+ if(playerDead&&(!playerConsumed||swallowProgress>=1))return;
+ ctx.save();if(playerConsumed)ctx.globalAlpha=Math.min(1,(1-swallowProgress)/.8);
  const bob=.9*Math.sin(hero.phase)**2;
  const reacting=playerConsumed||now<hurtUntil;
  if(reacting&&playerHitSprite.naturalWidth){
@@ -148,14 +151,27 @@ function killPlayer(now,cause='contact'){
   }
  }
 }
- function consumePlayer(now,openingTimeout=false){
+function consumePlayer(now,openingTimeout=false){
  if(playerDead||(!openingTimeout&&!canDieThisRound()))return;
  clearRunSave();
  playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';clearInputs();playerFragments=[];playerSmoke=[];
+ playerSwallow={startX:hero.x,startY:hero.y,mouthX:goblin?.x??hero.x,mouthY:goblin?goblin.y-28:hero.y-76,nextPuffAt:now};
  if(goblin)goblin.chompUntil=now+2600;
- for(let i=0;i<42;i++){
-  const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random()),life=1.8+Math.random()*.7;
-  playerSmoke.push({x:hero.x+Math.cos(a)*r*48,y:hero.y-76+Math.sin(a)*r*77,size:5+Math.random()*11,life,maxLife:life,speed:112+Math.random()*70,phase:Math.random()*Math.PI*2});
+}
+function updateSwallowPull(now){
+ const pull=playerSwallow;
+ if(goblin){pull.mouthX=goblin.x;pull.mouthY=goblin.y-28}
+ const progress=Math.min(1,(now-playerDeathAt)/PLAYER_SWALLOW_MS);
+ const eased=progress*progress*(3-2*progress);
+ hero.x=pull.startX+(pull.mouthX-pull.startX)*eased;
+ hero.y=pull.startY+(pull.mouthY+76-pull.startY)*eased;
+ if(pull.mouthX!==hero.x)hero.dx=Math.sign(pull.mouthX-hero.x);
+ if(progress>=1||now<pull.nextPuffAt)return;
+ pull.nextPuffAt=now+75;
+ for(let i=0;i<5;i++){
+  const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random()),life=1.5+Math.random()*.5;
+  playerSmoke.push({x:hero.x+Math.cos(a)*r*36,y:hero.y-76+Math.sin(a)*r*57,size:6+Math.random()*12,
+   life,maxLife:life,speed:120+Math.random()*80,phase:Math.random()*Math.PI*2});
  }
 }
 function checkEnemyContact(now){
@@ -172,7 +188,8 @@ function updatePlayerDeath(dt,now){
  if(!playerDead)return;
  const age=(now-playerDeathAt)/1000;
  if(playerConsumed){
-  const tx=goblin?goblin.x:hero.x,ty=goblin?goblin.y-6:hero.y-70;
+  updateSwallowPull(now);
+  const tx=playerSwallow.mouthX,ty=playerSwallow.mouthY;
   for(let i=playerSmoke.length-1;i>=0;i--){
    const p=playerSmoke[i],dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy)||1,step=p.speed*dt;
    if(d<=step+12){playerSmoke.splice(i,1);continue}
@@ -229,7 +246,7 @@ function drawPlayerDeath(now){
  }
 }
 function resetPlayer(keepRun=false){
- playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
+ playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerSwallow=null;playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
  hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;strumUntil=0;autoStrumThrough=0;
  if(!keepRun){
   life=MAX_LIFE;creativity=MAX_CREATIVITY;

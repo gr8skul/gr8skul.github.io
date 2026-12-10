@@ -1,5 +1,26 @@
 'use strict';
 
+const ROUND_OVERTIME_START_MS=120000,ROUND_OVERTIME_STEP_MS=20000,ENEMY_TIMER_STEP_MS=250;
+let roundStartedAt=0,overtimeSteps=0;
+
+function overtimeStepCount(now){
+ return Math.max(0,Math.floor((now-roundStartedAt-ROUND_OVERTIME_START_MS)/ROUND_OVERTIME_STEP_MS));
+}
+function enemyTimerReduction(){
+ return ((freePlay?roundNumber-1:0)+overtimeSteps)*ENEMY_TIMER_STEP_MS;
+}
+function updateRoundTempo(now){
+ if(roundWon||playerDead)return;
+ const next=overtimeStepCount(now);
+ if(next<=overtimeSteps)return;
+ const previousSteal=goblinEatInterval();
+ const robotBase=robot?.shotDelayBase??ROBOT_SHOT_DELAY_MS;
+ const previousShot=robotShotInterval(robotBase);
+ overtimeSteps=next;
+ if(goblin)goblin.nextEatAt-=previousSteal-goblinEatInterval();
+ if(robot)robot.nextShot-=previousShot-robotShotInterval(robotBase);
+}
+
 // Round prompts
 function roundGoal(){
  if(roundWon)return 'Collect the trophies';
@@ -27,8 +48,9 @@ function roundRules(){
  rules.push('Complete the staff to earn a '+bonus+'-point bonus.');
  if(freePlay){
   rules.push('Spider defeats award '+actionPoints.Spiders+' points.');
-  rules.push('The Goblin steals a note every '+goblinEatInterval()/1000+' seconds this round. The interval drops by 0.25 seconds each round, down to 2 seconds.');
+  rules.push('In Free Play, the Goblin and robot timers shorten by 0.25 seconds each round.');
  }
+ rules.push('The Goblin steals a note every '+goblinEatInterval()/1000+' seconds, spawning a spider with each theft. After two minutes, enemy timers shorten by 0.25 seconds every 20 seconds.');
  const seconds=goblinOpeningWindow()/1000;
  rules.push('Place the first note within '+seconds+' seconds, then the second within another '+seconds+' seconds to avoid being eaten.');
  rules.push('Finish the staff to turn enemies into trophies. Collect them to start the next round.');
@@ -37,6 +59,7 @@ function roundRules(){
 
 // Start, clear, and advance a round
 function startRound(now=gameNow()){
+ roundStartedAt=now;overtimeSteps=0;
  hiScores.open=false;
  const level=currentLevel();
  roundChords=prepareChordRound(level);

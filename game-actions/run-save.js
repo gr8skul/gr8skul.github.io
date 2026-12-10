@@ -47,7 +47,7 @@ function saveRunProgress(claim=false){
   if(claim)runSaveWriter=crypto.randomUUID();
   localStorage.setItem(runSaveKey,JSON.stringify({
    version:runSaveVersion,writer:runSaveWriter,time:gameNow(),
-   freePlay,roundNumber,hero,life,creativity,score,trophyCounts,hiScoreRunId,roundChords,
+   freePlay,roundNumber,roundStartedAt,hero,life,creativity,score,trophyCounts,hiScoreRunId,roundChords,
    sheetNotes,currentSheetPage,sheetFlipStartedAt,goblinRewoundPage,promptedNote,notesPlacedThisRound,
    roundWon,collectionStartedAt,roundClearEffects,roundClearConfetti,
    spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
@@ -68,6 +68,8 @@ function restoreRunProgress(saved){
   goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,
   currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
  }=saved);
+ roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
+ overtimeSteps=overtimeStepCount(saved.time);
  for(const cloud of fartClouds)cloud.radius=FART_CLOUD_RADIUS;
  roundChords=saved.roundChords??[];
  sheetNoteCount=sheetNotes.length;

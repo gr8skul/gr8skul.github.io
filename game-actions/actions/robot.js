@@ -8,7 +8,8 @@ const robotOppositeStepSprite=new Image();
 robotOppositeStepSprite.src='assets/characters/robot/robot-opposite-step.webp?v=c5e3cbb13a92';
 const robotHitSprite=new Image();
 robotHitSprite.src='assets/characters/robot/robot-hit.webp?v=5bd61ba14d08';
-const ROBOT_BEAM_HOLD_MS=1200;
+const ROBOT_BEAM_HOLD_MS=1200,ROBOT_FIRST_SHOT_MS=1800,ROBOT_SHOT_DELAY_MS=2200;
+function robotShotInterval(baseline){return Math.max(900,baseline-enemyTimerReduction())}
 
 function robotFacing(){
  return robotBolts[0]?.side??(hero.x<robot.x?-1:1);
@@ -23,7 +24,7 @@ function randomActorEdge(){const top=40,bottom=H-80,side=Math.floor(Math.random(
 
 // Spawn, approach, fire lightning, and detect hits
 function spawnRobot(now=gameNow()){
- const p=randomActorEdge();robot={x:p.x,y:p.y,hits:ROBOT_MAX_HITS,zapped:0,phase:Math.random()*6.28,nextShot:now+1800,flashUntil:0};robotRespawnAt=0;
+ const p=randomActorEdge();robot={x:p.x,y:p.y,hits:ROBOT_MAX_HITS,zapped:0,phase:Math.random()*6.28,shotDelayBase:ROBOT_FIRST_SHOT_MS,nextShot:now+robotShotInterval(ROBOT_FIRST_SHOT_MS),flashUntil:0};robotRespawnAt=0;
 }
 function pointSegmentDistance(px,py,x1,y1,x2,y2){
  const dx=x2-x1,dy=y2-y1,length2=dx*dx+dy*dy;
@@ -49,7 +50,8 @@ function updateRobot(dt,now){
     const side=robotFacing(),arm=robotLaserArm(side);
     robotBolts.push({x:arm.x,y:arm.y,startX:arm.x,startY:arm.y,side,
      targetX:hero.x,targetY:hero.y-frameHeight*SPRITE_SCALE*.48});
-    robot.nextShot=now+2200+Math.random()*500;
+    robot.shotDelayBase=ROBOT_SHOT_DELAY_MS+Math.random()*500;
+    robot.nextShot=now+robotShotInterval(robot.shotDelayBase);
    }
  }
  for(let i=robotBolts.length-1;i>=0;i--){

@@ -11,6 +11,7 @@ function frame(realNow){
  if(!gameActive||pausedAt!==null){requestAnimationFrame(frame);return}
  const now=gameNow(realNow);
  const dt=last?Math.min(.04,(now-last)/1000):0;last=now;
+ updateRoundTempo(now);
  move(dt);
  updateSpider(dt,now);
  updateRobot(dt,now);
