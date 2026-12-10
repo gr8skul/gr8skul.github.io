@@ -129,6 +129,39 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  body.game-embedded #joystick{width:clamp(74px,26vh,108px)}
  body.game-embedded .touch-instructions{max-width:108px;text-align:center;font-size:10px}
 }
+@media(any-pointer:coarse) and (max-width:1024px){
+ #gameShell.game-fullscreen{
+  display:block;width:100%;height:100dvh;margin:0;padding:0;overflow:hidden;
+  background:#171717;
+ }
+ body.game-embedded #gameShell.game-fullscreen{position:relative}
+ #gameShell.game-fullscreen #gameHeader{
+  position:absolute;top:4px;right:6px;z-index:2;
+ }
+ body.game-embedded #gameShell.game-fullscreen #gameHeader{display:none}
+ #gameShell.game-fullscreen #arenaSlot{position:absolute;inset:0}
+ #gameShell.game-fullscreen #field{border:0}
+ #gameShell.game-fullscreen .life-panel{
+  position:absolute;inset:4px 4px auto;z-index:1;justify-content:center;
+  gap:4px 6px;margin:0;padding:4px 6px;border-radius:8px;
+  font-size:12px;background:#f5f5f5e8;pointer-events:none;
+ }
+ #gameShell.game-fullscreen .life-panel :is(button,select,details){pointer-events:auto}
+ #gameShell.game-fullscreen .life-panel progress{width:clamp(38px,9vw,75px);height:12px}
+ #gameShell.game-fullscreen .life-panel button{min-height:32px;padding:0 6px}
+ #gameShell.game-fullscreen .life-panel select{min-height:32px;max-width:min(155px,34vw)}
+ #gameShell.game-fullscreen .controls{
+  position:absolute;left:8px;bottom:8px;z-index:1;margin:0;padding:0;pointer-events:none;
+ }
+ #gameShell.game-fullscreen #joystick{width:clamp(76px,24vh,105px);opacity:.83;pointer-events:auto}
+ #gameShell.game-fullscreen .touch-instructions{max-width:150px;color:#fff;text-shadow:0 1px 4px #000}
+ #gameShell.game-fullscreen #startupStatus{position:absolute;inset:20% 12px auto;z-index:2;color:#fff}
+}
+@media(any-pointer:coarse) and (max-width:1024px) and (orientation:landscape){
+ #gameShell.game-fullscreen .life-panel{inset:auto 4px 4px clamp(88px,28vh,117px)}
+ #gameShell.game-fullscreen #hiScorePanel{top:auto;bottom:100%}
+ #gameShell.game-fullscreen .touch-instructions{display:none}
+}
 </style>
 <body>
 <main id="gameShell">
@@ -189,7 +222,7 @@ window.addEventListener('error',event=>{
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
 <script src="state.js?v=bad1f8b030c1"></script>
 <script src="levels.js?v=d94831b9545f"></script>
-<script src="view.js?v=6ada63923c3a"></script>
+<script src="view.js?v=717f1b99c1e8"></script>
 <script src="actions/player.js?v=bad1f8b030c1"></script>
 <script src="actions/spider.js?v=6ada63923c3a"></script>
 <script src="actions/robot.js?v=c898973abb6b"></script>

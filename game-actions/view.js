@@ -26,6 +26,7 @@ if(embeddedGame)window.addEventListener('message',event=>{
 });
 function syncFullscreenLayout(){
  const active=hostFullscreen||document.fullscreenElement===gameShell||gameShell.classList.contains('pseudo-fullscreen');
+ gameShell.classList.toggle('game-fullscreen',active);
  fullscreenToggle.textContent=active?'Exit full screen':'Full screen';fullscreenToggle.setAttribute('aria-label',active?'Exit full screen':'Enter full screen');
 
 }

@@ -3,7 +3,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" id="siteViewport" content="width=device-width, initial-scale=1.0">
 
 <title>gr8skul</title>
 
@@ -11,7 +11,7 @@
 
 <link rel="icon" type="image/png" href="/gr8skul-icon.PNG">
 <link rel="apple-touch-icon" href="/gr8skul-icon.PNG">
-<link rel="manifest" href="/manifest.json">
+<link rel="manifest" id="siteManifest" href="/manifest.json">
 
 <!-- GR8SKUL APP MANIFEST -->
 
@@ -795,7 +795,10 @@ body.art-mode #playerApp{padding-bottom:var(--footer-space,190px)}
 #gameView{display:flex;flex:1;min-height:0}
 #gameFrame{display:block;flex:1;width:100%;min-height:0;border:0}
 body.game-mode{overflow:hidden;background:#fff}
-body.game-mode #playerApp{height:100dvh;min-height:0;max-width:none;padding:0 4px var(--footer-height,170px);background:#fff}
+body.game-mode #playerApp{
+ height:100dvh;min-height:0;max-width:none;background:#fff;
+ padding:env(safe-area-inset-top) max(4px,env(safe-area-inset-right)) var(--footer-height,170px) max(4px,env(safe-area-inset-left))
+}
 body.game-mode #playerApp .header{
  display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding-top:3px
 }
@@ -805,7 +808,7 @@ body.game-mode #playerApp h1 img{height:16px;margin:0}
 .game-logo-label{display:none}
 body.game-mode.game-fullscreen .game-logo-label{display:inline}
 body.game-mode #viewTabs{margin:0;gap:clamp(5px,2vw,15px)}
-body.game-mode #playerApp .header > :not(h1):not(#viewTabs),
+body.game-mode #playerApp .header > :not(h1):not(#viewTabs):not(#exitGameFullscreen),
 body.game-mode .track-search-wrap,body.game-mode #trackList,body.game-mode .gr8skul-preview-ribbon{display:none!important}
 body.game-mode #playerApp .player{
  display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;align-items:center;
@@ -814,6 +817,18 @@ body.game-mode #playerApp .player{
 body.game-mode #playerApp .now-playing{grid-column:1/-1;margin-bottom:0}
 body.game-mode #playerApp .footer-controls{gap:clamp(0px,1vw,12px)}
 body.game-mode #playerApp .footer-controls button{padding-inline:5px}
+#exitGameFullscreen{display:none}
+@media(any-pointer:coarse) and (max-width:1024px){
+ body.game-mode.game-fullscreen #playerApp{
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)
+ }
+ body.game-mode.game-fullscreen #playerApp .header{padding:0 6px;min-height:32px}
+ body.game-mode.game-fullscreen #viewTabs button{font-size:13px;min-height:32px}
+ body.game-mode.game-fullscreen #exitGameFullscreen{
+  display:block;justify-self:end;min-height:32px;padding:0 8px;font-size:13px
+ }
+ body.game-mode.game-fullscreen #playerApp .player{visibility:hidden;pointer-events:none}
+}
 .player{padding:10px 20px max(10px,env(safe-area-inset-bottom));box-shadow:0 -3px 12px #00000008}
 .player audio{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
 .player .now-playing{display:flex;align-items:center;justify-content:space-between;gap:12px;text-align:left;margin:0 0 8px;min-height:0;font-size:13px;overflow-wrap:anywhere}
@@ -877,6 +892,7 @@ body.game-mode #playerApp .footer-controls button{padding-inline:5px}
 
 </span></h1>
 <nav id="viewTabs" aria-label="GR8SKUL sections"><button id="musicTab" aria-pressed="true">Music</button><span aria-hidden="true">|</span><button id="artTab" aria-pressed="false">Art</button><span aria-hidden="true">|</span><button id="gameTab" aria-pressed="false">Game</button></nav>
+<button id="exitGameFullscreen" type="button" aria-label="Exit full screen">Exit</button>
 <div id="gr8skulMembershipInvite" class="gr8skul-membership-invite" hidden>
   Become a listener · <button id="gr8skulJoinButton" type="button" aria-label="Subscribe for $10 per year, renews automatically">$10/year</button>
   <div id="gr8skulCheckoutMessage" role="status" aria-live="polite"></div>
@@ -1051,7 +1067,7 @@ REGION(S): ALL </span>
      ========================= -->
 
 <section id="artView" hidden><iframe id="artFrame" title="GR8SKUL Art gallery" data-src="/gallery.html?embedded=1"></iframe></section>
-<section id="gameView" hidden><iframe id="gameFrame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=bad1f8b030c1"></iframe></section>
+<section id="gameView" hidden><iframe id="gameFrame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=717f1b99c1e8"></iframe></section>
 <div class="player"><div class="now-playing" id="nowPlaying"></div><div class="footer-progress"><input id="footerSeek" type="range" min="0" max="1" step="0.01" value="0" aria-label="Playback position" disabled><div class="footer-times"><span id="footerElapsed">0:00</span><span id="footerDuration">0:00</span></div></div><div class="footer-controls"><button
 id="shuffleButton"
 type="button">
@@ -7044,6 +7060,9 @@ showPlayer();playerStarted=true;startApp().catch(e=>{playerStarted=false;console
 (function(){
  const byId=id=>document.getElementById(id);
  const app=byId('playerApp'),artFrame=byId('artFrame'),gameFrame=byId('gameFrame');
+ const viewport=byId('siteViewport'),manifest=byId('siteManifest');
+ const normalViewport=viewport.content;
+ const installedGame=navigator.standalone===true||matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches;
  const scroll={music:0,art:0,game:0};
  let view='music',pseudoFullscreen=false;
  function updateGameFrame(){
@@ -7072,6 +7091,8 @@ showPlayer();playerStarted=true;startApp().catch(e=>{playerStarted=false;console
   scroll[view]=window.scrollY;view=next;
   document.body.classList.toggle('art-mode',view==='art');
   document.body.classList.toggle('game-mode',view==='game');
+  viewport.content=view==='game'?normalViewport+', viewport-fit=cover':normalViewport;
+  manifest.href=view==='game'?'/game-actions/manifest.json':'/manifest.json';
   byId('artView').hidden=view!=='art';byId('gameView').hidden=view!=='game';
   for(const name of ['music','art','game'])byId(name+'Tab').setAttribute('aria-pressed',String(view===name));
   if(view==='art'&&!artFrame.getAttribute('src'))artFrame.src=artFrame.dataset.src;
@@ -7084,6 +7105,7 @@ showPlayer();playerStarted=true;startApp().catch(e=>{playerStarted=false;console
   requestAnimationFrame(()=>window.scrollTo(0,scroll[view]));
  }
  for(const name of ['music','art','game'])byId(name+'Tab').onclick=()=>switchView(name);
+ byId('exitGameFullscreen').onclick=()=>window.gr8skulGameFullscreen(false);
  gameFrame.addEventListener('load',updateGameFrame);
  document.addEventListener('fullscreenchange',updateGameFrame);
  document.addEventListener('keydown',event=>{
@@ -7095,7 +7117,7 @@ showPlayer();playerStarted=true;startApp().catch(e=>{playerStarted=false;console
   if(data?.type==='gr8skul-gallery-size'&&Number.isFinite(data.height))artFrame.style.height=Math.max(100,data.height)+'px';
   if(data?.type==='gr8skul-gallery-dialog')document.body.classList.toggle('art-dialog',!!data.open);
  });
- if(new URLSearchParams(location.search).get('view')==='game')switchView('game');
+ if(new URLSearchParams(location.search).get('view')==='game'){pseudoFullscreen=installedGame;switchView('game');}
 })();
 
 (function(){

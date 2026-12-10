@@ -1,0 +1,17 @@
+{
+  "id": "/game-actions/",
+  "name": "GR8SKUL Game",
+  "short_name": "GR8SKUL Game",
+  "start_url": "/?view=game",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/gr8skul-icon.PNG",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
