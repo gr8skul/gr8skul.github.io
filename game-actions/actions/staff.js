@@ -2,6 +2,7 @@
 
 // Staff positions, pitches, and page turns
 const SHEET_PAPER_COLOR='#dfcba5';
+const touchSheetText=matchMedia('(any-pointer:coarse)');
 function sheetPanelHeight(){return currentLevel().clef==='bass'?244:224}
 const STAFF_LEFT=50, STAFF_RIGHT=W-50;
 let promptedNote=null,roundChords=[];
@@ -72,10 +73,15 @@ function drawMusicSheet(now){
  ctx.save();
  ctx.fillStyle=SHEET_PAPER_COLOR;ctx.fillRect(24,25,W-48,sheetPanelHeight()-25);
  ctx.strokeStyle='#594a3c';ctx.lineWidth=1;ctx.strokeRect(24,25,W-48,sheetPanelHeight()-25);
- ctx.fillStyle='#292019';ctx.strokeStyle='#40332a';ctx.font='bold 16px system-ui';
- ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(roundGoal(),W/2,43);
- ctx.font='bold 11px system-ui';ctx.textAlign='left';ctx.fillText('C major',38,43);
- ctx.textAlign='right';ctx.fillText('Round '+roundNumber,W-38,43);
+ const mobile=touchSheetText.matches,headingY=mobile?48:43;
+ const keyLabel='C major',roundLabel='Round '+roundNumber;
+ ctx.fillStyle='#292019';ctx.strokeStyle='#40332a';ctx.textBaseline='middle';
+ ctx.font=mobile?'bold 22px system-ui':'bold 11px system-ui';
+ const labelWidth=Math.max(ctx.measureText(keyLabel).width,ctx.measureText(roundLabel).width);
+ ctx.textAlign='left';ctx.fillText(keyLabel,38,headingY);
+ ctx.textAlign='right';ctx.fillText(roundLabel,W-38,headingY);
+ ctx.font=mobile?'bold 32px system-ui':'bold 16px system-ui';
+ ctx.textAlign='center';ctx.fillText(roundGoal(),W/2,headingY,W-2*(50+labelWidth));
  drawNotation(start,end);
  if(sheetFlipStartedAt){
   const t=Math.min(1,(now-sheetFlipStartedAt)/620);
