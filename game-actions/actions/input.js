@@ -32,9 +32,8 @@ function setPaused(paused){
  const now=performance.now();
  if(paused&&pausedAt===null){pausedAt=now;clearInputs()}
  if(!paused&&pausedAt!==null){pausedDuration+=now-pausedAt;pausedAt=null}
- pauseButton.textContent=paused?'Resume':'Pause';
+ pauseButton.textContent=paused?'Resume':'Pause/Rules';
 }
-pauseButton.addEventListener('click',()=>setPaused(pausedAt===null));
 function moveJoystick(e){
  if(e.pointerId!==joystickPointer)return;
  e.preventDefault();

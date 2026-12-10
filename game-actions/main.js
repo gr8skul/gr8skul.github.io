@@ -52,13 +52,17 @@ const startControls=document.getElementById('startControls');
 const quitButton=document.getElementById('quit');
 const quitControls=document.getElementById('quitControls');
 const quitResume=document.getElementById('quitResume');
+const pauseRules=document.getElementById('pauseRules');
+const pauseRuleList=document.getElementById('pauseRuleList');
+const pauseLevel=document.getElementById('pauseLevel');
+const pauseGoal=document.getElementById('pauseGoal');
 let quitWasPaused=false;
 const startMessage='WRITE SOME MUSIC';
 
 function levelSelection(isFreePlay,round){return isFreePlay?FREE_PLAY_SELECTION:String(round)}
 function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
 function showGameMenu(message,level,finished=false){
- gameActive=false;clearInputs();
+ gameActive=false;clearInputs();pauseRules.close();
  gameMessage.textContent=message;startLevel.value=String(level);
  startLevel.disabled=false;startButton.textContent='Start';
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
@@ -67,7 +71,7 @@ function showGameMenu(message,level,finished=false){
 }
 function enterPlay(){
  paintField();gameActive=true;gameMenu.hidden=true;hiScores.open=false;showHiScoreEntry(false);
- pauseButton.textContent='Pause';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
+ pauseRules.close();pauseButton.textContent='Pause/Rules';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
  syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});
 }
 function beginLevel(selection,keepRun=false){
@@ -80,9 +84,33 @@ function beginLevel(selection,keepRun=false){
  enterPlay();saveRunProgress(!keepRun);
 }
 
+function openPauseRules(){
+ setPaused(true);
+ hiScores.open=false;
+ pauseLevel.textContent=freePlay?'Free Play · Round '+roundNumber:'Level '+roundNumber+' · '+currentLevel().description;
+ pauseGoal.textContent=roundGoal();
+ pauseRuleList.replaceChildren(...roundRules().map(text=>{
+  const rule=document.createElement('li');
+  rule.textContent=text;
+  return rule;
+ }));
+ if(!pauseRules.open)pauseRules.showModal();
+}
+function resumeFromRules(){
+ pauseRules.close();setPaused(false);canvas.focus({preventScroll:true});
+}
+pauseButton.addEventListener('click',()=>{
+ if(!gameActive||playerDead)return;
+ if(pausedAt===null)openPauseRules();
+ else resumeFromRules();
+});
+document.getElementById('pauseResume').addEventListener('click',resumeFromRules);
+pauseRules.addEventListener('cancel',e=>{e.preventDefault();resumeFromRules()});
+document.getElementById('pauseQuit').addEventListener('click',()=>quitButton.click());
+
 quitButton.addEventListener('click',()=>{
  if(!gameActive||playerDead||!quitControls.hidden)return;
- quitWasPaused=pausedAt!==null;setPaused(true);
+ quitWasPaused=pausedAt!==null;setPaused(true);pauseRules.close();
  hiScores.open=false;
  gameMessage.textContent='Quit game?';startControls.hidden=true;quitControls.hidden=false;
  quitResume.disabled=false;quitResume.hidden=false;gameMenu.hidden=false;
@@ -92,7 +120,8 @@ quitButton.addEventListener('click',()=>{
 quitResume.addEventListener('click',()=>{
  showHiScoreEntry(false);gameMenu.hidden=true;quitControls.hidden=true;
  pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
- setPaused(quitWasPaused);canvas.focus({preventScroll:true});
+ if(quitWasPaused)openPauseRules();
+ else resumeFromRules();
 });
 document.getElementById('quitConfirm').addEventListener('click',()=>{
  clearRunSave();showGameMenu(startMessage,FREE_PLAY_SELECTION);

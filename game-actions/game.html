@@ -162,6 +162,19 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  #gameShell.game-fullscreen #hiScorePanel{top:auto;bottom:100%}
  #gameShell.game-fullscreen .touch-instructions{display:none}
 }
+#pauseRules{
+ width:min(540px,calc(100% - 24px));max-height:calc(100% - 24px);margin:auto;padding:14px 16px;
+ color:#222;background:#f5f2eb;border:1px solid #978978;border-radius:12px;box-shadow:0 4px 24px #0005
+}
+#pauseRules[open]{display:flex;flex-direction:column;gap:8px}
+#pauseRules::backdrop{background:#151515a8}
+#pauseTitle{margin:0;font-size:22px}
+.pause-rules-content{min-height:0;overflow:auto;overscroll-behavior:contain;line-height:1.45}
+#pauseLevel,#pauseGoal{margin:0 0 4px;font-weight:700}
+#pauseRuleList{margin:8px 0 0;padding-left:20px}
+#pauseRuleList li+li{margin-top:5px}
+.pause-rules-actions{display:flex;gap:10px;justify-content:flex-end}
+.pause-rules-actions button{min-width:78px}
 </style>
 <body>
 <main id="gameShell">
@@ -185,7 +198,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <button id="hiScoreSignOut" type="button" hidden>Sign out</button>
 </div>
 </details>
-<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span class="meter-label">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Switch mode or level" disabled></select>
+<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span class="meter-label">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause/Rules</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Switch mode or level" disabled></select>
 
 </div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
@@ -207,6 +220,18 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 </div>
 </section>
 </div></div>
+<dialog id="pauseRules" aria-labelledby="pauseTitle">
+ <h2 id="pauseTitle">Paused</h2>
+ <div class="pause-rules-content">
+  <p id="pauseLevel"></p>
+  <p id="pauseGoal"></p>
+  <ul id="pauseRuleList"></ul>
+ </div>
+ <div class="pause-rules-actions">
+  <button id="pauseResume" type="button" autofocus>Resume</button>
+  <button id="pauseQuit" type="button">Quit</button>
+ </div>
+</dialog>
 <div class="controls">
 <div id="joystick" role="group" aria-label="Movement joystick"><span class="joystick-knob" aria-hidden="true"></span></div>
 <p class="touch-instructions"><span>Drag the joystick to move.</span><span>Tap or hold the field to aim and fire.</span></p>
@@ -224,18 +249,18 @@ window.addEventListener('error',event=>{
 <script src="levels.js?v=46c6d6b5747c"></script>
 <script src="view.js?v=9a227a564608"></script>
 <script src="actions/player.js?v=46c6d6b5747c"></script>
-<script src="actions/spider.js?v=6ada63923c3a"></script>
+<script src="actions/spider.js?v=53d965b16d07"></script>
 <script src="actions/robot.js?v=c898973abb6b"></script>
 <script src="actions/goblin.js?v=18e4d5689eb7"></script>
 <script src="actions/notes.js?v=9d981efba429"></script>
 <script src="notation.js?v=46c6d6b5747c"></script>
 <script src="actions/staff.js?v=46c6d6b5747c"></script>
-<script src="actions/rounds.js?v=9a227a564608"></script>
+<script src="actions/rounds.js?v=53d965b16d07"></script>
 <script src="actions/trophies.js?v=d94831b9545f"></script>
-<script src="actions/input.js?v=9d981efba429"></script>
+<script src="actions/input.js?v=53d965b16d07"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=9a227a564608"></script>
-<script src="main.js?v=46c6d6b5747c"></script>
+<script src="main.js?v=53d965b16d07"></script>
 <script src="title-text.js?v=d94831b9545f"></script>
 </body>
 </html>

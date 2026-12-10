@@ -24,7 +24,11 @@ function spawnSpider(x,y){
     pieces.push({kind:'piece',x:spider.x,y:spider.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-60,angle,spin:(Math.random()-.5)*10,size:5+Math.random()*7,life:.7+Math.random()*.45});
   }
   const x=spider.x,y=spider.y;spiderBursts.push({x,y,start:now,pieces});
-  spiders=spiders.filter(s=>s!==spider);life=Math.min(MAX_LIFE,life+1);updateLifeDisplay();launchHudBolt(x,y,'lifeBar','#ff78c8',now);
+  spiders=spiders.filter(s=>s!==spider);
+  if(!freePlay){
+   life=Math.min(MAX_LIFE,life+1);
+   updateLifeDisplay();launchHudBolt(x,y,'lifeBar','#ff78c8',now);
+  }
  }
 
 // Chase the player, separate the swarm, and update burst particles
