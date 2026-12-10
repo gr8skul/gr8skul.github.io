@@ -89,7 +89,7 @@ function goblinOpeningWindow(){
  return touchGoblinControls.matches?TOUCH_GOBLIN_OPENING_MS:GOBLIN_OPENING_MS;
 }
 function goblinOpeningTimerEnabled(){
- return !freePlay||touchGoblinControls.matches;
+ return !freePlay;
 }
 function resetGoblinOpeningTimer(now){
  goblinOpeningDeadline=goblinOpeningTimerEnabled()?now+goblinOpeningWindow():0;
