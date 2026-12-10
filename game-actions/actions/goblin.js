@@ -8,6 +8,9 @@ const goblinOppositeStepSprite=new Image();
 goblinOppositeStepSprite.src='assets/characters/goblin/goblin-opposite-step.webp?v=478a1188d572';
 const goblinHitSprite=new Image();
 goblinHitSprite.src='assets/characters/goblin/goblin-hit.webp?v=d2fb9edcc804';
+const fartCloudSprite=new Image();
+fartCloudSprite.src='assets/characters/goblin/fart-cloud.png?v=7d04fa8cce21';
+const FART_CLOUD_RADIUS=40,FART_CLOUD_FRAMES_PER_SECOND=7;
 
 // Opening deadline, reset at round start and after the first note.
 const GOBLIN_OPENING_MS=5000;
@@ -52,7 +55,7 @@ function eatGoblinNote(now){
  const start=sheetPageStart(),end=sheetPageEnd(),local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
  sheetNotes[index]=false;goblin.chompUntil=now+460;goblin.targetX=x;goblinEatenNotes.push({x,y,start:now});
  const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);goblinEatCount++;
- if(goblinEatCount%2===0)fartClouds.push({x:fx,y:fy,radius:20,speed:42,age:0,phase:Math.random()*6.28});
+ if(goblinEatCount%2===0)fartClouds.push({x:fx,y:fy,radius:FART_CLOUD_RADIUS,speed:42,age:0,phase:Math.random()*6.28});
  if(sheetNotes.slice(start,end).every(v=>!v)&&currentSheetPage>0){
   currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;
   if(sheetPageIsFull())sheetNotes[sheetPageEnd()-1]=false;
@@ -89,7 +92,23 @@ function drawGoblinFarts(now){
  for(let i=goblinFarts.length-1;i>=0;i--){const f=goblinFarts[i],age=(now-f.start)/1000;if(age>1){goblinFarts.splice(i,1);continue}ctx.save();ctx.globalAlpha=(1-age)*.55;ctx.fillStyle='#88bc59';ctx.shadowColor='#a4e264';ctx.shadowBlur=12;for(let j=0;j<4;j++){const r=7+age*11+j*2;ctx.beginPath();ctx.arc(f.x+(j-1.5)*8,f.y-Math.sin(age*5+j)*8,r,0,Math.PI*2);ctx.fill()}ctx.restore()}
 }
 function drawChasingFartClouds(){
- for(const c of fartClouds){ctx.save();ctx.globalAlpha=.62;ctx.fillStyle='#73b83f';ctx.shadowColor='#9be45b';ctx.shadowBlur=17;for(let j=0;j<7;j++){const a=j*Math.PI*2/7+c.phase*.22,r=8+Math.sin(c.phase+j)*3;ctx.beginPath();ctx.arc(c.x+Math.cos(a)*c.radius*.55,c.y+Math.sin(a)*c.radius*.42,r,0,Math.PI*2);ctx.fill()}ctx.restore()}
+ const frameWidth=fartCloudSprite.naturalWidth/2,frameHeight=fartCloudSprite.naturalHeight/2;
+ const spriteReady=fartCloudSprite.complete&&frameWidth&&frameHeight;
+ for(const cloud of fartClouds){
+  const radius=cloud.radius,diameter=radius*2;
+  if(spriteReady){
+   const frame=Math.floor(cloud.age*FART_CLOUD_FRAMES_PER_SECOND)%4;
+   ctx.drawImage(fartCloudSprite,(frame%2)*frameWidth,Math.floor(frame/2)*frameHeight,frameWidth,frameHeight,
+    cloud.x-radius,cloud.y-radius,diameter,diameter);
+   continue;
+  }
+  ctx.save();ctx.globalAlpha=.62;ctx.fillStyle='#73b83f';ctx.shadowColor='#9be45b';ctx.shadowBlur=radius*.85;
+  for(let j=0;j<7;j++){
+   const angle=j*Math.PI*2/7+cloud.phase*.22,puff=radius*(.4+Math.sin(cloud.phase+j)*.15);
+   ctx.beginPath();ctx.arc(cloud.x+Math.cos(angle)*radius*.55,cloud.y+Math.sin(angle)*radius*.42,puff,0,Math.PI*2);ctx.fill();
+  }
+  ctx.restore();
+ }
 }
 function drawGoblinEatenNotes(now){
  for(const n of goblinEatenNotes){const t=Math.min(1,(now-n.start)/600),tx=goblin?goblin.x:goblinBurst?.x??n.x,ty=goblin?goblin.y-28:goblinBurst?.y??n.y,x=n.x+(tx-n.x)*t,y=n.y+(ty-n.y)*t;ctx.save();ctx.globalAlpha=1-t;ctx.fillStyle='#fff0aa';ctx.shadowColor='#ffdc76';ctx.shadowBlur=12;ctx.font='bold 24px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('♩',x,y);ctx.restore()}

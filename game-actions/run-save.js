@@ -68,6 +68,7 @@ function restoreRunProgress(saved){
   goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,
   currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
  }=saved);
+ for(const cloud of fartClouds)cloud.radius=FART_CLOUD_RADIUS;
  roundChords=saved.roundChords??[];
  sheetNoteCount=sheetNotes.length;
  Object.assign(hero,saved.hero);
