@@ -8,6 +8,8 @@ const goblinOppositeStepSprite=new Image();
 goblinOppositeStepSprite.src='assets/characters/goblin/goblin-opposite-step.webp?v=478a1188d572';
 const goblinHitSprite=new Image();
 goblinHitSprite.src='assets/characters/goblin/goblin-hit.webp?v=d2fb9edcc804';
+const goblinContactSprite=new Image();
+goblinContactSprite.src='assets/characters/goblin/goblin-punch.webp?v=1';
 const goblinBiteSprite=new Image();
 goblinBiteSprite.src='assets/characters/goblin/goblin-bite.webp?v=chomp1';
 const fartCloudSprite=new Image();
@@ -141,7 +143,13 @@ function drawGoblin(){
  if(!goblin)return;
  const x=goblin.x,y=goblin.y+Math.sin(goblin.phase)*GOBLIN_BOB,flipped=hero.x<goblin.x;
  ctx.save();ctx.globalAlpha=.36;ctx.fillStyle='#160d10';ctx.beginPath();ctx.ellipse(x,goblin.y+49,46,11,0,0,Math.PI*2);ctx.fill();ctx.restore();
- const now=gameNow(),bite=goblinBiteFrame(now),reacting=now<goblin.flashUntil;
+ const now=gameNow();
+ if(!drawEnemyContactStrike(goblinContactSprite,goblin,now,x,y,114,15)){
+  drawGoblinPose(x,y,flipped,goblinBiteFrame(now),now<goblin.flashUntil);
+ }
+ if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');
+}
+function drawGoblinPose(x,y,flipped,bite,reacting){
  if(!reacting&&bite>=0&&goblinBiteSprite.complete&&goblinBiteSprite.naturalWidth){
   const width=goblinBiteSprite.naturalWidth/2,height=goblinBiteSprite.naturalHeight/2;
   ctx.save();ctx.translate(x,y);if(flipped)ctx.scale(-1,1);
@@ -154,7 +162,6 @@ function drawGoblin(){
   const pose=enemyWalkSprite(enemyWalkPhase(goblin,13),goblinSprite,goblinStepSprite,goblinOppositeStepSprite);
   if(!drawEnemySprite(pose,goblinHitSprite,x,y,GOBLIN_WIDTH,GOBLIN_HEIGHT,reacting,flipped))drawLetter('G',x,y,78,reacting?'#fff':'#f2ad74');
  }
- if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');
 }
 // Restore the nose in the bite sheet's source coordinates, inside the same facing transform.
 function drawGoblinBiteNose(width,height){

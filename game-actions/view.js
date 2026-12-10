@@ -118,6 +118,22 @@ function drawEnemySprite(sprite,hitSprite,x,y,width,height,reacting,flipped=fals
  return true;
 }
 
+const ENEMY_CONTACT_STRIKE_MS=360;
+
+function drawEnemyContactStrike(sprite,enemy,now,x,y,height,lunge,lift=0){
+ const hit=enemy.contactStrike;
+ if(!hit||!sprite.complete||!sprite.naturalWidth)return false;
+ const width=height*sprite.naturalWidth/sprite.naturalHeight;
+ const progress=(now-hit.start)/ENEMY_CONTACT_STRIKE_MS;
+ if(progress<0||progress>=1)return false;
+ // Reach quickly, then settle back without moving the enemy's collision position.
+ const extension=Math.min(progress/.34,(1-progress)/.66);
+ const attackX=x+hit.dx*lunge*extension;
+ const attackY=y+hit.dy*lunge*extension-Math.sin(progress*Math.PI)*lift;
+ return drawEnemySprite(sprite,null,Math.max(width/2,Math.min(W-width/2,attackX)),
+  Math.max(height/2,Math.min(H-height/2,attackY)),width,height,false,hit.dx<0);
+}
+
 function drawLetter(letter,x,y,size,color){
  ctx.save();
  ctx.font='bold '+size+'px system-ui';

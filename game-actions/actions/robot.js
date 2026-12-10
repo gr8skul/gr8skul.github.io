@@ -8,6 +8,8 @@ const robotOppositeStepSprite=new Image();
 robotOppositeStepSprite.src='assets/characters/robot/robot-opposite-step.webp?v=c5e3cbb13a92';
 const robotHitSprite=new Image();
 robotHitSprite.src='assets/characters/robot/robot-hit.webp?v=5bd61ba14d08';
+const robotContactSprite=new Image();
+robotContactSprite.src='assets/characters/robot/robot-punch.webp?v=1';
 const ROBOT_BEAM_HOLD_MS=1200,ROBOT_FIRST_SHOT_MS=1800,ROBOT_SHOT_DELAY_MS=2200;
 function robotShotInterval(baseline){return Math.max(900,baseline-enemyTimerReduction())}
 
@@ -88,7 +90,8 @@ function drawRobot(){
  const reacting=now<robot.flashUntil;
  const phase=enemyWalkPhase(robot,6);
  const pose=enemyWalkSprite(phase,robotSprite,robotStepSprite,robotOppositeStepSprite);
- if(!drawEnemySprite(pose,robotHitSprite,robot.x,robot.y+bob,145,132,reacting,robotFacing()<0)){
+ if(!drawEnemyContactStrike(robotContactSprite,robot,now,robot.x,robot.y+bob,132,14)&&
+    !drawEnemySprite(pose,robotHitSprite,robot.x,robot.y+bob,145,132,reacting,robotFacing()<0)){
   drawLetter('R',robot.x,robot.y+bob,82,reacting?'#fff':'#93dcff');
  }
  if(robot.hits<ROBOT_MAX_HITS)drawEnemyHealthBar(robot.x,robot.y-77,robot.hits/ROBOT_MAX_HITS,68,'#ff685d');

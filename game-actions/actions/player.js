@@ -208,10 +208,13 @@ function updateSwallowPull(now){
 function checkEnemyContact(now){
  if(playerDead||now<nextDamageAt)return;
  const heroCenterY=hero.y-frameHeight*SPRITE_SCALE*.48;
- const spiderTouch=spiders.some(s=>Math.hypot(hero.x-s.x,heroCenterY-s.y)<=s.radius+24);
+ const spiderTouch=spiders.find(s=>Math.hypot(hero.x-s.x,heroCenterY-s.y)<=s.radius+24);
  const robotTouch=robot&&Math.hypot(hero.x-robot.x,heroCenterY-robot.y)<=82;
  const goblinTouch=goblin&&Math.hypot(hero.x-goblin.x,heroCenterY-goblin.y)<=82;
- if(!spiderTouch&&!robotTouch&&!goblinTouch)return;
+ const attacker=goblinTouch?goblin:robotTouch?robot:spiderTouch;
+ if(!attacker)return;
+ const dx=hero.x-attacker.x,dy=heroCenterY-attacker.y,distance=Math.hypot(dx,dy);
+ attacker.contactStrike={start:now,dx:distance?dx/distance:1,dy:distance?dy/distance:0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
  if(life===0){if(goblinTouch)consumePlayer(now);else if(robotTouch)killPlayer(now,'youbot');else killPlayer(now,'spider')}
 }

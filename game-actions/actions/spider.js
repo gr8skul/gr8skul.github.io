@@ -6,6 +6,8 @@ const spiderStepSprite=new Image();
 spiderStepSprite.src='assets/characters/spider/spider-step.webp?v=86ecb4018aac';
 const spiderHitSprite=new Image();
 spiderHitSprite.src='assets/characters/spider/spider-hit.webp?v=26148660fbcd';
+const spiderContactSprite=new Image();
+spiderContactSprite.src='assets/characters/spider/spider-pounce.webp?v=1';
 const spiderRecoilSprite=new Image();
 spiderRecoilSprite.src='assets/characters/spider/spider-recoil.webp?v=1';
 const SPIDER_HIT_FRAME_MS=72;
@@ -77,7 +79,8 @@ function spawnSpider(x,y){
    const phase=enemyWalkPhase(spider,13);
    const pose=enemyWalkSprite(phase,spiderSprite,spiderStepSprite);
    const opposite=phase===3&&pose===spiderStepSprite&&!reacting;
-   if(!drawEnemySprite(pose,hitPose,spider.x,spider.y+bob-4,114*size,76*size,reacting,opposite)){
+   if(!drawEnemyContactStrike(spiderContactSprite,spider,now,spider.x,spider.y+bob-4,78,24,29)&&
+      !drawEnemySprite(pose,hitPose,spider.x,spider.y+bob-4,114*size,76*size,reacting,opposite)){
     drawLetter('S',spider.x,spider.y+bob,60,reacting?'#fff':'#a4e264');
    }
    if(spider.hp<SPIDER_MAX_HITS)drawEnemyHealthBar(spider.x,spider.y-52,spider.hp/SPIDER_MAX_HITS,48,'#ff9b62');
