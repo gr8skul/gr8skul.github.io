@@ -1,20 +1,26 @@
 'use strict';
 
 const runSaveKey='gr8skul.game-actions.run';
-const runSaveVersion=4;
+const runSaveVersion=5;
 let runSaveWriter=null;
 let nextRunSaveAt=0;
 
 function readRunSave(){
  try{
   const saved=JSON.parse(localStorage.getItem(runSaveKey));
-  if(!saved||![1,2,3,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
+  if(!saved||![1,2,3,4,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
   if(saved.version===1){
    // Keep existing Schubert runs on the same lesson after removing old Level 17.
    if(saved.roundNumber===17)saved.restartRound=true;
    else if(saved.roundNumber>=18)saved.roundNumber--;
   }
   if(saved.version<3)saved.roundNumber=saved.roundNumber*2-1;
+  if(!Number.isInteger(saved.roundNumber)||saved.roundNumber<1)return null;
+  if(saved.version<5){
+   // The previous catalog put 28 Find the Notes rounds before 12 written-music rounds.
+   if(saved.roundNumber>40)return null;
+   saved.roundNumber+=saved.roundNumber<=28?12:-28;
+  }
   const level=levels[saved.roundNumber-1];
   if(!level)return null;
   const expectedNotes=saved.restartRound?32:level.chordProgression

@@ -18,10 +18,6 @@ function pitchForClef(pitch,clef){
 
 // Both level selectors and the staff use this catalog.
 const trebleLessons=[
- ...C_MAJOR_TONES.flatMap((tone,index)=>guidedThenUnguided({
-  goal:'Hit the three '+tone+' notes',description:'Find '+tone,findNote:true,
-  pitches:(index>=4?[3,4,5]:[4,5,6]).map(octave=>tone+octave),pages:1
- })),
  {goal:'Write the C major scale',description:'C major scale (guided)',pitches:C_MAJOR_SCALE,hints:true,pages:1},
  {goal:'Write the C major scale',description:'C major scale (random pitches)',pitches:C_MAJOR_SCALE,hints:false,writeTheScore:{order:'random'},pages:1},
  ...guidedThenUnguided({
@@ -36,7 +32,11 @@ const trebleLessons=[
  ...guidedThenUnguided({
   goal:'Write the chord progression',description:'Chord progressions',
   chordProgression:{sequence:['I','IV','V','IV'],chords:C_MAJOR_TRIADS},pages:1
- })
+ }),
+ ...C_MAJOR_TONES.flatMap((tone,index)=>guidedThenUnguided({
+  goal:'Hit the three '+tone+' notes',description:'Find '+tone,findNote:true,
+  pitches:(index>=4?[3,4,5]:[4,5,6]).map(octave=>tone+octave),pages:1
+ }))
 ];
 
 const levels=trebleLessons.flatMap(level=>[
