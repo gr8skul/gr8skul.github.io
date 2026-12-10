@@ -35,7 +35,11 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false){
  currentNote=fireLocked?autoIndex:Math.min(firePace,allowedNoteIndex());
  lastFireInput=now;lastShot=now;
  const shot={x:aimed.origin.x,y:aimed.origin.y,dx:aimed.dx,dy:aimed.dy,age:0,type:currentNote,contactRadius:12,damage:noteDamageForEnemy(ROBOT_MAX_HITS,creativity),spiderDamage:noteDamageForEnemy(SPIDER_MAX_HITS,creativity),goblinDamage:noteDamageForEnemy(GOBLIN_MAX_HITS,creativity)};
- if(targetPoint){shot.targetX=targetPoint.x;shot.targetY=targetPoint.y;shot.life=Math.hypot(targetPoint.x-shot.x,targetPoint.y-shot.y)/420+.5}
+ if(targetPoint){
+  shot.targetX=targetPoint.x;shot.targetY=targetPoint.y;
+  if(targetPoint.touch)shot.touchAim=true;
+  shot.life=Math.hypot(targetPoint.x-shot.x,targetPoint.y-shot.y)/420+.5;
+ }
  notes.push(shot);
  const cooldown=noteTypes[fireLocked?autoNoteIndex():allowedNoteIndex()].interval;
  playStrum(now,cooldown,automatic);

@@ -62,7 +62,11 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs
 updateLifeDisplay();
 function pointerWorld(e){
  const rect=canvas.getBoundingClientRect();
- return {x:Math.max(0,Math.min(W,(e.clientX-rect.left)*W/rect.width)),y:Math.max(0,Math.min(H,(e.clientY-rect.top)*H/rect.height))};
+ return {
+  x:Math.max(0,Math.min(W,(e.clientX-rect.left)*W/rect.width)),
+  y:Math.max(0,Math.min(H,(e.clientY-rect.top)*H/rect.height)),
+  touch:e.pointerType==='touch'
+ };
 }
 gameShell.addEventListener('contextmenu',e=>{
  if(!e.target.closest('input,textarea'))e.preventDefault();

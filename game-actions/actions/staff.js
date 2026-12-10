@@ -99,7 +99,8 @@ function restoreSheetNote(n,now){
  }
  // Resolve the closest pitch before checking whether it is already written.
  const mode=currentLevel().writeTheScore;
- if(closest<0||distance>STAFF_HIT_MARGIN)return false;
+ const hitMargin=n.touchAim?STAFF_HIT_MARGIN*2:STAFF_HIT_MARGIN;
+ if(closest<0||distance>hitMargin)return false;
  // Compare pitches so a repeated pitch can fill a later slot in a melody.
  if(mode){
   const target=scoreTarget();
