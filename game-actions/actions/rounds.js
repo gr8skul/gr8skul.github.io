@@ -45,7 +45,7 @@ function completeRound(now){
  goblinFarts=[];goblinEatenNotes=[];fartClouds=[];spiderBursts=[];robotBurst=null;goblinBurst=null;
 }
 function continueRound(now){
- if(roundNumber===levels.length){clearRunSave();showGameMenu('Game complete',roundNumber,true);return}
+ if(!freePlay&&roundNumber===levels.length){clearRunSave();showGameMenu('Game complete',roundNumber,true);return}
  roundNumber++;syncLevelSelect();life=MAX_LIFE;creativity=MAX_CREATIVITY;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;
  lastFireInput=0;nextAllowedShotAt=0;
  updateLifeDisplay();startRound(now);paintField();saveRunProgress();

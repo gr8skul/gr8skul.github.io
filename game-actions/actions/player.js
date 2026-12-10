@@ -180,12 +180,12 @@ function updatePlayerDeath(dt,now){
    p.x+=dx/d*step-dy/d*drift*dt;p.y+=dy/d*step+dx/d*drift*dt;p.life-=dt;
    if(p.life<=0)playerSmoke.splice(i,1);
   }
-  if(age>2.7)showGameMenu('Game over',roundNumber,true);
+  if(age>2.7)showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
   return;
  }
  if(playerShirt){playerShirt.x+=playerShirt.vx*dt;playerShirt.y+=playerShirt.vy*dt;playerShirt.vy+=105*dt;playerShirt.angle+=playerShirt.spin*dt;playerShirt.life-=dt}
  for(const p of playerFragments){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=200*dt;p.angle+=p.spin*dt;p.life-=dt}
- if(age>(playerDeathCause==='spider'?3.2:1.2))showGameMenu('Game over',roundNumber,true);
+ if(age>(playerDeathCause==='spider'?3.2:1.2))showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
 }
 function drawSelloutShirt(now){
  if(!playerShirt||playerShirt.life<=0)return;

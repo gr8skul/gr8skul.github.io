@@ -185,7 +185,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <button id="hiScoreSignOut" type="button" hidden>Sign out</button>
 </div>
 </details>
-<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span class="meter-label">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Jump to level" disabled></select>
+<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span class="meter-label">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Switch mode or level" disabled></select>
 
 </div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
@@ -194,7 +194,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
 <section id="gameMenu" aria-labelledby="gameMessage">
 <h1 id="gameMessage">WRITE SOME MUSIC</h1>
-<div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button><select id="startLevel" aria-label="Starting level"></select></div>
+<div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button><select id="startLevel" aria-label="Starting mode or level"></select></div>
 <form id="hiScoreEntry" hidden>
 <label for="hiScoreInitials">Enter initials for Hi-Score</label>
 <input id="hiScoreInitials" type="text" maxlength="8" pattern="[A-Za-z0-9]{1,8}" required autocomplete="off" autocapitalize="characters" spellcheck="false">
@@ -220,22 +220,22 @@ window.addEventListener('error',event=>{
 });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
-<script src="state.js?v=bad1f8b030c1"></script>
-<script src="levels.js?v=6ce7f38bbdc8"></script>
+<script src="state.js?v=46c6d6b5747c"></script>
+<script src="levels.js?v=46c6d6b5747c"></script>
 <script src="view.js?v=717f1b99c1e8"></script>
-<script src="actions/player.js?v=bad1f8b030c1"></script>
+<script src="actions/player.js?v=46c6d6b5747c"></script>
 <script src="actions/spider.js?v=6ada63923c3a"></script>
 <script src="actions/robot.js?v=c898973abb6b"></script>
-<script src="actions/goblin.js?v=6ada63923c3a"></script>
+<script src="actions/goblin.js?v=46c6d6b5747c"></script>
 <script src="actions/notes.js?v=9d981efba429"></script>
-<script src="notation.js?v=bad1f8b030c1"></script>
-<script src="actions/staff.js?v=400f3f286f28"></script>
-<script src="actions/rounds.js?v=bad1f8b030c1"></script>
+<script src="notation.js?v=46c6d6b5747c"></script>
+<script src="actions/staff.js?v=46c6d6b5747c"></script>
+<script src="actions/rounds.js?v=46c6d6b5747c"></script>
 <script src="actions/trophies.js?v=d94831b9545f"></script>
 <script src="actions/input.js?v=9d981efba429"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
-<script src="run-save.js?v=6ce7f38bbdc8"></script>
-<script src="main.js?v=d94831b9545f"></script>
+<script src="run-save.js?v=46c6d6b5747c"></script>
+<script src="main.js?v=46c6d6b5747c"></script>
 <script src="title-text.js?v=d94831b9545f"></script>
 </body>
 </html>

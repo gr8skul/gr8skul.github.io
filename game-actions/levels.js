@@ -16,9 +16,13 @@ function pitchForClef(pitch,clef){
  return clef==='bass'?pitch.replace(/\d+$/,octave=>Number(octave)-2):pitch;
 }
 
+const guidedScaleLesson={goal:'Write the C major scale',description:'C major scale (guided)',pitches:C_MAJOR_SCALE,hints:true,pages:1};
+const freePlayLevel={...guidedScaleLesson,clef:'treble'};
+const FREE_PLAY_SELECTION='free';
+
 // Both level selectors and the staff use this catalog.
 const trebleLessons=[
- {goal:'Write the C major scale',description:'C major scale (guided)',pitches:C_MAJOR_SCALE,hints:true,pages:1},
+ guidedScaleLesson,
  {goal:'Write the C major scale',description:'C major scale (random pitches)',pitches:C_MAJOR_SCALE,hints:false,writeTheScore:{order:'random'},pages:1},
  ...guidedThenUnguided({
   goal:'Write the melody · Schubert’s Ninth',
@@ -48,4 +52,4 @@ const levels=trebleLessons.flatMap(level=>[
    :level.pitches?.map(pitch=>pitchForClef(pitch,'bass'))}
 ]);
 
-function currentLevel(){return levels[roundNumber-1]}
+function currentLevel(){return freePlay?freePlayLevel:levels[roundNumber-1]}

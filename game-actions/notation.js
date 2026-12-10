@@ -54,7 +54,7 @@ function drawEngravedStaff({bottom,scale,clef,rhythm,notes}){
 }
 
 function drawNotation(start,end){
- const key=[roundNumber,currentSheetPage,sheetNotes.join(''),scoreTarget(),roundChords.map(chord=>chord.symbol)].join(':');
+ const key=[freePlay,roundNumber,currentSheetPage,sheetNotes.join(''),scoreTarget(),roundChords.map(chord=>chord.symbol)].join(':');
  if(key!==notationKey){
   const {clef,writeTheScore}=currentLevel();
   const rhythm=writeTheScore?.rhythm;

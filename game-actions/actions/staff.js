@@ -74,7 +74,7 @@ function drawMusicSheet(now){
  ctx.fillStyle=SHEET_PAPER_COLOR;ctx.fillRect(24,25,W-48,sheetPanelHeight()-25);
  ctx.strokeStyle='#594a3c';ctx.lineWidth=1;ctx.strokeRect(24,25,W-48,sheetPanelHeight()-25);
  const mobile=touchSheetText.matches,headingY=mobile?48:43;
- const keyLabel='C major',roundLabel='Round '+roundNumber;
+ const keyLabel=freePlay?'Free Play':'C major',roundLabel='Round '+roundNumber;
  ctx.fillStyle='#292019';ctx.strokeStyle='#40332a';ctx.textBaseline='middle';
  ctx.font=mobile?'bold 22px system-ui':'bold 11px system-ui';
  const labelWidth=Math.max(ctx.measureText(keyLabel).width,ctx.measureText(roundLabel).width);

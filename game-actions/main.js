@@ -55,7 +55,8 @@ const quitResume=document.getElementById('quitResume');
 let quitWasPaused=false;
 const startMessage='WRITE SOME MUSIC';
 
-function syncLevelSelect(){liveLevel.value=String(roundNumber)}
+function levelSelection(isFreePlay,round){return isFreePlay?FREE_PLAY_SELECTION:String(round)}
+function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
 function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();
  gameMessage.textContent=message;startLevel.value=String(level);
@@ -69,11 +70,13 @@ function enterPlay(){
  pauseButton.textContent='Pause';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
  syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});
 }
-function beginLevel(level,keepRun=false){
+function beginLevel(selection,keepRun=false){
+ const isFreePlay=selection===FREE_PLAY_SELECTION;
+ const level=isFreePlay?1:Number(selection);
  if(!Number.isInteger(level)||!levels[level-1])return;
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
  if(!keepRun)hiScoreRunId=null;
- roundNumber=level;resetPlayer(keepRun);startRound(gameNow());
+ freePlay=isFreePlay;roundNumber=level;resetPlayer(keepRun);startRound(gameNow());
  enterPlay();saveRunProgress(!keepRun);
 }
 
@@ -92,32 +95,35 @@ quitResume.addEventListener('click',()=>{
  setPaused(quitWasPaused);canvas.focus({preventScroll:true});
 });
 document.getElementById('quitConfirm').addEventListener('click',()=>{
- clearRunSave();showGameMenu(startMessage,1);
+ clearRunSave();showGameMenu(startMessage,FREE_PLAY_SELECTION);
 });
 
 for(const select of [startLevel,liveLevel]){
+ const option=document.createElement('option');
+ option.value=FREE_PLAY_SELECTION;option.textContent='Free Play · C major scale';
+ select.appendChild(option);
  for(const [index,level] of levels.entries()){
   const option=document.createElement('option');
   option.value=String(index+1);
   option.textContent='Level '+(index+1)+' · '+level.description;
   select.appendChild(option);
  }
- select.value='1';
+ select.value=FREE_PLAY_SELECTION;
 }
 let savedRun=readRunSave();
 startLevel.addEventListener('change',()=>{
- if(savedRun)startButton.textContent=Number(startLevel.value)===savedRun.roundNumber?'Resume':'Start selected level';
+ if(savedRun)startButton.textContent=startLevel.value===levelSelection(savedRun.freePlay,savedRun.roundNumber)
+  ?'Resume':'Start';
 });
 startButton.addEventListener('click',()=>{
- const selectedLevel=Number(startLevel.value);
+ const selectedLevel=startLevel.value;
  if(!savedRun){beginLevel(selectedLevel);return}
- const changeLevel=selectedLevel!==savedRun.roundNumber;
  const currentSave=readRunSave();
  savedRun=null;
  if(!currentSave){beginLevel(selectedLevel);return}
 
  restoreRunProgress(currentSave);
- if(changeLevel&&selectedLevel!==roundNumber)beginLevel(selectedLevel,true);
+ if(selectedLevel!==levelSelection(freePlay,roundNumber))beginLevel(selectedLevel,true);
  else{
   if(currentSave.restartRound)startRound(gameNow());
   enterPlay();
@@ -126,7 +132,7 @@ startButton.addEventListener('click',()=>{
 });
 liveLevel.addEventListener('change',()=>{
  if(playerDead){syncLevelSelect();return}
- beginLevel(Number(liveLevel.value),true);
+ beginLevel(liveLevel.value,true);
 });
 const previewTime=gameNow();
 startRound(previewTime);paintField();drawFieldBackground(previewTime);drawHero();
@@ -134,9 +140,10 @@ playerSprite.addEventListener('load',()=>{
  if(!gameActive&&!playerDead&&!roundWon){drawFieldBackground(gameNow());drawHero()}
 });
 if(savedRun){
- showGameMenu('Resume your run · Level '+savedRun.roundNumber,savedRun.roundNumber);
+ const label=savedRun.freePlay?'Free Play · Round ':'Level ';
+ showGameMenu('Resume your run · '+label+savedRun.roundNumber,levelSelection(savedRun.freePlay,savedRun.roundNumber));
  startButton.textContent='Resume';
-}else showGameMenu(startMessage,1);
+}else showGameMenu(startMessage,FREE_PLAY_SELECTION);
 syncFullscreenLayout();
 updateLifeDisplay();
 requestAnimationFrame(frame);

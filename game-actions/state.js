@@ -26,7 +26,7 @@ let ground,last=0,lastShot=0,fireHeld=false,fireTimer=0,currentNote=0,lastFireIn
 let spiders=[],spiderBursts=[],nextSpiderId=1;
 let life=MAX_LIFE,creativity=MAX_CREATIVITY,hurtUntil=0,whiteFlashUntil=0,nextDamageAt=0,playerDead=false,playerDeathAt=0,playerDeathCause='contact',playerFragments=[],playerConsumed=false,playerSmoke=[],playerShirt=null;
 let robot=null,robotRespawnAt=0,robotBurst=null,robotBolts=[],firePace=0,nextAllowedShotAt=0;
-let roundNumber=1,sheetNoteCount=BASE_SHEET_NOTE_COUNT,goblinRespawnAt=0,roundWon=false;
+let freePlay=true,roundNumber=1,sheetNoteCount=BASE_SHEET_NOTE_COUNT,goblinRespawnAt=0,roundWon=false;
 let currentSheetPage=0,sheetFlipStartedAt=0,goblinRewoundPage=false;
 let roundClearEffects=[],roundClearConfetti=[],collectionStartedAt=0;
 let gameActive=false, pausedAt=null, pausedDuration=0;
