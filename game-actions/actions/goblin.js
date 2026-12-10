@@ -11,9 +11,14 @@ goblinHitSprite.src='assets/characters/goblin/goblin-hit.webp?v=d2fb9edcc804';
 
 // Opening deadline, reset at round start and after the first note.
 const GOBLIN_OPENING_MS=5000;
+const TOUCH_GOBLIN_OPENING_MS=12000;
+const touchGoblinControls=matchMedia('(any-pointer:coarse)');
 let goblinOpeningDeadline=0;
+function goblinOpeningWindow(){
+ return touchGoblinControls.matches?TOUCH_GOBLIN_OPENING_MS:GOBLIN_OPENING_MS;
+}
 function resetGoblinOpeningTimer(now){
- goblinOpeningDeadline=now+GOBLIN_OPENING_MS;
+ goblinOpeningDeadline=now+goblinOpeningWindow();
 }
 
 // Patrol path and note-eating cadence

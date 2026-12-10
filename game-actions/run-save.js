@@ -1,14 +1,14 @@
 'use strict';
 
 const runSaveKey='gr8skul.game-actions.run';
-const runSaveVersion=6;
+const runSaveVersion=7;
 let runSaveWriter=null;
 let nextRunSaveAt=0;
 
 function readRunSave(){
  try{
   const saved=JSON.parse(localStorage.getItem(runSaveKey));
-  if(!saved||![1,2,3,4,5,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
+  if(!saved||![1,2,3,4,5,6,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
   if(saved.version===1){
    // Keep existing Schubert runs on the same lesson after removing old Level 17.
    if(saved.roundNumber===17)saved.restartRound=true;
@@ -21,7 +21,11 @@ function readRunSave(){
    if(saved.roundNumber>40)return null;
    saved.roundNumber+=saved.roundNumber<=28?12:-28;
   }
-  saved.freePlay=saved.version===runSaveVersion&&saved.freePlay===true;
+  if(saved.version<7&&Number.isFinite(saved.goblinOpeningDeadline)&&saved.goblinOpeningDeadline>0){
+   // Extend the previous window without restarting the elapsed part of the countdown.
+   saved.goblinOpeningDeadline+=goblinOpeningWindow()-GOBLIN_OPENING_MS;
+  }
+  saved.freePlay=saved.version>=6&&saved.freePlay===true;
   const level=saved.freePlay?freePlayLevel:levels[saved.roundNumber-1];
   if(!level)return null;
   const expectedNotes=saved.restartRound?32:level.chordProgression
