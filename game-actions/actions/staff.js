@@ -1,6 +1,7 @@
 'use strict';
 
 // Staff positions, pitches, and page turns
+const SHEET_PAPER_COLOR='#dfcba5';
 function sheetPanelHeight(){return currentLevel().clef==='bass'?244:224}
 const STAFF_LEFT=50, STAFF_RIGHT=W-50;
 let promptedNote=null,roundChords=[];
@@ -69,7 +70,7 @@ function sheetSlotY(index){
 function drawMusicSheet(now){
  const start=sheetPageStart(),end=sheetPageEnd();
  ctx.save();
- ctx.fillStyle='rgba(247,233,202,.96)';ctx.fillRect(24,25,W-48,sheetPanelHeight()-25);
+ ctx.fillStyle=SHEET_PAPER_COLOR;ctx.fillRect(24,25,W-48,sheetPanelHeight()-25);
  ctx.strokeStyle='#594a3c';ctx.lineWidth=1;ctx.strokeRect(24,25,W-48,sheetPanelHeight()-25);
  ctx.fillStyle='#292019';ctx.strokeStyle='#40332a';ctx.font='bold 16px system-ui';
  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(roundGoal(),W/2,43);

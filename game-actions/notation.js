@@ -37,7 +37,7 @@ function drawEngravedStaff({bottom,scale,clef,rhythm,notes}){
    for(const head of note.noteHeads)head.setX(note.getNoteHeadBeginX());
    note.drawLedgerLines();
   }else{
-   const ink=entry.active?'#46627d':entry.guide?'#8394a6':'#191511';
+   const ink=entry.active?'#3c5670':entry.guide?'#64798f':'#191511';
    note.setStyle({fillStyle:ink,strokeStyle:ink});
    note.setLedgerLineStyle({strokeStyle:ink});
    note.draw();
@@ -96,7 +96,7 @@ function drawNotation(start,end){
     for(const pitch of note.pitches??[note.pitch]){
      const label=rhythm||roundChords.length?pitch:pitch[0];
      const x=note.x+23,y=pitchY(pitch,STAFF_BOTTOM,STAFF_STEP,clef);
-     notationContext.strokeStyle='#f7e9ca';notationContext.lineWidth=3;notationContext.lineJoin='round';
+     notationContext.strokeStyle=SHEET_PAPER_COLOR;notationContext.lineWidth=3;notationContext.lineJoin='round';
      notationContext.strokeText(label,x,y);
      notationContext.fillStyle=note.guide?'#50657b':'#191511';
      notationContext.fillText(label,x,y);

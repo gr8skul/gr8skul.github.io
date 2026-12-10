@@ -27,7 +27,7 @@ function checkRoundProgress(now){
 function completeRound(now){
  if(roundWon)return;
  roundWon=true;collectionStartedAt=now;notes.length=0;robotBolts.length=0;
- stopFire();mouseAutoFiring=false;mouseLeftHeld=false;mouseFirePoint=null;
+ stopFire();endPointerFire();
  roundClearEffects=[];roundClearConfetti=[];
  for(const spider of spiders){
   recordScore('Spiders',spider.x,spider.y,now);

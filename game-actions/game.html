@@ -24,9 +24,24 @@ body.game-embedded #gameHeader strong{display:none}
 body.game-embedded #gameHeader .keyboard{margin-right:auto}
 body.game-embedded .life-panel{gap:4px 8px;margin:3px 0 6px}
 body.game-embedded .controls{margin-top:5px}
+#gameShell{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#gameShell input,#gameShell textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default}
 canvas{display:block;width:100%;height:auto;background:linear-gradient(#000,#fff);border:1px solid #888}
-.controls{display:none;justify-content:space-between;align-items:center;margin-top:12px}
-.pad{display:grid;grid-template-columns:repeat(3,46px);gap:4px}
+#field{touch-action:none;-webkit-tap-highlight-color:transparent}
+.controls{display:none;align-items:center;gap:16px;margin-top:8px;padding:6px 10px}
+#joystick{
+ position:relative;display:grid;place-items:center;flex:none;width:108px;aspect-ratio:1;
+ border-radius:50%;border:1px solid #87959a;background:radial-gradient(#fafafa 20%,#d0d7d9 100%);
+ box-shadow:inset 0 2px 5px #1f31373b;touch-action:none;-webkit-tap-highlight-color:transparent
+}
+.joystick-knob{
+ width:45%;aspect-ratio:1;border-radius:50%;border:1px solid #627b84;
+ background:linear-gradient(#9aafb6,#5e7a86);box-shadow:0 2px 5px #1d333c75;
+ transform:translate(var(--stick-x,0px),var(--stick-y,0px));pointer-events:none
+}
+#joystick.engaged{border-color:#506c78}
+.touch-instructions{margin:0;color:#4f5e64;font-size:12px;line-height:1.6}
+.touch-instructions span{display:block}
 button,select,#hiScores summary{
  background:linear-gradient(#fdfdfd,#eaeaea 48%,#d3d3d3);
  color:#222;border:1px solid #a0a0a0;border-radius:11px;
@@ -92,11 +107,15 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #gameHeader strong .title-text-visual{font-size:1.45em}
 #hudFx{position:fixed;inset:0;width:100vw;height:100vh;z-index:1000;pointer-events:none;background:transparent;border:0}
 @keyframes barPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 8px currentColor)}}.hud-pulse{animation:barPulse .42s ease-out}
-@media(pointer:coarse){.controls{display:flex}.keyboard{display:none}}
-@media(pointer:coarse) and (orientation:landscape){
+@media(any-pointer:coarse){
+ .controls{display:flex}
+ .keyboard{display:none}
+ #startLevel{max-width:min(320px,calc(100vw - 36px))}
+}
+@media(any-pointer:coarse) and (orientation:landscape){
  body.game-embedded main{
-  display:grid;grid-template: auto auto auto minmax(0,1fr) / minmax(0,1fr) auto;
-  grid-template-areas:"header header" "hud hud" "status status" "arena controls";column-gap:6px
+  display:grid;grid-template: auto auto auto minmax(0,1fr) / auto minmax(0,1fr);
+  grid-template-areas:"header header" "hud hud" "status status" "controls arena";column-gap:6px
  }
  body.game-embedded #gameHeader{position:absolute;top:4px;right:4px;z-index:1}
  body.game-embedded #fullscreenToggle{min-height:36px}
@@ -106,9 +125,9 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  body.game-embedded .life-panel select{min-height:36px;max-width:min(180px,28vw)}
  body.game-embedded #startupStatus{grid-area:status}
  body.game-embedded #arenaSlot{grid-area:arena}
- body.game-embedded .controls{grid-area:controls;align-self:center;flex-direction:column;gap:4px;margin:0}
- body.game-embedded .pad{grid-template-columns:repeat(3,40px)}
- body.game-embedded .pad button{min-height:38px}
+ body.game-embedded .controls{grid-area:controls;align-self:center;flex-direction:column;gap:4px;margin:0;padding:0}
+ body.game-embedded #joystick{width:clamp(74px,26vh,108px)}
+ body.game-embedded .touch-instructions{max-width:108px;text-align:center;font-size:10px}
 }
 </style>
 <body>
@@ -155,11 +174,10 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 </div>
 </section>
 </div></div>
-<div class="controls"><div class="pad">
-<button data-dir="ul" aria-label="Up left">↖</button><button data-dir="u" aria-label="Up">↑</button><button data-dir="ur" aria-label="Up right">↗</button>
-<button data-dir="l" aria-label="Left">←</button><span></span><button data-dir="r" aria-label="Right">→</button>
-<button data-dir="dl" aria-label="Down left">↙</button><button data-dir="d" aria-label="Down">↓</button><button data-dir="dr" aria-label="Down right">↘</button>
-</div><button id="fire">Fire</button></div>
+<div class="controls">
+<div id="joystick" role="group" aria-label="Movement joystick"><span class="joystick-knob" aria-hidden="true"></span></div>
+<p class="touch-instructions"><span>Drag the joystick to move.</span><span>Tap or hold the field to aim and fire.</span></p>
+</div>
 </main>
 <script>
 window.addEventListener('error',event=>{
@@ -169,19 +187,19 @@ window.addEventListener('error',event=>{
 });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
-<script src="state.js?v=d94831b9545f"></script>
+<script src="state.js?v=bad1f8b030c1"></script>
 <script src="levels.js?v=d94831b9545f"></script>
 <script src="view.js?v=6ada63923c3a"></script>
-<script src="actions/player.js?v=1396a86f7c9f"></script>
+<script src="actions/player.js?v=bad1f8b030c1"></script>
 <script src="actions/spider.js?v=6ada63923c3a"></script>
 <script src="actions/robot.js?v=c898973abb6b"></script>
 <script src="actions/goblin.js?v=6ada63923c3a"></script>
 <script src="actions/notes.js?v=143f7531cf01"></script>
-<script src="notation.js?v=d94831b9545f"></script>
-<script src="actions/staff.js?v=d94831b9545f"></script>
-<script src="actions/rounds.js?v=d94831b9545f"></script>
+<script src="notation.js?v=bad1f8b030c1"></script>
+<script src="actions/staff.js?v=bad1f8b030c1"></script>
+<script src="actions/rounds.js?v=bad1f8b030c1"></script>
 <script src="actions/trophies.js?v=d94831b9545f"></script>
-<script src="actions/input.js?v=d94831b9545f"></script>
+<script src="actions/input.js?v=bad1f8b030c1"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=d94831b9545f"></script>
 <script src="main.js?v=d94831b9545f"></script>

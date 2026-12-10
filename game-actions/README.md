@@ -6,7 +6,7 @@ Open `game.html` in a browser after extracting the entire ZIP. Keep `game.html`,
 |---|---|---|
 | Player walking, aiming, and the shot origin | `actions/player.js` | `move`, `aim`, `setFacing`, `muzzlePoint`, `facePoint` |
 | Contact damage, death, and restart | `actions/player.js` | `checkEnemyContact`, `killPlayer`, `consumePlayer`, `updatePlayerDeath`, `restartGame` |
-| Keyboard, mouse, and touch bindings | `actions/input.js` | `arrow`, `pointerWorld`, `beginMouseFire`, `endMouseFire` |
+| Keyboard, mouse, and touch bindings | `actions/input.js` | `arrow`, `moveJoystick`, `pointerWorld`, `beginPointerFire`, `endPointerFire` |
 | Note sizes, firing intervals, initial health and creativity | `state.js` | `noteTypes`, `MAX_LIFE`, `MAX_CREATIVITY` |
 | Note damage, firing speed, and autofire | `actions/notes.js` | `allowedNoteIndex`, `noteDamageForEnemy`, `fire`, `startFire`, `stopFire`, `syncFireCadence` |
 | Note travel and hits on enemies or the staff | `actions/notes.js` | `updateAndDrawNotes` |

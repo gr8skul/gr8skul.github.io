@@ -11,7 +11,8 @@ const W=960,H=540,TURN=Math.PI/3,SPRITE_SCALE=.215,MAX_LIFE=8,MAX_CREATIVITY=8,R
 
 // Shared game state and note types
 const hero={x:W/2,y:H/2,dx:0,dy:1,yaw:0,phase:0,frame:0};
-const keys=new Set(), touches=new Map(), notes=[];
+const keys=new Set(), notes=[];
+const joystickMove={x:0,y:0};
 let mouseTarget=null,mouseMoveHeld=false,mouseLeftHeld=false,mouseFirePoint=null,mouseHoldTimer=0,mouseAutoFiring=false,fireLocked=false;
 const frameWidth=362, frameHeight=724;
 const noteTypes=[

@@ -131,7 +131,7 @@ function loseJoy(){
 function killPlayer(now,cause='contact'){
  if(playerDead)return;
  clearRunSave();
- playerDead=true;playerDeathAt=now;playerDeathCause=cause;stopFire();fireLocked=false;mouseAutoFiring=false;mouseLeftHeld=false;mouseFirePoint=null;keys.clear();touches.clear();mouseMoveHeld=false;
+ playerDead=true;playerDeathAt=now;playerDeathCause=cause;clearInputs();
  playerFragments=[];playerShirt=null;
  if(cause==='spider'){
   playerShirt={x:hero.x,y:hero.y-76,vx:(Math.random()-.5)*45,vy:-80,angle:0,spin:(Math.random()-.5)*1.4,life:3.2};
@@ -151,7 +151,7 @@ function killPlayer(now,cause='contact'){
  function consumePlayer(now,openingTimeout=false){
  if(playerDead||(!openingTimeout&&!canDieThisRound()))return;
  clearRunSave();
- playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';stopFire();fireLocked=false;keys.clear();touches.clear();mouseMoveHeld=false;playerFragments=[];playerSmoke=[];
+ playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';clearInputs();playerFragments=[];playerSmoke=[];
  if(goblin)goblin.chompUntil=now+2600;
  for(let i=0;i<42;i++){
   const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random()),life=1.8+Math.random()*.7;
@@ -251,7 +251,8 @@ function setFacing(x,y){
  return hero.frame*TURN;
 }
 function aim(){
- const held=[...keys,...touches.values()].join('');
+ if(joystickMove.x||joystickMove.y)return setFacing(joystickMove.x,joystickMove.y);
+ const held=[...keys].join('');
  const x=Number(held.includes('r'))-Number(held.includes('l'));
  const y=Number(held.includes('d'))-Number(held.includes('u'));
  if(x||y)return setFacing(x,y);
@@ -297,14 +298,20 @@ function facePoint(point){
 function move(dt){
  if(playerDead){hero.phase=0;return}
  const target=aim();
- if(target===null){hero.phase=0;return}
+ if(target===null){
+  hero.phase=0;
+  if(touchAimPointer!==null&&mouseFirePoint)facePoint(mouseFirePoint);
+  return;
+ }
  const diff=Math.atan2(Math.sin(target-hero.yaw),Math.cos(target-hero.yaw));
  hero.yaw+=diff*Math.min(1,dt*19);
- const step=215*dt,nextX=hero.x+hero.dx*step,nextY=hero.y+hero.dy*step;
+ const strength=Math.hypot(joystickMove.x,joystickMove.y)||1;
+ const step=215*dt*strength,nextX=hero.x+hero.dx*step,nextY=hero.y+hero.dy*step;
  const halfWidth=frameWidth*SPRITE_SCALE/2,top=frameHeight*SPRITE_SCALE*.7;
  const x=Math.max(halfWidth,Math.min(W-halfWidth,nextX));
  const y=Math.max(top,Math.min(H-4,nextY));
  const distance=Math.hypot(x-hero.x,y-hero.y);
  hero.phase=distance?hero.phase+distance*15/215:0;
  hero.x=x;hero.y=y;
+ if(touchAimPointer!==null&&mouseFirePoint)facePoint(mouseFirePoint);
 }
