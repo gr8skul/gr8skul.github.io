@@ -158,8 +158,11 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  #gameShell.game-fullscreen #startupStatus{position:absolute;inset:20% 12px auto;z-index:2;color:#fff}
 }
 @media(any-pointer:coarse) and (max-width:1024px) and (orientation:landscape){
- #gameShell.game-fullscreen .life-panel{inset:auto 4px 4px clamp(88px,28vh,117px)}
- #gameShell.game-fullscreen #hiScorePanel{top:auto;bottom:100%}
+ #gameShell.game-fullscreen .life-panel{
+  inset:auto 4px 4px clamp(88px,28vh,117px);flex-wrap:nowrap;gap:8px;padding:0;background:transparent
+ }
+ #gameShell.game-fullscreen .life-panel > :not(:is(#lifeBar,#creativityBar,#pause)){display:none}
+ #gameShell.game-fullscreen .life-panel progress{width:clamp(42px,13vw,105px);min-width:0}
  #gameShell.game-fullscreen .touch-instructions{display:none}
 }
 #pauseRules{
