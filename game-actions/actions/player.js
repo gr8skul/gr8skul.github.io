@@ -3,6 +3,8 @@
 // Six facing frames in the same order as setFacing.
 const playerSprite=new Image();
 playerSprite.src='assets/characters/player/guitarist.webp?v=06ef83330888';
+const selloutShirtSprite=new Image();
+selloutShirtSprite.src='assets/characters/player/sellout-shirt.webp?v=1';
 const playerHitSprite=new Image();
 playerHitSprite.src='assets/characters/player/guitarist-hit.webp';
 // Atlas rows are first step, opposite step, strum follow-through, and passing step.
@@ -225,18 +227,15 @@ function updatePlayerDeath(dt,now){
  for(const p of playerFragments){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=200*dt;p.angle+=p.spin*dt;p.life-=dt}
  if(age>(playerDeathCause==='spider'?3.2:1.2))showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
 }
-function drawSelloutShirt(now){
- if(!playerShirt||playerShirt.life<=0)return;
- const age=(now-playerDeathAt)/1000,alpha=Math.max(0,Math.min(1,playerShirt.life/3.2));
- ctx.save();ctx.globalAlpha=alpha;ctx.translate(playerShirt.x,playerShirt.y);ctx.rotate(playerShirt.angle);
- ctx.shadowColor='#120a07';ctx.shadowBlur=12;ctx.fillStyle='#eee8d8';ctx.strokeStyle='#493d36';ctx.lineWidth=3;
- ctx.beginPath();ctx.moveTo(-23,-34);ctx.lineTo(-9,-43);ctx.lineTo(-3,-32);ctx.lineTo(3,-32);ctx.lineTo(9,-43);ctx.lineTo(23,-34);ctx.lineTo(41,-17);ctx.lineTo(29,-4);ctx.lineTo(20,-12);ctx.lineTo(20,42);ctx.lineTo(-20,42);ctx.lineTo(-20,-12);ctx.lineTo(-29,-4);ctx.lineTo(-41,-17);ctx.closePath();ctx.fill();ctx.stroke();ctx.shadowBlur=0;
- ctx.fillStyle='#d4cdbd';ctx.beginPath();ctx.ellipse(0,-32,7,4,0,0,Math.PI*2);ctx.fill();
- if(playerSprite.complete&&playerSprite.naturalWidth){
-  const sourceWidth=playerSprite.naturalWidth/6;
-  ctx.drawImage(playerSprite,0,0,sourceWidth,playerSprite.naturalHeight,-11,-30,22,44);
- }else drawLetter('M',0,-10,23,'#493d36');
- ctx.fillStyle='#a5343a';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('sellout',0,22);
+function drawSelloutShirt(){
+ if(!playerShirt||playerShirt.life<=0||!selloutShirtSprite.complete||!selloutShirtSprite.naturalWidth)return;
+ const scale=108/Math.max(selloutShirtSprite.naturalWidth,selloutShirtSprite.naturalHeight);
+ const width=selloutShirtSprite.naturalWidth*scale,height=selloutShirtSprite.naturalHeight*scale;
+ ctx.save();
+ ctx.globalAlpha=Math.min(1,playerShirt.life/3.2);
+ ctx.translate(playerShirt.x,playerShirt.y);ctx.rotate(playerShirt.angle);
+ ctx.shadowColor='#120a07';ctx.shadowBlur=12;
+ ctx.drawImage(selloutShirtSprite,-width/2,-height/2,width,height);
  ctx.restore();
 }
 function drawPlayerDeath(now){
@@ -246,7 +245,7 @@ function drawPlayerDeath(now){
   drawSwallowSmoke(playerSmoke);
   return;
  }
- if(playerDeathCause==='spider'){drawSelloutShirt(now);return}
+ if(playerDeathCause==='spider'){drawSelloutShirt();return}
  for(const p of playerFragments){
   if(p.life<=0)continue;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.translate(p.x,p.y);ctx.rotate(p.angle);
   if(playerDeathCause==='youbot'){

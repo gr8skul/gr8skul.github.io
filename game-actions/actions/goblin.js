@@ -12,7 +12,14 @@ const goblinBiteSprite=new Image();
 goblinBiteSprite.src='assets/characters/goblin/goblin-bite.webp?v=chomp1';
 const fartCloudSprite=new Image();
 fartCloudSprite.src='assets/characters/goblin/fart-cloud.png?v=7d04fa8cce21';
-const FART_CLOUD_RADIUS=40,FART_CLOUD_FRAMES_PER_SECOND=7;
+const FART_CLOUD_START_RADIUS=15,FART_CLOUD_MAX_RADIUS=54,FART_CLOUD_GROWTH_SECONDS=8;
+const FART_CLOUD_TURN_RATE=.7,FART_CLOUD_SPEED=42,FART_CLOUD_EXIT_SPEED=105,FART_CLOUD_CHASE_SECONDS=10;
+const FART_CLOUD_FRAMES_PER_SECOND=7;
+
+function fartCloudRadius(age){
+ const growth=Math.min(1,age/FART_CLOUD_GROWTH_SECONDS);
+ return FART_CLOUD_START_RADIUS+(FART_CLOUD_MAX_RADIUS-FART_CLOUD_START_RADIUS)*growth;
+}
 const STOLEN_NOTE_TRAVEL_MS=1200;
 const GOBLIN_WIDTH=132,GOBLIN_HEIGHT=122,GOBLIN_BOB=2;
 const BITE_OPENING_MS=160,BITE_CHEW_FRAME_MS=115,BITE_CHEW_FRAMES=6;
@@ -80,7 +87,7 @@ function eatGoblinNote(now){
  const start=sheetPageStart(),end=sheetPageEnd(),local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
  sheetNotes[index]=false;beginGoblinBite(now,STOLEN_NOTE_TRAVEL_MS);goblinEatenNotes.push({x,y,start:now});
  const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);goblinEatCount++;
- if(goblinEatCount%2===0)fartClouds.push({x:fx,y:fy,radius:FART_CLOUD_RADIUS,speed:42,age:0,phase:Math.random()*6.28});
+ if(goblinEatCount%2===0)fartClouds.push({x:fx,y:fy,radius:fartCloudRadius(0),heading:Math.atan2(hero.y-34-fy,hero.x-fx),age:0,phase:Math.random()*6.28});
  if(sheetNotes.slice(start,end).every(v=>!v)&&currentSheetPage>0){
   currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;
   if(sheetPageIsFull())sheetNotes[sheetPageEnd()-1]=false;
@@ -238,14 +245,17 @@ function updateGoblinEffects(dt,now){
  if(goblinBurst){const age=(now-goblinBurst.start)/1000;for(const p of goblinBurst.pieces){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=235*dt;p.angle+=p.spin*dt;p.life-=dt}if(age>1.5)goblinBurst=null}
  for(let i=fartClouds.length-1;i>=0;i--){
   const c=fartClouds[i];c.age+=dt;c.phase+=dt*4;
-  let tx=hero.x,ty=hero.y-34,speed=c.speed;
-  if(c.age>=10){
-   c.fleeing=true;speed=105;
-   const edges=[{d:c.x,x:-c.radius-4,y:c.y},{d:W-c.x,x:W+c.radius+4,y:c.y},{d:c.y,x:c.x,y:-c.radius-4},{d:H-c.y,x:c.x,y:H+c.radius+4}];
-   edges.sort((a,b)=>a.d-b.d);tx=edges[0].x;ty=edges[0].y;
+  c.radius=fartCloudRadius(c.age);
+  const target=Math.atan2(hero.y-34-c.y,hero.x-c.x);
+  c.heading??=target;
+  const chasing=c.age<FART_CLOUD_CHASE_SECONDS;
+  if(chasing){
+   const delta=target-c.heading,turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+   const limit=FART_CLOUD_TURN_RATE*dt;
+   c.heading+=Math.max(-limit,Math.min(limit,turn));
   }
-  const dx=tx-c.x,dy=ty-c.y,d=Math.hypot(dx,dy)||1,step=speed*dt;
-  if(d>step){c.x+=dx/d*step;c.y+=dy/d*step}else{c.x=tx;c.y=ty}
+  const step=(chasing?FART_CLOUD_SPEED:FART_CLOUD_EXIT_SPEED)*dt;
+  c.x+=Math.cos(c.heading)*step;c.y+=Math.sin(c.heading)*step;
   if(!playerDead&&Math.hypot(hero.x-c.x,(hero.y-34)-c.y)<=c.radius+23){
    creativity=Math.max(0,creativity-4);
    hurtUntil=Math.max(hurtUntil,now+850);

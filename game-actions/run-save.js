@@ -70,7 +70,7 @@ function restoreRunProgress(saved){
  }=saved);
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);
- for(const cloud of fartClouds)cloud.radius=FART_CLOUD_RADIUS;
+ for(const cloud of fartClouds)cloud.radius=fartCloudRadius(cloud.age);
  roundChords=saved.roundChords??[];
  sheetNoteCount=sheetNotes.length;
  Object.assign(hero,saved.hero);
