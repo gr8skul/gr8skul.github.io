@@ -90,6 +90,7 @@ function drawRegisteredMotion(row,baseY,height){
 }
 
 const PLAYER_SWALLOW_MS=1120;
+const SELLOUT_SHIRT_FADE_SECONDS=6.4;
 let playerSwallow=null;
 
 function drawHeroShadow(alpha){
@@ -169,7 +170,7 @@ function killPlayer(now,cause='contact'){
  playerDead=true;playerDeathAt=now;playerDeathCause=cause;clearInputs();
  playerFragments=[];playerShirt=null;
  if(cause==='spider'){
-  playerShirt={x:hero.x,y:hero.y-76,vx:(Math.random()-.5)*45,vy:-80,angle:0,spin:(Math.random()-.5)*1.4,life:3.2};
+  playerShirt={x:hero.x,y:hero.y-76,vx:(Math.random()-.5)*45,vy:-80,angle:0,spin:(Math.random()-.5)*1.4,life:SELLOUT_SHIRT_FADE_SECONDS};
  }else if(cause==='youbot'){
   for(let i=0;i<34;i++){
    const a=Math.random()*Math.PI*2,speed=75+Math.random()*260;
@@ -223,16 +224,22 @@ function updatePlayerDeath(dt,now){
   if(age>2.7)showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
   return;
  }
- if(playerShirt){playerShirt.x+=playerShirt.vx*dt;playerShirt.y+=playerShirt.vy*dt;playerShirt.vy+=105*dt;playerShirt.angle+=playerShirt.spin*dt;playerShirt.life-=dt}
+ if(playerShirt){
+  playerShirt.x+=playerShirt.vx*dt;playerShirt.y+=playerShirt.vy*dt;playerShirt.vy+=105*dt;playerShirt.angle+=playerShirt.spin*dt;
+  playerShirt.life=SELLOUT_SHIRT_FADE_SECONDS-age;
+  const shirtOffscreen=playerShirt.y>H+frameHeight*SPRITE_SCALE;
+  if(playerShirt.life<=0||(age>=3.2&&shirtOffscreen))showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
+  return;
+ }
  for(const p of playerFragments){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=200*dt;p.angle+=p.spin*dt;p.life-=dt}
- if(age>(playerDeathCause==='spider'?3.2:1.2))showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
+ if(age>1.2)showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
 }
 function drawSelloutShirt(){
  if(!playerShirt||playerShirt.life<=0||!selloutShirtSprite.complete||!selloutShirtSprite.naturalWidth)return;
- const scale=108/Math.max(selloutShirtSprite.naturalWidth,selloutShirtSprite.naturalHeight);
- const width=selloutShirtSprite.naturalWidth*scale,height=selloutShirtSprite.naturalHeight*scale;
+ const height=frameHeight*SPRITE_SCALE;
+ const width=height*selloutShirtSprite.naturalWidth/selloutShirtSprite.naturalHeight;
  ctx.save();
- ctx.globalAlpha=Math.min(1,playerShirt.life/3.2);
+ ctx.globalAlpha=Math.min(1,playerShirt.life/SELLOUT_SHIRT_FADE_SECONDS);
  ctx.translate(playerShirt.x,playerShirt.y);ctx.rotate(playerShirt.angle);
  ctx.shadowColor='#120a07';ctx.shadowBlur=12;
  ctx.drawImage(selloutShirtSprite,-width/2,-height/2,width,height);
