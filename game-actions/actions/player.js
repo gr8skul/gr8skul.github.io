@@ -10,6 +10,9 @@ const playerMotionSprite=new Image();
 playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=ce736017693e';
 const playerLeftStrumSprite=new Image();
 playerLeftStrumSprite.src='assets/characters/player/guitarist-strum-left.webp?v=1';
+// Screen-left profile: first stride, opposite stride, then the passing step.
+const playerLeftWalkSprite=new Image();
+playerLeftWalkSprite.src='assets/characters/player/guitarist-walk-left.webp?v=1';
 const LEFT_PROFILE_FRAME=4,STRUM_ROW=2,AUTO_STRUM_MIN_PERIOD=180;
 let strumUntil=0,autoStrumStart=0,autoStrumPeriod=0,autoStrumThrough=0;
 
@@ -53,7 +56,7 @@ function playerMotionRow(now){
 
 function drawRegisteredMotion(row,baseY,height){
  const facing=hero.frame;
- // Share the same gait in both directions. The strum keeps its original guitar handedness.
+ // The screen-left profile has its own sheet. Keep the mirrored gait for the remaining left-facing angle.
  const mirror=row!==STRUM_ROW&&facing>=4;
  const sourceFacing=mirror?6-facing:facing;
  const frameWidth=playerMotionSprite.naturalWidth/6,frameHeight=playerMotionSprite.naturalHeight/motionHeads.length;
@@ -116,16 +119,25 @@ function drawHero(){
   ctx.restore();return;
  }
  const motionRow=playerMotionRow(now);
- const leftStrum=motionRow===STRUM_ROW&&hero.frame===LEFT_PROFILE_FRAME&&playerLeftStrumSprite.naturalWidth;
- const useMotion=motionRow>=0&&playerMotionSprite.naturalWidth;
- if(leftStrum||useMotion||playerSprite.naturalWidth){
+ const leftProfile=hero.frame===LEFT_PROFILE_FRAME;
+ const leftStrum=leftProfile&&motionRow===STRUM_ROW&&playerLeftStrumSprite.naturalWidth;
+ const leftWalking=leftProfile&&motionRow>=0&&motionRow!==STRUM_ROW;
+ const leftWalk=leftWalking&&playerLeftWalkSprite.naturalWidth;
+ const useMotion=motionRow>=0&&!leftWalking&&playerMotionSprite.naturalWidth;
+ if(leftStrum||leftWalk||useMotion||playerSprite.naturalWidth){
   const height=frameHeight*SPRITE_SCALE;
   const baseY=hero.y+2+bob;
   if(now<whiteFlashUntil)ctx.filter='brightness(0) invert(1)';
   else if(reacting&&Math.floor(now/95)%2===0)ctx.filter='sepia(1) saturate(8) hue-rotate(315deg)';
   const width=frameWidth*SPRITE_SCALE;
   if(leftStrum)ctx.drawImage(playerLeftStrumSprite,hero.x-width/2,baseY-height,width,height);
-  else if(useMotion)drawRegisteredMotion(motionRow,baseY,height);
+  else if(leftWalk){
+   const cellWidth=playerLeftWalkSprite.naturalWidth/3,cellHeight=playerLeftWalkSprite.naturalHeight;
+   const column=motionRow===3?2:motionRow;
+   const profileWidth=181,padding=Math.floor((cellWidth-profileWidth)/2),scale=width/profileWidth;
+   ctx.drawImage(playerLeftWalkSprite,column*cellWidth,0,cellWidth,cellHeight,
+    hero.x-width/2-padding*scale,baseY-height,cellWidth*scale,height);
+  }else if(useMotion)drawRegisteredMotion(motionRow,baseY,height);
   else{
    const sourceWidth=playerSprite.naturalWidth/6;
    ctx.drawImage(playerSprite,hero.frame*sourceWidth,0,sourceWidth,playerSprite.naturalHeight,
