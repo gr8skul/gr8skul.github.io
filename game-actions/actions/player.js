@@ -87,9 +87,9 @@ let playerSwallow=null;
 
 // Render the player, with a letter fallback if the sprite is unavailable.
 function drawHero(){
- const now=gameNow(),swallowProgress=playerConsumed?(now-playerDeathAt)/PLAYER_SWALLOW_MS:0;
- if(playerDead&&(!playerConsumed||swallowProgress>=1))return;
- ctx.save();if(playerConsumed)ctx.globalAlpha=Math.min(1,(1-swallowProgress)/.8);
+ const now=gameNow(),swallowAlpha=playerConsumed?1-2*playerSwallow.distanceProgress:1;
+ if(playerDead&&(!playerConsumed||swallowAlpha<=0))return;
+ ctx.save();if(playerConsumed)ctx.globalAlpha=swallowAlpha;
  const bob=.9*Math.sin(hero.phase)**2;
  const reacting=playerConsumed||now<hurtUntil;
  if(reacting&&playerHitSprite.naturalWidth){
@@ -155,16 +155,17 @@ function consumePlayer(now,openingTimeout=false){
  if(playerDead||(!openingTimeout&&!canDieThisRound()))return;
  clearRunSave();
  playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';clearInputs();playerFragments=[];playerSmoke=[];
- playerSwallow={startX:hero.x,startY:hero.y,mouthX:goblin?.x??hero.x,mouthY:goblin?goblin.y-28:hero.y-76,nextPuffAt:now};
+ playerSwallow={startX:hero.x,startY:hero.y,mouthX:goblin?.x??hero.x,mouthY:goblin?goblin.y-28:hero.y-76,distanceProgress:0,nextPuffAt:now};
  if(goblin)goblin.chompUntil=now+2600;
 }
 function updateSwallowPull(now){
  const pull=playerSwallow;
  if(goblin){pull.mouthX=goblin.x;pull.mouthY=goblin.y-28}
  const progress=Math.min(1,(now-playerDeathAt)/PLAYER_SWALLOW_MS);
- const eased=progress*progress*(3-2*progress);
- hero.x=pull.startX+(pull.mouthX-pull.startX)*eased;
- hero.y=pull.startY+(pull.mouthY+76-pull.startY)*eased;
+ const distanceProgress=progress*progress*(3-2*progress);
+ pull.distanceProgress=distanceProgress;
+ hero.x=pull.startX+(pull.mouthX-pull.startX)*distanceProgress;
+ hero.y=pull.startY+(pull.mouthY+76-pull.startY)*distanceProgress;
  if(pull.mouthX!==hero.x)hero.dx=Math.sign(pull.mouthX-hero.x);
  if(progress>=1||now<pull.nextPuffAt)return;
  pull.nextPuffAt=now+75;
