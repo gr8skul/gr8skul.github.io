@@ -50,7 +50,8 @@ function roundRules(){
   rules.push('Spider defeats award '+actionPoints.Spiders+' points.');
   rules.push('In Free Play, the Goblin and robot timers shorten by 0.25 seconds each round.');
  }
- rules.push('The Goblin steals a note every '+goblinEatInterval()/1000+' seconds, spawning a spider with each theft. After two minutes, enemy timers shorten by 0.25 seconds every 20 seconds.');
+ rules.push('The Goblin spawns a Spider and passes gas from the start, then every '+goblinEatInterval()/1000+' seconds. If a note is available, he steals it on the same beat. After two minutes, enemy timers shorten by 0.25 seconds every 20 seconds.');
+ rules.push('A chasing fart cloud drains four Creativity on contact. Once its footprint reaches a quarter of the field, it can drain four more.');
  rules.push('Shoot the growing fart cloud to shrink it. Dispersing it earns '+actionPoints.Clouds+' points, and your notes keep flying through.');
  if(goblinOpeningTimerEnabled()){
   const seconds=goblinOpeningWindow()/1000;
@@ -69,7 +70,7 @@ function startRound(now=gameNow()){
  sheetNoteCount=roundChords.length?roundChords.reduce((count,chord)=>count+chord.pitches.length,0):level.pitches.length*level.pages;currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
  notesPlacedThisRound=0;resetGoblinOpeningTimer(now);sheetNotes=Array(sheetNoteCount).fill(false);pickNextPrompt();goblinRespawnAt=0;
  goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
- robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);spawnGoblin(now);
+ robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);spawnGoblin(now);goblin.nextEatAt=now;
  spiders=[];spiderBursts=[];notes.length=0;roundWon=false;roundClearEffects=[];roundClearConfetti=[];
 }
 function checkRoundProgress(now){

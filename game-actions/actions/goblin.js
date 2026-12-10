@@ -16,6 +16,48 @@ const fartCloudSprite=new Image();
 fartCloudSprite.src='assets/characters/goblin/fart-cloud.png?v=7d04fa8cce21';
 const FART_CLOUD_START_RADIUS=15,FART_CLOUD_GROWTH_RATE=4.875;
 const FART_CLOUD_TURN_RATE=.7,FART_CLOUD_SPEED=42,FART_CLOUD_FRAMES_PER_SECOND=7;
+const FART_CLOUD_MASK_SIZE=64,FART_CLOUD_QUARTER_RADIUS=Math.sqrt(W*H/(4*Math.PI));
+let fartCloudHitMasks;
+
+function fartCloudFrame(cloud){
+ return Math.floor(cloud.age*FART_CLOUD_FRAMES_PER_SECOND)%4;
+}
+function loadFartCloudHitMasks(){
+ if(!fartCloudSprite.complete||!fartCloudSprite.naturalWidth)return;
+ const canvas=document.createElement('canvas'),size=FART_CLOUD_MASK_SIZE;
+ canvas.width=size;canvas.height=size;
+ const mask=canvas.getContext('2d',{willReadFrequently:true});
+ if(!mask)return;
+ const width=fartCloudSprite.naturalWidth/2,height=fartCloudSprite.naturalHeight/2;
+ try{
+  return Array.from({length:4},(_,frame)=>{
+   mask.clearRect(0,0,size,size);
+   mask.drawImage(fartCloudSprite,frame%2*width,Math.floor(frame/2)*height,width,height,0,0,size,size);
+   return mask.getImageData(0,0,size,size).data;
+  });
+ }catch{
+  // Local copies can restrict pixel reads. Use the sprite's radius in that case.
+  return [];
+ }
+}
+function fartCloudContains(cloud,x,y){
+ const u=(x-cloud.x+cloud.radius)/(2*cloud.radius),v=(y-cloud.y+cloud.radius)/(2*cloud.radius);
+ if(u<0||u>=1||v<0||v>=1)return false;
+ fartCloudHitMasks??=loadFartCloudHitMasks();
+ const mask=fartCloudHitMasks?.[fartCloudFrame(cloud)];
+ if(!mask)return Math.hypot(x-cloud.x,y-cloud.y)<=cloud.radius;
+ const size=FART_CLOUD_MASK_SIZE;
+ return mask[(Math.floor(v*size)*size+Math.floor(u*size))*4+3]>=96;
+}
+function noteCrossesFartCloud(cloud,note,startX,startY){
+ if(pointSegmentDistance(cloud.x,cloud.y,startX,startY,note.x,note.y)>cloud.radius*Math.SQRT2)return false;
+ const dx=note.x-startX,dy=note.y-startY;
+ const steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/Math.max(1,cloud.radius/FART_CLOUD_MASK_SIZE)));
+ for(let i=0;i<=steps;i++){
+  if(fartCloudContains(cloud,startX+dx*i/steps,startY+dy*i/steps))return true;
+ }
+ return false;
+}
 
 function fartCloudOpacity(radius){
  const playerHalfHeight=frameHeight*SPRITE_SCALE/2;
@@ -25,8 +67,7 @@ function fartCloudOpacity(radius){
 }
 function shrinkFartCloud(note,startX,startY,now){
  const cloud=fartClouds[0];
- if(!cloud||note.hitCloudId===cloud.id||
-    pointSegmentDistance(cloud.x,cloud.y,startX,startY,note.x,note.y)>cloud.radius+note.contactRadius)return;
+ if(!cloud||note.hitCloudId===cloud.id||!noteCrossesFartCloud(cloud,note,startX,startY))return;
  note.hitCloudId=cloud.id;
  cloud.radius-=Math.max(8,cloud.radius*.1);
  if(cloud.radius<=FART_CLOUD_START_RADIUS){
@@ -93,6 +134,18 @@ function goblinBiteFrame(now){
 function goblinMouth(){
  return{x:goblin.x+(hero.x<goblin.x?-4:4),y:goblin.y+Math.sin(goblin.phase)*GOBLIN_BOB-17};
 }
+function spawnGoblinEffects(now){
+ const x=goblin.x-43,y=goblin.y+42;
+ goblinFarts.push({x,y,start:now});spawnSpider(x,y);goblinEatCount++;
+ if(goblinEatCount%2===0||fartClouds.length)return;
+ const aim=Math.atan2(hero.y-34-y,hero.x-x);
+ // Launch toward the open side of the field, across the Spider's direct chase path.
+ const side=Math.cos(aim)*(H/2-y)-Math.sin(aim)*(W/2-x)>=0?1:-1;
+ const heading=aim+side*Math.PI*.4;
+ fartClouds.push({id:goblinEatCount,x:Math.max(0,Math.min(W,x+Math.cos(heading)*20)),
+  y:Math.max(0,Math.min(H,y+Math.sin(heading)*20)),radius:FART_CLOUD_START_RADIUS,
+  heading,age:0,phase:Math.random()*6.28,hasHitPlayer:false});
+}
 function eatGoblinNote(now){
  if(!goblin||playerDead)return;
  const findOnVisiblePage=()=>{const start=sheetPageStart(),end=sheetPageEnd();for(let i=start;i<end;i++)if(sheetNotes[i])return i;return-1};
@@ -101,11 +154,6 @@ function eatGoblinNote(now){
  if(index<0)return;
  const start=sheetPageStart(),end=sheetPageEnd(),local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
  sheetNotes[index]=false;beginGoblinBite(now,STOLEN_NOTE_TRAVEL_MS);goblinEatenNotes.push({x,y,start:now});
- const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);goblinEatCount++;
- if(goblinEatCount%2===0&&!fartClouds.length){
-  fartClouds.push({id:goblinEatCount,x:fx,y:fy,radius:FART_CLOUD_START_RADIUS,
-   heading:Math.atan2(hero.y-34-fy,hero.x-fx),age:0,phase:Math.random()*6.28,hasHitPlayer:false});
- }
  if(sheetNotes.slice(start,end).every(v=>!v)&&currentSheetPage>0){
   currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;
   if(sheetPageIsFull())sheetNotes[sheetPageEnd()-1]=false;
@@ -135,7 +183,11 @@ function updateGoblin(dt,now){
   consumePlayer(now,true);return;
  }
  advanceEnemyWalk(goblin,x,y);
- if(now>=goblin.nextEatAt){eatGoblinNote(now);if(goblin)goblin.nextEatAt=now+goblinEatInterval()}
+ if(!roundWon&&!playerDead&&now>=goblin.nextEatAt){
+  eatGoblinNote(now);
+  spawnGoblinEffects(now);
+  goblin.nextEatAt=now+goblinEatInterval();
+ }
 }
 
 // Draw the goblin, fart clouds, and stolen notes
@@ -195,7 +247,7 @@ function drawChasingFartClouds(){
  ctx.save();ctx.globalAlpha=opacity*(.72+.28*pulse);ctx.fillStyle=shade;
  ctx.beginPath();ctx.arc(cloud.x,cloud.y,halo,0,Math.PI*2);ctx.fill();
  if(spriteReady){
-  const frame=Math.floor(cloud.age*FART_CLOUD_FRAMES_PER_SECOND)%4;
+  const frame=fartCloudFrame(cloud);
   ctx.globalAlpha=opacity;
   ctx.drawImage(fartCloudSprite,(frame%2)*frameWidth,Math.floor(frame/2)*frameHeight,frameWidth,frameHeight,
    cloud.x-radius,cloud.y-radius,diameter,diameter);
@@ -284,8 +336,13 @@ function updateGoblinEffects(dt,now){
   fartClouds.length=0;
   return;
  }
- if(!playerDead&&!cloud.hasHitPlayer&&Math.hypot(hero.x-cloud.x,hero.y-34-cloud.y)<=cloud.radius+23){
-  cloud.hasHitPlayer=true;
+ const touching=!playerDead&&fartCloudContains(cloud,hero.x,hero.y-34);
+ const quarterSize=cloud.radius>=FART_CLOUD_QUARTER_RADIUS;
+ const entersQuarterCloud=quarterSize&&(!cloud.wasQuarterSize||!cloud.touchingPlayer);
+ cloud.touchingPlayer=touching;cloud.wasQuarterSize=quarterSize;
+ if(touching&&(!cloud.hasHitPlayer||(entersQuarterCloud&&!cloud.hasHitPlayerAtQuarter))){
+  if(cloud.hasHitPlayer)cloud.hasHitPlayerAtQuarter=true;
+  else cloud.hasHitPlayer=true;
   creativity=Math.max(0,creativity-4);
   hurtUntil=Math.max(hurtUntil,now+850);
   updateLifeDisplay();
