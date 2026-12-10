@@ -109,13 +109,30 @@ function drawGoblin(){
  if(!reacting&&bite>=0&&goblinBiteSprite.complete&&goblinBiteSprite.naturalWidth){
   const width=goblinBiteSprite.naturalWidth/2,height=goblinBiteSprite.naturalHeight/2;
   ctx.save();ctx.translate(x,y);if(flipped)ctx.scale(-1,1);
-  ctx.drawImage(goblinBiteSprite,bite%2*width,Math.floor(bite/2)*height,width,height,-GOBLIN_WIDTH/2,-GOBLIN_HEIGHT/2,GOBLIN_WIDTH,GOBLIN_HEIGHT);
+  ctx.translate(-GOBLIN_WIDTH/2,-GOBLIN_HEIGHT/2);
+  ctx.scale(GOBLIN_WIDTH/width,GOBLIN_HEIGHT/height);
+  ctx.drawImage(goblinBiteSprite,bite%2*width,Math.floor(bite/2)*height,width,height,0,0,width,height);
+  if(goblinSprite.complete&&goblinSprite.naturalWidth)drawGoblinBiteNose(width,height);
   ctx.restore();
  }else{
   const pose=enemyWalkSprite(enemyWalkPhase(goblin,13),goblinSprite,goblinStepSprite,goblinOppositeStepSprite);
   if(!drawEnemySprite(pose,goblinHitSprite,x,y,GOBLIN_WIDTH,GOBLIN_HEIGHT,reacting,flipped))drawLetter('G',x,y,78,reacting?'#fff':'#f2ad74');
  }
  if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');
+}
+// Restore the nose in the bite sheet's source coordinates, inside the same facing transform.
+function drawGoblinBiteNose(width,height){
+ ctx.save();ctx.beginPath();
+ ctx.moveTo(137,64);
+ ctx.bezierCurveTo(141,61,143,57,149,55);
+ ctx.bezierCurveTo(155,54,159,57,162,61);
+ ctx.bezierCurveTo(165,65,164,73,162,76);
+ ctx.bezierCurveTo(159,79,154,74,150,71);
+ ctx.bezierCurveTo(145,67,144,69,140,70);
+ ctx.bezierCurveTo(137,70,135,68,137,64);
+ ctx.closePath();ctx.clip();
+ ctx.drawImage(goblinSprite,0,0,width,height);
+ ctx.restore();
 }
 function drawGoblinFarts(now){
  for(let i=goblinFarts.length-1;i>=0;i--){const f=goblinFarts[i],age=(now-f.start)/1000;if(age>1){goblinFarts.splice(i,1);continue}ctx.save();ctx.globalAlpha=(1-age)*.55;ctx.fillStyle='#88bc59';ctx.shadowColor='#a4e264';ctx.shadowBlur=12;for(let j=0;j<4;j++){const r=7+age*11+j*2;ctx.beginPath();ctx.arc(f.x+(j-1.5)*8,f.y-Math.sin(age*5+j)*8,r,0,Math.PI*2);ctx.fill()}ctx.restore()}
