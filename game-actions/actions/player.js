@@ -155,25 +155,22 @@ function consumePlayer(now,openingTimeout=false){
  if(playerDead||(!openingTimeout&&!canDieThisRound()))return;
  clearRunSave();
  playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';clearInputs();playerFragments=[];playerSmoke=[];
- playerSwallow={startX:hero.x,startY:hero.y,mouthX:goblin?.x??hero.x,mouthY:goblin?goblin.y-28:hero.y-76,distanceProgress:0,nextPuffAt:now};
- if(goblin)goblin.chompUntil=now+2600;
+ const mouth=goblin?goblinMouth():{x:hero.x,y:hero.y-76};
+ playerSwallow={startX:hero.x,startY:hero.y,mouth,distanceProgress:0,nextPuffAt:now};
+ beginGoblinBite(now,PLAYER_SWALLOW_MS);
 }
 function updateSwallowPull(now){
  const pull=playerSwallow;
- if(goblin){pull.mouthX=goblin.x;pull.mouthY=goblin.y-28}
+ if(goblin)pull.mouth=goblinMouth();
  const progress=Math.min(1,(now-playerDeathAt)/PLAYER_SWALLOW_MS);
  const distanceProgress=progress*progress*(3-2*progress);
  pull.distanceProgress=distanceProgress;
- hero.x=pull.startX+(pull.mouthX-pull.startX)*distanceProgress;
- hero.y=pull.startY+(pull.mouthY+76-pull.startY)*distanceProgress;
- if(pull.mouthX!==hero.x)hero.dx=Math.sign(pull.mouthX-hero.x);
- if(progress>=1||now<pull.nextPuffAt)return;
+ hero.x=pull.startX+(pull.mouth.x-pull.startX)*distanceProgress;
+ hero.y=pull.startY+(pull.mouth.y+76-pull.startY)*distanceProgress;
+ if(pull.mouth.x!==hero.x)hero.dx=Math.sign(pull.mouth.x-hero.x);
+ if(progress>=.82||now<pull.nextPuffAt)return;
  pull.nextPuffAt=now+75;
- for(let i=0;i<5;i++){
-  const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random()),life=1.5+Math.random()*.5;
-  playerSmoke.push({x:hero.x+Math.cos(a)*r*36,y:hero.y-76+Math.sin(a)*r*57,size:6+Math.random()*12,
-   life,maxLife:life,speed:120+Math.random()*80,phase:Math.random()*Math.PI*2});
- }
+ emitSwallowSmoke(playerSmoke,hero.x,hero.y-76,36,57,1);
 }
 function checkEnemyContact(now){
  if(playerDead||now<nextDamageAt)return;
@@ -190,14 +187,7 @@ function updatePlayerDeath(dt,now){
  const age=(now-playerDeathAt)/1000;
  if(playerConsumed){
   updateSwallowPull(now);
-  const tx=playerSwallow.mouthX,ty=playerSwallow.mouthY;
-  for(let i=playerSmoke.length-1;i>=0;i--){
-   const p=playerSmoke[i],dx=tx-p.x,dy=ty-p.y,d=Math.hypot(dx,dy)||1,step=p.speed*dt;
-   if(d<=step+12){playerSmoke.splice(i,1);continue}
-   const drift=Math.sin(now/105+p.phase)*15;
-   p.x+=dx/d*step-dy/d*drift*dt;p.y+=dy/d*step+dx/d*drift*dt;p.life-=dt;
-   if(p.life<=0)playerSmoke.splice(i,1);
-  }
+  updateSwallowSmoke(playerSmoke,playerSwallow.mouth,dt,now,PLAYER_SWALLOW_MS/1000-age);
   if(age>2.7)showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
   return;
  }
@@ -223,11 +213,7 @@ function drawPlayerDeath(now){
  if(!playerDead)return;
  const age=(now-playerDeathAt)/1000;
  if(playerConsumed){
-  for(const p of playerSmoke){
-   const alpha=Math.max(0,Math.min(.82,p.life/p.maxLife));if(alpha<=0)continue;
-   ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#aeb3a5';ctx.shadowColor='#b9c9a2';ctx.shadowBlur=14;
-   ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.7+.3*alpha),0,Math.PI*2);ctx.fill();ctx.restore();
-  }
+  drawSwallowSmoke(playerSmoke);
   return;
  }
  if(playerDeathCause==='spider'){drawSelloutShirt(now);return}

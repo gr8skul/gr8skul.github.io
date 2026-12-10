@@ -8,10 +8,14 @@ const goblinOppositeStepSprite=new Image();
 goblinOppositeStepSprite.src='assets/characters/goblin/goblin-opposite-step.webp?v=478a1188d572';
 const goblinHitSprite=new Image();
 goblinHitSprite.src='assets/characters/goblin/goblin-hit.webp?v=d2fb9edcc804';
+const goblinBiteSprite=new Image();
+goblinBiteSprite.src='assets/characters/goblin/goblin-bite.webp?v=chomp1';
 const fartCloudSprite=new Image();
 fartCloudSprite.src='assets/characters/goblin/fart-cloud.png?v=7d04fa8cce21';
 const FART_CLOUD_RADIUS=40,FART_CLOUD_FRAMES_PER_SECOND=7;
 const STOLEN_NOTE_TRAVEL_MS=1200;
+const GOBLIN_WIDTH=132,GOBLIN_HEIGHT=122,GOBLIN_BOB=2;
+const BITE_OPENING_MS=160,BITE_CHEW_FRAME_MS=115,BITE_CHEW_FRAMES=6;
 
 // Opening deadline, reset at round start and after the first note.
 const GOBLIN_OPENING_MS=5000;
@@ -29,7 +33,10 @@ function resetGoblinOpeningTimer(now){
 function goblinEatInterval(){
  return Math.max(2000,GOBLIN_EAT_MS-enemyTimerReduction());
 }
-function goblinPatrolBounds(){return{left:54,right:W-54,top:48,bottom:H-42}}
+function goblinPatrolBounds(){
+ const side=GOBLIN_WIDTH/2+4,vertical=GOBLIN_HEIGHT/2+GOBLIN_BOB;
+ return{left:side,right:W-side,top:Math.max(vertical,75),bottom:H-vertical};
+}
 function goblinPatrolPoint(distance,b=goblinPatrolBounds()){
  const w=b.right-b.left,h=b.bottom-b.top,perimeter=2*(w+h);let d=((distance%perimeter)+perimeter)%perimeter;
  if(d<=w)return{x:b.left+d,y:b.top};d-=w;
@@ -40,12 +47,26 @@ function goblinPatrolPoint(distance,b=goblinPatrolBounds()){
 
 // Spawn, eat notes, spawn spiders, and patrol
 function spawnGoblin(now=gameNow()){
- const b=goblinPatrolBounds(),w=b.right-b.left,h=b.bottom-b.top,side=Math.floor(Math.random()*3);let distance,origin;
- if(side===0){const y=b.top+Math.random()*h;distance=2*w+h+(b.bottom-y);origin={x:b.left-82,y}}
- else if(side===1){const y=b.top+Math.random()*h;distance=w+(y-b.top);origin={x:b.right+82,y}}
- else{const x=b.left+Math.random()*w;distance=w+h+(b.right-x);origin={x,y:b.bottom+82}}
+ const b=goblinPatrolBounds(),w=b.right-b.left,h=b.bottom-b.top;
+ const side=Math.floor(Math.random()*3),offset=Math.random();
+ const distance=[2*w+h+offset*h,w+offset*h,w+h+offset*w][side];
  const entry=goblinPatrolPoint(distance,b);
- goblin={x:origin.x,y:origin.y,entryX:entry.x,entryY:entry.y,pathDistance:distance,entering:true,patrolSpeed:freePlay?48:48+Math.min(18,(roundNumber-1)*3),hits:GOBLIN_MAX_HITS,flashUntil:0,phase:Math.random()*6.28,nextEatAt:now+goblinEatInterval(),chompUntil:0,targetX:entry.x};
+ goblin={...entry,pathDistance:distance,patrolSpeed:freePlay?48:48+Math.min(18,(roundNumber-1)*3),hits:GOBLIN_MAX_HITS,flashUntil:0,phase:Math.random()*6.28,nextEatAt:now+goblinEatInterval()};
+}
+function beginGoblinBite(now,swallowDuration){
+ if(!goblin)return;
+ goblin.biteStartedAt=now;
+ goblin.biteSwallowAt=now+swallowDuration;
+}
+function goblinBiteFrame(now){
+ if(goblin.biteStartedAt===undefined||now<goblin.biteStartedAt)return-1;
+ if(now<goblin.biteStartedAt+BITE_OPENING_MS)return 0;
+ if(now<goblin.biteSwallowAt)return 1;
+ const chew=Math.floor((now-goblin.biteSwallowAt)/BITE_CHEW_FRAME_MS);
+ return chew<BITE_CHEW_FRAMES?2+chew%2:-1;
+}
+function goblinMouth(){
+ return{x:goblin.x+(hero.x<goblin.x?-4:4),y:goblin.y+Math.sin(goblin.phase)*GOBLIN_BOB-17};
 }
 function eatGoblinNote(now){
  if(!goblin||playerDead)return;
@@ -54,7 +75,7 @@ function eatGoblinNote(now){
  while(index<0&&currentSheetPage>0){currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;index=findOnVisiblePage()}
  if(index<0)return;
  const start=sheetPageStart(),end=sheetPageEnd(),local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
- sheetNotes[index]=false;goblin.chompUntil=now+STOLEN_NOTE_TRAVEL_MS;goblin.targetX=x;goblinEatenNotes.push({x,y,start:now});
+ sheetNotes[index]=false;beginGoblinBite(now,STOLEN_NOTE_TRAVEL_MS);goblinEatenNotes.push({x,y,start:now});
  const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);goblinEatCount++;
  if(goblinEatCount%2===0)fartClouds.push({x:fx,y:fy,radius:FART_CLOUD_RADIUS,speed:42,age:0,phase:Math.random()*6.28});
  if(sheetNotes.slice(start,end).every(v=>!v)&&currentSheetPage>0){
@@ -66,28 +87,35 @@ function eatGoblinNote(now){
 function updateGoblin(dt,now){
  if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){spawnGoblin(now);goblinRespawnAt=0}
  if(!goblin)return;
+ const x=goblin.x,y=goblin.y;
+ goblin.phase+=dt*2.5;
+ const b=goblinPatrolBounds(),perimeter=2*((b.right-b.left)+(b.bottom-b.top));
+ goblin.pathDistance=(goblin.pathDistance+goblin.patrolSpeed*dt)%perimeter;
+ const location=goblinPatrolPoint(goblin.pathDistance,b);
+ goblin.x=location.x;goblin.y=location.y;
  if(!roundWon&&!playerDead&&!canDieThisRound()&&now>=goblinOpeningDeadline){
   consumePlayer(now,true);return;
  }
- const x=goblin.x,y=goblin.y;
- goblin.phase+=dt*2.5;
- if(goblin.entering){const dx=goblin.entryX-goblin.x,dy=goblin.entryY-goblin.y,d=Math.hypot(dx,dy)||1,step=72*dt;if(d<=step){goblin.x=goblin.entryX;goblin.y=goblin.entryY;goblin.entering=false}else{goblin.x+=dx/d*step;goblin.y+=dy/d*step}}
- else{const b=goblinPatrolBounds(),perimeter=2*((b.right-b.left)+(b.bottom-b.top));goblin.pathDistance=(goblin.pathDistance+goblin.patrolSpeed*dt)%perimeter;const p=goblinPatrolPoint(goblin.pathDistance,b);goblin.x=p.x;goblin.y=p.y}
  advanceEnemyWalk(goblin,x,y);
  if(now>=goblin.nextEatAt){eatGoblinNote(now);if(goblin)goblin.nextEatAt=now+goblinEatInterval()}
 }
 
 // Draw the goblin, fart clouds, and stolen notes
 function drawGoblin(){
- if(!goblin)return;const bob=Math.sin(goblin.phase)*2;
- ctx.save();ctx.globalAlpha=.36;ctx.fillStyle='#160d10';ctx.beginPath();ctx.ellipse(goblin.x,goblin.y+49,46,11,0,0,Math.PI*2);ctx.fill();ctx.restore();
- const now=gameNow(),chomp=now<goblin.chompUntil&&Math.floor(now/70)%2===0?-3:0;
- const reacting=now<goblin.flashUntil;
- const pose=enemyWalkSprite(enemyWalkPhase(goblin,13),goblinSprite,goblinStepSprite,goblinOppositeStepSprite);
- if(!drawEnemySprite(pose,goblinHitSprite,goblin.x,goblin.y+bob+chomp,132,122,reacting,hero.x<goblin.x)){
-  drawLetter('G',goblin.x,goblin.y+bob+chomp,78,reacting?'#fff':'#f2ad74');
+ if(!goblin)return;
+ const x=goblin.x,y=goblin.y+Math.sin(goblin.phase)*GOBLIN_BOB,flipped=hero.x<goblin.x;
+ ctx.save();ctx.globalAlpha=.36;ctx.fillStyle='#160d10';ctx.beginPath();ctx.ellipse(x,goblin.y+49,46,11,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ const now=gameNow(),bite=goblinBiteFrame(now),reacting=now<goblin.flashUntil;
+ if(!reacting&&bite>=0&&goblinBiteSprite.complete&&goblinBiteSprite.naturalWidth){
+  const width=goblinBiteSprite.naturalWidth/2,height=goblinBiteSprite.naturalHeight/2;
+  ctx.save();ctx.translate(x,y);if(flipped)ctx.scale(-1,1);
+  ctx.drawImage(goblinBiteSprite,bite%2*width,Math.floor(bite/2)*height,width,height,-GOBLIN_WIDTH/2,-GOBLIN_HEIGHT/2,GOBLIN_WIDTH,GOBLIN_HEIGHT);
+  ctx.restore();
+ }else{
+  const pose=enemyWalkSprite(enemyWalkPhase(goblin,13),goblinSprite,goblinStepSprite,goblinOppositeStepSprite);
+  if(!drawEnemySprite(pose,goblinHitSprite,x,y,GOBLIN_WIDTH,GOBLIN_HEIGHT,reacting,flipped))drawLetter('G',x,y,78,reacting?'#fff':'#f2ad74');
  }
- if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(goblin.x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');
+ if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');
 }
 function drawGoblinFarts(now){
  for(let i=goblinFarts.length-1;i>=0;i--){const f=goblinFarts[i],age=(now-f.start)/1000;if(age>1){goblinFarts.splice(i,1);continue}ctx.save();ctx.globalAlpha=(1-age)*.55;ctx.fillStyle='#88bc59';ctx.shadowColor='#a4e264';ctx.shadowBlur=12;for(let j=0;j<4;j++){const r=7+age*11+j*2;ctx.beginPath();ctx.arc(f.x+(j-1.5)*8,f.y-Math.sin(age*5+j)*8,r,0,Math.PI*2);ctx.fill()}ctx.restore()}
@@ -111,15 +139,44 @@ function drawChasingFartClouds(){
   ctx.restore();
  }
 }
+function emitSwallowSmoke(puffs,x,y,spreadX,spreadY,scale){
+ for(let i=0;i<5;i++){
+  const a=Math.random()*Math.PI*2,r=Math.sqrt(Math.random()),life=1.5+Math.random()*.5;
+  puffs.push({x:x+Math.cos(a)*r*spreadX,y:y+Math.sin(a)*r*spreadY,size:(6+Math.random()*12)*scale,
+   life,maxLife:life,speed:120+Math.random()*80,phase:Math.random()*Math.PI*2});
+ }
+}
+function updateSwallowSmoke(puffs,target,dt,now,secondsLeft){
+ for(let i=puffs.length-1;i>=0;i--){
+  const p=puffs[i],dx=target.x-p.x,dy=target.y-p.y,d=Math.hypot(dx,dy)||1;
+  const step=Math.max(p.speed,d/Math.max(.04,secondsLeft))*dt;
+  if(d<=step+10){puffs.splice(i,1);continue}
+  const drift=Math.sin(now/105+p.phase)*15;
+  p.x+=dx/d*step-dy/d*drift*dt;p.y+=dy/d*step+dx/d*drift*dt;p.life-=dt;
+  if(p.life<=0)puffs.splice(i,1);
+ }
+}
+function drawSwallowSmoke(puffs){
+ for(const p of puffs){
+  const alpha=Math.max(0,Math.min(.82,p.life/p.maxLife));if(alpha<=0)continue;
+  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='#aeb3a5';ctx.shadowColor='#b9c9a2';ctx.shadowBlur=14;
+  ctx.beginPath();ctx.arc(p.x,p.y,p.size*(.7+.3*alpha),0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+}
+function stolenNoteMouth(note){return goblin?goblinMouth():goblinBurst??note}
 function drawGoblinEatenNotes(now){
  for(const n of goblinEatenNotes){
-  const t=Math.min(1,Math.max(0,(now-n.start)/STOLEN_NOTE_TRAVEL_MS));
-  const tx=goblin?goblin.x:goblinBurst?.x??n.x,ty=goblin?goblin.y-28:goblinBurst?.y??n.y;
-  const x=n.x+(tx-n.x)*t,y=n.y+(ty-n.y)*t;
-  ctx.save();ctx.globalAlpha=Math.min(1,(1-t)/.35);
-  ctx.fillStyle='#fff0aa';ctx.strokeStyle='#493612';ctx.lineWidth=4;ctx.lineJoin='round';
-  ctx.shadowColor='#ffdc76';ctx.shadowBlur=12;ctx.font='bold 72px Georgia';
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.strokeText('♩',x,y);ctx.fillText('♩',x,y);ctx.restore();
+  const t=Math.max(0,(now-n.start)/STOLEN_NOTE_TRAVEL_MS);
+  if(t<.5){
+   const target=stolenNoteMouth(n);
+   ctx.save();ctx.globalAlpha=1-2*t;
+   ctx.fillStyle='#fff0aa';ctx.strokeStyle='#493612';ctx.lineWidth=4;ctx.lineJoin='round';
+   ctx.shadowColor='#ffdc76';ctx.shadowBlur=12;ctx.font='bold 72px Georgia';
+   ctx.textAlign='center';ctx.textBaseline='middle';
+   const x=n.x+(target.x-n.x)*t,y=n.y+(target.y-n.y)*t;
+   ctx.strokeText('♩',x,y);ctx.fillText('♩',x,y);ctx.restore();
+  }
+  drawSwallowSmoke(n.smoke??[]);
  }
 }
 function boomGoblin(now){
@@ -129,7 +186,17 @@ function boomGoblin(now){
  creativity=MAX_CREATIVITY;updateLifeDisplay();syncFireCadence();launchHudBolt(x,y,'creativityBar','#baffd8',now);
 }
 function updateGoblinEffects(dt,now){
- for(let i=goblinEatenNotes.length-1;i>=0;i--)if(now-goblinEatenNotes[i].start>=STOLEN_NOTE_TRAVEL_MS)goblinEatenNotes.splice(i,1);
+ for(let i=goblinEatenNotes.length-1;i>=0;i--){
+  const n=goblinEatenNotes[i],age=now-n.start,t=age/STOLEN_NOTE_TRAVEL_MS;
+  if(t>=1){goblinEatenNotes.splice(i,1);continue}
+  const target=stolenNoteMouth(n);
+  n.smoke??=[];
+  if(t<.82&&now>=(n.nextPuffAt??n.start)){
+   emitSwallowSmoke(n.smoke,n.x+(target.x-n.x)*t,n.y+(target.y-n.y)*t,15,19,.63);
+   n.nextPuffAt=now+75;
+  }
+  updateSwallowSmoke(n.smoke,target,dt,now,(STOLEN_NOTE_TRAVEL_MS-age)/1000);
+ }
  if(goblinBurst){const age=(now-goblinBurst.start)/1000;for(const p of goblinBurst.pieces){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=235*dt;p.angle+=p.spin*dt;p.life-=dt}if(age>1.5)goblinBurst=null}
  for(let i=fartClouds.length-1;i>=0;i--){
   const c=fartClouds[i];c.age+=dt;c.phase+=dt*4;
