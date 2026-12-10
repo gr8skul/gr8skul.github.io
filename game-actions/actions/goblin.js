@@ -125,6 +125,14 @@ function drawChasingFartClouds(){
  const spriteReady=fartCloudSprite.complete&&frameWidth&&frameHeight;
  for(const cloud of fartClouds){
   const radius=cloud.radius,diameter=radius*2;
+  const pulse=(1+Math.sin(cloud.phase*1.6))/2;
+  const halo=radius*(1.32+.18*pulse);
+  const shade=ctx.createRadialGradient(cloud.x,cloud.y,radius*.55,cloud.x,cloud.y,halo);
+  shade.addColorStop(0,'rgba(19,15,26,.82)');
+  shade.addColorStop(.45,'rgba(28,19,37,.64)');
+  shade.addColorStop(1,'rgba(19,15,26,0)');
+  ctx.save();ctx.globalAlpha=.72+.28*pulse;ctx.fillStyle=shade;
+  ctx.beginPath();ctx.arc(cloud.x,cloud.y,halo,0,Math.PI*2);ctx.fill();ctx.restore();
   if(spriteReady){
    const frame=Math.floor(cloud.age*FART_CLOUD_FRAMES_PER_SECOND)%4;
    ctx.drawImage(fartCloudSprite,(frame%2)*frameWidth,Math.floor(frame/2)*frameHeight,frameWidth,frameHeight,

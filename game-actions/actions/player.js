@@ -85,10 +85,23 @@ function drawRegisteredMotion(row,baseY,height){
 const PLAYER_SWALLOW_MS=1120;
 let playerSwallow=null;
 
+function drawHeroShadow(alpha){
+ ctx.save();
+ ctx.translate(hero.x,hero.y+1);ctx.scale(30,8);
+ const shade=ctx.createRadialGradient(0,0,0,0,0,1);
+ shade.addColorStop(0,'rgba(22,17,23,.64)');
+ shade.addColorStop(.5,'rgba(22,17,23,.42)');
+ shade.addColorStop(1,'rgba(22,17,23,0)');
+ ctx.globalAlpha=alpha;ctx.fillStyle=shade;
+ ctx.beginPath();ctx.arc(0,0,1,0,Math.PI*2);ctx.fill();
+ ctx.restore();
+}
+
 // Render the player, with a letter fallback if the sprite is unavailable.
 function drawHero(){
  const now=gameNow(),swallowAlpha=playerConsumed?1-2*playerSwallow.distanceProgress:1;
  if(playerDead&&(!playerConsumed||swallowAlpha<=0))return;
+ drawHeroShadow(swallowAlpha);
  ctx.save();if(playerConsumed)ctx.globalAlpha=swallowAlpha;
  const bob=.9*Math.sin(hero.phase)**2;
  const reacting=playerConsumed||now<hurtUntil;
