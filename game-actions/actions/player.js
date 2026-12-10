@@ -8,7 +8,9 @@ playerHitSprite.src='assets/characters/player/guitarist-hit.webp';
 // Atlas rows are first step, opposite step, strum follow-through, and passing step.
 const playerMotionSprite=new Image();
 playerMotionSprite.src='assets/characters/player/guitarist-motion.webp?v=ce736017693e';
-const AUTO_STRUM_MIN_PERIOD=180;
+const playerLeftStrumSprite=new Image();
+playerLeftStrumSprite.src='assets/characters/player/guitarist-strum-left.webp?v=1';
+const LEFT_PROFILE_FRAME=4,STRUM_ROW=2,AUTO_STRUM_MIN_PERIOD=180;
 let strumUntil=0,autoStrumStart=0,autoStrumPeriod=0,autoStrumThrough=0;
 
 function playStrum(now,shotInterval,automatic){
@@ -39,10 +41,10 @@ const motionHeads=[
 ];
 
 function playerMotionRow(now){
- if(now<strumUntil)return 2;
+ if(now<strumUntil)return STRUM_ROW;
  if(fireHeld&&now>=autoStrumStart&&now<autoStrumThrough){
   const progress=(now-autoStrumStart)%autoStrumPeriod;
-  if(progress<Math.min(115,autoStrumPeriod*.55))return 2;
+  if(progress<Math.min(115,autoStrumPeriod*.55))return STRUM_ROW;
  }
  if(!hero.phase)return -1;
  const step=hero.phase/Math.PI;
@@ -52,7 +54,7 @@ function playerMotionRow(now){
 function drawRegisteredMotion(row,baseY,height){
  const facing=hero.frame;
  // Share the same gait in both directions. The strum keeps its original guitar handedness.
- const mirror=row!==2&&facing>=4;
+ const mirror=row!==STRUM_ROW&&facing>=4;
  const sourceFacing=mirror?6-facing:facing;
  const frameWidth=playerMotionSprite.naturalWidth/6,frameHeight=playerMotionSprite.naturalHeight/motionHeads.length;
  const [idleX,idleWidth,idleCrown,idleChin]=idleHead[facing];
@@ -114,15 +116,18 @@ function drawHero(){
   ctx.restore();return;
  }
  const motionRow=playerMotionRow(now);
+ const leftStrum=motionRow===STRUM_ROW&&hero.frame===LEFT_PROFILE_FRAME&&playerLeftStrumSprite.naturalWidth;
  const useMotion=motionRow>=0&&playerMotionSprite.naturalWidth;
- if(useMotion||playerSprite.naturalWidth){
+ if(leftStrum||useMotion||playerSprite.naturalWidth){
   const height=frameHeight*SPRITE_SCALE;
   const baseY=hero.y+2+bob;
   if(now<whiteFlashUntil)ctx.filter='brightness(0) invert(1)';
   else if(reacting&&Math.floor(now/95)%2===0)ctx.filter='sepia(1) saturate(8) hue-rotate(315deg)';
-  if(useMotion)drawRegisteredMotion(motionRow,baseY,height);
+  const width=frameWidth*SPRITE_SCALE;
+  if(leftStrum)ctx.drawImage(playerLeftStrumSprite,hero.x-width/2,baseY-height,width,height);
+  else if(useMotion)drawRegisteredMotion(motionRow,baseY,height);
   else{
-   const sourceWidth=playerSprite.naturalWidth/6,width=frameWidth*SPRITE_SCALE;
+   const sourceWidth=playerSprite.naturalWidth/6;
    ctx.drawImage(playerSprite,hero.frame*sourceWidth,0,sourceWidth,playerSprite.naturalHeight,
     hero.x-width/2,baseY-height,width,height);
   }
@@ -262,7 +267,7 @@ function setFacing(x,y){
  const length=Math.hypot(x,y);
  if(length<0.001)return null;
  x/=length;y/=length;hero.dx=x;hero.dy=y;
- if(Math.abs(y)<0.001)hero.frame=x>0?2:4;
+ if(Math.abs(y)<0.001)hero.frame=x>0?2:LEFT_PROFILE_FRAME;
  else if(Math.abs(x)<0.001)hero.frame=y>0?0:3;
  else {const bearing=(Math.atan2(x,y)+Math.PI*2)%(Math.PI*2);hero.frame=Math.round(bearing/TURN)%6}
  return hero.frame*TURN;
