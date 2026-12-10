@@ -1,0 +1,1364 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GR8SKUL — Local Publisher</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #fff;
+    color: #111;
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 13px;
+  }
+  .app { width: 100%; max-width: 700px; margin: 0 auto; padding: 35px 20px 60px; }
+  .brand { text-align: center; margin: 0 0 36px; }
+  .brand img { display: block; width: auto; height: 42px; max-width: 100%; margin: 0 auto; }
+  .subtitle { text-align: center; color: #777; font-size: 10px; letter-spacing: 1.5px; text-transform: uppercase; margin: 0 0 30px; }
+  .rule { border: 0; border-top: 1px solid #ccc; margin: 0 0 26px; }
+  label { display: block; margin: 20px 0 7px; font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: #555; }
+  input, textarea, select, button { font: inherit; }
+  input[type="file"], input[type="text"], textarea, select {
+    display: block; width: 100%; padding: 12px; background: #fff; color: #111;
+    border: 1px solid #ccc; border-radius: 0;
+  }
+  input[type="file"] { font-size: 12px; }
+  textarea { min-height: 110px; resize: vertical; }
+  input:focus-visible, textarea:focus-visible, select:focus-visible, button:focus-visible { outline: 2px solid #111; outline-offset: 2px; }
+  button {
+    display: block; width: 100%; min-height: 46px; margin-top: 28px;
+    padding: 12px 18px; border: 1px solid #111; border-radius: 0;
+    background: #fff; color: #111; cursor: pointer;
+    font-size: 12px; font-weight: bold; letter-spacing: 1.2px;
+  }
+  button:hover { background: #eee; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .tabs { display:flex; gap:0; border-bottom:1px solid #ccc; margin-bottom:26px; }
+  .tab { width:auto; flex:1; margin:0; border:0; border-bottom:2px solid transparent; min-height:40px; font-size:11px; }
+  .tab.active { border-bottom-color:#111; }
+  [hidden] { display:none !important; }
+  .job { border:1px solid #ddd; padding:15px; margin:12px 0; overflow-wrap:anywhere; }
+  .job-head { display:flex; justify-content:space-between; gap:12px; align-items:baseline; }
+  .job-state { color:#555; font-size:11px; text-transform:uppercase; }
+  .job-meta { font-size:12px; color:#777; margin:9px 0; }
+  .job progress { height:8px; }
+  .transfer-controls { display:flex; align-items:center; gap:10px; margin:0 0 15px; }
+  .transfer-controls button { flex:1; width:auto; margin:0; min-height:38px; font-size:10px; }
+  .transfer-controls button.selected { background:#111; color:#fff; }
+  .transfer-controls #clearHistory { flex:0 0 auto; border-color:#bbb; color:#555; }
+  .history-footer { display:flex; gap:12px; align-items:center; }
+  .history-footer button { margin-top:14px; }
+  .transfer-count { font-size:11px; color:#777; }
+
+  .thumbnail-preview { display:block; max-width:240px; max-height:140px; object-fit:contain; margin:10px 0; border:1px solid #ddd; }
+  .library-search { display:grid; grid-template-columns: minmax(0, 1fr) 135px 135px; gap:10px; margin:0 0 12px; }
+  .library-search input, .library-search select { margin:0; min-width:0; }
+  .library-search-status { margin:0 0 12px; font-size:11px; color:#777; }
+  @media(max-width:650px) { .library-search { grid-template-columns:1fr 1fr; } .library-search input { grid-column:1 / -1; } }
+  .library-toolbar { display:flex; gap:10px; align-items:center; margin-bottom:16px; }
+  .library-toolbar button { width:auto; margin:0; min-height:38px; }
+  .library-card { display:flex; gap:14px; padding:16px 0; border-bottom:1px solid #ddd; }
+  .library-thumbnail { width:150px; max-width:36%; height:auto; aspect-ratio:16/9; object-fit:cover; align-self:flex-start; background:#eee; }
+  .library-detail { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .library-detail strong { display:block; line-height:1.45; }
+  .library-description { white-space:pre-wrap; overflow-wrap:anywhere; font-size:12px; line-height:1.5; color:#555; max-height:90px; overflow:hidden; }
+  .library-footer button { margin-top:16px; }
+  .library-edit-button { width:auto; min-height:34px; margin:12px 0 0; padding:7px 15px; font-size:10px; }
+  .library-editor { margin-top:14px; border-top:1px solid #ddd; padding-top:10px; }
+  .library-editor label { margin-top:13px; }
+  .library-editor textarea { min-height:115px; }
+  .library-editor-actions { display:flex; gap:8px; }
+  .library-editor-actions button { flex:1; min-height:38px; margin-top:14px; font-size:10px; }
+  .library-editor-actions .secondary { border-color:#bbb; color:#555; }
+  .library-editor-status { margin-top:9px; color:#555; font-size:12px; }
+  .library-more-options { margin-top:12px; border-top:1px solid #eee; padding-top:12px; }
+  .library-more-options-toggle { display:block; width:auto; min-height:30px; margin:0; padding:5px 0; border:0; background:transparent; color:#555; font-size:10px; letter-spacing:1px; text-align:left; }
+  .library-more-options-toggle:hover { background:transparent; text-decoration:underline; }
+  .library-more-options-content { padding:0 0 6px; }
+  .library-more-options-content label { margin-top:10px; }
+  .library-more-options-content .note { margin-top:7px; }
+
+
+  /* Review-only Library details. No engagement statistics are requested. */
+  .library-thumbnail-button { display:block; width:150px; max-width:36%; height:max-content; padding:0; margin:0; min-height:0; border:0; background:transparent; cursor:pointer; position:relative; flex-shrink:0; }
+  .library-thumbnail-button .library-thumbnail { display:block; width:100%; max-width:none; }
+  .library-thumbnail-button:hover { background:transparent; }
+  .library-thumbnail-button:focus-visible { outline:2px solid #111; outline-offset:3px; }
+  .library-thumbnail-stack { width:150px; max-width:36%; flex-shrink:0; align-self:flex-start; }
+  .library-thumbnail-stack .library-thumbnail-button { width:100%; max-width:none; }
+  .library-play-below { display:flex; align-items:center; justify-content:center; width:100%; min-height:25px; margin:3px 0 0; padding:2px 0; border:0; background:transparent; color:#555; font-size:14px; font-weight:normal; letter-spacing:0; }
+  .library-play-below:hover { background:transparent; color:#111; }
+  .library-play-below:focus-visible { outline:2px solid #111; outline-offset:2px; }
+  .library-review { position:fixed; inset:0; z-index:1000; background:rgba(0,0,0,.65); display:flex; align-items:center; justify-content:center; padding:18px; }
+  .library-review-window { background:#fff; color:#111; width:min(960px,100%); max-height:calc(100vh - 36px); overflow:auto; padding:22px; }
+  .library-review-header { display:flex; align-items:center; justify-content:space-between; gap:14px; border-bottom:1px solid #ddd; padding-bottom:12px; margin-bottom:18px; }
+  .library-review-header button { width:auto; margin:0; min-height:32px; padding:6px 12px; }
+  .library-review-layout { display:grid; grid-template-columns:minmax(0,1fr) minmax(260px,1.1fr); gap:22px; }
+  .library-review-info { min-width:0; overflow-wrap:anywhere; }
+  .library-review-info h2 { font-size:17px; line-height:1.4; margin:0 0 10px; }
+  .library-review-description { white-space:pre-wrap; line-height:1.5; max-height:260px; overflow:auto; }
+  .library-review-player { width:100%; aspect-ratio:16/9; background:#111; }
+  .library-review-player iframe { display:block; width:100%; height:100%; border:0; }
+  .library-review-actions { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .library-review-actions button { margin:0; width:auto; min-height:36px; }
+  @media(max-width:650px) { .library-review-layout { grid-template-columns:1fr; } .library-review-player-wrap { grid-row:1; } }
+
+  .destination-choice { display:flex; align-items:center; gap:10px; border:1px solid #ddd; padding:12px; margin-top:8px; }
+  .destination-choice input { margin:0; }
+  .destination-choice label { margin:0; flex:1; font-size:12px; letter-spacing:0; text-transform:none; color:#111; }
+  .destination-choice small { color:#888; font-size:10px; }
+  .destination-choice.unavailable { opacity:.55; }
+  .connection-line { display:flex; justify-content:space-between; gap:12px; border-bottom:1px solid #eee; padding:13px 0; }
+  .connection-state { color:#777; font-size:11px; }
+  .connection-actions { display:flex; align-items:center; gap:8px; }
+  .connection-actions button { width:auto; margin:0; min-height:34px; padding:7px 12px; font-size:10px; }
+  .destination-heading { display:flex; justify-content:space-between; align-items:center; gap:16px; padding:12px 0; border-bottom:1px solid #eee; flex-wrap:wrap; }
+  .destination-heading > strong { font-size:15px; }
+  .destination-heading .connection-line { border:0; padding:0; }
+  .destination-heading .connection-line > strong { display:none; }
+  .destination-heading .connection-actions { flex-wrap:wrap; justify-content:flex-end; }
+  @media(max-width:650px) { .destination-heading { align-items:flex-start; } }
+  #progressArea { margin-top: 26px; }
+  #progressLabel { color: #555; font-size: 12px; }
+  progress { display: block; width: 100%; height: 15px; margin-top: 12px; accent-color: #111; }
+  .publisher-preferences { border:1px solid #ddd; padding:14px; margin:20px 0; }
+  .publisher-preferences .note { margin:8px 0; }
+  .publisher-preferences .pref-action { width:auto; display:inline-block; margin:8px 8px 0 0; padding:10px 14px; font-size:11px; }
+  .note { margin-top: 18px; color: #777; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
+  a { color: #111; text-decoration: underline; }
+  @media (max-width: 500px) { .app { padding: 25px 15px 40px; } .brand img { height: 34px; } }
+
+.caption-studio{width:min(1200px,94vw);max-height:90vh;overflow:auto;background:#fff;color:#222;border:1px solid #ddd;border-radius:12px;padding:20px;box-sizing:border-box}.caption-studio::backdrop{background:#0005}.caption-studio header,.caption-studio footer,.cs-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.caption-studio header{justify-content:space-between}.caption-studio footer{margin-top:18px}.caption-studio footer span{flex:1;min-width:180px}.cs-layout{display:grid;grid-template-columns:minmax(240px,1fr) minmax(350px,1.5fr);gap:20px}.caption-studio video{width:100%;background:#000;max-height:320px}.caption-studio input,.caption-studio textarea{min-width:0;width:100%;box-sizing:border-box}.caption-studio button{cursor:pointer;padding:7px 10px}.cs-row,.cs-head{display:grid;grid-template-columns:85px 85px minmax(100px,1fr) 72px;gap:6px;align-items:start;padding:5px}.cs-active{background:#e7eef5}.cs-track{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:8px 0}.cs-tools label{flex:1}.caption-studio [hidden]{display:none!important}@media(max-width:760px){.cs-layout{grid-template-columns:1fr}}
+.cs-player{aspect-ratio:16/9;background:#111;width:100%;min-height:200px}.cs-player iframe,.cs-player>div{width:100%;height:100%;border:0}.caption-studio header button,.caption-studio footer button,.cs-tools button,.cs-track button,.cs-row button,.caption-studio details button{width:auto;margin:0;min-height:34px;letter-spacing:0}.cs-row button{display:inline-block;padding:5px 8px}.cs-row textarea{min-height:55px}.cs-tools{margin:10px 0}.caption-studio footer{border-top:1px solid #ddd;padding-top:12px}.cs-layout{grid-template-columns:minmax(300px,1fr) minmax(350px,1.3fr)}@media(max-width:760px){.cs-layout{grid-template-columns:1fr}}
+
+.caption-studio{height:min(90vh,850px);max-height:90vh;overflow:hidden;display:flex;flex-direction:column}.caption-studio:not([open]){display:none}.caption-studio header,.caption-studio footer,.caption-studio>p{flex-shrink:0}.cs-layout{flex:1;min-height:0;grid-template-columns:minmax(250px,1fr) minmax(320px,1.3fr);overflow:hidden}.cs-layout>section{min-height:0;min-width:0;overflow:auto}.cs-layout>section:last-child{display:flex;flex-direction:column;overflow:hidden}.cs-layout>section:last-child> :not([data-a=rows]){flex-shrink:0}.caption-studio [data-a=rows]{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}.cs-row,.cs-head{grid-template-columns:76px 76px minmax(80px,1fr) 92px}.cs-row>div{display:flex;gap:3px;flex-wrap:wrap}.cs-row button{padding:4px 6px;min-height:30px}.caption-studio label{margin:4px 0}.caption-studio footer{margin-top:8px}.cs-player{min-height:0}.cs-layout>section:last-child>.note{margin:4px 0}.cs-layout>section:last-child>.cs-tools details{max-height:110px;overflow:auto}@media(max-width:760px){.cs-layout{grid-template-columns:minmax(0,1fr);grid-template-rows:minmax(120px, 36%) minmax(0,1fr)}.cs-player{width:min(100%,280px)}.cs-row,.cs-head{grid-template-columns:65px 65px minmax(65px,1fr) 85px}.caption-studio{padding:10px}.caption-studio footer{gap:4px}}
+.cs-existing-tracks{margin-top:12px}.cs-existing-tracks button[data-a="refresh"]{width:auto;margin:6px 0 10px;min-height:34px;letter-spacing:0}.cs-existing-tracks [data-a="tracks"]{font-size:12px;color:#555}
+.cs-row,.cs-head{grid-template-columns:28px 76px 76px minmax(80px,1fr) 92px}.cs-number{font-size:11px;color:#777;padding-top:12px;text-align:center;font-variant-numeric:tabular-nums}@media(max-width:760px){.cs-row,.cs-head{grid-template-columns:24px 65px 65px minmax(65px,1fr) 85px}}
+
+.brand{display:none!important} .subtitle{margin-top:8px}
+</style>
+</head>
+<body>
+<main class="app">
+  <h1 class="brand"><img src="https://gr8skul.github.io/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL"></h1>
+  <p class="subtitle">Video Publisher</p>
+  <p class="note" id="webChannel">Not connected</p><hr class="rule">
+  <nav class="tabs" aria-label="Publisher sections">
+    <button type="button" class="tab active" data-tab="publish">PUBLISH</button>
+    <button type="button" class="tab" data-tab="library">LIBRARY</button>
+    <button type="button" class="tab" data-tab="transfers">TRANSFERS</button>
+  </nav>
+  <section id="publishPanel">
+  <label>Destination</label>
+  <div class="destination-heading">
+    <strong>YouTube</strong>
+    <div id="connectionList" aria-live="polite">Checking connection...</div>
+  </div>
+  <div id="destinationChoices" hidden><p class="note">Loading destination...</p></div>
+  <label for="video">Video</label>
+  <input id="video" type="file" accept=".mp4,.mov,.m4v,video/mp4,video/quicktime">
+
+  <label for="title">Title</label>
+  <input id="title" type="text" maxlength="100">
+
+  <label for="description">Description</label>
+  <textarea id="description" maxlength="5000"></textarea>
+  <div class="publisher-preferences">
+    <label for="persistentDescription">Persistent description text (always first)</label>
+    <textarea id="persistentDescription" rows="3" maxlength="5000" placeholder="Text to begin every new video's description"></textarea>
+    <p class="note">Stored separately from the changeable default description. Save persistent text to apply it to new videos.</p>
+    <button type="button" id="savePersistentDescription" class="pref-action">SAVE PERSISTENT TEXT</button>
+  </div>
+
+  <label for="visibility">Visibility</label>
+  <select id="visibility">
+    <option value="public">Public</option>
+    <option value="unlisted">Unlisted</option>
+    <option value="private" selected>Private</option>
+  </select>
+
+  <label for="publishThumbnail">Thumbnail image (optional)</label>
+  <input id="publishThumbnail" type="file" accept="image/jpeg,image/png,.jpg,.jpeg,.png">
+  <img id="publishThumbnailPreview" class="thumbnail-preview" alt="Selected thumbnail preview" hidden>
+  <p class="note">JPG or PNG, up to 2 MB. YouTube may reject custom thumbnails for Shorts or ineligible channels.</p>
+
+  <div class="library-more-options">
+    <button type="button" id="publishMoreToggle" class="library-more-options-toggle" aria-expanded="false">› MORE OPTIONS</button>
+    <div id="publishMoreContent" class="library-more-options-content" hidden>
+      <label for="publishTags">Tags</label>
+      <textarea id="publishTags" rows="2" placeholder="Separate tags with commas"></textarea>
+      <p class="note">Optional. Separate tags with commas. These are YouTube video tags, not hashtags in the description.</p>
+      <label for="publishCategory">Category</label>
+      <select id="publishCategory">
+        <option value="1">Film & Animation</option>
+        <option value="2">Autos & Vehicles</option>
+        <option value="10">Music</option>
+        <option value="15">Pets & Animals</option>
+        <option value="17">Sports</option>
+        <option value="19">Travel & Events</option>
+        <option value="20">Gaming</option>
+        <option value="22" selected>People & Blogs</option>
+        <option value="23">Comedy</option>
+        <option value="24">Entertainment</option>
+        <option value="25">News & Politics</option>
+        <option value="26">Howto & Style</option>
+        <option value="27">Education</option>
+        <option value="28">Science & Technology</option>
+        <option value="29">Nonprofits & Activism</option>
+      </select>
+<label for="publishKids">Audience</label>
+      <select id="publishKids"><option value="false">Not made for kids</option><option value="true">Made for kids</option></select>
+      <label for="publishSynthetic">Altered or synthetic content disclosure</label>
+      <select id="publishSynthetic"><option value="false">No disclosure required</option><option value="true">Yes — disclose realistic altered or synthetic content</option></select>
+      <p class="note">Disclose realistic altered/synthetic content when YouTube requires it. Ordinary editing or AI assistance alone may not require disclosure.</p>
+      <label for="publishLanguage">Video language</label>
+      <select id="publishLanguage"><option value="">Not specified</option><option value="en">English</option><option value="es">Spanish</option><option value="fr">French</option><option value="de">German</option><option value="pt">Portuguese</option><option value="ja">Japanese</option><option value="ko">Korean</option><option value="zh">Chinese</option><option value="hi">Hindi</option></select>
+      <label for="publishLicense">License</label>
+      <select id="publishLicense"><option value="youtube">Standard YouTube License</option><option value="creativeCommon">Creative Commons — Attribution</option></select>
+      <label for="publishEmbed">Allow embedding</label>
+      <select id="publishEmbed"><option value="true">Yes</option><option value="false">No</option></select>
+    </div>
+  </div>
+  <div class="publisher-preferences">
+    <button type="button" id="saveUploadDefaults" class="pref-action">SAVE CURRENT FIELDS AS DEFAULTS</button>
+    <button type="button" id="restoreUploadDefaults" class="pref-action">RESTORE SAVED DEFAULTS</button>
+    <p id="preferencesMessage" class="note" role="status" aria-live="polite"></p>
+    <p class="note">Defaults include description, tags, visibility, category, audience and other settings. Video file, thumbnail and title are not saved. Individual changes do not replace defaults until you save again.</p>
+  </div>
+  <button type="button" id="publishButton">PUBLISH TO YOUTUBE</button>
+  </section>
+  <section id="libraryPanel" hidden>
+    <p class="note">Videos from your connected YouTube channel. Edit titles and descriptions without engagement statistics.</p>
+    <div class="library-search">
+      <input type="text" id="librarySearch" placeholder="Search titles, keywords, descriptions, tags" aria-label="Search videos">
+      <select id="libraryVisibility" aria-label="Filter videos by visibility">
+        <option value="all">All visibility</option>
+        <option value="public">Public</option>
+        <option value="unlisted">Unlisted</option>
+        <option value="private">Private</option>
+      </select>
+    </div>
+    <p id="librarySearchStatus" class="library-search-status" role="status" aria-live="polite"></p>
+    <div class="library-toolbar"><button type="button" id="refreshLibrary">REFRESH LIBRARY</button></div>
+    <div id="libraryList" role="status" aria-live="polite">Open Library to load your videos.</div>
+    <div class="library-footer"><button type="button" id="moreLibrary" hidden>SHOW MORE</button></div>
+  </section>
+
+  <div id="libraryReview" class="library-review" role="dialog" aria-modal="true" aria-labelledby="libraryReviewTitle" hidden>
+    <div class="library-review-window">
+      <div class="library-review-header"><strong>VIDEO DETAILS</strong><button type="button" id="libraryReviewClose">CLOSE</button></div>
+      <div class="library-review-layout">
+        <div class="library-review-info">
+          <h2 id="libraryReviewTitle"></h2>
+          <p id="libraryReviewMeta" class="job-meta"></p>
+          <p id="libraryReviewDescription" class="library-review-description"></p>
+          <div class="library-review-actions"><button type="button" id="libraryReviewEdit">EDIT VIDEO</button></div>
+        </div>
+        <div class="library-review-player-wrap">
+          <div id="libraryReviewPlayer" class="library-review-player"></div>
+          <p class="note">Playback is provided by YouTube. Some videos may prohibit embedding, and YouTube may display its own controls or end screens.</p>
+        </div>
+      </div>
+    </div>
+  </div>
+  <section id="transfersPanel" hidden>
+    <p class="note">Your locally recorded uploads. This list refreshes automatically while Transfers is open.</p>
+    <div class="transfer-controls">
+      <button type="button" id="activeTransfers" class="selected">ACTIVE</button>
+      <button type="button" id="historyTransfers">HISTORY</button>
+      <button type="button" id="clearHistory" hidden>CLEAR HISTORY</button>
+    </div>
+    <p id="transferCount" class="transfer-count"></p>
+    <div id="jobsList" role="status">Loading transfers...</div>
+    <div class="history-footer"><button type="button" id="showMoreHistory" hidden>SHOW MORE</button></div>
+  </section>
+
+  <div id="progressArea" hidden>
+    <p id="progressLabel">Preparing upload...</p>
+    <progress id="progressBar" value="0" max="100"></progress>
+  </div>
+  <p id="result" class="note" role="status"></p>
+</main>
+<script src="browser.js"></script>
+<script>
+const button = document.getElementById("publishButton");
+function previewThumbnail(fileInput, preview) {
+  if (preview.dataset.objectUrl) URL.revokeObjectURL(preview.dataset.objectUrl);
+  preview.hidden = !fileInput.files.length;
+  if (fileInput.files.length) {
+    const url = URL.createObjectURL(fileInput.files[0]);
+    preview.dataset.objectUrl = url;
+    preview.src = url;
+  } else {
+    preview.removeAttribute("src");
+    delete preview.dataset.objectUrl;
+  }
+}
+const publishThumbnail = document.getElementById("publishThumbnail");
+const publishThumbnailPreview = document.getElementById("publishThumbnailPreview");
+publishThumbnail.addEventListener("change", () => previewThumbnail(publishThumbnail, publishThumbnailPreview));
+const publishMoreToggle = document.getElementById("publishMoreToggle");
+const publishMoreContent = document.getElementById("publishMoreContent");
+publishMoreToggle.addEventListener("click", () => {
+  publishMoreContent.hidden = !publishMoreContent.hidden;
+  publishMoreToggle.textContent = publishMoreContent.hidden ? "› MORE OPTIONS" : "⌄ CLOSE OPTIONS";
+  publishMoreToggle.setAttribute("aria-expanded", String(!publishMoreContent.hidden));
+});
+// Durable per-Windows-user preferences are saved by Python, not the embedded browser.
+const DEFAULT_FIELD_IDS = ["visibility", "publishTags", "publishCategory", "publishKids", "publishSynthetic", "publishLanguage", "publishLicense", "publishEmbed"];
+let preferences = {persistent:"", defaults:{}};
+function preferenceMessage(message) { document.getElementById("preferencesMessage").textContent = message; }
+function joinDescription(persistent, ordinary) {
+  return [persistent.trim(), ordinary.trim()].filter(Boolean).join("\n\n");
+}
+function descriptionWithoutPersistent(full, persistent) {
+  const prefix = persistent.trim(), text = full.trim();
+  if (!prefix) return text;
+  if (text === prefix) return "";
+  if (text.startsWith(prefix + "\n\n")) return text.slice(prefix.length + 2).trim();
+  return text;
+}
+function restorePreferences() {
+  const persistent = typeof preferences.persistent === "string" ? preferences.persistent : "";
+  document.getElementById("persistentDescription").value = persistent;
+  const defaults = preferences.defaults || {};
+  for (const id of DEFAULT_FIELD_IDS) {
+    const element = document.getElementById(id);
+    if (typeof defaults[id] === "string" && element) {
+      if (element.tagName !== "SELECT" || [...element.options].some(option => option.value === defaults[id])) element.value = defaults[id];
+    }
+  }
+  document.getElementById("description").value = joinDescription(persistent, typeof defaults.description === "string" ? defaults.description : "").slice(0,5000);
+}
+async function savePreferences(value) {
+  try {
+    const auth = await browserAPI("/api/shutdown-token", {cache:"no-store"});
+    if (!auth.ok) throw new Error("Local authorization failed.");
+    const {token} = await auth.json();
+    const response = await browserAPI("/api/preferences", {method:"PUT", headers:{"Content-Type":"application/json", "X-GR8SKUL-Shutdown-Token":token}, body:JSON.stringify(value)});
+    if (!response.ok) { const data = await response.json(); throw new Error(data.error || "Save failed."); }
+    preferences = value;
+    return true;
+  } catch(error) { preferenceMessage("Settings were NOT saved: " + error.message); return false; }
+}
+async function loadPreferences() {
+  try {
+    const response = await browserAPI("/api/preferences", {cache:"no-store"});
+    if (!response.ok) throw new Error("Could not load saved preferences.");
+    const value = await response.json();
+    preferences = value && typeof value === "object" ? value : {persistent:"",defaults:{}};
+    restorePreferences();
+  } catch(error) { preferenceMessage("Could not load saved settings: " + error.message); }
+}
+document.getElementById("savePersistentDescription").addEventListener("click", async () => {
+  const oldPersistent = typeof preferences.persistent === "string" ? preferences.persistent : "";
+  const ordinary = descriptionWithoutPersistent(document.getElementById("description").value, oldPersistent);
+  const persistent = document.getElementById("persistentDescription").value.trim();
+  if (joinDescription(persistent, ordinary).length > 5000) { preferenceMessage("Combined description exceeds YouTube's 5,000-character limit."); return; }
+  if (await savePreferences({...preferences, persistent})) {
+    document.getElementById("description").value = joinDescription(persistent, ordinary);
+    preferenceMessage("Persistent text saved to your browser storage.");
+  }
+});
+document.getElementById("saveUploadDefaults").addEventListener("click", async () => {
+  const persistent = typeof preferences.persistent === "string" ? preferences.persistent : "";
+  const ordinary = descriptionWithoutPersistent(document.getElementById("description").value, persistent);
+  const defaults = {description:ordinary};
+  for (const id of DEFAULT_FIELD_IDS) defaults[id] = document.getElementById(id).value;
+  if (await savePreferences({...preferences, defaults})) preferenceMessage("Upload defaults saved to your browser storage.");
+});
+document.getElementById("restoreUploadDefaults").addEventListener("click", () => {
+  restorePreferences();
+  preferenceMessage("Saved defaults restored. Video and title are unchanged.");
+});
+loadPreferences();
+
+const result = document.getElementById("result");
+const progressArea = document.getElementById("progressArea");
+const progressLabel = document.getElementById("progressLabel");
+const progressBar = document.getElementById("progressBar");
+let uploadInProgress = false;
+let activeTab = "publish";
+const jobsList = document.getElementById("jobsList");
+const transferCount = document.getElementById("transferCount");
+const activeTransfers = document.getElementById("activeTransfers");
+const historyTransfers = document.getElementById("historyTransfers");
+const clearHistory = document.getElementById("clearHistory");
+const showMoreHistory = document.getElementById("showMoreHistory");
+let transferView = "active";
+let historyLimit = 20;
+let refreshingTransfers = false;
+let availableDestinations = [];
+let libraryNextPage = null;
+let libraryBusy = false;
+let libraryLoaded = false;
+let libraryExpanded = false;
+let libraryScanId = 0;
+let libraryScanTimer = null;
+const librarySearch = document.getElementById("librarySearch");
+const libraryVisibility = document.getElementById("libraryVisibility");
+const librarySearchStatus = document.getElementById("librarySearchStatus");
+const libraryMoreButton = document.getElementById("moreLibrary");
+const libraryFiltering = () => !!librarySearch.value.trim() || libraryVisibility.value !== "all";
+
+function updateLibraryView() {
+  const query = librarySearch.value.trim().toLocaleLowerCase();
+  const visibility = libraryVisibility.value;
+  const cards = Array.from(document.querySelectorAll("#libraryList .library-card"));
+  let matches = 0;
+  for (const [i, card] of cards.entries()) {
+    const matching = (!query || (card.dataset.searchText || "").includes(query)) &&
+      (visibility === "all" || card.dataset.visibility === visibility);
+    if (matching) matches++;
+    card.hidden = !matching || (!libraryFiltering() && !libraryExpanded && i >= 25);
+  }
+  const shown = cards.filter(card => !card.hidden).length;
+  librarySearchStatus.textContent = libraryFiltering() ?
+    `${shown} matching video(s)${libraryNextPage ? " — more videos may still be loading" : ""}` :
+    `${shown} of ${cards.length} loaded video(s)${libraryNextPage && libraryExpanded ? " — loading more..." : ""}`;
+  libraryMoreButton.hidden = libraryFiltering() || (!libraryExpanded && !libraryNextPage && cards.length <= 25);
+  libraryMoreButton.textContent = libraryExpanded ? "SHOW LESS" : "SHOW MORE";
+}
+
+async function scanLibraryForFilters() {
+  const scanId = ++libraryScanId;
+  if (!libraryFiltering() || !libraryLoaded) { updateLibraryView(); return; }
+  updateLibraryView();
+  // Load remaining YouTube pages so search covers the entire channel, not just visible cards.
+  while (libraryNextPage && scanId === libraryScanId && libraryFiltering()) {
+    if (libraryBusy) { await new Promise(resolve => setTimeout(resolve, 150)); continue; }
+    const previousToken = libraryNextPage;
+    await loadLibrary(true);
+    if (previousToken === libraryNextPage) break; // stop if YouTube returned an error
+  }
+  if (scanId === libraryScanId) updateLibraryView();
+}
+function onLibraryFilterChange() {
+  clearTimeout(libraryScanTimer);
+  updateLibraryView();
+  libraryScanTimer = setTimeout(scanLibraryForFilters, 300);
+}
+librarySearch.addEventListener("input", onLibraryFilterChange);
+libraryVisibility.addEventListener("change", onLibraryFilterChange);
+
+async function loadDestinations() {
+  const container = document.getElementById("destinationChoices");
+  try {
+    const response = await browserAPI("/api/destinations", {cache:"no-store"});
+    if (!response.ok) throw new Error("Could not load destinations.");
+    const payload = await response.json();
+    availableDestinations = payload.destinations;
+    container.replaceChildren();
+    for (const destination of availableDestinations) {
+      const row = document.createElement("div");
+      row.className = "destination-choice" + (destination.enabled ? "" : " unavailable");
+      const input = document.createElement("input");
+      input.type = "checkbox";
+      input.name = "destinations";
+      input.value = destination.id;
+      input.id = "destination-" + destination.id;
+      input.disabled = !destination.enabled;
+      input.checked = destination.id === "youtube" && destination.enabled;
+      const label = document.createElement("label");
+      label.htmlFor = input.id;
+      label.textContent = destination.name;
+      const note = document.createElement("small");
+      note.textContent = destination.enabled ? "Available" : "Coming later";
+      row.append(input, label, note);
+      container.appendChild(row);
+    }
+  } catch(error) {
+    container.textContent = "Destinations unavailable: " + error.message;
+  }
+}
+
+async function loadConnections() {
+  const container = document.getElementById("connectionList");
+  try {
+    const [destResponse, connectionResponse] = await Promise.all([
+      browserAPI("/api/destinations", {cache:"no-store"}),
+      browserAPI("/api/connections", {cache:"no-store"})
+    ]);
+    if (!destResponse.ok || !connectionResponse.ok) throw new Error("Could not load connections.");
+    const destinations = (await destResponse.json()).destinations;
+    const connections = (await connectionResponse.json()).connections;
+    const youtubeStatus = await (await browserAPI("/api/connections/youtube/status", {cache:"no-store"})).json();
+    container.replaceChildren();
+    for (const destination of destinations) {
+      const connection = connections.find(c => c.destination_id === destination.id);
+      const line = document.createElement("div");
+      line.className = "connection-line";
+      if (destination.id !== "youtube") continue;
+      const actions = document.createElement("div");
+      actions.className = "connection-actions";
+      if (destination.id === "youtube") {
+        const busy = youtubeStatus.state === "connecting";
+        addText(actions, "span", busy ? "Connecting..." :
+          connection?.configured ? "Connected to YouTube" : "Not connected", "connection-state");
+        const connect = document.createElement("button");
+        connect.type = "button";
+        connect.textContent = connection?.configured ? "RECONNECT" : "CONNECT";
+        connect.disabled = busy;
+        connect.addEventListener("click", () => {
+          try {
+            connectWeb();
+            result.textContent = "Finish connecting in the new tab, then return here.";
+          } catch(error) {
+            result.textContent = error.message;
+          }
+        });
+        actions.appendChild(connect);
+        if (connection?.configured) {
+          const disconnect = document.createElement("button");
+          disconnect.type = "button";
+          disconnect.textContent = "DISCONNECT";
+          disconnect.disabled = busy;
+          disconnect.addEventListener("click", () => connectionAction("disconnect"));
+          actions.appendChild(disconnect);
+          const signOut = document.createElement("button");
+          signOut.type = "button";
+          signOut.textContent = "SIGN OUT";
+          signOut.addEventListener("click", () => connectionAction("logout"));
+          actions.appendChild(signOut);
+        }
+        if (youtubeStatus.state === "failed") {
+          addText(container, "p", "Connection failed: " + youtubeStatus.error, "note");
+        }
+      } else {
+        addText(actions, "span", "Coming later", "connection-state");
+      }
+      line.appendChild(actions);
+      container.appendChild(line);
+    }
+  } catch(error) {
+    container.textContent = "Connections unavailable: " + error.message;
+  }
+}
+
+async function connectionAction(action) {
+  if (action === "disconnect" && !confirm("Disconnect YouTube from Publisher on all devices? Your YouTube videos will not be deleted.")) return;
+  try {
+    const tokenResponse = await browserAPI("/api/shutdown-token", {cache:"no-store"});
+    if (!tokenResponse.ok) throw new Error("Could not authorize connection change.");
+    const {token} = await tokenResponse.json();
+    const response = await browserAPI("/api/connections/youtube/" + action, {
+      method:"POST", headers:{"X-GR8SKUL-Shutdown-Token":token}
+    });
+    const payload = await response.json();
+    if (!response.ok) throw new Error(payload.error || "Connection change failed.");
+    result.textContent = action === "connect" ?
+      "Google authorization is opening. Complete the permission screen, then return here." :
+      "YouTube disconnected from this computer.";
+    loadConnections();
+  } catch(error) {
+    result.textContent = "YouTube connection: " + error.message;
+    loadConnections();
+  }
+}
+
+setInterval(() => {
+  if (activeTab === "publish" && !document.hidden) loadConnections();
+}, 3000);
+
+loadDestinations();
+loadConnections();
+
+function chooseTransferView(view) {
+  transferView = view;
+  historyLimit = 20;
+  activeTransfers.classList.toggle("selected", view === "active");
+  historyTransfers.classList.toggle("selected", view === "history");
+  clearHistory.hidden = view !== "history";
+  refreshTransfers();
+}
+activeTransfers.addEventListener("click", () => chooseTransferView("active"));
+historyTransfers.addEventListener("click", () => chooseTransferView("history"));
+showMoreHistory.addEventListener("click", () => {
+  historyLimit += 20;
+  refreshTransfers();
+});
+clearHistory.addEventListener("click", async () => {
+  if (!confirm("Clear all completed, failed, and interrupted transfer records? This does NOT delete any YouTube videos.")) return;
+  clearHistory.disabled = true;
+  try {
+    const authResponse = await browserAPI("/api/shutdown-token", {cache:"no-store"});
+    if (!authResponse.ok) throw new Error("Could not authorize history clearing.");
+    const auth = await authResponse.json();
+    const response = await browserAPI("/api/jobs/history", {
+      method:"DELETE",
+      headers:{"X-GR8SKUL-Shutdown-Token":auth.token}
+    });
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Could not clear history.");
+    historyLimit = 20;
+    await refreshTransfers();
+    result.textContent = `${data.deleted} local transfer record(s) cleared. YouTube videos were not affected.`;
+  } catch(error) {
+    result.textContent = "Clear history failed: " + error.message;
+  } finally {
+    clearHistory.disabled = false;
+  }
+});
+const panels = {
+  publish: document.getElementById("publishPanel"),
+  library: document.getElementById("libraryPanel"),
+  transfers: document.getElementById("transfersPanel")
+};
+
+function switchTab(tab) {
+  closeLibraryReview();
+  activeTab = tab;
+  for (const [name, panel] of Object.entries(panels)) panel.hidden = name !== tab;
+  document.querySelectorAll(".tab").forEach(el => {
+    const selected = el.dataset.tab === tab;
+    el.classList.toggle("active", selected);
+    el.setAttribute("aria-current", selected ? "page" : "false");
+  });
+  if (tab === "transfers") refreshTransfers();
+  if (tab === "publish") loadConnections();
+  if (tab === "library" && !libraryLoaded) loadLibrary(false);
+}
+document.querySelectorAll(".tab").forEach(el => {
+  el.addEventListener("click", () => switchTab(el.dataset.tab));
+});
+
+function addText(parent, tag, text, className) {
+  const element = document.createElement(tag);
+  element.textContent = text;
+  if (className) element.className = className;
+  parent.appendChild(element);
+  return element;
+}
+
+
+// Only create the YouTube player when a thumbnail is deliberately opened.
+// Removing the iframe on close stops playback and audio immediately.
+const review = document.getElementById("libraryReview");
+const reviewPlayer = document.getElementById("libraryReviewPlayer");
+const reviewClose = document.getElementById("libraryReviewClose");
+const reviewEdit = document.getElementById("libraryReviewEdit");
+let reviewReturnFocus = null;
+let reviewEditTarget = null;
+function closeLibraryReview() {
+  if (review.hidden) return;
+  reviewPlayer.replaceChildren();
+  review.hidden = true;
+  document.body.style.overflow = "";
+  reviewEditTarget = null;
+  if (reviewReturnFocus?.isConnected) reviewReturnFocus.focus();
+  reviewReturnFocus = null;
+}
+function openLibraryReview(video, editButton, trigger) {
+  if (!/^[A-Za-z0-9_-]{11}$/.test(video.id || "")) return;
+  closeLibraryReview();
+  reviewReturnFocus = trigger;
+  reviewEditTarget = editButton;
+  document.getElementById("libraryReviewTitle").textContent = video.title || "Untitled video";
+  document.getElementById("libraryReviewMeta").textContent =
+    (video.visibility || "Unknown visibility") + " · " +
+    (video.published_at ? new Date(video.published_at).toLocaleDateString() : "Date unavailable");
+  document.getElementById("libraryReviewDescription").textContent = video.description || "No description.";
+  const iframe = document.createElement("iframe");
+  iframe.title = "Review: " + (video.title || "YouTube video");
+  iframe.src = "https://www.youtube-nocookie.com/embed/" + video.id + "?autoplay=0&rel=0&playsinline=1";
+  iframe.allow = "accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; fullscreen";
+  iframe.allowFullscreen = true;
+  iframe.referrerPolicy = "strict-origin-when-cross-origin";
+  reviewPlayer.replaceChildren(iframe);
+  review.hidden = false;
+  document.body.style.overflow = "hidden";
+  reviewClose.focus();
+}
+reviewClose.addEventListener("click", closeLibraryReview);
+review.addEventListener("click", event => { if (event.target === review) closeLibraryReview(); });
+document.addEventListener("keydown", event => {
+  if (!review.hidden && event.key === "Escape") { event.preventDefault(); closeLibraryReview(); }
+  if (!review.hidden && event.key === "Tab") {
+    const controls = [reviewClose, reviewEdit].filter(el => !el.disabled);
+    if (event.shiftKey && document.activeElement === controls[0]) { event.preventDefault(); controls.at(-1).focus(); }
+    else if (!event.shiftKey && document.activeElement === controls.at(-1)) { event.preventDefault(); controls[0].focus(); }
+  }
+});
+reviewEdit.addEventListener("click", () => {
+  const target = reviewEditTarget;
+  closeLibraryReview();
+  if (target?.isConnected) {
+    const editor = target.nextElementSibling;
+    if (editor?.hidden) target.click();
+    target.scrollIntoView({behavior:"smooth",block:"center"});
+  }
+});
+
+async function loadLibrary(append = false) {
+  if (libraryBusy) return;
+  if (!append) closeLibraryReview();
+  libraryBusy = true;
+  const list = document.getElementById("libraryList");
+  const refresh = document.getElementById("refreshLibrary");
+  const more = document.getElementById("moreLibrary");
+  refresh.disabled = true;
+  more.disabled = true;
+  if (!append) {
+    libraryNextPage = null;
+    libraryExpanded = false;
+    libraryScanId++;
+    libraryLoaded = false;
+    list.textContent = "Loading your YouTube videos...";
+    more.hidden = true;
+  }
+  try {
+    const url = "/api/library/youtube" + (append && libraryNextPage ?
+      "?page_token=" + encodeURIComponent(libraryNextPage) : "");
+    const response = await browserAPI(url, {cache:"no-store"});
+    const data = await response.json();
+    if (!response.ok) throw new Error(data.error || "Unable to load YouTube Library.");
+    if (!append) list.replaceChildren();
+    for (const video of (data.videos || [])) {
+      const card = document.createElement("article");
+      card.className = "library-card";
+      card.dataset.searchText = [video.title || "", video.description || "", ...(video.tags || [])].join(" ").toLocaleLowerCase();
+      card.dataset.visibility = video.visibility || "";
+      const thumbnailStack = document.createElement("div");
+      thumbnailStack.className = "library-thumbnail-stack";
+      const thumbnailButton = document.createElement("button");
+      thumbnailButton.type = "button";
+      thumbnailButton.className = "library-thumbnail-button";
+      thumbnailButton.title = "Review video";
+      thumbnailButton.setAttribute("aria-label", "Review " + (video.title || "video"));
+      if (video.thumbnail && /^https:\/\//i.test(video.thumbnail)) {
+        const img = document.createElement("img");
+        img.className = "library-thumbnail";
+        img.src = video.thumbnail;
+        img.alt = "";
+        img.loading = "lazy";
+        thumbnailButton.appendChild(img);
+      }
+      const playBelow = document.createElement("button");
+      playBelow.type = "button";
+      playBelow.className = "library-play-below";
+      playBelow.textContent = "▶";
+      playBelow.title = "Play video";
+      playBelow.setAttribute("aria-label", "Play " + (video.title || "video"));
+      thumbnailStack.append(thumbnailButton, playBelow);
+      card.appendChild(thumbnailStack);
+      if (!video.id) { thumbnailButton.disabled = true; playBelow.disabled = true; }
+      const detail = document.createElement("div");
+      detail.className = "library-detail";
+      addText(detail, "strong", video.title || "Untitled video");
+      const date = video.published_at ? new Date(video.published_at).toLocaleDateString() : "Date unavailable";
+      const visibilityLine = addText(detail, "p", (video.visibility || "Unknown visibility") + " · " + date, "job-meta");
+      if (video.description) addText(detail, "p", video.description, "library-description");
+      if (video.id) {
+        const link = document.createElement("a");
+        link.href = "https://www.youtube.com/watch?v=" + encodeURIComponent(video.id);
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "On YouTube";
+        detail.appendChild(link);
+      }
+      if (video.id) {
+        const editButton = document.createElement("button");
+        editButton.type = "button";
+        editButton.className = "library-edit-button";
+        editButton.textContent = "EDIT";
+        thumbnailButton.addEventListener("click", () => openLibraryReview(video, editButton, thumbnailButton));
+        playBelow.addEventListener("click", () => openLibraryReview(video, editButton, playBelow));
+        const editor = document.createElement("div");
+        editor.className = "library-editor";
+        editor.hidden = true;
+        const titleLabel = document.createElement("label");
+        titleLabel.textContent = "Title";
+        const titleInput = document.createElement("input");
+        titleInput.type = "text";
+        titleInput.maxLength = 100;
+        titleInput.value = video.title || "";
+        const descriptionLabel = document.createElement("label");
+        descriptionLabel.textContent = "Description";
+        const descriptionInput = document.createElement("textarea");
+        descriptionInput.maxLength = 5000;
+        descriptionInput.value = video.description || "";
+        const more = document.createElement("div");
+        more.className = "library-more-options";
+        const moreToggle = document.createElement("button");
+        moreToggle.type = "button";
+        moreToggle.className = "library-more-options-toggle";
+        moreToggle.textContent = "› MORE OPTIONS";
+        moreToggle.setAttribute("aria-expanded", "false");
+        const moreContent = document.createElement("div");
+        moreContent.className = "library-more-options-content";
+        moreContent.hidden = true;
+        const tagsLabel = document.createElement("label");
+        tagsLabel.textContent = "Tags";
+        const tagsInput = document.createElement("textarea");
+        tagsInput.rows = 2;
+        tagsInput.placeholder = "Separate tags with commas";
+        tagsInput.value = (video.tags || []).join(", ");
+        const tagsHint = document.createElement("p");
+        tagsHint.className = "note";
+        tagsHint.textContent = "Optional. Separate tags with commas. These are YouTube video tags, not hashtags in the description.";
+        const visibilityLabel = document.createElement("label");
+        visibilityLabel.textContent = "Visibility";
+        const visibilityInput = document.createElement("select");
+        for (const [value, label] of [["public", "Public"], ["unlisted", "Unlisted"], ["private", "Private"]]) {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          visibilityInput.appendChild(option);
+        }
+        visibilityInput.value = video.visibility || "private";
+        const categoryLabel = document.createElement("label");
+        categoryLabel.textContent = "Category";
+        const categoryInput = document.createElement("select");
+        const categories = [['1', 'Film & Animation'], ['2', 'Autos & Vehicles'], ['10', 'Music'], ['15', 'Pets & Animals'], ['17', 'Sports'], ['19', 'Travel & Events'], ['20', 'Gaming'], ['22', 'People & Blogs'], ['23', 'Comedy'], ['24', 'Entertainment'], ['25', 'News & Politics'], ['26', 'Howto & Style'], ['27', 'Education'], ['28', 'Science & Technology'], ['29', 'Nonprofits & Activism']];
+        for (const [id, name] of categories) {
+          const option = document.createElement("option");
+          option.value = id;
+          option.textContent = name;
+          categoryInput.appendChild(option);
+        }
+        // Preserve an existing YouTube category even if not in our standard list.
+        if (video.category_id && !categories.some(([id]) => id === video.category_id)) {
+          const option = document.createElement("option");
+          option.value = video.category_id;
+          option.textContent = "Existing category (" + video.category_id + ")";
+          categoryInput.appendChild(option);
+        }
+        categoryInput.value = video.category_id || "22";
+        moreContent.append(tagsLabel, tagsInput, tagsHint, visibilityLabel, visibilityInput, categoryLabel, categoryInput);
+        function addSetting(labelText, values, selected, fallback) {
+          const label = document.createElement("label"); label.textContent = labelText;
+          const select = document.createElement("select");
+          for (const [value, name] of values) {
+            const opt = document.createElement("option"); opt.value = value; opt.textContent = name;
+            select.appendChild(opt);
+          }
+          if (selected != null && !values.some(([v]) => v === String(selected))) {
+            const opt = document.createElement("option"); opt.value = String(selected);
+            opt.textContent = "Existing: " + selected; select.appendChild(opt);
+          }
+          select.value = selected == null ? fallback : String(selected);
+          moreContent.append(label, select);
+          return select;
+        }
+        const kidsInput = addSetting("Audience", [["false", "Not made for kids"], ["true", "Made for kids"]],
+          video.made_for_kids == null ? null : String(video.made_for_kids), "false");
+        const syntheticInput = addSetting("Altered or synthetic content disclosure", [["false", "No disclosure required"], ["true", "Yes — disclose realistic altered or synthetic content"]],
+          video.synthetic == null ? null : String(video.synthetic), "false");
+        const languageInput = addSetting("Video language", [["", "Not specified"], ["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["pt", "Portuguese"], ["ja", "Japanese"], ["ko", "Korean"], ["zh", "Chinese"], ["hi", "Hindi"]], video.language || "", "");
+        const licenseInput = addSetting("License", [["youtube", "Standard YouTube License"], ["creativeCommon", "Creative Commons — Attribution"]], video.license || "youtube", "youtube");
+        const embedInput = addSetting("Allow embedding", [["true", "Yes"], ["false", "No"]], String(video.embeddable !== false), "true");
+        // YouTube Data API exposes paid-promotion disclosure for reading, not editing.
+        const paidLabel = document.createElement("label");
+        paidLabel.textContent = "Paid promotion (YouTube status)";
+        const paidValue = document.createElement("p");
+        paidValue.className = "note";
+        paidValue.style.marginTop = "5px";
+        paidValue.textContent = video.paid_promotion === true ? "Yes — contains paid promotion" :
+          video.paid_promotion === false ? "No — no paid promotion declared" : "Not reported by YouTube";
+        const paidHelp = document.createElement("p");
+        paidHelp.className = "note";
+        paidHelp.style.marginTop = "5px";
+        paidHelp.textContent = "YouTube does not support changing this disclosure through its Data API. Set it in YouTube Studio.";
+        const paidStudio = document.createElement("a");
+        paidStudio.href = "https://studio.youtube.com/video/" + encodeURIComponent(video.id) + "/edit";
+        paidStudio.target = "_blank";
+        paidStudio.rel = "noopener noreferrer";
+        paidStudio.textContent = "Change paid promotion in YouTube Studio";
+        moreContent.append(paidLabel, paidValue, paidHelp, paidStudio);
+        const thumbnailLabel = document.createElement("label");
+        thumbnailLabel.textContent = "Replace thumbnail";
+        const thumbnailInput = document.createElement("input");
+        thumbnailInput.type = "file";
+        thumbnailInput.accept = "image/jpeg,image/png,.jpg,.jpeg,.png";
+        const thumbnailPreview = document.createElement("img");
+        thumbnailPreview.className = "thumbnail-preview";
+        thumbnailPreview.alt = "New thumbnail preview";
+        thumbnailPreview.hidden = true;
+        thumbnailInput.addEventListener("change", () => previewThumbnail(thumbnailInput, thumbnailPreview));
+        const thumbnailSave = document.createElement("button");
+        thumbnailSave.type = "button";
+        thumbnailSave.textContent = "UPDATE THUMBNAIL";
+        const thumbnailHint = document.createElement("p");
+        thumbnailHint.className = "note";
+        thumbnailHint.textContent = "JPG or PNG, up to 2 MB. Shorts and some channels may not support custom thumbnail changes.";
+        moreContent.append(thumbnailLabel, thumbnailInput, thumbnailPreview, thumbnailSave, thumbnailHint);
+        thumbnailSave.addEventListener("click", async () => {
+          const file = thumbnailInput.files[0];
+          if (!file) { message.textContent = "Choose a thumbnail image first."; return; }
+          if (!/\.(jpe?g|png)$/i.test(file.name) || file.size > 2 * 1024 * 1024) {
+            message.textContent = "Choose a JPG or PNG image no larger than 2 MB."; return;
+          }
+          thumbnailSave.disabled = true;
+          message.textContent = "Updating thumbnail on YouTube...";
+          try {
+            const authResponse = await browserAPI("/api/shutdown-token", {cache:"no-store"});
+            if (!authResponse.ok) throw new Error("Could not authorize thumbnail update.");
+            const auth = await authResponse.json();
+            const form = new FormData();
+            form.append("thumbnail", file);
+            const response = await browserAPI("/api/library/youtube/" + encodeURIComponent(video.id) + "/thumbnail", {
+              method:"POST", headers:{"X-GR8SKUL-Shutdown-Token":auth.token}, body:form
+            });
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || "Thumbnail update failed.");
+            const existingImg = card.querySelector(".library-thumbnail");
+            if (existingImg && data.thumbnail) existingImg.src = data.thumbnail + (data.thumbnail.includes("?") ? "&" : "?") + "updated=" + Date.now();
+            message.textContent = "Thumbnail updated on YouTube.";
+            result.textContent = "Thumbnail updated on YouTube.";
+          } catch (error) {
+            message.textContent = "Thumbnail update failed: " + error.message;
+          } finally { thumbnailSave.disabled = false; }
+        });
+        const deleteDivider = document.createElement("hr"); deleteDivider.className = "rule";
+        deleteDivider.style.marginTop = "22px";
+        const deleteButton = document.createElement("button");
+        deleteButton.type = "button"; deleteButton.textContent = "PERMANENTLY DELETE VIDEO FROM YOUTUBE";
+        deleteButton.style.borderColor = "#9b2525"; deleteButton.style.color = "#9b2525";
+        const deleteHint = document.createElement("p"); deleteHint.className = "note";
+        deleteHint.textContent = "Permanent and irreversible. This removes the video from YouTube, not just this Library.";
+        moreContent.append(deleteDivider, deleteHint, deleteButton);
+        deleteButton.addEventListener("click", async () => {
+          const expectedTitle = video.title || "";
+          const entered = prompt("PERMANENTLY delete this video from YouTube?\n\nType the exact video title to confirm:\n" + expectedTitle);
+          if (entered === null) return;
+          if (entered !== expectedTitle) {
+            message.textContent = "Deletion cancelled: the entered title did not match exactly. Nothing was deleted.";
+            return;
+          }
+          if (!confirm("FINAL CONFIRMATION: Permanently delete '" + expectedTitle + "' from YouTube? This cannot be undone.")) return;
+          deleteButton.disabled = true; save.disabled = true; cancel.disabled = true;
+          message.textContent = "Deleting from YouTube...";
+          try {
+            const authResponse = await browserAPI("/api/shutdown-token", {cache:"no-store"});
+            if (!authResponse.ok) throw new Error("Could not authorize deletion.");
+            const auth = await authResponse.json();
+            const response = await browserAPI("/api/library/youtube/" + encodeURIComponent(video.id), {
+              method:"DELETE", headers:{"Content-Type":"application/json", "X-GR8SKUL-Shutdown-Token":auth.token},
+              body:JSON.stringify({confirmation_title:expectedTitle})
+            });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || "Deletion failed.");
+            card.remove(); updateLibraryView(); result.textContent = "Video permanently deleted from YouTube.";
+          } catch (error) {
+            message.textContent = "Delete failed: " + error.message + " Nothing was removed from this Library.";
+          } finally { deleteButton.disabled = false; save.disabled = false; cancel.disabled = false; }
+        });
+        more.append(moreToggle, moreContent);
+        moreToggle.addEventListener("click", () => {
+          moreContent.hidden = !moreContent.hidden;
+          moreToggle.textContent = moreContent.hidden ? "› MORE OPTIONS" : "⌄ CLOSE OPTIONS";
+          moreToggle.setAttribute("aria-expanded", String(!moreContent.hidden));
+        });
+        const actions = document.createElement("div");
+        actions.className = "library-editor-actions";
+        const save = document.createElement("button");
+        save.type = "button";
+        save.textContent = "SAVE CHANGES";
+        const cancel = document.createElement("button");
+        cancel.type = "button";
+        cancel.className = "secondary";
+        cancel.textContent = "CANCEL";
+        const message = document.createElement("p");
+        message.className = "library-editor-status";
+        message.setAttribute("role", "status");
+        actions.append(save, cancel);
+        editor.append(titleLabel, titleInput, descriptionLabel, descriptionInput, more, actions, message);
+        editButton.addEventListener("click", () => {
+          editor.hidden = !editor.hidden;
+          if (!editor.hidden) titleInput.focus();
+        });
+        cancel.addEventListener("click", () => {
+          titleInput.value = video.title || "";
+          descriptionInput.value = video.description || "";
+          tagsInput.value = (video.tags || []).join(", ");
+          visibilityInput.value = video.visibility || "private";
+          categoryInput.value = video.category_id || "22";
+          kidsInput.value = String(video.made_for_kids === true);
+          syntheticInput.value = String(video.synthetic === true);
+          languageInput.value = video.language || "";
+          licenseInput.value = video.license || "youtube";
+          embedInput.value = String(video.embeddable !== false);
+          moreContent.hidden = true;
+          moreToggle.textContent = "› MORE OPTIONS";
+          moreToggle.setAttribute("aria-expanded", "false");
+          message.textContent = "";
+          editor.hidden = true;
+        });
+        save.addEventListener("click", async () => {
+          const title = titleInput.value.trim();
+          const description = descriptionInput.value;
+          const tags = tagsInput.value.split(",").map(tag => tag.trim()).filter(Boolean);
+          const visibility = visibilityInput.value;
+          const category_id = categoryInput.value;
+          const extra = {language:languageInput.value, license:licenseInput.value,
+            embeddable:embedInput.value === "true"};
+          if (video.made_for_kids != null || kidsInput.value === "true") extra.made_for_kids = kidsInput.value === "true";
+          if (video.synthetic != null || syntheticInput.value === "true") extra.synthetic = syntheticInput.value === "true";
+          if (tags.length > 100 || tags.reduce((total, tag) => total + tag.length, 0) > 450) {
+            message.textContent = "Use up to 100 tags and at most 450 characters total.";
+            return;
+          }
+          if (!title || title.length > 100 || description.length > 5000) {
+            message.textContent = "Enter a title (1–100 characters) and a description up to 5000 characters.";
+            return;
+          }
+          if (title === video.title && description === video.description &&
+              JSON.stringify(tags) === JSON.stringify(video.tags || []) &&
+              visibility === video.visibility &&
+              category_id === (video.category_id || "22") &&
+              (extra.made_for_kids == null || extra.made_for_kids === (video.made_for_kids === true)) &&
+              (extra.synthetic == null || extra.synthetic === (video.synthetic === true)) &&
+              extra.language === (video.language || "") &&
+              extra.license === (video.license || "youtube") &&
+              extra.embeddable === (video.embeddable !== false)) {
+            message.textContent = "No changes to save.";
+            return;
+          }
+          if (!confirm("Save these changes to the actual YouTube video?")) return;
+          save.disabled = true;
+          cancel.disabled = true;
+          message.textContent = "Saving changes to YouTube...";
+          try {
+            const authResponse = await browserAPI("/api/shutdown-token", {cache:"no-store"});
+            if (!authResponse.ok) throw new Error("Could not authorize editing.");
+            const auth = await authResponse.json();
+            const response = await browserAPI("/api/library/youtube/" + encodeURIComponent(video.id) + "/metadata", {
+              method:"POST",
+              headers:{"Content-Type":"application/json", "X-GR8SKUL-Shutdown-Token":auth.token},
+              body:JSON.stringify({title, description, tags, visibility, category_id, ...extra})
+            });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.error || "Could not save video.");
+            video.title = payload.title;
+            video.description = payload.description;
+            video.tags = payload.tags || [];
+            video.visibility = payload.visibility || video.visibility;
+            video.category_id = payload.category_id || video.category_id;
+            video.made_for_kids = payload.made_for_kids;
+            video.synthetic = payload.synthetic;
+            video.language = payload.language;
+            video.license = payload.license;
+            video.embeddable = payload.embeddable;
+            card.dataset.searchText = [video.title || "", video.description || "", ...(video.tags || [])].join(" ").toLocaleLowerCase();
+            card.dataset.visibility = video.visibility || "";
+            visibilityLine.textContent = (video.visibility || "Unknown visibility") + " · " + date;
+            detail.querySelector("strong").textContent = video.title;
+            const oldDescription = detail.querySelector(".library-description");
+            if (oldDescription) oldDescription.remove();
+            if (video.description) {
+              const paragraph = document.createElement("p");
+              paragraph.className = "library-description";
+              paragraph.textContent = video.description;
+              detail.insertBefore(paragraph, detail.querySelector("a"));
+            }
+            titleInput.value = video.title;
+            descriptionInput.value = video.description;
+            tagsInput.value = video.tags.join(", ");
+            visibilityInput.value = video.visibility;
+            categoryInput.value = video.category_id || "22";
+            moreContent.hidden = true;
+            moreToggle.textContent = "› MORE OPTIONS";
+            moreToggle.setAttribute("aria-expanded", "false");
+            message.textContent = "";
+            editor.hidden = true;
+            result.textContent = "Video changes saved to YouTube.";
+            updateLibraryView();
+          } catch(error) {
+            message.textContent = "Save failed: " + error.message;
+          } finally {
+            save.disabled = false;
+            cancel.disabled = false;
+          }
+        });
+        detail.append(editButton, editor, ...captionPanel(video));
+      }
+      card.appendChild(detail);
+      list.appendChild(card);
+    }
+    libraryNextPage = data.next_page_token || null;
+    updateLibraryView();
+    if (!list.children.length) list.textContent = "No videos found in this YouTube channel.";
+    libraryLoaded = true;
+    if (!append && libraryFiltering()) {
+      clearTimeout(libraryScanTimer);
+      libraryScanTimer = setTimeout(scanLibraryForFilters, 0);
+    }
+  } catch (error) {
+    const message = "Library: " + error.message;
+    if (!append) list.textContent = message;
+    else addText(list, "p", message, "note");
+  } finally {
+    libraryBusy = false;
+    refresh.disabled = false;
+    more.disabled = false;
+  }
+}
+document.getElementById("refreshLibrary").addEventListener("click", () => loadLibrary(false));
+document.getElementById("moreLibrary").addEventListener("click", async () => {
+  if (libraryExpanded) {
+    libraryExpanded = false;
+    updateLibraryView();
+    document.getElementById("libraryPanel").scrollIntoView({behavior:"smooth", block:"start"});
+    return;
+  }
+  libraryExpanded = true;
+  updateLibraryView();
+  // Keep retrieving pages until the channel is fully loaded. A single click
+  // must not stop at 50 videos simply because the first page has 25 entries.
+  while (libraryExpanded && libraryNextPage) {
+    const previousToken = libraryNextPage;
+    await loadLibrary(true);
+    if (libraryNextPage === previousToken) break; // request failed; avoid endless retries
+  }
+  updateLibraryView();
+});
+
+async function refreshTransfers() {
+  if (refreshingTransfers) return;
+  refreshingTransfers = true;
+  try {
+    const response = await browserAPI("/api/jobs", {cache: "no-store"});
+    if (!response.ok) throw new Error("Could not load upload history.");
+    const payload = await response.json();
+    const activeStates = ["queued", "uploading"];
+    const filtered = payload.jobs.filter(job =>
+      transferView === "active"
+        ? activeStates.includes(job.state)
+        : !activeStates.includes(job.state)
+    );
+    const visible = transferView === "history" ? filtered.slice(0, historyLimit) : filtered;
+    transferCount.textContent = `${filtered.length} ${transferView === "active" ? "active" : "historical"} transfer(s)`;
+    showMoreHistory.hidden = transferView !== "history" || filtered.length <= historyLimit;
+    jobsList.replaceChildren();
+    if (!visible.length) {
+      addText(jobsList, "p", transferView === "active" ? "No active transfers." : "No transfer history.", "note");
+      return;
+    }
+    for (const job of visible) {
+      const card = document.createElement("article");
+      card.className = "job";
+      const head = document.createElement("div");
+      head.className = "job-head";
+      addText(head, "strong", job.title || job.filename);
+      addText(head, "span", job.state || "unknown", "job-state");
+      card.appendChild(head);
+      const created = job.created_at ? new Date(job.created_at).toLocaleString() : "Unknown date";
+      addText(card, "p", `${job.filename} · ${job.visibility} · ${created}`, "job-meta");
+      if (activeStates.includes(job.state)) {
+        addText(card, "p", `${job.progress}% uploaded`, "job-meta");
+        const bar = document.createElement("progress");
+        bar.max = 100;
+        bar.value = job.progress || 0;
+        card.appendChild(bar);
+      }
+      if (job.error) addText(card, "p", job.error, "note");
+      if (job.video_id) {
+        const link = document.createElement("a");
+        link.href = "https://studio.youtube.com/video/" + encodeURIComponent(job.video_id) + "/edit";
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "Open in YouTube Studio";
+        card.appendChild(link);
+      }
+      jobsList.appendChild(card);
+    }
+  } catch (error) {
+    jobsList.textContent = "Unable to load transfers: " + error.message;
+  } finally {
+    refreshingTransfers = false;
+  }
+}
+
+setInterval(() => {
+  if (activeTab === "transfers" && !document.hidden) refreshTransfers();
+}, 2000);
+
+function setProgress(label, percent) {
+  progressArea.hidden = false;
+  progressLabel.textContent = label;
+  progressBar.value = percent;
+}
+
+function wait(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
+async function monitorUpload(jobId) {
+  while (true) {
+    await wait(1000);
+    const response = await browserAPI(
+      "/api/status/" + encodeURIComponent(jobId),
+      { cache: "no-store" }
+    );
+    if (!response.ok) {
+      throw new Error("Could not check upload status.");
+    }
+    const job = await response.json();
+    if (job.state === "completed") {
+      setProgress("YouTube upload complete!", 100);
+      const link = document.createElement("a");
+      link.href =
+        "https://studio.youtube.com/video/" +
+        encodeURIComponent(job.video_id) + "/edit";
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      link.textContent = "Open video in YouTube Studio";
+      result.replaceChildren(
+        document.createTextNode(job.error ? "Upload successful, but thumbnail update failed. " : "Upload successful! "),
+        link
+      );
+      if (job.error) result.appendChild(document.createTextNode(" " + job.error));
+      return;
+    }
+    if (job.state === "failed") {
+      throw new Error(job.error || "YouTube upload failed.");
+    }
+    if (job.state === "uploading") {
+      setProgress(
+        "Uploading to YouTube: " + job.progress + "%",
+        job.progress
+      );
+    } else {
+      setProgress("Preparing YouTube upload...", 0);
+    }
+  }
+}
+
+button.addEventListener("click", async () => {
+  const file = document.getElementById("video").files[0];
+  const title = document.getElementById("title").value.trim();
+  const description =
+    document.getElementById("description").value.trim();
+  const visibility =
+    document.getElementById("visibility").value;
+
+  if (!file) {
+    result.textContent = "Please select a video.";
+    return;
+  }
+  if (!title) {
+    result.textContent = "Please enter a title.";
+    return;
+  }
+  if (file.size > 256 * 1024 ** 3) {
+    result.textContent = "Video exceeds YouTube’s 256 GB upload limit.";
+    return;
+  }
+
+  const selectedDestinations = Array.from(
+    document.querySelectorAll('input[name="destinations"]:checked')
+  ).map(input => input.value);
+  if (selectedDestinations.length !== 1 || selectedDestinations[0] !== "youtube") {
+    result.textContent = "Select YouTube to publish. Other destinations are coming later.";
+    return;
+  }
+  const extension = "." + file.name.split(".").pop().toLowerCase();
+  const youtube = availableDestinations.find(d => d.id === "youtube");
+  if (!youtube || !youtube.formats.includes(extension)) {
+    result.textContent = "This file format is not supported for YouTube publishing.";
+    return;
+  }
+
+  const tags = document.getElementById("publishTags").value.split(",").map(tag => tag.trim()).filter(Boolean);
+  if (tags.length > 100 || tags.reduce((total, tag) => total + tag.length, 0) > 450) {
+    result.textContent = "Use up to 100 tags and at most 450 characters total.";
+    return;
+  }
+
+  const thumb = publishThumbnail.files[0];
+  if (thumb && (!/\.(jpe?g|png)$/i.test(thumb.name) || thumb.size > 2 * 1024 * 1024)) {
+    result.textContent = "Thumbnail must be a JPG or PNG image no larger than 2 MB.";
+    return;
+  }
+  const data = new FormData();
+  selectedDestinations.forEach(id => data.append("destinations", id));
+  data.append("video", file);
+  if (thumb) data.append("thumbnail", thumb);
+  data.append("title", title);
+  data.append("description", description);
+  data.append("visibility", visibility);
+  data.append("tags", tags.join(","));
+  data.append("category_id", document.getElementById("publishCategory").value);
+  for (const [field, id] of Object.entries({made_for_kids:"publishKids", synthetic:"publishSynthetic",
+      language:"publishLanguage", license:"publishLicense", embeddable:"publishEmbed"})) {
+    data.append(field, document.getElementById(id).value);
+  }
+
+  uploadInProgress = true;
+  button.disabled = true;
+  result.textContent = "";
+  setProgress("Preparing direct YouTube upload...", 0);
+
+  try {
+    const authResponse = await browserAPI("/api/shutdown-token", {cache:"no-store"});
+    if (!authResponse.ok) throw new Error("Could not authorize local publishing.");
+    const {token} = await authResponse.json();
+    const response = await browserAPI("/api/publish", {
+      method: "POST",
+      headers: {"X-GR8SKUL-Shutdown-Token": token},
+      body: data
+    });
+    const payload = await response.json();
+    if (!response.ok) {
+      throw new Error(payload.error || "Upload request failed.");
+    }
+    await monitorUpload(payload.job_id);
+  } catch (error) {
+    result.textContent = "Upload failed: " + error.message;
+    progressLabel.textContent = "Upload failed";
+  } finally {
+    uploadInProgress = false;
+    button.disabled = false;
+  }
+});
+
+function captionPanel(video) {
+ const toggle=document.createElement('button');toggle.type='button';toggle.className='library-edit-button';toggle.textContent='CAPTION STUDIO';
+ const placeholder=document.createElement('span');placeholder.hidden=true;
+ toggle.onclick=()=>openCaptionStudio(video);
+ return [toggle,placeholder];
+}
+function openCaptionStudio(video){
+ const d=document.createElement('dialog');d.className='caption-studio';
+ d.innerHTML=`<header><strong>GR8SKUL CAPTION STUDIO</strong><button type="button" data-a="close">Close</button></header><p data-a="title"></p><div class="cs-layout"><section><div class="cs-player"><div data-a="player"></div></div><p data-a="playstatus" role="status">Loading YouTube player…</p><div class="cs-existing-tracks"><label>Existing YouTube tracks</label><button data-a="refresh">Refresh tracks</button><div data-a="tracks" aria-live="polite"></div></div></section><section><div class="cs-tools"><label>Language <select data-a="lang" aria-label="Caption language"></select></label><input type="hidden" data-a="name"></div><p data-a="mode"></p><div class="cs-head"><span>#</span><span>Start</span><span>End</span><span>Caption</span><span></span></div><div data-a="rows"></div><div class="cs-tools"><button data-a="add">+ Add caption at current time</button><details><summary>More options</summary><button data-a="import">Import SRT / VTT</button><input hidden type="file" accept=".srt,.vtt" data-a="file"><button data-a="export">Export SRT</button><button data-a="copy">Publish as a separate track</button><p class="note">Creates an additional YouTube caption track without replacing the current one. You can enter an optional name when publishing.</p></details></div></section></div><footer><span role="status" data-a="status"></span><button data-a="publish">Publish captions</button></footer>`;
+ const q=k=>d.querySelector(`[data-a="${k}"]`), rows=q('rows');let player=null,ready=false,closed=false,tick=null,selected=null,items=[],busy=false,dirty=false,published=false,saveFailed=false;
+
+ const captionLanguages=[["en", "English"], ["en-US", "English (United States)"], ["en-GB", "English (United Kingdom)"], ["af", "Afrikaans"], ["sq", "Albanian"], ["am", "Amharic"], ["ar", "Arabic"], ["hy", "Armenian"], ["az", "Azerbaijani"], ["bn", "Bengali"], ["bs", "Bosnian"], ["bg", "Bulgarian"], ["my", "Burmese"], ["ca", "Catalan"], ["zh", "Chinese"], ["zh-Hans", "Chinese (Simplified)"], ["zh-Hant", "Chinese (Traditional)"], ["zh-CN", "Chinese (China)"], ["zh-TW", "Chinese (Taiwan)"], ["hr", "Croatian"], ["cs", "Czech"], ["da", "Danish"], ["nl", "Dutch"], ["et", "Estonian"], ["fil", "Filipino"], ["fi", "Finnish"], ["fr", "French"], ["fr-CA", "French (Canada)"], ["gl", "Galician"], ["ka", "Georgian"], ["de", "German"], ["el", "Greek"], ["gu", "Gujarati"], ["he", "Hebrew"], ["hi", "Hindi"], ["hu", "Hungarian"], ["is", "Icelandic"], ["id", "Indonesian"], ["ga", "Irish"], ["it", "Italian"], ["ja", "Japanese"], ["kn", "Kannada"], ["kk", "Kazakh"], ["km", "Khmer"], ["ko", "Korean"], ["lo", "Lao"], ["lv", "Latvian"], ["lt", "Lithuanian"], ["mk", "Macedonian"], ["ms", "Malay"], ["ml", "Malayalam"], ["mr", "Marathi"], ["mn", "Mongolian"], ["ne", "Nepali"], ["no", "Norwegian"], ["fa", "Persian"], ["pl", "Polish"], ["pt", "Portuguese"], ["pt-BR", "Portuguese (Brazil)"], ["pt-PT", "Portuguese (Portugal)"], ["pa", "Punjabi"], ["ro", "Romanian"], ["ru", "Russian"], ["sr", "Serbian"], ["si", "Sinhala"], ["sk", "Slovak"], ["sl", "Slovenian"], ["es", "Spanish"], ["es-419", "Spanish (Latin America)"], ["es-ES", "Spanish (Spain)"], ["sw", "Swahili"], ["sv", "Swedish"], ["ta", "Tamil"], ["te", "Telugu"], ["th", "Thai"], ["tr", "Turkish"], ["uk", "Ukrainian"], ["ur", "Urdu"], ["uz", "Uzbek"], ["vi", "Vietnamese"], ["cy", "Welsh"], ["zu", "Zulu"]];
+ function fillLanguages(el){for(const [code,label] of captionLanguages){const opt=document.createElement('option');opt.value=code;opt.textContent=label;el.append(opt);}el.value='en';}
+ function setLanguage(code,existing=false){const el=q('lang');const match=[...el.options].find(o=>o.value.toLowerCase()===String(code||'').toLowerCase());if(match){el.value=match.value;return;}if(existing&&code){const opt=document.createElement('option');opt.value=code;opt.textContent='Existing YouTube language ('+code+')';el.append(opt);el.value=code;}else{el.value='';}}
+ fillLanguages(q('lang'));const choose=document.createElement('option');choose.value='';choose.textContent='Choose a language';choose.disabled=true;q('lang').prepend(choose);
+ function separateSettings(){return new Promise(resolve=>{const dialog=document.createElement('dialog');dialog.style.cssText='background:white;color:#111;border:1px solid #ccc;padding:20px;width:min(400px,90vw)';dialog.innerHTML='<strong>Publish as a separate track</strong><label>Language<select data-lang></select></label><label>Track name (optional)<input type="text" maxlength="150" data-name></label><button type="button" data-ok>Continue</button><button type="button" data-cancel>Cancel</button>';const lang=dialog.querySelector('[data-lang]');fillLanguages(lang);if([...lang.options].some(o=>o.value===q('lang').value))lang.value=q('lang').value;const finish=value=>{dialog.close();dialog.remove();resolve(value);};dialog.querySelector('[data-ok]').onclick=()=>finish({language:lang.value,name:dialog.querySelector('[data-name]').value.trim()});dialog.querySelector('[data-cancel]').onclick=()=>finish(null);dialog.oncancel=e=>{e.preventDefault();finish(null);};document.body.append(dialog);dialog.showModal();});}
+ q('title').textContent=video.title||video.id;
+ const key=storeKey('caption-draft:'+video.id),base='/api/library/youtube/'+encodeURIComponent(video.id)+'/captions';
+ function status(s){q('status').textContent=s;}
+ function saveLocal(){try{localStorage.setItem(key,JSON.stringify({items,selected,lang:q('lang').value,name:q('name').value,published}));saveFailed=false;status(published?'Published · saved locally':'Saved locally · unpublished changes');}catch(e){saveFailed=true;status('Local save failed: '+e.message);}}
+ function changed(){dirty=true;published=false;saveLocal();}
+ function restoreLocal(){try{const x=JSON.parse(localStorage.getItem(key)||'null');if(!x)return;if(!Array.isArray(x.items)||!x.items.every(r=>r&&['start','end','text'].every(k=>typeof r[k]==='string')))throw Error('Invalid saved draft');items=x.items;selected=x.selected||null;setLanguage(x.lang||'en',!!selected);q('name').value=x.name||'';published=x.published===true;status(published?'Published · restored locally':'Local draft restored');}catch(e){status('Could not restore draft: '+e.message);}}
+ function time(s){s=String(s).trim().replace(',','.');if(!/^\d+(?::\d{1,2}){0,2}(?:\.\d{1,3})?$/.test(s))throw Error('Invalid time: '+s);const a=s.split(':').map(Number);if(a.slice(1).some(n=>n>=60))throw Error('Invalid time: '+s);const n=Math.round(a.reduce((v,x)=>v*60+x,0)*1000);if(!Number.isSafeInteger(n)||n>=360000000)throw Error('Time out of range');return n;}
+ function short(ms){const s=Math.floor(ms/1000),h=Math.floor(s/3600),m=Math.floor(s/60)%60;return (h?h+':'+String(m).padStart(2,'0'):String(m))+':'+String(s%60).padStart(2,'0')+(ms%1000?'.'+String(ms%1000).padStart(3,'0'):'');}
+ function stamp(ms){return [Math.floor(ms/3600000),Math.floor(ms/60000)%60,Math.floor(ms/1000)%60].map(n=>String(n).padStart(2,'0')).join(':')+','+String(ms%1000).padStart(3,'0');}
+ function parse(t){const out=[];for(const block of t.replace(/^\uFEFF/,'').trim().split(/\r?\n\s*\r?\n/)){const lines=block.split(/\r?\n/),i=lines.findIndex(x=>x.includes('-->'));if(i<0){if(/^WEBVTT|^NOTE|^STYLE|^REGION/.test(block))continue;throw Error('Invalid caption block');}const [a,b]=lines[i].split('-->');out.push({start:short(time(a)),end:short(time(b.trim().split(/\s+/)[0])),text:lines.slice(i+1).join('\n')});}if(!out.length)throw Error('No captions found');return out;}
+ function srt(){if(!items.length)throw Error('Add at least one caption');let prev=0;return items.map((r,i)=>{let a,b;try{a=time(r.start);b=time(r.end);}catch(e){throw Error('Check caption '+(i+1)+': '+e.message);}if(b<=a||a<prev||!r.text.trim())throw Error('Check caption '+(i+1)+': empty text, reversed time or overlap.');prev=b;return `${i+1}\n${stamp(a)} --> ${stamp(b)}\n${r.text.trim()}`;}).join('\n\n')+'\n';}
+ function render(){rows.replaceChildren();items.forEach((r,i)=>{const line=document.createElement('div');line.className='cs-row';const number=document.createElement('span');number.className='cs-number';number.textContent=i+1;line.append(number);for(const k of ['start','end','text']){const el=document.createElement(k==='text'?'textarea':'input');el.value=r[k];el.setAttribute('aria-label',k+' caption '+(i+1));el.oninput=()=>{r[k]=el.value;changed();};if(k==='text')el.rows=2;line.append(el);}const controls=document.createElement('div');for(const [label,fn] of [['▶',()=>{if(!ready)return status('YouTube player is not ready.');try{player.seekTo(time(r.start)/1000,true);player.playVideo();}catch(e){status(e.message);}}],['⏸',()=>{if(ready)player.pauseVideo();}],['×',()=>{items.splice(i,1);changed();render();}]]){const b=document.createElement('button');b.textContent=label;b.title=({"▶":"Play from this caption’s start time.","⏸":"Pause the video at its current position.","×":"Remove this caption from your draft."})[label];b.setAttribute("aria-label",b.title);b.onclick=fn;controls.append(b);}line.append(controls);rows.append(line);});q('mode').textContent=selected?'Editing existing track':'Creating new track';q('lang').disabled=!!selected;q('name').disabled=false;q('copy').hidden=!selected;}
+ function add(){if(!ready)return status('YouTube player is not ready.');try{const a=Math.round(player.getCurrentTime()*1000), duration=Math.round(player.getDuration()*1000);if(!Number.isFinite(a)||duration<=a)throw Error('Choose a position before the end of the video.');player.pauseVideo();const sorted=items.map(r=>({r,a:time(r.start),b:time(r.end)})).sort((x,y)=>x.a-y.a);if(sorted.some(x=>x.a===a))throw Error('A caption already starts here.');const next=sorted.find(x=>x.a>a),prev=sorted.filter(x=>x.a<a).at(-1);const end=Math.min(a+3000,duration,next?next.a:Infinity);if(prev&&prev.b>a)prev.r.end=short(a);const row={start:short(a),end:short(end),text:''};items=[...sorted.map(x=>x.r),row].sort((x,y)=>time(x.start)-time(y.start));changed();render();rows.children[items.indexOf(row)].querySelector('textarea').focus();}catch(e){status(e.message);}}
+ async function api(method,id=null,payload=null){const auth=await browserAPI('/api/shutdown-token',{cache:'no-store'});if(!auth.ok)throw Error('Local authorization failed');const {token}=await auth.json();const r=await browserAPI(base+(id?'/'+encodeURIComponent(id):''),{method,cache:'no-store',headers:{'X-GR8SKUL-Shutdown-Token':token,'Content-Type':'application/json'},...(payload?{body:JSON.stringify(payload)}:{})});const data=await r.json();if(!r.ok){const e=Error(data.error||'Caption request failed');e.code=data.code;if(/quotaExceeded|dailyLimitExceeded|youtube\.quota/i.test(e.message)||['quotaExceeded','quota_exceeded','dailyLimitExceeded'].includes(e.code)){e.code='quota_exceeded';e.message='YouTube’s daily API quota has been reached. Captions were not published. Try again after the quota resets.';}throw e;}return data;}
+ async function run(fn){if(busy)return;busy=true;const controls=[...d.querySelectorAll('button,input,textarea,select')];controls.forEach(e=>e.disabled=true);try{await fn();}catch(e){status(e.message);}finally{busy=false;controls.forEach(e=>e.disabled=false);q('lang').disabled=!!selected;q('name').disabled=false;q('add').disabled=!ready;}}
+ function discard(){return !items.length||confirm('Replace the current local captions with this selection?');}
+ async function refresh(){const data=await api('GET');q('tracks').replaceChildren();for(const t of data.tracks){const div=document.createElement('div');div.className='cs-track';const label=document.createElement('span');label.textContent=`${t.language} ${t.name||''} · ${t.trackKind||'standard'}`;div.append(label);if(t.trackKind!=='ASR'){for(const [txt,fn] of [['Edit',async()=>{if(!discard())return;const x=await api('GET',t.id);items=parse(x.text);selected=t.id;setLanguage(t.language,true);q('name').value=t.name||'';dirty=false;published=true;render();saveLocal();}],['Delete',async()=>{if(!confirm('Delete this track from YouTube?'))return;await api('DELETE',t.id);if(selected===t.id){selected=null;changed();render();}await refresh();}]]){const b=document.createElement('button');b.textContent=txt;b.title=txt==='Edit'?'Load this YouTube caption track into the editor.':'Delete this caption track from YouTube.';b.onclick=()=>run(fn);div.append(b);}}else{const note=document.createElement('small');note.textContent='Automatic track: API import not enabled.';div.append(note);}q('tracks').append(div);}if(!data.tracks.length)q('tracks').textContent='No tracks returned.';}
+ function close(){if(busy||(saveFailed&&!confirm('Local saving failed. Close anyway?')))return;closed=true;clearInterval(tick);if(player)player.destroy();d.close();d.remove();}
+ q('close').onclick=close;d.oncancel=e=>{e.preventDefault();close();};q('add').onclick=add;q('refresh').onclick=()=>run(refresh);q('import').onclick=()=>q('file').click();q('file').onchange=()=>run(async()=>{const f=q('file').files[0];if(!f||!discard())return;if(f.size>2097152)throw Error('File exceeds 2 MB');items=parse(await f.text());changed();render();q('file').value='';});q('export').onclick=()=>{try{const u=URL.createObjectURL(new Blob([srt()],{type:'text/plain'}));const a=document.createElement('a');a.href=u;a.download=video.id+'.srt';a.click();setTimeout(()=>URL.revokeObjectURL(u),1000);}catch(e){status(e.message);}};
+ async function publish(copy){const text=srt(),id=copy?null:selected;let name=id?q('name').value.trim():'',language=q('lang').value;if(copy){const settings=await separateSettings();if(!settings)return;({name,language}=settings);}if(!language)throw Error('Choose a caption language before publishing.');if(!confirm(id?'Update this YouTube track?':'Publish a new YouTube caption track?'))return;let saved,created=!id;try{saved=await api(id?'PUT':'POST',id,{text,format:'srt',language,name});}catch(e){if(!id||e.code!=='caption_update_forbidden')throw e;status('Publishing corrected captions as a new track…');name='';created=true;saved=await api('POST',null,{text,format:'srt',language,name});}if(saved.id){selected=saved.id;q('name').value=name;setLanguage(language,true);}else if(created){throw Error('YouTube accepted the request but returned no track ID. Refresh tracks before publishing again.');}dirty=false;published=true;render();saveLocal();if(!saveFailed)status('Published · saved locally. YouTube processing may take time.');}q('publish').onclick=()=>run(()=>publish(false));q('copy').onclick=()=>run(()=>publish(true));function highlight(){if(!ready)return;const ms=player.getCurrentTime()*1000;[...rows.children].forEach((el,i)=>{let active=false;try{active=ms>=time(items[i].start)&&ms<time(items[i].end);}catch{}el.classList.toggle('cs-active',active);});}
+ const tips={close:'Close Caption Studio.',refresh:'Find caption tracks already on YouTube.',add:'Pause and add a caption at the current video time.',import:'Load captions and times from an SRT or VTT file.',export:'Save captions and times as an SRT file on your computer.',copy:'Publish these captions as a separate YouTube track with an optional distinct name.',publish:'Send your finished captions to YouTube.'};for(const [k,v] of Object.entries(tips))q(k).title=v;
+ q('name').oninput=changed;q('lang').onchange=changed;
+ document.body.append(d);restoreLocal();render();d.showModal();q('add').disabled=true;
+ loadCaptionPlayerAPI().then(()=>{if(closed)return;const iframe=document.createElement('iframe');iframe.title='YouTube video';iframe.allow='autoplay; encrypted-media; picture-in-picture; fullscreen';iframe.allowFullscreen=true;iframe.referrerPolicy='strict-origin-when-cross-origin';iframe.src='https://www.youtube-nocookie.com/embed/'+encodeURIComponent(video.id)+'?enablejsapi=1&playsinline=1&rel=0&origin='+encodeURIComponent(location.origin);q('player').replaceWith(iframe);player=new YT.Player(iframe,{events:{onReady:()=>{if(closed)return;ready=true;q('playstatus').textContent='Play, pause, then add a caption.';q('add').disabled=busy;tick=setInterval(highlight,200);},onError:e=>{ready=false;q('add').disabled=true;q('playstatus').textContent='YouTube playback unavailable (error '+e.data+'). Check embedding permissions or video privacy.';}}});}).catch(e=>{if(!closed)q('playstatus').textContent=e.message;});
+ // Existing tracks are loaded only when requested, saving API quota.
+ q('tracks').textContent='Click Refresh tracks to load existing captions.';
+}
+let captionPlayerPromise;
+function loadCaptionPlayerAPI(){if(window.YT&&YT.Player)return Promise.resolve();if(!captionPlayerPromise){captionPlayerPromise=new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='https://www.youtube.com/iframe_api';let timer=setTimeout(()=>reject(Error('YouTube player timed out. Close and reopen Caption Studio.')),20000);window.onYouTubeIframeAPIReady=()=>{clearTimeout(timer);resolve();};script.onerror=()=>{clearTimeout(timer);reject(Error('Could not load YouTube player.'));};document.head.append(script);}).catch(e=>{captionPlayerPromise=null;throw e;});}return captionPlayerPromise;}
+</script>
+</body>
+</html>
