@@ -12,13 +12,26 @@ const goblinBiteSprite=new Image();
 goblinBiteSprite.src='assets/characters/goblin/goblin-bite.webp?v=chomp1';
 const fartCloudSprite=new Image();
 fartCloudSprite.src='assets/characters/goblin/fart-cloud.png?v=7d04fa8cce21';
-const FART_CLOUD_START_RADIUS=15,FART_CLOUD_MAX_RADIUS=54,FART_CLOUD_GROWTH_SECONDS=8;
-const FART_CLOUD_TURN_RATE=.7,FART_CLOUD_SPEED=42,FART_CLOUD_EXIT_SPEED=105,FART_CLOUD_CHASE_SECONDS=10;
-const FART_CLOUD_FRAMES_PER_SECOND=7;
+const FART_CLOUD_START_RADIUS=15,FART_CLOUD_GROWTH_RATE=4.875;
+const FART_CLOUD_TURN_RATE=.7,FART_CLOUD_SPEED=42,FART_CLOUD_FRAMES_PER_SECOND=7;
 
-function fartCloudRadius(age){
- const growth=Math.min(1,age/FART_CLOUD_GROWTH_SECONDS);
- return FART_CLOUD_START_RADIUS+(FART_CLOUD_MAX_RADIUS-FART_CLOUD_START_RADIUS)*growth;
+function fartCloudOpacity(radius){
+ const playerHalfHeight=frameHeight*SPRITE_SCALE/2;
+ const fieldHalfHeight=Math.min(W,H)/2;
+ const fade=Math.max(0,Math.min(1,(radius-playerHalfHeight)/(fieldHalfHeight-playerHalfHeight)));
+ return 1-.85*fade;
+}
+function shrinkFartCloud(note,startX,startY,now){
+ const cloud=fartClouds[0];
+ if(!cloud||note.hitCloudId===cloud.id||
+    pointSegmentDistance(cloud.x,cloud.y,startX,startY,note.x,note.y)>cloud.radius+note.contactRadius)return;
+ note.hitCloudId=cloud.id;
+ cloud.radius-=Math.max(8,cloud.radius*.1);
+ if(cloud.radius<=FART_CLOUD_START_RADIUS){
+  fartClouds.length=0;
+  goblinFarts.push({x:cloud.x,y:cloud.y,start:now});
+  recordScore('Clouds',cloud.x,cloud.y,now);
+ }
 }
 const STOLEN_NOTE_TRAVEL_MS=1200;
 const GOBLIN_WIDTH=132,GOBLIN_HEIGHT=122,GOBLIN_BOB=2;
@@ -87,7 +100,10 @@ function eatGoblinNote(now){
  const start=sheetPageStart(),end=sheetPageEnd(),local=index-start,x=sheetSlotX(local),y=sheetSlotY(local);
  sheetNotes[index]=false;beginGoblinBite(now,STOLEN_NOTE_TRAVEL_MS);goblinEatenNotes.push({x,y,start:now});
  const fx=goblin.x-43,fy=goblin.y+42;goblinFarts.push({x:fx,y:fy,start:now});spawnSpider(fx,fy);goblinEatCount++;
- if(goblinEatCount%2===0)fartClouds.push({x:fx,y:fy,radius:fartCloudRadius(0),heading:Math.atan2(hero.y-34-fy,hero.x-fx),age:0,phase:Math.random()*6.28});
+ if(goblinEatCount%2===0&&!fartClouds.length){
+  fartClouds.push({id:goblinEatCount,x:fx,y:fy,radius:FART_CLOUD_START_RADIUS,
+   heading:Math.atan2(hero.y-34-fy,hero.x-fx),age:0,phase:Math.random()*6.28,hasHitPlayer:false});
+ }
  if(sheetNotes.slice(start,end).every(v=>!v)&&currentSheetPage>0){
   currentSheetPage--;goblinRewoundPage=true;sheetFlipStartedAt=0;
   if(sheetPageIsFull())sheetNotes[sheetPageEnd()-1]=false;
@@ -158,31 +174,32 @@ function drawGoblinFarts(now){
  for(let i=goblinFarts.length-1;i>=0;i--){const f=goblinFarts[i],age=(now-f.start)/1000;if(age>1){goblinFarts.splice(i,1);continue}ctx.save();ctx.globalAlpha=(1-age)*.55;ctx.fillStyle='#88bc59';ctx.shadowColor='#a4e264';ctx.shadowBlur=12;for(let j=0;j<4;j++){const r=7+age*11+j*2;ctx.beginPath();ctx.arc(f.x+(j-1.5)*8,f.y-Math.sin(age*5+j)*8,r,0,Math.PI*2);ctx.fill()}ctx.restore()}
 }
 function drawChasingFartClouds(){
+ const cloud=fartClouds[0];
+ if(!cloud)return;
  const frameWidth=fartCloudSprite.naturalWidth/2,frameHeight=fartCloudSprite.naturalHeight/2;
  const spriteReady=fartCloudSprite.complete&&frameWidth&&frameHeight;
- for(const cloud of fartClouds){
-  const radius=cloud.radius,diameter=radius*2;
-  const pulse=(1+Math.sin(cloud.phase*1.6))/2;
-  const halo=radius*(1.32+.18*pulse);
-  const shade=ctx.createRadialGradient(cloud.x,cloud.y,radius*.55,cloud.x,cloud.y,halo);
-  shade.addColorStop(0,'rgba(19,15,26,.82)');
-  shade.addColorStop(.45,'rgba(28,19,37,.64)');
-  shade.addColorStop(1,'rgba(19,15,26,0)');
-  ctx.save();ctx.globalAlpha=.72+.28*pulse;ctx.fillStyle=shade;
-  ctx.beginPath();ctx.arc(cloud.x,cloud.y,halo,0,Math.PI*2);ctx.fill();ctx.restore();
-  if(spriteReady){
-   const frame=Math.floor(cloud.age*FART_CLOUD_FRAMES_PER_SECOND)%4;
-   ctx.drawImage(fartCloudSprite,(frame%2)*frameWidth,Math.floor(frame/2)*frameHeight,frameWidth,frameHeight,
-    cloud.x-radius,cloud.y-radius,diameter,diameter);
-   continue;
-  }
-  ctx.save();ctx.globalAlpha=.62;ctx.fillStyle='#73b83f';ctx.shadowColor='#9be45b';ctx.shadowBlur=radius*.85;
+ const radius=cloud.radius,diameter=radius*2,opacity=fartCloudOpacity(radius);
+ const pulse=(1+Math.sin(cloud.phase*1.6))/2;
+ const halo=radius*(1.32+.18*pulse);
+ const shade=ctx.createRadialGradient(cloud.x,cloud.y,radius*.55,cloud.x,cloud.y,halo);
+ shade.addColorStop(0,'rgba(19,15,26,.82)');
+ shade.addColorStop(.45,'rgba(28,19,37,.64)');
+ shade.addColorStop(1,'rgba(19,15,26,0)');
+ ctx.save();ctx.globalAlpha=opacity*(.72+.28*pulse);ctx.fillStyle=shade;
+ ctx.beginPath();ctx.arc(cloud.x,cloud.y,halo,0,Math.PI*2);ctx.fill();
+ if(spriteReady){
+  const frame=Math.floor(cloud.age*FART_CLOUD_FRAMES_PER_SECOND)%4;
+  ctx.globalAlpha=opacity;
+  ctx.drawImage(fartCloudSprite,(frame%2)*frameWidth,Math.floor(frame/2)*frameHeight,frameWidth,frameHeight,
+   cloud.x-radius,cloud.y-radius,diameter,diameter);
+ }else{
+  ctx.globalAlpha=opacity*.62;ctx.fillStyle='#73b83f';ctx.shadowColor='#9be45b';ctx.shadowBlur=radius*.85;
   for(let j=0;j<7;j++){
    const angle=j*Math.PI*2/7+cloud.phase*.22,puff=radius*(.4+Math.sin(cloud.phase+j)*.15);
    ctx.beginPath();ctx.arc(cloud.x+Math.cos(angle)*radius*.55,cloud.y+Math.sin(angle)*radius*.42,puff,0,Math.PI*2);ctx.fill();
   }
-  ctx.restore();
  }
+ ctx.restore();
 }
 function emitSwallowSmoke(puffs,x,y,spreadX,spreadY,scale){
  for(let i=0;i<5;i++){
@@ -243,29 +260,30 @@ function updateGoblinEffects(dt,now){
   updateSwallowSmoke(n.smoke,target,dt,now,(STOLEN_NOTE_TRAVEL_MS-age)/1000);
  }
  if(goblinBurst){const age=(now-goblinBurst.start)/1000;for(const p of goblinBurst.pieces){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=235*dt;p.angle+=p.spin*dt;p.life-=dt}if(age>1.5)goblinBurst=null}
- for(let i=fartClouds.length-1;i>=0;i--){
-  const c=fartClouds[i];c.age+=dt;c.phase+=dt*4;
-  c.radius=fartCloudRadius(c.age);
-  const target=Math.atan2(hero.y-34-c.y,hero.x-c.x);
-  c.heading??=target;
-  const chasing=c.age<FART_CLOUD_CHASE_SECONDS;
-  if(chasing){
-   const delta=target-c.heading,turn=Math.atan2(Math.sin(delta),Math.cos(delta));
-   const limit=FART_CLOUD_TURN_RATE*dt;
-   c.heading+=Math.max(-limit,Math.min(limit,turn));
-  }
-  const step=(chasing?FART_CLOUD_SPEED:FART_CLOUD_EXIT_SPEED)*dt;
-  c.x+=Math.cos(c.heading)*step;c.y+=Math.sin(c.heading)*step;
-  if(!playerDead&&Math.hypot(hero.x-c.x,(hero.y-34)-c.y)<=c.radius+23){
-   creativity=Math.max(0,creativity-4);
-   hurtUntil=Math.max(hurtUntil,now+850);
-   updateLifeDisplay();
-   syncFireCadence();
-   pulseHud('creativityBar');
-   fartClouds.splice(i,1);
-   continue;
-  }
-  if(c.x<-c.radius||c.x>W+c.radius||c.y<-c.radius||c.y>H+c.radius)fartClouds.splice(i,1);
+ const cloud=fartClouds[0];
+ if(!cloud)return;
+ cloud.age+=dt;cloud.phase+=dt*4;
+ cloud.radius+=FART_CLOUD_GROWTH_RATE*dt;
+ const target=Math.atan2(hero.y-34-cloud.y,hero.x-cloud.x);
+ cloud.heading??=target;
+ const delta=target-cloud.heading,turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+ const limit=FART_CLOUD_TURN_RATE*dt;
+ cloud.heading+=Math.max(-limit,Math.min(limit,turn));
+ const step=FART_CLOUD_SPEED*dt;
+ cloud.x=Math.max(0,Math.min(W,cloud.x+Math.cos(cloud.heading)*step));
+ cloud.y=Math.max(0,Math.min(H,cloud.y+Math.sin(cloud.heading)*step));
+ const farX=Math.max(cloud.x,W-cloud.x),farY=Math.max(cloud.y,H-cloud.y);
+ if(cloud.radius>=Math.hypot(farX,farY)){
+  fartClouds.length=0;
+  return;
+ }
+ if(!playerDead&&!cloud.hasHitPlayer&&Math.hypot(hero.x-cloud.x,hero.y-34-cloud.y)<=cloud.radius+23){
+  cloud.hasHitPlayer=true;
+  creativity=Math.max(0,creativity-4);
+  hurtUntil=Math.max(hurtUntil,now+850);
+  updateLifeDisplay();
+  syncFireCadence();
+  pulseHud('creativityBar');
  }
 }
 function drawGoblinBurst(){

@@ -33,8 +33,8 @@ let gameActive=false, pausedAt=null, pausedDuration=0;
 function gameNow(realNow=performance.now()){
  return (pausedAt ?? realNow)-pausedDuration;
 }
-const score={Notes:0,Spiders:0,Robots:0,Goblins:0,Staves:0,GuidedLessons:0,UnguidedLessons:0};
-const actionPoints={Notes:150,Spiders:15,Robots:25,Goblins:100,Staves:1000,GuidedLessons:2000,UnguidedLessons:3000};
+const score={Notes:0,Spiders:0,Robots:0,Goblins:0,Clouds:0,Staves:0,GuidedLessons:0,UnguidedLessons:0};
+const actionPoints={Notes:150,Spiders:15,Robots:25,Goblins:100,Clouds:300,Staves:1000,GuidedLessons:2000,UnguidedLessons:3000};
 const trophyPoints={record:30,book:50,computer:200};
 const trophyCounts={computer:0,book:0,record:0};
 const trophyTallyIds={computer:'tallyGoblins',book:'tallyRobots',record:'tallySpiders'};

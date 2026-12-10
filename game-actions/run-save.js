@@ -70,11 +70,12 @@ function restoreRunProgress(saved){
  }=saved);
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);
- for(const cloud of fartClouds)cloud.radius=fartCloudRadius(cloud.age);
+ fartClouds.splice(1);
+ if(fartClouds[0])fartClouds[0].id??=goblinEatCount;
  roundChords=saved.roundChords??[];
  sheetNoteCount=sheetNotes.length;
  Object.assign(hero,saved.hero);
- Object.assign(score,saved.score);
+ Object.assign(score,{Clouds:0},saved.score);
  Object.assign(trophyCounts,saved.trophyCounts);
  notes.length=0;notes.push(...saved.notes);
  // Resume at the saved game time, regardless of how long the tab was closed.

@@ -51,6 +51,7 @@ function roundRules(){
   rules.push('In Free Play, the Goblin and robot timers shorten by 0.25 seconds each round.');
  }
  rules.push('The Goblin steals a note every '+goblinEatInterval()/1000+' seconds, spawning a spider with each theft. After two minutes, enemy timers shorten by 0.25 seconds every 20 seconds.');
+ rules.push('Shoot the growing fart cloud to shrink it. Dispersing it earns '+actionPoints.Clouds+' points, and your notes keep flying through.');
  if(goblinOpeningTimerEnabled()){
   const seconds=goblinOpeningWindow()/1000;
   rules.push('Place the first note within '+seconds+' seconds, then the second within another '+seconds+' seconds to avoid being eaten.');
