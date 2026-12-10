@@ -1,14 +1,14 @@
 'use strict';
 
 const runSaveKey='gr8skul.game-actions.run';
-const runSaveVersion=7;
+const runSaveVersion=8;
 let runSaveWriter=null;
 let nextRunSaveAt=0;
 
 function readRunSave(){
  try{
   const saved=JSON.parse(localStorage.getItem(runSaveKey));
-  if(!saved||![1,2,3,4,5,6,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
+  if(!saved||![1,2,3,4,5,6,7,runSaveVersion].includes(saved.version)||!saved.writer||!Number.isFinite(saved.time))return null;
   if(saved.version===1){
    // Keep existing Schubert runs on the same lesson after removing old Level 17.
    if(saved.roundNumber===17)saved.restartRound=true;

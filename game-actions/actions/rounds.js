@@ -29,6 +29,7 @@ function completeRound(now){
  roundWon=true;collectionStartedAt=now;notes.length=0;robotBolts.length=0;
  stopFire();endPointerFire();
  roundClearEffects=[];roundClearConfetti=[];
+ if(freePlay)recordScore('Staves',W/2,sheetPanelHeight()-24,now);
  for(const spider of spiders){
   recordScore('Spiders',spider.x,spider.y,now);
   addRoundClearEffect('record',spider.x,spider.y,now);
@@ -43,6 +44,7 @@ function completeRound(now){
  }
  spiders=[];robot=null;robotRespawnAt=0;goblin=null;goblinRespawnAt=0;
  goblinFarts=[];goblinEatenNotes=[];fartClouds=[];spiderBursts=[];robotBurst=null;goblinBurst=null;
+ if(freePlay)saveRunProgress();
 }
 function continueRound(now){
  if(!freePlay&&roundNumber===levels.length){clearRunSave();showGameMenu('Game complete',roundNumber,true);return}

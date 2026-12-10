@@ -138,7 +138,7 @@ function updateScore(){
  document.getElementById('totalScore').textContent='Score: '+totalGameScore().toLocaleString();
  for(const [label,count] of Object.entries(score)){
   const tally=document.getElementById('tally'+label),text=label+': '+count;
-  if(tally.querySelector('.title-text-source')?.textContent===text||tally.textContent===text)continue;
+  if(!tally||tally.querySelector('.title-text-source')?.textContent===text||tally.textContent===text)continue;
   tally.textContent=text;
  }
 }
@@ -161,7 +161,7 @@ function drawPointAwards(now){
   ctx.font='bold '+height+'px system-ui';
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
   ctx.lineWidth=4;ctx.strokeStyle='#241811';ctx.fillStyle=elapsed<140?'#fff8ce':'#ffcf65';
-  const label='+'+award.points;
+  const label='+'+award.points.toLocaleString('en-US');
   ctx.strokeText(label,award.x,y);ctx.fillText(label,award.x,y);ctx.restore();
  }
 }
