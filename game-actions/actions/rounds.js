@@ -9,6 +9,11 @@ function roundGoal(){
  return currentLevel().goal;
 }
 
+function roundCompletionCategory(){
+ if(freePlay)return 'Staves';
+ return currentLevel().hints?'GuidedLessons':'UnguidedLessons';
+}
+
 function roundRules(){
  const level=currentLevel(),rules=[];
  if(level.chordProgression)rules.push('Write the three pitches of the displayed chord to move to the next chord.');
@@ -18,9 +23,10 @@ function roundRules(){
  else rules.push('Write all eight notes of the C major scale.');
  if(level.hints)rules.push('Use the faint guide notes to find each pitch.');
  rules.push('Whole notes write to the staff. On touch screens, half and quarter notes work too.');
+ const bonus=actionPoints[roundCompletionCategory()].toLocaleString('en-US');
+ rules.push('Complete the staff to earn a '+bonus+'-point bonus.');
  if(freePlay){
-  const bonus=actionPoints.Staves.toLocaleString('en-US');
-  rules.push('Each completed staff adds '+bonus+' points. Spider defeats award '+actionPoints.Spiders+' points.');
+  rules.push('Spider defeats award '+actionPoints.Spiders+' points.');
   rules.push('The Goblin steals a note every '+goblinEatInterval()/1000+' seconds this round. The interval drops by 0.25 seconds each round, down to 2 seconds.');
  }
  const seconds=goblinOpeningWindow()/1000;
@@ -49,7 +55,7 @@ function completeRound(now){
  roundWon=true;collectionStartedAt=now;notes.length=0;robotBolts.length=0;
  stopFire();endPointerFire();
  roundClearEffects=[];roundClearConfetti=[];
- if(freePlay)recordScore('Staves',W/2,sheetPanelHeight()-24,now);
+ recordScore(roundCompletionCategory(),W/2,sheetPanelHeight()-24,now);
  for(const spider of spiders){
   recordScore('Spiders',spider.x,spider.y,now);
   addRoundClearEffect('record',spider.x,spider.y,now);
@@ -64,7 +70,7 @@ function completeRound(now){
  }
  spiders=[];robot=null;robotRespawnAt=0;goblin=null;goblinRespawnAt=0;
  goblinFarts=[];goblinEatenNotes=[];fartClouds=[];spiderBursts=[];robotBurst=null;goblinBurst=null;
- if(freePlay)saveRunProgress();
+ saveRunProgress();
 }
 function continueRound(now){
  if(!freePlay&&roundNumber===levels.length){clearRunSave();showGameMenu('Game complete',roundNumber,true);return}
