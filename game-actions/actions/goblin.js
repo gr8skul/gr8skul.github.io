@@ -179,7 +179,7 @@ function updateGoblin(dt,now){
   delete goblin.emptySheetBiteAt;
   if(playerDead)return;
  }
- if(goblinOpeningTimerEnabled()&&!roundWon&&!playerDead&&!canDieThisRound()&&now>=goblinOpeningDeadline){
+ if(goblinOpeningTimerEnabled()&&!roundWon&&!playerDead&&!hasPlacedTwoNotes()&&now>=goblinOpeningDeadline){
   consumePlayer(now,true);return;
  }
  advanceEnemyWalk(goblin,x,y);

@@ -160,9 +160,9 @@ function drawHero(){
 }
 
 // Enemy contact, death, and restart
-function canDieThisRound(){return notesPlacedThisRound>=2}
+function hasPlacedTwoNotes(){return notesPlacedThisRound>=2}
 function loseJoy(){
- life=Math.max(canDieThisRound()?0:1,life-1);
+ life=Math.max(0,life-1);
 }
 function killPlayer(now,cause='contact'){
  if(playerDead)return;
@@ -184,8 +184,8 @@ function killPlayer(now,cause='contact'){
   }
  }
 }
-function consumePlayer(now,openingTimeout=false){
- if(playerDead||(!openingTimeout&&!canDieThisRound()))return;
+function consumePlayer(now,bypassNoteMinimum=false){
+ if(playerDead||(!bypassNoteMinimum&&!hasPlacedTwoNotes()))return;
  clearRunSave();
  playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';clearInputs();playerFragments=[];playerSmoke=[];
  const mouth=goblin?goblinMouth():{x:hero.x,y:hero.y-76};
@@ -216,7 +216,7 @@ function checkEnemyContact(now){
  const dx=hero.x-attacker.x,dy=heroCenterY-attacker.y,distance=Math.hypot(dx,dy);
  attacker.contactStrike={start:now,dx:distance?dx/distance:1,dy:distance?dy/distance:0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
- if(life===0){if(goblinTouch)consumePlayer(now);else if(robotTouch)killPlayer(now,'youbot');else killPlayer(now,'spider')}
+ if(life===0){if(goblinTouch)consumePlayer(now,true);else if(robotTouch)killPlayer(now,'youbot');else killPlayer(now,'spider')}
 }
 function updatePlayerDeath(dt,now){
  if(!playerDead)return;
