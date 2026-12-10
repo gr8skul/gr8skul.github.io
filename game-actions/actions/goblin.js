@@ -25,8 +25,11 @@ let goblinOpeningDeadline=0;
 function goblinOpeningWindow(){
  return touchGoblinControls.matches?TOUCH_GOBLIN_OPENING_MS:GOBLIN_OPENING_MS;
 }
+function goblinOpeningTimerEnabled(){
+ return !freePlay||touchGoblinControls.matches;
+}
 function resetGoblinOpeningTimer(now){
- goblinOpeningDeadline=now+goblinOpeningWindow();
+ goblinOpeningDeadline=goblinOpeningTimerEnabled()?now+goblinOpeningWindow():0;
 }
 
 // Patrol path and note-eating cadence
@@ -103,7 +106,7 @@ function updateGoblin(dt,now){
   delete goblin.emptySheetBiteAt;
   if(playerDead)return;
  }
- if(!roundWon&&!playerDead&&!canDieThisRound()&&now>=goblinOpeningDeadline){
+ if(goblinOpeningTimerEnabled()&&!roundWon&&!playerDead&&!canDieThisRound()&&now>=goblinOpeningDeadline){
   consumePlayer(now,true);return;
  }
  advanceEnemyWalk(goblin,x,y);
