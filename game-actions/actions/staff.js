@@ -90,9 +90,10 @@ function drawMusicSheet(now){
  ctx.restore();
 }
 
-// Accept a correctly placed whole note
+// Accept a correctly placed note that can write to the score.
 function restoreSheetNote(n,now){
- if(n.type!==0||sheetFlipStartedAt||n.x<STAFF_LEFT||n.x>STAFF_RIGHT)return false;
+ const canWrite=n.type===0||(n.touchAim&&(n.type===1||n.type===2));
+ if(!canWrite||sheetFlipStartedAt||n.x<STAFF_LEFT||n.x>STAFF_RIGHT)return false;
  if(n.targetY!==undefined&&n.targetY<=sheetPanelHeight()&&!n.reached)return false;
  const start=sheetPageStart(),end=sheetPageEnd();
  const chord=activeChord();
