@@ -5,6 +5,11 @@ const notationLayer=document.createElement('canvas');
 const notationContext=notationLayer.getContext('2d');
 let notationKey='';
 
+function notationInk(note){
+ if(!note.guide)return '#191511';
+ return note.active?'#811044':'#a01158';
+}
+
 function pitchY(pitch,bottom,step,clef){
  const bottomPitch=clef==='bass'?'G2':'E4';
  const diatonicStep=STAFF_PITCHES.indexOf(pitch)-STAFF_PITCHES.indexOf(bottomPitch);
@@ -37,7 +42,7 @@ function drawEngravedStaff({bottom,scale,clef,rhythm,notes}){
    for(const head of note.noteHeads)head.setX(note.getNoteHeadBeginX());
    note.drawLedgerLines();
   }else{
-   const ink=entry.active?'#3c5670':entry.guide?'#64798f':'#191511';
+   const ink=notationInk(entry);
    note.setStyle({fillStyle:ink,strokeStyle:ink});
    note.setLedgerLineStyle({strokeStyle:ink});
    note.draw();
@@ -98,12 +103,13 @@ function drawNotation(start,end){
      const x=note.x+23,y=pitchY(pitch,STAFF_BOTTOM,STAFF_STEP,clef);
      notationContext.strokeStyle=SHEET_PAPER_COLOR;notationContext.lineWidth=3;notationContext.lineJoin='round';
      notationContext.strokeText(label,x,y);
-     notationContext.fillStyle=note.guide?'#50657b':'#191511';
+     notationContext.fillStyle=notationInk(note);
      notationContext.fillText(label,x,y);
     }
    }
   }
   if(roundChords.length&&showStaffHints()){
+   notationContext.fillStyle='#50657b';
    notationContext.textAlign='center';
    notationContext.font='bold 18px system-ui';
    for(const chord of roundChords)notationContext.fillText(chord.symbol,chordX(chord),72);
