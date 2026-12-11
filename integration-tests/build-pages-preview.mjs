@@ -19,3 +19,4 @@ await writeFile(join(output,'_headers'),`/*
   Content-Security-Policy: frame-ancestors 'self'
 `);
 await writeFile(join(output,'_redirects'),'/ /integration-preview.html 302\n');
+await writeFile(join(output,'stage-build.json'),JSON.stringify({revision:process.env.CF_PAGES_COMMIT_SHA||'local'})+'\n');
