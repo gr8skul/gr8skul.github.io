@@ -40,7 +40,7 @@ button:hover{background:#eee}
 .bandcamp-callout strong{font-size:10px;letter-spacing:.9px}
 .bandcamp-callout a{font-size:10px;letter-spacing:.6px;text-underline-offset:3px;white-space:nowrap}
 .track-list{margin:0}
-.track{display:flex;align-items:center;gap:10px;min-height:75px;padding:11px 0;border-bottom:1px solid #ccc}.track[hidden]{display:none!important}
+.track{display:flex;align-items:center;gap:10px;min-height:75px;padding:11px 0;border-bottom:1px solid #ccc;cursor:pointer;transition:background-color .15s ease}.track:hover{background:#fafafa}.track:focus-visible{outline:2px solid #ba6d63;outline-offset:2px}.track.is-selected{background:#fcf8f7}.track[hidden]{display:none!important}
 .track-info{flex:1;min-width:0}
 .track-title{margin:0 0 3px;font-size:17px;font-weight:bold;line-height:1.25}
 .track-artist{margin:0 0 4px;color:#777;font-size:12px}
@@ -133,7 +133,7 @@ button:hover{background:#eee}
       </div>
 
       <div class="track-list" id="trackList" aria-label="GR8SKUL track list">
-        <article class="track" data-title="Never End 3" data-artist="gr8Skul" data-genre="Classical Rock" data-mood="Love songs" data-date="2026-12-04">
+        <article class="track" tabindex="0" role="button" aria-label="Play Never End 3 in the Bandcamp player" data-track-id="1668788757" data-title="Never End 3" data-artist="gr8Skul" data-genre="Classical Rock" data-mood="Love songs" data-date="2026-12-04">
           <div class="track-info">
             <h2 class="track-title">Never End 3</h2>
             <p class="track-artist">gr8Skul</p>
@@ -141,7 +141,7 @@ button:hover{background:#eee}
           </div>
           <a class="track-buy" href="https://gr8skul.bandcamp.com/track/never-end-3" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
         </article>
-        <article class="track" data-title="Pushin' to the Flo'" data-artist="gr8Skul" data-genre="Pop Rock" data-mood="Energetic" data-date="2026-12-04">
+        <article class="track" tabindex="0" role="button" aria-label="Play Pushin' to the Flo' in the Bandcamp player" data-track-id="2502890781" data-title="Pushin' to the Flo'" data-artist="gr8Skul" data-genre="Pop Rock" data-mood="Energetic" data-date="2026-12-04">
           <div class="track-info">
             <h2 class="track-title">Pushin' to the Flo'</h2>
             <p class="track-artist">gr8Skul</p>
@@ -152,7 +152,7 @@ button:hover{background:#eee}
         <p class="empty-filter-message" id="emptyMessage" hidden>No recordings match these filters.</p>
       </div>
 
-      <p class="playback-note">The Bandcamp album player below handles playback and track changes. This browse list filters the catalog view.</p>
+      <p class="playback-note" id="playbackStatus" aria-live="polite">Select a track here to load it in the Bandcamp player below, then press Play in the player.</p>
       <article class="release-card">
         <img src="https://f4.bcbits.com/img/a0492895380_10.jpg" alt="artiFicial rogUe cover">
         <div><h2>artiFicial rogUe · Digital album</h2><p>Listen here and buy the album on Bandcamp for $9 or more.</p></div>
@@ -171,8 +171,8 @@ button:hover{background:#eee}
 </div>
 
 <aside class="player-dock" aria-label="Persistent Bandcamp player">
-  <p class="player-caption">GR8SKUL PLAYER · BANDCAMP</p>
-  <iframe class="bandcamp-player" title="artiFicial rogUe Bandcamp player"
+  <p class="player-caption" id="playerCaption">GR8SKUL PLAYER · BANDCAMP</p>
+  <iframe class="bandcamp-player" id="bandcampPlayer" title="artiFicial rogUe Bandcamp player"
     src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/transparent=true/"
     seamless loading="eager" allow="autoplay">
     <a href="https://gr8skul.bandcamp.com/album/artificial-rogue">artiFicial rogUe by gr8Skul</a>
@@ -206,10 +206,39 @@ button:hover{background:#eee}
     orderToggle.setAttribute('aria-expanded',String(!orderMenu.hidden));
   });
 
+  const player=document.getElementById('bandcampPlayer');
+  const playbackStatus=document.getElementById('playbackStatus');
+  const playerCaption=document.getElementById('playerCaption');
+  const playerBase='https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/';
+  function selectTrack(row){
+    rows.forEach(item=>{
+      const selected=item===row;
+      item.classList.toggle('is-selected',selected);
+      item.setAttribute('aria-pressed',String(selected));
+    });
+    const title=row.dataset.title;
+    player.title=title+' Bandcamp player';
+    player.src=playerBase+'track='+row.dataset.trackId+'/transparent=true/';
+    playerCaption.textContent='NOW SELECTED · '+title+' · BANDCAMP';
+    playbackStatus.textContent=title+' is loaded in the player below. Press Bandcamp Play to start playback.';
+    if(!views.music.hidden) player.scrollIntoView({behavior:'smooth',block:'nearest'});
+  }
+
   const list=document.getElementById('trackList');
   const rows=[...list.querySelectorAll('.track')];
   const search=document.getElementById('trackSearch');
   const empty=document.getElementById('emptyMessage');
+  rows.forEach(row=>{
+    row.addEventListener('click',event=>{
+      if(event.target.closest('a,button,input,label')) return;
+      selectTrack(row);
+    });
+    row.addEventListener('keydown',event=>{
+      if(event.target!==row||!['Enter',' '].includes(event.key)) return;
+      event.preventDefault();
+      selectTrack(row);
+    });
+  });
   let order='origin';
 
   function render(){
