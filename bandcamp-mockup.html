@@ -93,70 +93,27 @@ button:hover{background:#eee}
 
   <main>
     <section class="view" id="musicView" aria-label="Music">
-      <div class="playlist-toolbar">
-        <button id="filterToggle" type="button" aria-expanded="false" aria-controls="filterDrawer">FILTER ▾</button>
-        <span class="menu-wrap">
-          <button id="orderToggle" type="button" aria-expanded="false" aria-controls="orderMenu">ORDER ▾</button>
-          <span class="menu-panel" id="orderMenu" role="listbox" aria-label="Track order" hidden>
-            <button type="button" data-order="origin" role="option" aria-selected="true">ORIGIN ✓</button>
-            <button type="button" data-order="newest" role="option" aria-selected="false">NEWEST</button>
-            <button type="button" data-order="oldest" role="option" aria-selected="false">OLDEST</button>
-            <button type="button" data-order="updated" role="option" aria-selected="false">UPDATED</button>
-          </span>
-        </span>
-        <button id="clearView" type="button">CLEAR</button>
-      </div>
-
-      <div class="filter-drawer" id="filterDrawer" hidden>
-        <div class="filter-group">
-          <h2 class="filter-heading">GENRE</h2>
-          <label class="filter-option"><input type="checkbox" name="genre" value="Classical"> Classical</label>
-          <label class="filter-option"><input type="checkbox" name="genre" value="Rock"> Rock</label>
-          <label class="filter-option"><input type="checkbox" name="genre" value="Pop"> Pop</label>
-        </div>
-        <div class="filter-group">
-          <h2 class="filter-heading">MOOD</h2>
-          <label class="filter-option"><input type="checkbox" name="mood" value="Love songs"> Love songs</label>
-          <label class="filter-option"><input type="checkbox" name="mood" value="Reflective"> Reflective</label>
-          <label class="filter-option"><input type="checkbox" name="mood" value="Energetic"> Energetic</label>
-        </div>
-      </div>
-
-      <div class="track-search">
-        <input id="trackSearch" type="search" placeholder="Search titles, genres, lyrics, metadata…" aria-label="Search recordings" autocomplete="off">
-        <button id="clearSearch" type="button">CLEAR</button>
-      </div>
-
       <div class="bandcamp-callout">
-        <strong>Bandcamp album · artiFicial rogUe</strong>
-        <a href="https://gr8skul.bandcamp.com/album/artificial-rogue" target="_blank" rel="noopener noreferrer">ALBUM + FULL TRACKLIST ↗</a>
+        <strong>Bandcamp album · artiFicial rogUe (aLbum)</strong>
+        <a href="https://gr8skul.bandcamp.com/album/artificial-rogue-album" target="_blank" rel="noopener noreferrer">ALBUM + FULL TRACKLIST ↗</a>
       </div>
 
       <div class="track-list" id="trackList" aria-label="GR8SKUL track list">
-        <article class="track" tabindex="0" role="button" aria-label="Play Never End 3 in the Bandcamp player" data-track-id="1668788757" data-title="Never End 3" data-artist="gr8Skul" data-genre="Classical Rock" data-mood="Love songs" data-date="2026-12-04">
-          <div class="track-info">
-            <h2 class="track-title">Never End 3</h2>
-            <p class="track-artist">gr8Skul</p>
-            <div class="track-meta">Classical · Rock · Classical guitar solo · Love songs · 0:20</div>
-          </div>
+        <article class="track" tabindex="0" role="button" aria-label="Load Never End 3 in the Bandcamp player" data-title="Never End 3" data-player-src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/track=1668788757/transparent=true/">
+          <div class="track-info"><h2 class="track-title">Never End 3</h2></div>
           <a class="track-buy" href="https://gr8skul.bandcamp.com/track/never-end-3" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
         </article>
-        <article class="track" tabindex="0" role="button" aria-label="Play Pushin' to the Flo' in the Bandcamp player" data-track-id="2502890781" data-title="Pushin' to the Flo'" data-artist="gr8Skul" data-genre="Pop Rock" data-mood="Energetic" data-date="2026-12-04">
-          <div class="track-info">
-            <h2 class="track-title">Pushin' to the Flo'</h2>
-            <p class="track-artist">gr8Skul</p>
-            <div class="track-meta">Pop · Rock · Energetic · 3:28</div>
-          </div>
+        <article class="track" tabindex="0" role="button" aria-label="Load Pushin' to the Flo' in the Bandcamp player" data-title="Pushin' to the Flo'" data-player-src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/track=2502890781/transparent=true/">
+          <div class="track-info"><h2 class="track-title">Pushin' to the Flo'</h2></div>
           <a class="track-buy" href="https://gr8skul.bandcamp.com/track/pushin-to-the-flo" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
         </article>
-        <p class="empty-filter-message" id="emptyMessage" hidden>No recordings match these filters.</p>
+        <article class="track" tabindex="0" role="button" aria-label="Load BArbie (instrumental) in the Bandcamp player" data-title="BArbie (instrumental)" data-player-src="https://bandcamp.com/EmbeddedPlayer/track=3720356953/size=large/bgcol=ffffff/linkcol=111111/transparent=true/">
+          <div class="track-info"><h2 class="track-title">BArbie (instrumental)</h2></div>
+          <a class="track-buy" href="https://gr8skul.bandcamp.com/track/barbie-instrumental" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
+        </article>
       </div>
 
-      <p class="playback-note" id="playbackStatus" aria-live="polite">Select a track here to load it in the Bandcamp player below, then press Play in the player.</p>
-      <article class="release-card">
-        <img src="https://f4.bcbits.com/img/a0492895380_10.jpg" alt="artiFicial rogUe cover">
-        <div><h2>artiFicial rogUe · Digital album</h2><p>Listen here and buy the album on Bandcamp for $9 or more.</p></div>
-      </article>
+      <p class="playback-note" id="playbackStatus" aria-live="polite">Select a title to load it in the Bandcamp player below, then press Play there.</p>
     </section>
 
     <section class="view" id="artView" aria-label="Art" hidden>
@@ -180,7 +137,7 @@ button:hover{background:#eee}
 </aside>
 
 <script>
-(()=>{
+(()=> {
   const buttons=[...document.querySelectorAll('.tabs [data-view]')];
   const views={music:document.getElementById('musicView'),art:document.getElementById('artView'),game:document.getElementById('gameView')};
   function showView(name){
@@ -191,25 +148,10 @@ button:hover{background:#eee}
   }
   buttons.forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
 
-  const filterToggle=document.getElementById('filterToggle');
-  const drawer=document.getElementById('filterDrawer');
-  filterToggle.addEventListener('click',()=>{
-    drawer.hidden=!drawer.hidden;
-    filterToggle.setAttribute('aria-expanded',String(!drawer.hidden));
-    filterToggle.textContent=drawer.hidden?'FILTER ▾':'FILTER ▴';
-  });
-
-  const orderToggle=document.getElementById('orderToggle');
-  const orderMenu=document.getElementById('orderMenu');
-  orderToggle.addEventListener('click',()=>{
-    orderMenu.hidden=!orderMenu.hidden;
-    orderToggle.setAttribute('aria-expanded',String(!orderMenu.hidden));
-  });
-
   const player=document.getElementById('bandcampPlayer');
   const playbackStatus=document.getElementById('playbackStatus');
   const playerCaption=document.getElementById('playerCaption');
-  const playerBase='https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/';
+  const rows=[...document.querySelectorAll('#trackList .track')];
   function selectTrack(row){
     rows.forEach(item=>{
       const selected=item===row;
@@ -218,19 +160,14 @@ button:hover{background:#eee}
     });
     const title=row.dataset.title;
     player.title=title+' Bandcamp player';
-    player.src=playerBase+'track='+row.dataset.trackId+'/transparent=true/';
+    player.src=row.dataset.playerSrc;
     playerCaption.textContent='NOW SELECTED · '+title+' · BANDCAMP';
     playbackStatus.textContent=title+' is loaded in the player below. Press Bandcamp Play to start playback.';
     if(!views.music.hidden) player.scrollIntoView({behavior:'smooth',block:'nearest'});
   }
-
-  const list=document.getElementById('trackList');
-  const rows=[...list.querySelectorAll('.track')];
-  const search=document.getElementById('trackSearch');
-  const empty=document.getElementById('emptyMessage');
   rows.forEach(row=>{
     row.addEventListener('click',event=>{
-      if(event.target.closest('a,button,input,label')) return;
+      if(event.target.closest('a,button')) return;
       selectTrack(row);
     });
     row.addEventListener('keydown',event=>{
@@ -239,55 +176,6 @@ button:hover{background:#eee}
       selectTrack(row);
     });
   });
-  let order='origin';
-
-  function render(){
-    const text=search.value.trim().toLowerCase();
-    const genres=[...document.querySelectorAll('input[name="genre"]:checked')].map(input=>input.value.toLowerCase());
-    const moods=[...document.querySelectorAll('input[name="mood"]:checked')].map(input=>input.value.toLowerCase());
-    const shown=rows.filter(row=>{
-      const haystack=[row.dataset.title,row.dataset.artist,row.dataset.genre,row.dataset.mood,row.querySelector('.track-meta').textContent].join(' ').toLowerCase();
-      const hasGenres=!genres.length||genres.some(genre=>row.dataset.genre.toLowerCase().includes(genre));
-      const hasMoods=!moods.length||moods.some(mood=>row.dataset.mood.toLowerCase().includes(mood));
-      const visible=haystack.includes(text)&&hasGenres&&hasMoods;
-      row.hidden=!visible;
-      return visible;
-    });
-    empty.hidden=shown.length>0;
-    const sorted=[...rows];
-    if(order==='newest') sorted.sort((a,b)=>b.dataset.date.localeCompare(a.dataset.date));
-    if(order==='oldest') sorted.sort((a,b)=>a.dataset.date.localeCompare(b.dataset.date));
-    if(order==='updated') sorted.reverse();
-    sorted.forEach(row=>list.insertBefore(row,empty));
-  }
-
-  search.addEventListener('input',render);
-  search.addEventListener('keyup',render);
-  document.querySelectorAll('#filterDrawer input').forEach(input=>{
-    input.addEventListener('change',render);
-    input.addEventListener('click',()=>queueMicrotask(render));
-  });
-  document.getElementById('clearSearch').addEventListener('click',()=>{search.value='';render();search.focus();});
-  document.getElementById('clearView').addEventListener('click',()=>{
-    search.value='';
-    document.querySelectorAll('#filterDrawer input').forEach(input=>input.checked=false);
-    order='origin';
-    orderMenu.querySelectorAll('[data-order]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.order==='origin')));
-    orderMenu.querySelector('[data-order="origin"]').textContent='ORIGIN ✓';
-    orderMenu.querySelectorAll('[data-order]:not([data-order="origin"])').forEach(button=>button.textContent=button.dataset.order.toUpperCase());
-    render();
-  });
-  orderMenu.querySelectorAll('[data-order]').forEach(button=>button.addEventListener('click',()=>{
-    order=button.dataset.order;
-    orderMenu.querySelectorAll('[data-order]').forEach(option=>{
-      const selected=option===button;
-      option.setAttribute('aria-selected',String(selected));
-      option.textContent=option.dataset.order.toUpperCase()+(selected?' ✓':'');
-    });
-    orderMenu.hidden=true;
-    orderToggle.setAttribute('aria-expanded','false');
-    render();
-  }));
 })();
 </script>
 </body>
