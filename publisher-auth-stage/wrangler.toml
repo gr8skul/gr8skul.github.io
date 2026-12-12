@@ -1,0 +1,8 @@
+name = "publisher-auth-stage"
+main = "worker.mjs"
+compatibility_date = "2026-12-12"
+workers_dev = false
+preview_urls = false
+
+[vars]
+PUBLISHER_STAGE_ORIGIN = "https://gr8skul-integration.pages.dev"
