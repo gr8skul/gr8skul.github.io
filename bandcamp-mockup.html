@@ -96,22 +96,6 @@ button:hover{background:#eee}
     </nav>
   </header>
 
-  <main>
-    <section class="view" id="musicView" aria-label="Music">
-      <div id="musicPlayerSlot" aria-label="Bandcamp album player"></div>
-    </section>
-
-    <section class="view" id="artView" aria-label="Art" hidden>
-      <iframe class="view-frame" title="GR8SKUL Art gallery" data-src="/gallery.html?embedded=1" loading="lazy"></iframe>
-    </section>
-    <section class="view" id="gameView" aria-label="Game" hidden>
-      <iframe class="view-frame game-frame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=gr8skul-downleft-strum-20261212" loading="lazy"></iframe>
-    </section>
-  </main>
-
-  <footer class="footer-note">STAGING MOCKUP · Live site unchanged. Bandcamp handles playback, purchases, and downloads.</footer>
-</div>
-
 <aside class="player-dock" id="playerDock" aria-label="Persistent Bandcamp player">
   <p class="player-caption">GR8SKUL PLAYER · BANDCAMP</p>
   <iframe class="bandcamp-player" id="bandcampPlayer" title="artiFicial rogUe (aLbum) Bandcamp player"
@@ -121,25 +105,37 @@ button:hover{background:#eee}
   </iframe>
 </aside>
 
+  <main>
+    <section class="view" id="musicView" aria-label="Music">
+      
+    </section>
+
+    <section class="view" id="artView" aria-label="Art" hidden>
+      <iframe class="view-frame" title="GR8SKUL Art gallery" data-src="/gallery.html?embedded=1" loading="lazy"></iframe>
+    </section>
+    <section class="view" id="gameView" aria-label="Game" hidden>
+      <iframe class="view-frame game-frame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=gr8skul-right-hand-downleft-20261212" loading="lazy"></iframe>
+    </section>
+  </main>
+
+  <footer class="footer-note">STAGING MOCKUP · Live site unchanged. Bandcamp handles playback, purchases, and downloads.</footer>
+</div>
+
+
+
 <script>
 (()=> {
   const buttons=[...document.querySelectorAll('.tabs [data-view]')];
   const views={music:document.getElementById('musicView'),art:document.getElementById('artView'),game:document.getElementById('gameView')};
   const playerDock=document.getElementById('playerDock');
-  const musicPlayerSlot=document.getElementById('musicPlayerSlot');
 
   function showView(name){
     for(const [key,view] of Object.entries(views)) view.hidden=key!==name;
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
-    if(name==='music'){
-      musicPlayerSlot.appendChild(playerDock);
-      playerDock.classList.add('in-music');
-      document.querySelector('.app').classList.add('music-active');
-    }else{
-      document.body.appendChild(playerDock);
-      playerDock.classList.remove('in-music');
-      document.querySelector('.app').classList.remove('music-active');
-    }
+    // Keep the Bandcamp iframe mounted in one place. Changing its position with CSS
+    // avoids reparenting/reloading the cross-origin player, preserving playback.
+    playerDock.classList.toggle('in-music',name==='music');
+    document.querySelector('.app').classList.toggle('music-active',name==='music');
     const frame=views[name]?.querySelector('iframe[data-src]');
     if(frame&&!frame.hasAttribute('src')) frame.src=frame.dataset.src;
   }
