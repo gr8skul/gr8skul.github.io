@@ -107,7 +107,7 @@ button:hover{background:#eee}
           <div class="track-info"><h2 class="track-title">Pushin' to the Flo'</h2></div>
           <a class="track-buy" href="https://gr8skul.bandcamp.com/track/pushin-to-the-flo" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
         </article>
-        <article class="track" tabindex="0" role="button" aria-label="Load BArbie (instrumental) in the Bandcamp player" data-title="BArbie (instrumental)" data-player-src="https://bandcamp.com/EmbeddedPlayer/track=3720356953/size=large/bgcol=ffffff/linkcol=111111/transparent=true/">
+        <article class="track" tabindex="0" role="button" aria-label="Load BArbie (instrumental) in the Bandcamp player" data-title="BArbie (instrumental)" data-player-size="compact" data-player-src="https://bandcamp.com/EmbeddedPlayer/track=3720356953/size=small/bgcol=ffffff/linkcol=111111/transparent=true/">
           <div class="track-info"><h2 class="track-title">BArbie (instrumental)</h2></div>
           <a class="track-buy" href="https://gr8skul.bandcamp.com/track/barbie-instrumental" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
         </article>
@@ -160,6 +160,7 @@ button:hover{background:#eee}
     });
     const title=row.dataset.title;
     player.title=title+' Bandcamp player';
+    player.style.height=row.dataset.playerSize==='compact'?'42px':'120px';
     player.src=row.dataset.playerSrc;
     playerCaption.textContent='NOW SELECTED · '+title+' · BANDCAMP';
     playbackStatus.textContent=title+' is loaded in the player below. Press Bandcamp Play to start playback.';
