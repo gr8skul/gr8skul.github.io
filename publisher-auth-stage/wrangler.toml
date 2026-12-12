@@ -6,3 +6,9 @@ preview_urls = false
 
 [vars]
 PUBLISHER_STAGE_ORIGIN = "https://gr8skul-integration.pages.dev"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "gr8skul-publisher-auth-stage-db"
+database_id = "b221353a-feb1-4a68-959a-5f6e7ae6ecf6"
+migrations_dir = "migrations"
