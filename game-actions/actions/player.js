@@ -59,7 +59,8 @@ function playerMotionRow(now){
 function drawRegisteredMotion(row,baseY,height){
  const facing=hero.frame;
  // The screen-left profile has its own sheet. Keep the mirrored gait for the remaining left-facing angle.
- const mirror=facing>=4;
+ // The down-left atlas cell has its own pose; draw it directly so the guitar stays right-handed.
+ const mirror=facing===4;
  const sourceFacing=mirror?6-facing:facing;
  const frameWidth=playerMotionSprite.naturalWidth/6,frameHeight=playerMotionSprite.naturalHeight/motionHeads.length;
  const [idleX,idleWidth,idleCrown,idleChin]=idleHead[facing];
