@@ -233,7 +233,11 @@ button:hover{background:#eee}
   }
 
   search.addEventListener('input',render);
-  document.querySelectorAll('#filterDrawer input').forEach(input=>input.addEventListener('change',render));
+  search.addEventListener('keyup',render);
+  document.querySelectorAll('#filterDrawer input').forEach(input=>{
+    input.addEventListener('change',render);
+    input.addEventListener('click',()=>queueMicrotask(render));
+  });
   document.getElementById('clearSearch').addEventListener('click',()=>{search.value='';render();search.focus();});
   document.getElementById('clearView').addEventListener('click',()=>{
     search.value='';
