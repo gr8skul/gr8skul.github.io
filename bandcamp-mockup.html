@@ -4,153 +4,258 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex,nofollow">
-<title>GR8SKUL · Bandcamp Music Mockup</title>
+<title>GR8SKUL · Bandcamp Player Mockup</title>
 <style>
-:root{color-scheme:light;--ink:#111;--muted:#777;--line:#ddd;--soft:#f5f5f5;--accent:#ba6d63}
 *{box-sizing:border-box}
-body{margin:0;background:#fff;color:var(--ink);font:14px/1.5 Arial,Helvetica,sans-serif;padding-bottom:142px}
-a{color:inherit}
-.shell{width:min(100%,760px);margin:0 auto;padding:24px 24px 30px}
-.site-header{text-align:center;padding:6px 0 18px}
-.logo{display:inline-block}
-.logo img{display:block;width:min(320px,72vw);height:auto;margin:auto}
-.tabs{display:flex;justify-content:center;align-items:center;gap:14px;margin:16px 0 0;color:#aaa}
-.tabs a{padding:3px 2px;color:#777;text-decoration:none;font-size:15px;letter-spacing:1px}
-.tabs a[aria-current=page]{color:#111;border-bottom:1px solid #111}
-.tabs .separator{font-size:15px}
-.preview-note{margin:12px 0 22px;padding:7px 10px;border:1px solid #e1d5d3;background:#fcf8f7;color:#80584f;text-align:center;font-size:10px;font-weight:700;letter-spacing:1.5px}
-.intro{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:0 0 18px}
-.intro h1{margin:0;font-size:25px;line-height:1.15;letter-spacing:.3px}
-.intro p{margin:6px 0 0;color:#666;font-size:13px}
-.band-link{color:#555;font-size:11px;letter-spacing:.6px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
-.release{border:1px solid var(--line);background:#fff}
-.release-head{display:grid;grid-template-columns:148px minmax(0,1fr);gap:18px;padding:18px}
-.cover{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#eee}
-.kicker{margin:0 0 5px;color:#777;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
-.release h2{margin:0;font-size:22px;line-height:1.2;font-weight:700}
-.release-byline{margin:6px 0 0;color:#666;font-size:12px}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
-.tags span{padding:3px 7px;border:1px solid #ddd;border-radius:2px;color:#666;font-size:10px}
-.buy-album{display:inline-flex;align-items:center;justify-content:center;min-height:36px;margin-top:14px;padding:0 13px;background:#111;color:#fff;font-size:10px;font-weight:700;letter-spacing:1.1px;text-decoration:none}
-.buy-album:hover{background:#444}
-.track-sales{border-top:1px solid var(--line);padding:15px 18px 5px}
-.section-label{margin:0 0 6px;color:#777;font-size:10px;font-weight:700;letter-spacing:1.3px}
-.track-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #eee}
-.track-row:first-of-type{border-top:0}
-.track-title{font-size:13px;font-weight:700}
-.track-length{margin-left:8px;color:#888;font-size:11px;font-weight:400}
-.buy-track{min-height:29px;padding:5px 10px;border:1px solid #111;background:#fff;color:#111;font-size:10px;font-weight:700;letter-spacing:.8px;text-decoration:none}
-.buy-track:hover{background:#111;color:#fff}
-.discography{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-top:16px;padding:16px 18px;border:1px solid var(--line);background:#fafafa}
-.discography h3{margin:0;font-size:14px}
-.discography p{margin:4px 0 0;color:#777;font-size:11px}
-.discography a{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 11px;border:1px solid #111;color:#111;font-size:10px;font-weight:700;letter-spacing:.8px;text-decoration:none}
-.discography a:hover{background:#111;color:#fff}
-.discography-note{margin:7px 2px 0;color:#888;font-size:10px;line-height:1.5}
-.site-footer{margin-top:18px;padding:12px 4px;border-top:1px solid #eee;text-align:center;color:#777;font-size:11px}
-.player-dock{position:fixed;z-index:20;inset:auto 0 0;background:rgba(255,255,255,.98);border-top:1px solid #d7d7d7;box-shadow:0 -3px 14px rgba(0,0,0,.07);padding:8px 18px calc(8px + env(safe-area-inset-bottom))}
-.player-dock-inner{width:min(100%,900px);margin:0 auto}
-.player-caption{margin:0 0 3px;color:#777;font-size:9px;font-weight:700;letter-spacing:1.35px}
+:root{color-scheme:light;--ink:#111;--muted:#777;--line:#ccc;--soft:#f5f5f5;--accent:#ba6d63}
+html,body{margin:0;min-height:100%;background:#fff;color:var(--ink);font:14px/1.5 Arial,Helvetica,sans-serif}
+body{overflow-x:hidden}
+button,input{font:inherit}
+button{border:1px solid #111;background:#fff;color:#111;cursor:pointer}
+button:hover{background:#eee}
+.app{width:min(100%,700px);min-height:100vh;margin:0 auto;padding:0 20px 170px}
+.header{padding-top:35px;background:#fff}
+.logo{display:block;height:42px;max-width:100%;margin:0 auto 18px}
+.tabs{display:flex;align-items:center;justify-content:center;gap:11px;margin:0 0 14px}
+.tabs button{border:0;border-bottom:1px solid transparent;background:transparent;padding:3px 2px;min-height:29px;color:#777;font-size:14px;letter-spacing:1px}
+.tabs button[aria-pressed="true"]{border-color:#111;color:#111}
+.tabs span{color:#999}
+.preview-note{margin:0 0 14px;padding:6px 8px;border:1px solid #e1d5d3;background:#fcf8f7;color:#80584f;text-align:center;font-size:9px;font-weight:bold;letter-spacing:1.3px}
+.playlist-toolbar{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin:0 0 8px}
+.playlist-toolbar button{min-height:32px;padding:5px 11px;font-size:10px;letter-spacing:.6px}
+.menu-wrap{position:relative}
+.menu-panel{position:absolute;z-index:10;top:calc(100% + 4px);right:0;min-width:145px;padding:5px;border:1px solid #ccc;background:#fff;box-shadow:0 4px 12px rgba(0,0,0,.1)}
+.menu-panel[hidden],.view[hidden],.filter-drawer[hidden]{display:none!important}
+.menu-panel button{display:block;width:100%;min-height:32px;padding:7px 9px;border:0;text-align:left;font-size:10px}
+.menu-panel button[aria-selected="true"],.menu-panel button:hover{background:#eee}
+.filter-drawer{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:9px;padding:9px;border:1px solid #ddd;background:#f7f7f7}
+.filter-group{min-width:0}
+.filter-heading{margin:0 0 5px;font-size:10px;letter-spacing:1.1px}
+.filter-option{display:flex;align-items:center;gap:6px;min-height:25px;font-size:11px;color:#444}
+.filter-option input{width:14px;height:14px;margin:0;accent-color:#111}
+.track-search{display:flex;gap:7px;padding:8px 0;border-bottom:1px solid #ddd}
+.track-search input{flex:1;min-width:0;padding:9px;border:1px solid #ccc;font-size:13px}
+.track-search button{min-height:35px;padding:7px 10px;font-size:10px}
+.bandcamp-callout{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:10px 0;padding:9px 11px;border:1px solid #ddd;background:#fafafa}
+.bandcamp-callout strong{font-size:10px;letter-spacing:.9px}
+.bandcamp-callout a{font-size:10px;letter-spacing:.6px;text-underline-offset:3px;white-space:nowrap}
+.track-list{margin:0}
+.track{display:flex;align-items:center;gap:10px;min-height:75px;padding:11px 0;border-bottom:1px solid #ccc}
+.track-info{flex:1;min-width:0}
+.track-title{margin:0 0 3px;font-size:17px;font-weight:bold;line-height:1.25}
+.track-artist{margin:0 0 4px;color:#777;font-size:12px}
+.track-meta{color:#888;font-size:10px;letter-spacing:.25px}
+.track-buy{flex:0 0 auto;min-height:29px;padding:5px 9px;border:1px solid #111;color:#111;font-size:9px;font-weight:bold;letter-spacing:.5px;text-decoration:none;white-space:nowrap}
+.track-buy:hover{background:#111;color:#fff}
+.playback-note{margin:9px 0 0;color:#888;text-align:center;font-size:10px}
+.release-card{display:grid;grid-template-columns:75px minmax(0,1fr);gap:11px;margin:12px 0 0;padding:10px;border:1px solid #ddd}
+.release-card img{width:75px;height:75px;object-fit:cover}
+.release-card h2{margin:1px 0 3px;font-size:13px}
+.release-card p{margin:0;color:#777;font-size:10px}
+.view-frame{display:block;width:100%;height:calc(100vh - 255px);min-height:300px;border:1px solid #ddd;background:#fff}
+.art-empty{padding:40px 18px;border:1px solid #ddd;text-align:center;color:#777}
+.game-frame{height:calc(100vh - 255px)}
+.footer-note{margin:12px 0 0;padding:10px 4px;border-top:1px solid #eee;color:#888;text-align:center;font-size:10px}
+.player-dock{position:fixed;z-index:500;right:0;bottom:0;left:0;width:min(100%,700px);margin:0 auto;padding:8px 20px max(10px,env(safe-area-inset-bottom));border-top:1px solid #ccc;background:#fff;box-shadow:0 -3px 12px rgba(0,0,0,.05)}
+.player-caption{margin:0 0 3px;text-align:center;color:#777;font-size:9px;letter-spacing:1.1px}
 .bandcamp-player{display:block;width:100%;height:120px;border:0;background:#fff}
-@media(max-width:560px){
- body{padding-bottom:137px}
- .shell{padding:18px 14px 24px}
- .logo img{width:min(285px,78vw)}
- .tabs{gap:9px;margin-top:13px}
- .tabs a{font-size:14px}
- .intro{align-items:start;flex-direction:column;gap:7px}
- .intro h1{font-size:23px}
- .release-head{grid-template-columns:92px minmax(0,1fr);gap:12px;padding:12px}
- .release h2{font-size:19px}
- .tags{gap:4px;margin-top:9px}
- .tags span{font-size:9px}
- .buy-album{min-height:34px;margin-top:10px;padding:0 9px;font-size:9px}
- .track-sales{padding:12px 12px 4px}
- .discography{align-items:flex-start;flex-direction:column;gap:10px;padding:13px}
- .player-dock{padding:6px 10px calc(6px + env(safe-area-inset-bottom))}
- .player-caption{font-size:8px}
+@media(max-width:500px){
+ .app{padding:0 15px 158px}
+ .header{padding-top:25px}
+ .logo{height:34px;margin-bottom:14px}
+ .tabs{gap:7px;margin-bottom:11px}
+ .tabs button{font-size:13px}
+ .playlist-toolbar{gap:5px}
+ .playlist-toolbar button{min-height:30px;padding:5px 8px;font-size:9px}
+ .filter-drawer{grid-template-columns:1fr 1fr;gap:5px;padding:7px}
+ .track{min-height:65px;gap:7px}
+ .track-title{font-size:15px}
+ .track-artist{font-size:11px}
+ .track-buy{padding:5px 7px;font-size:8px}
+ .bandcamp-callout{align-items:flex-start;flex-direction:column}
+ .player-dock{padding:6px 10px max(8px,env(safe-area-inset-bottom))}
  .bandcamp-player{height:120px}
+ .view-frame{height:calc(100vh - 220px);min-height:250px}
 }
 </style>
 </head>
 <body>
-<div class="shell">
-  <header class="site-header">
-    <a class="logo" href="/integration-preview.html" aria-label="GR8SKUL home">
-      <img src="/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL">
-    </a>
+<div class="app">
+  <header class="header">
+    <img class="logo" src="/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL">
     <nav class="tabs" aria-label="GR8SKUL sections">
-      <a href="/bandcamp-mockup.html" aria-current="page">Music</a>
-      <span class="separator" aria-hidden="true">|</span>
-      <a href="/gallery.html">Art</a>
-      <span class="separator" aria-hidden="true">|</span>
-      <a href="/game-actions/game.html">Game</a>
+      <button type="button" data-view="music" aria-pressed="true">Music</button><span aria-hidden="true">|</span>
+      <button type="button" data-view="art" aria-pressed="false">Art</button><span aria-hidden="true">|</span>
+      <button type="button" data-view="game" aria-pressed="false">Game</button>
     </nav>
+    <div class="preview-note">STAGING MOCKUP · LIVE MUSIC PLAYER AND CATALOG ARE UNCHANGED</div>
   </header>
 
   <main>
-    <div class="preview-note">DESIGN MOCKUP · YOUR EXISTING PLAYER IS UNCHANGED</div>
-    <section class="intro" aria-labelledby="musicTitle">
-      <div>
-        <h1 id="musicTitle">Music</h1>
-        <p>Listen here. Support the music directly on Bandcamp.</p>
+    <section class="view" id="musicView" aria-label="Music">
+      <div class="playlist-toolbar">
+        <button id="filterToggle" type="button" aria-expanded="false" aria-controls="filterDrawer">FILTER ▾</button>
+        <span class="menu-wrap">
+          <button id="orderToggle" type="button" aria-expanded="false" aria-controls="orderMenu">ORDER ▾</button>
+          <span class="menu-panel" id="orderMenu" role="listbox" aria-label="Track order" hidden>
+            <button type="button" data-order="origin" role="option" aria-selected="true">ORIGIN ✓</button>
+            <button type="button" data-order="newest" role="option" aria-selected="false">NEWEST</button>
+            <button type="button" data-order="oldest" role="option" aria-selected="false">OLDEST</button>
+            <button type="button" data-order="updated" role="option" aria-selected="false">UPDATED</button>
+          </span>
+        </span>
+        <button id="clearView" type="button">CLEAR</button>
       </div>
-      <a class="band-link" href="https://gr8skul.bandcamp.com/" target="_blank" rel="noopener noreferrer">Visit GR8SKUL on Bandcamp ↗</a>
-    </section>
 
-    <article class="release" aria-labelledby="releaseTitle">
-      <div class="release-head">
-        <img class="cover" src="https://f4.bcbits.com/img/a0492895380_10.jpg" alt="artiFicial rogUe album cover">
-        <div>
-          <p class="kicker">GR8SKUL · 2026</p>
-          <h2 id="releaseTitle">artiFicial rogUe</h2>
-          <p class="release-byline">2 tracks · Digital album · Stream and download</p>
-          <div class="tags" aria-label="Release tags">
-            <span>Classical</span><span>Rock</span><span>Classical guitar</span><span>Pop</span>
+      <div class="filter-drawer" id="filterDrawer" hidden>
+        <div class="filter-group">
+          <h2 class="filter-heading">GENRE</h2>
+          <label class="filter-option"><input type="checkbox" name="genre" value="Classical"> Classical</label>
+          <label class="filter-option"><input type="checkbox" name="genre" value="Rock"> Rock</label>
+          <label class="filter-option"><input type="checkbox" name="genre" value="Pop"> Pop</label>
+        </div>
+        <div class="filter-group">
+          <h2 class="filter-heading">MOOD</h2>
+          <label class="filter-option"><input type="checkbox" name="mood" value="Love songs"> Love songs</label>
+          <label class="filter-option"><input type="checkbox" name="mood" value="Reflective"> Reflective</label>
+          <label class="filter-option"><input type="checkbox" name="mood" value="Energetic"> Energetic</label>
+        </div>
+      </div>
+
+      <div class="track-search">
+        <input id="trackSearch" type="search" placeholder="Search titles, genres, lyrics, metadata…" aria-label="Search recordings" autocomplete="off">
+        <button id="clearSearch" type="button">CLEAR</button>
+      </div>
+
+      <div class="bandcamp-callout">
+        <strong>Bandcamp album · artiFicial rogUe</strong>
+        <a href="https://gr8skul.bandcamp.com/album/artificial-rogue" target="_blank" rel="noopener noreferrer">ALBUM + FULL TRACKLIST ↗</a>
+      </div>
+
+      <div class="track-list" id="trackList" aria-label="GR8SKUL track list">
+        <article class="track" data-title="Never End 3" data-artist="gr8Skul" data-genre="Classical Rock" data-mood="Love songs" data-date="2025-06-28">
+          <div class="track-info">
+            <h2 class="track-title">Never End 3</h2>
+            <p class="track-artist">gr8Skul</p>
+            <div class="track-meta">Classical · Rock · Classical guitar solo · Love songs · 0:20</div>
           </div>
-          <a class="buy-album" href="https://gr8skul.bandcamp.com/album/artificial-rogue" target="_blank" rel="noopener noreferrer">BUY DIGITAL ALBUM · $9+ ↗</a>
-        </div>
+          <a class="track-buy" href="https://gr8skul.bandcamp.com/track/never-end-3" target="_blank" rel="noopener noreferrer">BANDCAMP ↗</a>
+        </article>
+        <article class="track" data-title="Pushin' to the Flo'" data-artist="gr8Skul" data-genre="Pop Rock" data-mood="Energetic" data-date="2026-12-04">
+          <div class="track-info">
+            <h2 class="track-title">Pushin' to the Flo'</h2>
+            <p class="track-artist">gr8Skul</p>
+            <div class="track-meta">Pop · Rock · Energetic · 3:28</div>
+          </div>
+          <a class="track-buy" href="https://gr8skul.bandcamp.com/track/pushin-to-the-flo" target="_blank" rel="noopener noreferrer">BANDCAMP ↗</a>
+        </article>
+        <p class="empty-filter-message" id="emptyMessage" hidden>No recordings match these filters.</p>
       </div>
 
-      <section class="track-sales" aria-labelledby="tracksTitle">
-        <h3 class="section-label" id="tracksTitle">BUY A TRACK</h3>
-        <div class="track-row">
-          <div><span class="track-title">Never End 3</span><span class="track-length">0:20</span></div>
-          <a class="buy-track" href="https://gr8skul.bandcamp.com/track/never-end-3" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
-        </div>
-        <div class="track-row">
-          <div><span class="track-title">Pushin' to the Flo'</span><span class="track-length">3:28</span></div>
-          <a class="buy-track" href="https://gr8skul.bandcamp.com/track/pushin-to-the-flo" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
-        </div>
-      </section>
-    </article>
-
-    <section aria-labelledby="discographyTitle">
-      <div class="discography">
-        <div>
-          <h3 id="discographyTitle">Buy the full digital discography</h3>
-          <p>One Bandcamp purchase for the complete GR8SKUL catalog.</p>
-        </div>
-        <a href="https://gr8skul.bandcamp.com/" target="_blank" rel="noopener noreferrer">VIEW ON BANDCAMP ↗</a>
-      </div>
-      <p class="discography-note">Mockup link: Bandcamp must have its full-discography offer enabled for checkout to appear.</p>
+      <p class="playback-note">The Bandcamp album player below handles playback and track changes. This browse list filters the catalog view.</p>
+      <article class="release-card">
+        <img src="https://f4.bcbits.com/img/a0492895380_10.jpg" alt="artiFicial rogUe cover">
+        <div><h2>artiFicial rogUe · Digital album</h2><p>Listen here and buy the album on Bandcamp for $9 or more.</p></div>
+      </article>
     </section>
 
-    <footer class="site-footer">
-      Playback, purchases, receipts, and downloads are handled by Bandcamp. No GR8SKUL membership or site payment is required.
-    </footer>
+    <section class="view" id="artView" aria-label="Art" hidden>
+      <iframe class="view-frame" title="GR8SKUL Art gallery" data-src="/gallery.html?embedded=1" loading="lazy"></iframe>
+    </section>
+    <section class="view" id="gameView" aria-label="Game" hidden>
+      <iframe class="view-frame game-frame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=gr8skul-downleft-strum-20261212" loading="lazy"></iframe>
+    </section>
   </main>
+
+  <footer class="footer-note">Preview only. Bandcamp controls streaming, album and track purchases, receipts, and downloads.</footer>
 </div>
 
 <aside class="player-dock" aria-label="Persistent Bandcamp player">
-  <div class="player-dock-inner">
-    <p class="player-caption">GR8SKUL PLAYER · BANDCAMP</p>
-    <iframe class="bandcamp-player" title="Persistent artiFicial rogUe Bandcamp player"
-      src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/transparent=true/"
-      seamless loading="eager">
-      <a href="https://gr8skul.bandcamp.com/album/artificial-rogue">artiFicial rogUe by gr8Skul</a>
-    </iframe>
-  </div>
+  <p class="player-caption">GR8SKUL PLAYER · BANDCAMP</p>
+  <iframe class="bandcamp-player" title="artiFicial rogUe Bandcamp player"
+    src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/transparent=true/"
+    seamless loading="eager" allow="autoplay">
+    <a href="https://gr8skul.bandcamp.com/album/artificial-rogue">artiFicial rogUe by gr8Skul</a>
+  </iframe>
 </aside>
+
+<script>
+(()=>{
+  const buttons=[...document.querySelectorAll('.tabs [data-view]')];
+  const views={music:document.getElementById('musicView'),art:document.getElementById('artView'),game:document.getElementById('gameView')};
+  function showView(name){
+    for(const [key,view] of Object.entries(views)) view.hidden=key!==name;
+    buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
+    const frame=views[name]?.querySelector('iframe[data-src]');
+    if(frame&&!frame.src) frame.src=frame.dataset.src;
+  }
+  buttons.forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
+
+  const filterToggle=document.getElementById('filterToggle');
+  const drawer=document.getElementById('filterDrawer');
+  filterToggle.addEventListener('click',()=>{
+    drawer.hidden=!drawer.hidden;
+    filterToggle.setAttribute('aria-expanded',String(!drawer.hidden));
+    filterToggle.textContent=drawer.hidden?'FILTER ▾':'FILTER ▴';
+  });
+
+  const orderToggle=document.getElementById('orderToggle');
+  const orderMenu=document.getElementById('orderMenu');
+  orderToggle.addEventListener('click',()=>{
+    orderMenu.hidden=!orderMenu.hidden;
+    orderToggle.setAttribute('aria-expanded',String(!orderMenu.hidden));
+  });
+
+  const list=document.getElementById('trackList');
+  const rows=[...list.querySelectorAll('.track')];
+  const search=document.getElementById('trackSearch');
+  const empty=document.getElementById('emptyMessage');
+  let order='origin';
+
+  function render(){
+    const text=search.value.trim().toLowerCase();
+    const genres=[...document.querySelectorAll('input[name="genre"]:checked')].map(input=>input.value.toLowerCase());
+    const moods=[...document.querySelectorAll('input[name="mood"]:checked')].map(input=>input.value.toLowerCase());
+    const shown=rows.filter(row=>{
+      const haystack=[row.dataset.title,row.dataset.artist,row.dataset.genre,row.dataset.mood,row.querySelector('.track-meta').textContent].join(' ').toLowerCase();
+      const hasGenres=!genres.length||genres.some(genre=>row.dataset.genre.toLowerCase().includes(genre));
+      const hasMoods=!moods.length||moods.some(mood=>row.dataset.mood.toLowerCase().includes(mood));
+      const visible=haystack.includes(text)&&hasGenres&&hasMoods;
+      row.hidden=!visible;
+      return visible;
+    });
+    empty.hidden=shown.length>0;
+    const sorted=[...rows];
+    if(order==='newest') sorted.sort((a,b)=>b.dataset.date.localeCompare(a.dataset.date));
+    if(order==='oldest') sorted.sort((a,b)=>a.dataset.date.localeCompare(b.dataset.date));
+    if(order==='updated') sorted.reverse();
+    sorted.forEach(row=>list.insertBefore(row,empty));
+  }
+
+  search.addEventListener('input',render);
+  document.querySelectorAll('#filterDrawer input').forEach(input=>input.addEventListener('change',render));
+  document.getElementById('clearSearch').addEventListener('click',()=>{search.value='';render();search.focus();});
+  document.getElementById('clearView').addEventListener('click',()=>{
+    search.value='';
+    document.querySelectorAll('#filterDrawer input').forEach(input=>input.checked=false);
+    order='origin';
+    orderMenu.querySelectorAll('[data-order]').forEach(button=>button.setAttribute('aria-selected',String(button.dataset.order==='origin')));
+    orderMenu.querySelector('[data-order="origin"]').textContent='ORIGIN ✓';
+    orderMenu.querySelectorAll('[data-order]:not([data-order="origin"])').forEach(button=>button.textContent=button.dataset.order.toUpperCase());
+    render();
+  });
+  orderMenu.querySelectorAll('[data-order]').forEach(button=>button.addEventListener('click',()=>{
+    order=button.dataset.order;
+    orderMenu.querySelectorAll('[data-order]').forEach(option=>{
+      const selected=option===button;
+      option.setAttribute('aria-selected',String(selected));
+      option.textContent=option.dataset.order.toUpperCase()+(selected?' ✓':'');
+    });
+    orderMenu.hidden=true;
+    orderToggle.setAttribute('aria-expanded','false');
+    render();
+  }));
+})();
+</script>
 </body>
 </html>
