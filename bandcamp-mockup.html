@@ -57,6 +57,11 @@ button:hover{background:#eee}
 .game-frame{height:calc(100vh - 255px)}
 .footer-note{margin:12px 0 0;padding:10px 4px;border-top:1px solid #eee;color:#888;text-align:center;font-size:10px}
 .player-dock{position:fixed;z-index:500;right:0;bottom:0;left:0;width:min(100%,700px);margin:0 auto;padding:8px 20px max(10px,env(safe-area-inset-bottom));border-top:1px solid #ccc;background:#fff;box-shadow:0 -3px 12px rgba(0,0,0,.05)}
+.app.music-active{padding-bottom:20px}
+.player-dock.in-music{position:static;inset:auto;width:100%;margin:0;padding:0;border:0;background:transparent;box-shadow:none}
+.player-dock.in-music .player-caption{display:none}
+.player-dock.in-music .bandcamp-player{height:min(530px,calc(100vh - 115px));min-height:320px}
+.player-dock.in-music+.footer-note{margin-top:12px}
 .player-caption{margin:0 0 3px;text-align:center;color:#777;font-size:9px;letter-spacing:1.1px}
 .bandcamp-player{display:block;width:100%;height:120px;border:0;background:#fff}
 @media(max-width:500px){
@@ -75,6 +80,7 @@ button:hover{background:#eee}
  .bandcamp-callout{align-items:flex-start;flex-direction:column}
  .player-dock{padding:6px 10px max(8px,env(safe-area-inset-bottom))}
  .bandcamp-player{height:120px}
+ .player-dock.in-music .bandcamp-player{height:min(500px,calc(100vh - 105px));min-height:280px}
  .view-frame{height:calc(100vh - 220px);min-height:250px}
 }
 </style>
@@ -88,32 +94,11 @@ button:hover{background:#eee}
       <button type="button" data-view="art" aria-pressed="false">Art</button><span aria-hidden="true">|</span>
       <button type="button" data-view="game" aria-pressed="false">Game</button>
     </nav>
-    <div class="preview-note">STAGING MOCKUP · LIVE MUSIC PLAYER AND CATALOG ARE UNCHANGED</div>
   </header>
 
   <main>
     <section class="view" id="musicView" aria-label="Music">
-      <div class="bandcamp-callout">
-        <strong>Bandcamp album · artiFicial rogUe (aLbum)</strong>
-        <a href="https://gr8skul.bandcamp.com/album/artificial-rogue-album" target="_blank" rel="noopener noreferrer">ALBUM + FULL TRACKLIST ↗</a>
-      </div>
-
-      <div class="track-list" id="trackList" aria-label="GR8SKUL track list">
-        <article class="track" tabindex="0" role="button" aria-label="Load Never End 3 in the Bandcamp player" data-title="Never End 3" data-player-src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/track=1668788757/transparent=true/">
-          <div class="track-info"><h2 class="track-title">Never End 3</h2></div>
-          <a class="track-buy" href="https://gr8skul.bandcamp.com/track/never-end-3" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
-        </article>
-        <article class="track" tabindex="0" role="button" aria-label="Load Pushin' to the Flo' in the Bandcamp player" data-title="Pushin' to the Flo'" data-player-src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/track=2502890781/transparent=true/">
-          <div class="track-info"><h2 class="track-title">Pushin' to the Flo'</h2></div>
-          <a class="track-buy" href="https://gr8skul.bandcamp.com/track/pushin-to-the-flo" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
-        </article>
-        <article class="track" tabindex="0" role="button" aria-label="Load BArbie (instrumental) in the Bandcamp player" data-title="BArbie (instrumental)" data-player-size="compact" data-player-src="https://bandcamp.com/EmbeddedPlayer/track=3720356953/size=small/bgcol=ffffff/linkcol=111111/transparent=true/">
-          <div class="track-info"><h2 class="track-title">BArbie (instrumental)</h2></div>
-          <a class="track-buy" href="https://gr8skul.bandcamp.com/track/barbie-instrumental" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
-        </article>
-      </div>
-
-      <p class="playback-note" id="playbackStatus" aria-live="polite">Select a title to load it in the Bandcamp player below, then press Play there.</p>
+      <div id="musicPlayerSlot" aria-label="Bandcamp album player"></div>
     </section>
 
     <section class="view" id="artView" aria-label="Art" hidden>
@@ -124,13 +109,13 @@ button:hover{background:#eee}
     </section>
   </main>
 
-  <footer class="footer-note">Preview only. Bandcamp controls streaming, album and track purchases, receipts, and downloads.</footer>
+  <footer class="footer-note">STAGING MOCKUP · Live site unchanged. Bandcamp handles playback, purchases, and downloads.</footer>
 </div>
 
-<aside class="player-dock" aria-label="Persistent Bandcamp player">
-  <p class="player-caption" id="playerCaption">GR8SKUL PLAYER · BANDCAMP</p>
-  <iframe class="bandcamp-player" id="bandcampPlayer" title="artiFicial rogUe Bandcamp player"
-    src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=false/artwork=small/transparent=true/"
+<aside class="player-dock" id="playerDock" aria-label="Persistent Bandcamp player">
+  <p class="player-caption">GR8SKUL PLAYER · BANDCAMP</p>
+  <iframe class="bandcamp-player" id="bandcampPlayer" title="artiFicial rogUe (aLbum) Bandcamp player"
+    src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=true/artwork=small/transparent=true/"
     seamless loading="eager" allow="autoplay">
     <a href="https://gr8skul.bandcamp.com/album/artificial-rogue">artiFicial rogUe by gr8Skul</a>
   </iframe>
@@ -140,43 +125,27 @@ button:hover{background:#eee}
 (()=> {
   const buttons=[...document.querySelectorAll('.tabs [data-view]')];
   const views={music:document.getElementById('musicView'),art:document.getElementById('artView'),game:document.getElementById('gameView')};
+  const playerDock=document.getElementById('playerDock');
+  const musicPlayerSlot=document.getElementById('musicPlayerSlot');
+
   function showView(name){
     for(const [key,view] of Object.entries(views)) view.hidden=key!==name;
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
+    if(name==='music'){
+      musicPlayerSlot.appendChild(playerDock);
+      playerDock.classList.add('in-music');
+      document.querySelector('.app').classList.add('music-active');
+    }else{
+      document.body.appendChild(playerDock);
+      playerDock.classList.remove('in-music');
+      document.querySelector('.app').classList.remove('music-active');
+    }
     const frame=views[name]?.querySelector('iframe[data-src]');
     if(frame&&!frame.hasAttribute('src')) frame.src=frame.dataset.src;
   }
-  buttons.forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
 
-  const player=document.getElementById('bandcampPlayer');
-  const playbackStatus=document.getElementById('playbackStatus');
-  const playerCaption=document.getElementById('playerCaption');
-  const rows=[...document.querySelectorAll('#trackList .track')];
-  function selectTrack(row){
-    rows.forEach(item=>{
-      const selected=item===row;
-      item.classList.toggle('is-selected',selected);
-      item.setAttribute('aria-pressed',String(selected));
-    });
-    const title=row.dataset.title;
-    player.title=title+' Bandcamp player';
-    player.style.height=row.dataset.playerSize==='compact'?'42px':'120px';
-    player.src=row.dataset.playerSrc;
-    playerCaption.textContent='NOW SELECTED · '+title+' · BANDCAMP';
-    playbackStatus.textContent=title+' is loaded in the player below. Press Bandcamp Play to start playback.';
-    if(!views.music.hidden) player.scrollIntoView({behavior:'smooth',block:'nearest'});
-  }
-  rows.forEach(row=>{
-    row.addEventListener('click',event=>{
-      if(event.target.closest('a,button')) return;
-      selectTrack(row);
-    });
-    row.addEventListener('keydown',event=>{
-      if(event.target!==row||!['Enter',' '].includes(event.key)) return;
-      event.preventDefault();
-      selectTrack(row);
-    });
-  });
+  buttons.forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
+  showView('music');
 })();
 </script>
 </body>
