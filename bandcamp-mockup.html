@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>GR8SKUL · Bandcamp Music Mockup</title>
+<style>
+:root{color-scheme:light;--ink:#111;--muted:#777;--line:#ddd;--soft:#f5f5f5;--accent:#ba6d63}
+*{box-sizing:border-box}
+body{margin:0;background:#fff;color:var(--ink);font:14px/1.5 Arial,Helvetica,sans-serif}
+a{color:inherit}
+.shell{width:min(100%,760px);margin:0 auto;padding:24px 24px 42px}
+.site-header{text-align:center;padding:6px 0 18px}
+.logo{display:inline-block}
+.logo img{display:block;width:min(320px,72vw);height:auto;margin:auto}
+.tabs{display:flex;justify-content:center;align-items:center;gap:14px;margin:16px 0 0;color:#aaa}
+.tabs a{padding:3px 2px;color:#777;text-decoration:none;font-size:15px;letter-spacing:1px}
+.tabs a[aria-current=page]{color:#111;border-bottom:1px solid #111}
+.tabs .separator{font-size:15px}
+.preview-note{margin:12px 0 22px;padding:7px 10px;border:1px solid #e1d5d3;background:#fcf8f7;color:#80584f;text-align:center;font-size:10px;font-weight:700;letter-spacing:1.5px}
+.intro{display:flex;justify-content:space-between;align-items:end;gap:16px;margin:0 0 18px}
+.intro h1{margin:0;font-size:25px;line-height:1.15;letter-spacing:.3px}
+.intro p{margin:6px 0 0;color:#666;font-size:13px}
+.band-link{color:#555;font-size:11px;letter-spacing:.6px;text-decoration:underline;text-underline-offset:3px;white-space:nowrap}
+.release{border:1px solid var(--line);background:#fff}
+.release-head{display:grid;grid-template-columns:148px minmax(0,1fr);gap:18px;padding:18px}
+.cover{display:block;width:100%;aspect-ratio:1;object-fit:cover;background:#eee}
+.kicker{margin:0 0 5px;color:#777;font-size:10px;font-weight:700;letter-spacing:1.5px;text-transform:uppercase}
+.release h2{margin:0;font-size:22px;line-height:1.2;font-weight:700}
+.release-byline{margin:6px 0 0;color:#666;font-size:12px}
+.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.tags span{padding:3px 7px;border:1px solid #ddd;border-radius:2px;color:#666;font-size:10px}
+.buy-album{display:inline-flex;align-items:center;justify-content:center;min-height:36px;margin-top:14px;padding:0 13px;background:#111;color:#fff;font-size:10px;font-weight:700;letter-spacing:1.1px;text-decoration:none}
+.buy-album:hover{background:#444}
+.player-wrap{padding:0 18px 17px}
+.bandcamp-player{display:block;width:100%;height:208px;border:0;background:#fff}
+.track-sales{border-top:1px solid var(--line);padding:15px 18px 5px}
+.section-label{margin:0 0 6px;color:#777;font-size:10px;font-weight:700;letter-spacing:1.3px}
+.track-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:10px 0;border-top:1px solid #eee}
+.track-row:first-of-type{border-top:0}
+.track-title{font-size:13px;font-weight:700}
+.track-length{margin-left:8px;color:#888;font-size:11px;font-weight:400}
+.buy-track{min-height:29px;padding:5px 10px;border:1px solid #111;background:#fff;color:#111;font-size:10px;font-weight:700;letter-spacing:.8px;text-decoration:none}
+.buy-track:hover{background:#111;color:#fff}
+.discography{display:flex;justify-content:space-between;align-items:center;gap:18px;margin-top:16px;padding:16px 18px;border:1px solid var(--line);background:#fafafa}
+.discography h3{margin:0;font-size:14px}
+.discography p{margin:4px 0 0;color:#777;font-size:11px}
+.discography a{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:0 11px;border:1px solid #111;color:#111;font-size:10px;font-weight:700;letter-spacing:.8px;text-decoration:none}
+.discography a:hover{background:#111;color:#fff}
+.discography-note{margin:7px 2px 0;color:#888;font-size:10px;line-height:1.5}
+.site-footer{margin-top:18px;padding:12px 4px;border-top:1px solid #eee;text-align:center;color:#777;font-size:11px}
+@media(max-width:560px){
+ .shell{padding:18px 14px 30px}
+ .logo img{width:min(285px,78vw)}
+ .tabs{gap:9px;margin-top:13px}
+ .tabs a{font-size:14px}
+ .intro{align-items:start;flex-direction:column;gap:7px}
+ .intro h1{font-size:23px}
+ .release-head{grid-template-columns:92px minmax(0,1fr);gap:12px;padding:12px}
+ .release h2{font-size:19px}
+ .tags{gap:4px;margin-top:9px}
+ .tags span{font-size:9px}
+ .buy-album{min-height:34px;margin-top:10px;padding:0 9px;font-size:9px}
+ .player-wrap{padding:0 10px 12px}
+ .bandcamp-player{height:208px}
+ .track-sales{padding:12px 12px 4px}
+ .discography{align-items:flex-start;flex-direction:column;gap:10px;padding:13px}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="site-header">
+    <a class="logo" href="/integration-preview.html" aria-label="GR8SKUL home">
+      <img src="/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL">
+    </a>
+    <nav class="tabs" aria-label="GR8SKUL sections">
+      <a href="/bandcamp-mockup.html" aria-current="page">Music</a>
+      <span class="separator" aria-hidden="true">|</span>
+      <a href="/gallery.html">Art</a>
+      <span class="separator" aria-hidden="true">|</span>
+      <a href="/game-actions/game.html">Game</a>
+    </nav>
+  </header>
+
+  <main>
+    <div class="preview-note">DESIGN MOCKUP · YOUR EXISTING PLAYER IS UNCHANGED</div>
+    <section class="intro" aria-labelledby="musicTitle">
+      <div>
+        <h1 id="musicTitle">Music</h1>
+        <p>Listen here. Support the music directly on Bandcamp.</p>
+      </div>
+      <a class="band-link" href="https://gr8skul.bandcamp.com/" target="_blank" rel="noopener noreferrer">Visit GR8SKUL on Bandcamp ↗</a>
+    </section>
+
+    <article class="release" aria-labelledby="releaseTitle">
+      <div class="release-head">
+        <img class="cover" src="https://f4.bcbits.com/img/a0492895380_10.jpg" alt="artiFicial rogUe album cover">
+        <div>
+          <p class="kicker">GR8SKUL · 2026</p>
+          <h2 id="releaseTitle">artiFicial rogUe</h2>
+          <p class="release-byline">2 tracks · Digital album · Stream and download</p>
+          <div class="tags" aria-label="Release tags">
+            <span>Classical</span><span>Rock</span><span>Classical guitar</span><span>Pop</span>
+          </div>
+          <a class="buy-album" href="https://gr8skul.bandcamp.com/album/artificial-rogue" target="_blank" rel="noopener noreferrer">BUY DIGITAL ALBUM · $9+ ↗</a>
+        </div>
+      </div>
+
+      <div class="player-wrap">
+        <iframe class="bandcamp-player" title="Play artiFicial rogUe on Bandcamp"
+          src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/artwork=small/transparent=true/"
+          seamless loading="lazy">
+          <a href="https://gr8skul.bandcamp.com/album/artificial-rogue">artiFicial rogUe by gr8Skul</a>
+        </iframe>
+      </div>
+
+      <section class="track-sales" aria-labelledby="tracksTitle">
+        <h3 class="section-label" id="tracksTitle">BUY A TRACK</h3>
+        <div class="track-row">
+          <div><span class="track-title">Never End 3</span><span class="track-length">0:20</span></div>
+          <a class="buy-track" href="https://gr8skul.bandcamp.com/track/never-end-3" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
+        </div>
+        <div class="track-row">
+          <div><span class="track-title">Pushin' to the Flo'</span><span class="track-length">3:28</span></div>
+          <a class="buy-track" href="https://gr8skul.bandcamp.com/track/pushin-to-the-flo" target="_blank" rel="noopener noreferrer">BUY TRACK ↗</a>
+        </div>
+      </section>
+    </article>
+
+    <section aria-labelledby="discographyTitle">
+      <div class="discography">
+        <div>
+          <h3 id="discographyTitle">Buy the full digital discography</h3>
+          <p>One Bandcamp purchase for the complete GR8SKUL catalog.</p>
+        </div>
+        <a href="https://gr8skul.bandcamp.com/" target="_blank" rel="noopener noreferrer">VIEW ON BANDCAMP ↗</a>
+      </div>
+      <p class="discography-note">Mockup link: Bandcamp must have its full-discography offer enabled for checkout to appear.</p>
+    </section>
+
+    <footer class="site-footer">
+      Playback, purchases, receipts, and downloads are handled by Bandcamp. No GR8SKUL membership or site payment is required.
+    </footer>
+  </main>
+</div>
+</body>
+</html>

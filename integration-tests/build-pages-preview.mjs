@@ -8,7 +8,7 @@ await mkdir(output,{recursive:false});
 for(const name of [
  'integration-preview.html','gallery.html','manifest.json','GR8SKUL-HEADER-LOGO.png','gr8skul-icon.PNG',
  'catalog.json','track-order.json','track-metadata.json','sponsors.json',
- 'game-actions','publisher-stage'
+ 'game-actions','publisher-stage','bandcamp-mockup.html'
 ]){
  await cp(join(root,name),join(output,name),{recursive:true});
 }
