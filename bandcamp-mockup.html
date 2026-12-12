@@ -187,7 +187,7 @@ button:hover{background:#eee}
     for(const [key,view] of Object.entries(views)) view.hidden=key!==name;
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
     const frame=views[name]?.querySelector('iframe[data-src]');
-    if(frame&&!frame.src) frame.src=frame.dataset.src;
+    if(frame&&!frame.hasAttribute('src')) frame.src=frame.dataset.src;
   }
   buttons.forEach(button=>button.addEventListener('click',()=>showView(button.dataset.view)));
 
