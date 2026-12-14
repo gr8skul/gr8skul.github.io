@@ -149,7 +149,7 @@ updateGoblinEffects=function(dt,now){
  if(cloud.radius>=Math.hypot(farX,farY))fartClouds.length=0;
 };
 drawHero=function(){ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(.47,.47);ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
-drawSpider=function(){if(!spider)return;ctx.save();ctx.translate(spider.x,spider.y);ctx.scale(.42,.42);ctx.translate(-spider.x,-spider.y);mazeOriginal.drawSpider();ctx.restore()};
+drawSpider=function(){const all=spiders;for(const s of all){spiders=[s];ctx.save();ctx.translate(s.x,s.y);ctx.scale(.42,.42);ctx.translate(-s.x,-s.y);mazeOriginal.drawSpider();ctx.restore()}spiders=all};
 drawRobot=function(){if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(.42,.42);ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
 drawGoblin=function(){if(!goblin)return;ctx.save();ctx.translate(goblin.x,goblin.y);ctx.scale(.42,.42);ctx.translate(-goblin.x,-goblin.y);mazeOriginal.drawGoblin();ctx.restore()};
 
@@ -205,5 +205,5 @@ function updateMazeDot(dt,now){
 }
 const mazeOriginalSave=saveRunProgress;
 saveRunProgress=function(){};
-mazeOriginal.readRunSave?.();
+
 buildMaze();mazeStartRound(gameNow());paintField();drawFieldBackground(gameNow());drawHero();
