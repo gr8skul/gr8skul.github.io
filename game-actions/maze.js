@@ -5,6 +5,9 @@ let mazeGrid=[], mazeLeft=20, mazeTop=10, mazeCell=40, mazeCols=23, mazeRows=13;
 let mazeDot={x:480,y:270,radius:30,maxRadius:54,shrinkPerSecond:.7};
 const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=12.5;
 let mazeGoblinSmokeShots=[],mazeNextSmokeAt=0;
+const mazeGoblinSmokeSprite=new Image();
+mazeGoblinSmokeSprite.src='assets/characters/goblin/goblin-smoke.png?v=20261214-goblin-smoke';
+const MAZE_GOBLIN_SMOKE_FPS=10;
 const mazeOriginal={move,updateSpider,updateRobot,updateGoblin,updateGoblinEffects,drawHero,drawSpider,drawRobot,drawGoblin,drawGoblinFarts,drawFieldBackground,checkEnemyContact,startRound,checkRoundProgress,continueRound,roundGoal,roundRules,beginLevel,saveRunProgress,restoreRunProgress,muzzlePoint};
 
 function mazeRandom(){return Math.random()}
@@ -242,13 +245,22 @@ function updateMazeGoblinSmoke(dt,now){
  }
 }
 function drawMazeGoblinSmoke(){
+ const ready=mazeGoblinSmokeSprite.complete&&mazeGoblinSmokeSprite.naturalWidth>0;
+ const fw=ready?mazeGoblinSmokeSprite.naturalWidth/2:0,fh=ready?mazeGoblinSmokeSprite.naturalHeight/2:0;
  for(const shot of mazeGoblinSmokeShots){
-  ctx.save();ctx.translate(shot.x,shot.y);
-  ctx.fillStyle='rgba(79,93,73,.48)';ctx.beginPath();ctx.arc(-shot.dx*11,-shot.dy*11,10,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='rgba(120,135,109,.72)';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='rgba(208,218,193,.92)';ctx.beginPath();ctx.arc(shot.dx*2,shot.dy*2,4.5,0,Math.PI*2);ctx.fill();
-  ctx.restore();
-}
+  if(!ready)continue;
+  const angle=Math.atan2(shot.dy,shot.dx),sideX=-shot.dy,sideY=shot.dx;
+  for(let layer=2;layer>=0;layer--){
+   const trail=layer*7,wave=Math.sin(shot.age*9+layer*2.1)*2.4;
+   const x=shot.x-shot.dx*trail+sideX*wave,y=shot.y-shot.dy*trail+sideY*wave;
+   const frame=Math.floor((shot.age*MAZE_GOBLIN_SMOKE_FPS+layer*1.35)%4);
+   const size=layer===0?25:layer===1?20:15;
+   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+   ctx.globalAlpha=layer===0?.76:layer===1?.48:.28;
+   ctx.drawImage(mazeGoblinSmokeSprite,(frame%2)*fw,Math.floor(frame/2)*fh,fw,fh,-size/2,-size/2,size,size);
+   ctx.restore();
+  }
+ }
 }
 drawGoblinFarts=function(now){mazeOriginal.drawGoblinFarts(now);if(mazeActive)drawMazeGoblinSmoke()};
 drawHero=function(){if(!mazeActive)return mazeOriginal.drawHero();ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(MAZE_HERO_SCALE,MAZE_HERO_SCALE);ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
