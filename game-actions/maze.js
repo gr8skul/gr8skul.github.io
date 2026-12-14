@@ -6,7 +6,7 @@ let mazeDot={x:480,y:270,radius:30,maxRadius:54,shrinkPerSecond:.7};
 const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=12.5;
 let mazeGoblinSmokeShots=[],mazeNextSmokeAt=0;
 const mazeGoblinSmokeSprite=new Image();
-mazeGoblinSmokeSprite.src='assets/characters/goblin/goblin-smoke.png?v=20261214-goblin-smoke';
+mazeGoblinSmokeSprite.src='assets/characters/goblin/goblin-smoke.png?v=20261214-smoke-alpha';
 const MAZE_GOBLIN_SMOKE_FPS=10;
 const mazeOriginal={move,updateSpider,updateRobot,updateGoblin,updateGoblinEffects,drawHero,drawSpider,drawRobot,drawGoblin,drawGoblinFarts,drawFieldBackground,checkEnemyContact,startRound,checkRoundProgress,continueRound,roundGoal,roundRules,beginLevel,saveRunProgress,restoreRunProgress,muzzlePoint};
 
