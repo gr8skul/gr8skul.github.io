@@ -156,27 +156,30 @@ function drawMazeGirl(now){
   const frame=win?5:middle?mazeDot.stage-2:Math.min(1,mazeDot.stage);
   const fw=sheet.naturalWidth/2,fh=sheet.naturalHeight/3;
   const sx=(frame%2)*fw,sy=Math.floor(frame/2)*fh;
-  ctx.save();ctx.translate(mazeDot.x,mazeDot.y);ctx.scale(1+Math.sin(now/260)*.012,1+Math.sin(now/260)*.012);
-  ctx.drawImage(sheet,sx,sy,fw,fh,-46,-46,92,92);ctx.restore();
- }
- if(now<(mazeDot.boomUntil||0)){
-  const x=mazeDot.x,y=mazeDot.y-21,pulse=1+Math.sin(now/65)*.04;
-  ctx.save();ctx.translate(x,y);ctx.scale(pulse,pulse);
-  ctx.beginPath();
-  for(let i=0;i<16;i++){
-   const a=-Math.PI/2+i*Math.PI/8,r=i%2===0?23:17;
-   const px=Math.cos(a)*r*1.65,py=Math.sin(a)*r*.69;
-   if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  ctx.save();ctx.translate(mazeDot.x,mazeDot.y);
+  const scale=win?1.3:1+Math.sin(now/260)*.012;
+  ctx.scale(scale,scale);
+  ctx.drawImage(sheet,sx,sy,fw,fh,-46,-46,92,92);
+  if(win){
+   // Anchor the burst to the chest in the original 512px victory frame.
+   ctx.translate((262/512-.5)*92,(144/512-.5)*92);
+   ctx.beginPath();
+   for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,r=i%2 ? .79 : 1;
+    ctx.lineTo(Math.cos(a)*13*r,Math.sin(a)*6.7*r);
+   }
+   ctx.closePath();ctx.lineJoin='round';ctx.lineWidth=.85;
+   ctx.strokeStyle='#55251c';ctx.fillStyle='#ffe477';ctx.fill();ctx.stroke();
+   ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.font='900 4.8px Arial,sans-serif';ctx.fillStyle='#a52210';
+   ctx.fillText('BOOM!',0,-2.1,16);
+   ctx.font='900 5px Arial,sans-serif';ctx.fillStyle='#261510';
+   ctx.fillText('1,000',0,2.25,15);
   }
-  ctx.closePath();ctx.fillStyle='#ffe477';ctx.strokeStyle='#55251c';ctx.lineWidth=3;ctx.fill();ctx.stroke();
-  ctx.fillRect(-14,-10,30,20);
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
-  ctx.font='bold 10px system-ui';ctx.lineWidth=2;ctx.strokeStyle='#381c1a';ctx.fillStyle='#f05242';
-  ctx.strokeText('BOOM!',0,-5);ctx.fillText('BOOM!',0,-5);
-  ctx.font='bold 9px system-ui';ctx.fillStyle='#fff';ctx.strokeText('1,000',0,7);ctx.fillText('1,000',0,7);
   ctx.restore();
  }
 }
+
 function mazeDraw(){
  ctx.save();ctx.fillStyle='#d9d0b8';ctx.fillRect(0,0,W,H);
  // Distinct block obstacles leave broad, open routes around the arena.
