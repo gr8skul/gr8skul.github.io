@@ -102,9 +102,6 @@ function mazeDraw(){
  ctx.shadowBlur=0;ctx.fillStyle='#000';ctx.beginPath();ctx.arc(0,0,mazeDot.radius,0,Math.PI*2);ctx.fill();
  ctx.restore();ctx.restore();
 }
-function drawMazeActors(drawFn,scale){
- return function(){if(!mazeActive)return;ctx.save();ctx.translate(arguments[0]?.x??hero.x,arguments[0]?.y??hero.y);ctx.scale(scale,scale);ctx.translate(-(arguments[0]?.x??hero.x),-(arguments[0]?.y??hero.y));drawFn.apply(this,arguments);ctx.restore()}
-}
 
 drawFieldBackground=function(now){ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#111';ctx.fillText('KEEP THE CENTER DOT ALIVE · WHOLE NOTES RESTORE IT',W/2,12);ctx.restore()};
 muzzlePoint=function(){return{x:hero.x+hero.dx*14,y:hero.y-9+hero.dy*14}};
@@ -148,10 +145,10 @@ updateGoblinEffects=function(dt,now){
  const farX=Math.max(cloud.x,W-cloud.x),farY=Math.max(cloud.y,H-cloud.y);
  if(cloud.radius>=Math.hypot(farX,farY))fartClouds.length=0;
 };
-drawHero=function(){ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(.47,.47);ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
-drawSpider=function(){const all=spiders;for(const s of all){spiders=[s];ctx.save();ctx.translate(s.x,s.y);ctx.scale(.42,.42);ctx.translate(-s.x,-s.y);mazeOriginal.drawSpider();ctx.restore()}spiders=all};
-drawRobot=function(){if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(.42,.42);ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
-drawGoblin=function(){if(!goblin)return;ctx.save();ctx.translate(goblin.x,goblin.y);ctx.scale(.42,.42);ctx.translate(-goblin.x,-goblin.y);mazeOriginal.drawGoblin();ctx.restore()};
+drawHero=function(){ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(.28,.28);ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
+drawSpider=function(){const all=spiders;for(const s of all){spiders=[s];ctx.save();ctx.translate(s.x,s.y);ctx.scale(.38,.38);ctx.translate(-s.x,-s.y);mazeOriginal.drawSpider();ctx.restore()}spiders=all};
+drawRobot=function(){if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(.27,.27);ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
+drawGoblin=function(){if(!goblin)return;ctx.save();ctx.translate(goblin.x,goblin.y);ctx.scale(.27,.27);ctx.translate(-goblin.x,-goblin.y);mazeOriginal.drawGoblin();ctx.restore()};
 
 checkEnemyContact=function(now){
  if(playerDead||now<nextDamageAt)return;
@@ -159,7 +156,7 @@ checkEnemyContact=function(now){
  const spiderTouch=spiders.find(s=>Math.hypot(hero.x-s.x,heroCenterY-s.y)<=s.radius+MAZE_PLAYER_RADIUS);
  const robotTouch=robot&&Math.hypot(hero.x-robot.x,heroCenterY-robot.y)<=25;
  const goblinTouch=goblin&&Math.hypot(hero.x-goblin.x,heroCenterY-goblin.y)<=25;
- const attacker=goblinTouch?goblin:robotTouch?robot:spiderTouch;if(!attacker)return;
+ const attacker=goblinTouch?goblin:robotTouch?robot:spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
  if(life===0){if(goblinTouch)consumePlayer(now,true);else if(robotTouch)killPlayer(now,'youbot');else killPlayer(now,'spider')}
@@ -170,7 +167,7 @@ function mazeStartRound(now=gameNow()){
  buildMaze();const spawn=mazeCellCenter(1,1);hero.x=spawn.x;hero.y=spawn.y;hero.dx=1;hero.dy=0;hero.phase=0;
  notes.length=0;sheetNotes=[];sheetNoteCount=0;notesPlacedThisRound=2;roundChords=[];currentSheetPage=0;sheetFlipStartedAt=0;
  spiders=[];spiderBursts=[];robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;
- goblin=null;goblinRespawnAt=0;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
+ goblin=null;goblinRespawnAt=0;goblinBurst=null;goblinEatCount=0;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
  const now0=now;spawnRobot(now0);spawnGoblin(now0);
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
