@@ -136,7 +136,7 @@ updateGoblinEffects=function(dt,now){
  const cloud=fartClouds[0];if(!cloud)return;
  cloud.age+=dt;cloud.phase+=dt*4;cloud.radius+=FART_CLOUD_GROWTH_RATE*dt;
  mazeMoveActor(cloud,dt,FART_CLOUD_SPEED);
- const touching=!playerDead&&Math.hypot(cloud.x-hero.x,cloud.y-(hero.y-8))<=cloud.radius+MAZE_PLAYER_RADIUS;
+ const touching=!playerDead&&Math.hypot(cloud.x-hero.x,cloud.y-(hero.y-8))<=cloud.radius+MAZE_PLAYER_RADIUS&&mazeTraceClear(cloud.x,cloud.y,hero.x,hero.y);
  const quarter=cloud.radius>=FART_CLOUD_QUARTER_RADIUS;
  if(touching&&(!cloud.hasHitPlayer||(quarter&&!cloud.hasHitPlayerAtQuarter))){
   if(cloud.hasHitPlayer)cloud.hasHitPlayerAtQuarter=true;else cloud.hasHitPlayer=true;
@@ -166,7 +166,7 @@ function mazeStartRound(now=gameNow()){
  mazeActive=true;roundStartedAt=now;overtimeSteps=0;roundNumber=1;freePlay=true;roundWon=false;
  buildMaze();const spawn=mazeCellCenter(1,1);hero.x=spawn.x;hero.y=spawn.y;hero.dx=1;hero.dy=0;hero.phase=0;
  notes.length=0;sheetNotes=[];sheetNoteCount=0;notesPlacedThisRound=2;roundChords=[];currentSheetPage=0;sheetFlipStartedAt=0;
- spiders=[];spiderBursts=[];robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;
+ spiders=[];spiderBursts=[];robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;roundClearEffects=[];roundClearConfetti=[];collectionStartedAt=0;pointAwards.length=0;
  goblin=null;goblinRespawnAt=0;goblinBurst=null;goblinEatCount=0;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
  const now0=now;spawnRobot(now0);spawnGoblin(now0);
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
@@ -188,7 +188,7 @@ roundRules=function(){return[
 beginLevel=function(selection,keepRun=false){
  if(selection!==FREE_PLAY_SELECTION)return;
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
- clearRunSave();localStorage.removeItem(MAZE_SAVE_KEY);hiScoreRunId=null;resetPlayer(false);mazeStartRound(gameNow());
+ clearRunSave();try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}hiScoreRunId=null;resetPlayer(false);mazeStartRound(gameNow());
  enterPlay();saveRunProgress(true);
 };
 function updateMazeDot(dt,now){
@@ -217,7 +217,7 @@ saveRunProgress=function(){
 restoreRunProgress=function(saved){
  if(!saved?.mazeRun){mazeStartRound(gameNow());return}
  mazeActive=true;buildMaze();mazeGrid=saved.mazeGrid??mazeGrid;
- Object.assign(mazeDot,saved.mazeDot);Object.assign(hero,saved.hero);
+ if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);if(saved.hero)Object.assign(hero,saved.hero);
  life=saved.life;creativity=saved.creativity;freePlay=true;roundNumber=1;roundWon=false;
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);hiScoreRunId=saved.hiScoreRunId??null;
