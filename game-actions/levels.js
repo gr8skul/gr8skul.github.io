@@ -19,6 +19,7 @@ function pitchForClef(pitch,clef){
 const guidedScaleLesson={goal:'Write the C major scale',description:'C major scale (guided)',pitches:C_MAJOR_SCALE,hints:true,pages:1};
 const freePlayLevel={...guidedScaleLesson,clef:'treble'};
 const FREE_PLAY_SELECTION='free';
+const MAZE_SELECTION='maze';
 
 // Both level selectors and the staff use this catalog.
 const trebleLessons=[
