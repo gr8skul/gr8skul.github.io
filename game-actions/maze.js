@@ -349,7 +349,7 @@ roundGoal=function(){return mazeActive?'Land whole notes and dodge Goblin smoke'
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Land whole notes on the blonde character in the center.',
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
- 'Reach eight steps for 1,000 points. After three seconds she resets and you can score again.',
+ 'Reach eight steps for 1,000 points and full Joy and Creativity. After three seconds she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. A direct hit ends your run.',
  'The Goblin, robot, spiders, and fart cloud stalk you and contest your vantage points.'
 ]};
@@ -364,6 +364,9 @@ function liftMazeGirl(now){
  if(++mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   score.Staves++;updateScore();
+  life=MAX_LIFE;creativity=MAX_CREATIVITY;
+  updateLifeDisplay();syncFireCadence();
+  pulseHud('lifeBar');pulseHud('creativityBar');
  }else mazeDot.lowerAt=now+3000;
 }
 function updateMazeDot(dt,now){
