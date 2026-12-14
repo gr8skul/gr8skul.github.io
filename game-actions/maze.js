@@ -8,20 +8,27 @@ const mazeOriginal={move,updateSpider,updateRobot,updateGoblin,updateGoblinEffec
 
 function mazeRandom(){return Math.random()}
 function buildMaze(){
- mazeGrid=Array.from({length:mazeRows},()=>Array(mazeCols).fill(1));
- const stack=[[1,1]];mazeGrid[1][1]=0;
- while(stack.length){
-  const [x,y]=stack[stack.length-1];
-  const choices=[[0,-2],[2,0],[0,2],[-2,0]].filter(([dx,dy])=>{
-   const nx=x+dx,ny=y+dy;return nx>0&&ny>0&&nx<mazeCols-1&&ny<mazeRows-1&&mazeGrid[ny][nx]===1;
-  });
-  if(!choices.length){stack.pop();continue}
-  const [dx,dy]=choices[Math.floor(mazeRandom()*choices.length)],nx=x+dx,ny=y+dy;
-  mazeGrid[y+dy/2][x+dx/2]=0;mazeGrid[ny][nx]=0;stack.push([nx,ny]);
- }
- // Open a small center chamber and four clear firing approaches to the dot.
+ // Open arena with a solid border and separated obstacle islands.
+ // The central cross stays clear so the dot has four reliable firing lanes.
+ mazeGrid=Array.from({length:mazeRows},(_,y)=>
+  Array.from({length:mazeCols},(_,x)=>(x===0||y===0||x===mazeCols-1||y===mazeRows-1)?1:0)
+ );
+ const block=(x1,y1,x2=x1,y2=y1)=>{
+  for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++){
+   if(x!==11&&y!==6)mazeGrid[y][x]=1;
+  }
+ };
+ // Freestanding cover blocks shape open routes without creating long corridors.
+ [
+  [3,2,5,2],[17,2,19,2],[3,4,4,5],[18,4,19,5],
+  [6,3,6,4],[16,3,16,4],[3,8,4,9],[18,8,19,9],
+  [6,8,6,9],[16,8,16,9],[8,3,9,3],[13,3,14,3],
+  [8,9,9,9],[13,9,14,9],[7,4,7,5],[7,7,7,8],
+  [15,4,15,5],[15,7,15,8]
+ ].forEach(([x1,y1,x2,y2])=>block(x1,y1,x2,y2));
+ // Four marked positions on the clear cardinal firing lanes.
+ for(const [x,y] of [[11,3],[11,9],[5,6],[17,6]])mazeGrid[y][x]=0;
  const cx=11,cy=6;
- for(const [x,y] of [[cx,cy],[cx,cy-1],[cx,cy+1],[cx-1,cy],[cx+1,cy]])mazeGrid[y][x]=0;
  mazeDot={x:mazeLeft+(cx+.5)*mazeCell,y:mazeTop+(cy+.5)*mazeCell,radius:30,maxRadius:54,shrinkPerSecond:.7};
 }
 function mazeOpenCell(x,y){return y>=0&&y<mazeRows&&x>=0&&x<mazeCols&&mazeGrid[y]?.[x]===0}
@@ -84,17 +91,20 @@ function mazeSegmentHitsDot(x1,y1,x2,y2){
 }
 function mazeDraw(){
  ctx.save();ctx.fillStyle='#d9d0b8';ctx.fillRect(0,0,W,H);
- for(let y=0;y<mazeRows;y++)for(let x=0;x<mazeCols;x++){
+ // Distinct block obstacles leave broad, open routes around the arena.
+ for(let y=0;y<mazeRows;y++)for(let x=0;x<mazeCols;x++)if(mazeGrid[y][x]){
   const px=mazeLeft+x*mazeCell,py=mazeTop+y*mazeCell;
-  if(mazeGrid[y][x]){
-   ctx.fillStyle='#29353d';ctx.fillRect(px,py,mazeCell,mazeCell);
-   ctx.fillStyle='#3e4d55';ctx.fillRect(px+2,py+2,mazeCell-4,mazeCell-4);
-   ctx.fillStyle='#202a30';ctx.fillRect(px+5,py+5,mazeCell-10,mazeCell-10);
-  }else{
-   ctx.fillStyle='#d9d0b8';ctx.fillRect(px,py,mazeCell,mazeCell);
-   ctx.fillStyle='#e4dcc7';ctx.fillRect(px+2,py+2,mazeCell-4,mazeCell-4);
-  }
+  ctx.fillStyle='#202a30';ctx.fillRect(px+3,py+3,mazeCell-6,mazeCell-6);
+  ctx.fillStyle='#3e4d55';ctx.fillRect(px+5,py+5,mazeCell-10,5);
+  ctx.fillStyle='#29353d';ctx.fillRect(px+5,py+10,mazeCell-10,mazeCell-15);
  }
+ // Gold rings mark reliable positions with a direct shot at the center.
+ ctx.save();ctx.strokeStyle='rgba(116,82,42,.72)';ctx.fillStyle='rgba(116,82,42,.35)';ctx.lineWidth=2;
+ for(const [x,y] of [[11,3],[11,9],[5,6],[17,6]]){
+  const p=mazeCellCenter(x,y);ctx.beginPath();ctx.arc(p.x,p.y,9,0,Math.PI*2);ctx.fill();ctx.stroke();
+  ctx.beginPath();ctx.arc(p.x,p.y,3,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
  const pulse=1+Math.sin(gameNow()/260)*.08;
  ctx.save();ctx.translate(mazeDot.x,mazeDot.y);ctx.scale(pulse,pulse);
  ctx.shadowColor='#111';ctx.shadowBlur=mazeDot.radius*.7;
@@ -181,11 +191,11 @@ checkRoundProgress=function(...args){return mazeActive?undefined:mazeOriginal.ch
 continueRound=function(...args){return mazeActive?undefined:mazeOriginal.continueRound(...args)};
 roundGoal=function(){return mazeActive?'Keep the center dot alive':mazeOriginal.roundGoal()};
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
- 'Move through the maze and find a clear vantage point toward the center.',
+ 'Move through the open arena. Four marked vantage points have clear shots at the center dot.',
  'Shoot the black dot with whole notes to make it grow. Other note values do not restore it.',
  'The dot shrinks continuously. If it disappears, the Goblin consumes you using the same smoke animation.',
- 'Notes stop when they hit maze walls.',
- 'Spiders, the Goblin, the robot, and the fart cloud pursue you through the corridors.'
+ 'Notes stop when they hit an obstacle.',
+ 'The Goblin, robot, spiders, and fart cloud stalk you and crowd the firing lanes.'
 ]};
 beginLevel=function(selection,keepRun=false){
  if(selection!==MAZE_SELECTION){mazeActive=false;try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}return mazeOriginal.beginLevel(selection,keepRun)}
