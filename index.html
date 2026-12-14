@@ -11,15 +11,18 @@
 *{box-sizing:border-box}
 body{margin:0;background:#fff}
 main{max-width:700px;margin:auto;padding:35px 20px 20px}
-.bandcamp-player{display:block;width:100%;height:530px;height:clamp(320px,calc(100dvh - 55px),530px);border:0}
+.logo{display:block;height:42px;max-width:100%;object-fit:contain;margin:0 auto 18px}
+.bandcamp-player{display:block;width:100%;height:530px;height:clamp(320px,calc(100dvh - 115px),530px);border:0}
 @media(max-width:500px){
  main{padding:20px 15px}
- .bandcamp-player{height:clamp(280px,calc(100dvh - 40px),500px)}
+ .logo{height:34px;margin-bottom:14px}
+ .bandcamp-player{height:clamp(280px,calc(100dvh - 88px),500px)}
 }
 </style>
 </head>
 <body>
 <main>
+  <img class="logo" src="/GR8SKUL-HEADER-LOGO.png" alt="GR8SKUL">
   <iframe class="bandcamp-player" id="bandcampPlayer" title="artiFicial rogUe (aLbum) Bandcamp player"
     src="https://bandcamp.com/EmbeddedPlayer/album=3702191914/size=large/bgcol=ffffff/linkcol=111111/tracklist=true/artwork=small/transparent=true/"
     allow="autoplay">
