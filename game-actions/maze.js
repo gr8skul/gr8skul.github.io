@@ -165,7 +165,7 @@ function drawMazeGirl(now){
   const fw=sheet.naturalWidth/2,fh=sheet.naturalHeight/3;
   const sx=(frame%2)*fw,sy=Math.floor(frame/2)*fh;
   ctx.save();ctx.translate(mazeDot.x,mazeDot.y);
-  const scale=win?1.3:1+Math.sin(now/260)*.012;
+  const scale=1.3*(win?1.3:1+Math.sin(now/260)*.012);
   ctx.scale(scale,scale);
   ctx.drawImage(sheet,sx,sy,fw,fh,-46,-46,92,92);
   if(win){
