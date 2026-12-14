@@ -201,7 +201,7 @@ function mazeDraw(){
  ctx.restore();
 }
 
-drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#111';ctx.fillText("WHOLE NOTES LIFT HER SHIRT · DON'T LET THE GOBLIN GET YOU",W/2,12);ctx.restore()};
+drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#111';ctx.fillText("LAND WHOLE NOTES · DODGE GOBLIN SMOKE",W/2,12);ctx.restore()};
 muzzlePoint=function(){return mazeActive?{x:hero.x+hero.dx*14,y:hero.y-9+hero.dy*14}:mazeOriginal.muzzlePoint()};
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
@@ -332,17 +332,17 @@ function mazeStartRound(now=gameNow()){
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
  p=mazeCellCenter(1,11);spawnSpider(p.x,p.y);spiders[0].radius=17.5;
- mazeDot.lowerAt=now+43000;updateLifeDisplay();
+ mazeDot.lowerAt=0;updateLifeDisplay();
 }
 startRound=function(now){return mazeActive?mazeStartRound(now):mazeOriginal.startRound(now)};
 checkRoundProgress=function(...args){return mazeActive?undefined:mazeOriginal.checkRoundProgress(...args)};
 continueRound=function(...args){return mazeActive?undefined:mazeOriginal.continueRound(...args)};
-roundGoal=function(){return mazeActive?'Keep her safe and land whole notes':mazeOriginal.roundGoal()};
+roundGoal=function(){return mazeActive?'Land whole notes and dodge Goblin smoke':mazeOriginal.roundGoal()};
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Land whole notes on the blonde character in the center.',
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Reach eight steps for 1,000 points. After three seconds she resets and you can score again.',
- 'You have 43 seconds to start each sequence. Once she lowers fully, hit within five seconds or the Goblin gets you.',
+ 'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. A direct hit ends your run.',
  'The Goblin, robot, spiders, and fart cloud stalk you and contest your vantage points.'
 ]};
 beginLevel=function(selection,keepRun=false){
@@ -362,16 +362,11 @@ function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
  if(mazeDot.boomUntil){
   if(now<mazeDot.boomUntil)return;
-  mazeDot.stage=0;mazeDot.boomUntil=0;mazeDot.lowerAt=now+43000;
+  mazeDot.stage=0;mazeDot.boomUntil=0;mazeDot.lowerAt=0;
  }
  while(mazeDot.stage>0&&now>=mazeDot.lowerAt){
   mazeDot.stage--;
-  mazeDot.lowerAt+=mazeDot.stage===0?5000:2000;
- }
- if(mazeDot.stage===0&&now>=mazeDot.lowerAt){
-  if(!goblin)spawnGoblin(now);
-  goblin.x=mazeDot.x;goblin.y=mazeDot.y;
-  consumePlayer(now,true);
+  mazeDot.lowerAt=mazeDot.stage>0?mazeDot.lowerAt+2000:0;
  }
 }
 const MAZE_SAVE_KEY='gr8skul.maze-run';
@@ -395,7 +390,7 @@ restoreRunProgress=function(saved){
  if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);
  if(saved.mazeDot?.stage==null){
   mazeDot.stage=Math.min(7,Math.round((saved.mazeDot?.lift||0)*7));
-  mazeDot.boomUntil=0;mazeDot.lowerAt=saved.time+(mazeDot.stage?3000:43000);
+  mazeDot.boomUntil=0;mazeDot.lowerAt=mazeDot.stage?saved.time+3000:0;
  }
  if(saved.hero)Object.assign(hero,saved.hero);
  life=saved.life;creativity=saved.creativity;freePlay=true;roundNumber=1;roundWon=false;
