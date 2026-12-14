@@ -43,13 +43,6 @@ const trebleLessons=[
  }))
 ];
 
-const levels=trebleLessons.flatMap(level=>[
- {...level,clef:'treble',description:level.description+' · Treble'},
- {...level,clef:'bass',description:level.description+' · Bass',
-  // C2 is the second ledger line below bass clef. Keep all three octaves playable.
-  pitches:level.findNote
-   ?[2,3,4].map(octave=>level.pitches[0][0]+octave)
-   :level.pitches?.map(pitch=>pitchForClef(pitch,'bass'))}
-]);
+const levels=[];
 
 function currentLevel(){return freePlay?freePlayLevel:levels[roundNumber-1]}
