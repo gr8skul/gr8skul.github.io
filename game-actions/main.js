@@ -59,7 +59,7 @@ const pauseRuleList=document.getElementById('pauseRuleList');
 const pauseLevel=document.getElementById('pauseLevel');
 const pauseGoal=document.getElementById('pauseGoal');
 let quitWasPaused=false;
-const startMessage='WRITE SOME MUSIC';
+const startMessage='AMAZING APPRECIATION';
 
 function levelSelection(isFreePlay,round){return mazeActive?MAZE_SELECTION:isFreePlay?FREE_PLAY_SELECTION:String(round)}
 function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
@@ -87,7 +87,7 @@ function beginLevel(selection,keepRun=false){
 function openPauseRules(){
  setPaused(true);
  hiScores.open=false;
- pauseLevel.textContent=mazeActive?'Maze · Keep the dot alive':freePlay?'Free Play · Round '+roundNumber:'Level '+roundNumber+' · '+currentLevel().description;
+ pauseLevel.textContent=mazeActive?'Maze · Amazing Appreciation':freePlay?'Free Play · Round '+roundNumber:'Level '+roundNumber+' · '+currentLevel().description;
  pauseGoal.textContent=roundGoal();
  pauseRuleList.replaceChildren(...roundRules().map(text=>{
   const rule=document.createElement('li');
@@ -132,7 +132,7 @@ for(const select of [startLevel,liveLevel]){
  option.value=FREE_PLAY_SELECTION;option.textContent='Free Play · C major scale';
  select.appendChild(option);
  const mazeOption=document.createElement('option');
- mazeOption.value=MAZE_SELECTION;mazeOption.textContent='Maze · Keep the dot alive';
+ mazeOption.value=MAZE_SELECTION;mazeOption.textContent='Maze · Amazing Appreciation';
  select.appendChild(mazeOption);
  for(const [index,level] of levels.entries()){
   const option=document.createElement('option');
@@ -147,7 +147,7 @@ try{const mazeSave=JSON.parse(localStorage.getItem('gr8skul.maze-run'));if(!save
 startLevel.addEventListener('change',()=>{
  if(savedRun)startButton.textContent=startLevel.value===(savedRun.mazeRun?MAZE_SELECTION:levelSelection(savedRun.freePlay,savedRun.roundNumber))
   ?'Resume':'Start';
- if(!savedRun)gameMessage.textContent=startLevel.value===MAZE_SELECTION?'KEEP THE DOT ALIVE':startMessage;
+ if(!savedRun)gameMessage.textContent=startLevel.value===MAZE_SELECTION?'AMAZING APPRECIATION':startMessage;
 });
 startButton.addEventListener('click',()=>{
  const selectedLevel=startLevel.value;
@@ -175,7 +175,7 @@ playerSprite.addEventListener('load',()=>{
 });
 if(savedRun){
  const label=savedRun.mazeRun?'Maze · ':'Free Play · Round ';
- showGameMenu('Resume your run · '+label+(savedRun.mazeRun?'Keep the dot alive':savedRun.roundNumber),savedRun.mazeRun?MAZE_SELECTION:levelSelection(savedRun.freePlay,savedRun.roundNumber));
+ showGameMenu('Resume your run · '+label+(savedRun.mazeRun?'Amazing Appreciation':savedRun.roundNumber),savedRun.mazeRun?MAZE_SELECTION:levelSelection(savedRun.freePlay,savedRun.roundNumber));
  startButton.textContent='Resume';
 }else showGameMenu(startMessage,FREE_PLAY_SELECTION);
 syncFullscreenLayout();

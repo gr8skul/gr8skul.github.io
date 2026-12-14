@@ -74,6 +74,7 @@ function restoreRunProgress(saved){
  if(fartClouds[0])fartClouds[0].id??=goblinEatCount;
  roundChords=saved.roundChords??[];
  sheetNoteCount=sheetNotes.length;
+ if(goblin)goblin.hits=Math.min(goblin.hits,GOBLIN_MAX_HITS);
  Object.assign(hero,saved.hero);
  Object.assign(score,{Clouds:0},saved.score);
  Object.assign(trophyCounts,saved.trophyCounts);

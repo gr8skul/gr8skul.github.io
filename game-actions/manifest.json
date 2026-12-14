@@ -1,7 +1,7 @@
 {
   "id": "/game-actions/",
-  "name": "GR8SKUL Game",
-  "short_name": "GR8SKUL Game",
+  "name": "Amazing Appreciation",
+  "short_name": "Amazing Appreciation",
   "start_url": "/?view=game",
   "scope": "/",
   "display": "standalone",
