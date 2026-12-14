@@ -2,8 +2,8 @@
 'use strict';
 
 let mazeGrid=[], mazeLeft=20, mazeTop=10, mazeCell=40, mazeCols=23, mazeRows=13;
-let mazeDot={x:480,y:270,radius:30,maxRadius:54,shrinkPerSecond:.7,lift:0,rewarded:false,boomUntil:0};
-const MAZE_GIRL_HIT_RADIUS=30,MAZE_GIRL_LIFT_PER_HIT=.2,MAZE_GIRL_LIFT_DECAY=.035,MAZE_GIRL_BOOM_MS=1800;
+let mazeDot={x:480,y:270,lift:.46,rewarded:false,boomUntil:0};
+const MAZE_GIRL_HIT_RADIUS=30,MAZE_GIRL_LIFT_PER_HIT=.18,MAZE_GIRL_LIFT_DECAY=.0107,MAZE_GIRL_BOOM_MS=1800;
 const mazeGirlSprite=new Image();
 mazeGirlSprite.src='assets/characters/girl/blonde-lift.png?v=20261214-girl-target';
 const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=12.5;
@@ -36,7 +36,7 @@ function buildMaze(){
  // Four marked positions on the clear cardinal firing lanes.
  for(const [x,y] of [[11,3],[11,9],[5,6],[17,6]])mazeGrid[y][x]=0;
  const cx=11,cy=6;
- mazeDot={x:mazeLeft+(cx+.5)*mazeCell,y:mazeTop+(cy+.5)*mazeCell,radius:30,maxRadius:54,shrinkPerSecond:.7,lift:0,rewarded:false,boomUntil:0};
+ mazeDot={x:mazeLeft+(cx+.5)*mazeCell,y:mazeTop+(cy+.5)*mazeCell,lift:.46,rewarded:false,boomUntil:0};
 }
 function mazeOpenCell(x,y){return y>=0&&y<mazeRows&&x>=0&&x<mazeCols&&mazeGrid[y]?.[x]===0}
 function mazeCellCenter(x,y){return{x:mazeLeft+(x+.5)*mazeCell,y:mazeTop+(y+.5)*mazeCell}}
@@ -315,7 +315,7 @@ function mazeStartRound(now=gameNow()){
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
  p=mazeCellCenter(1,11);spawnSpider(p.x,p.y);spiders[0].radius=17.5;
- mazeDot.radius=30;mazeDot.lift=0;mazeDot.rewarded=false;mazeDot.boomUntil=0;updateLifeDisplay();
+ mazeDot.lift=.46;mazeDot.rewarded=false;mazeDot.boomUntil=0;updateLifeDisplay();
 }
 startRound=function(now){return mazeActive?mazeStartRound(now):mazeOriginal.startRound(now)};
 checkRoundProgress=function(...args){return mazeActive?undefined:mazeOriginal.checkRoundProgress(...args)};
@@ -324,8 +324,8 @@ roundGoal=function(){return mazeActive?'Keep her safe and land whole notes':maze
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Guide whole notes into the blonde character in the center.',
  'Each whole note lifts her shirt a little. As time passes without another hit, she lowers it.',
- 'A complete lift shows the BOOM! 1,000 banner and awards 1,000 points. The award can happen again after she lowers fully.',
- 'If the center timer runs out, the Goblin consumes you. Notes stop when they hit an obstacle.',
+ 'A complete lift shows the BOOM! 1,000 banner and awards 1,000 points once per Maze run.',
+ 'Without whole-note hits she lowers. When she is fully lowered, the Goblin consumes you. Notes stop at obstacles.',
  'The Goblin, robot, spiders, and fart cloud stalk you and crowd the firing lanes.'
 ]};
 beginLevel=function(selection,keepRun=false){
@@ -343,12 +343,9 @@ function liftMazeGirl(now){
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
- mazeDot.radius=Math.max(0,mazeDot.radius-mazeDot.shrinkPerSecond*dt);
- if(now>=(mazeDot.boomUntil||0)){
-  mazeDot.lift=Math.max(0,(mazeDot.lift||0)-MAZE_GIRL_LIFT_DECAY*dt);
-  if(mazeDot.lift===0&&mazeDot.rewarded)mazeDot.rewarded=false;
- }else mazeDot.lift=1;
- if(mazeDot.radius<=0){
+ if(now>=(mazeDot.boomUntil||0))mazeDot.lift=Math.max(0,(mazeDot.lift||0)-MAZE_GIRL_LIFT_DECAY*dt);
+ else mazeDot.lift=1;
+ if(mazeDot.lift<=0){
   if(!goblin)spawnGoblin(now);
   goblin.x=mazeDot.x;goblin.y=mazeDot.y;
   consumePlayer(now,true);
@@ -372,7 +369,7 @@ saveRunProgress=function(...args){
 restoreRunProgress=function(saved){
  if(!saved?.mazeRun){mazeActive=false;return mazeOriginal.restoreRunProgress(saved)}
  mazeActive=true;buildMaze();mazeGrid=saved.mazeGrid??mazeGrid;
- if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);mazeDot.lift??=0;mazeDot.rewarded??=false;mazeDot.boomUntil??=0;if(saved.hero)Object.assign(hero,saved.hero);
+ if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);mazeDot.lift??=Math.max(0,Math.min(1,(mazeDot.radius??30)/(mazeDot.maxRadius??54)));mazeDot.rewarded??=false;mazeDot.boomUntil??=0;if(saved.hero)Object.assign(hero,saved.hero);
  life=saved.life;creativity=saved.creativity;freePlay=true;roundNumber=1;roundWon=false;
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);hiScoreRunId=saved.hiScoreRunId??null;
