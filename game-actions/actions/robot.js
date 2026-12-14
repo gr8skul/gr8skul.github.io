@@ -17,7 +17,8 @@ function robotFacing(){
  return robotBolts[0]?.side??(hero.x<robot.x?-1:1);
 }
 function robotLaserArm(side){
- return {x:robot.x+side*50,y:robot.y+Math.sin(robot.phase)*2.5-12};
+ const scale=mazeActive?MAZE_ROBOT_SCALE:1;
+ return {x:robot.x+side*50*scale,y:robot.y+(Math.sin(robot.phase)*2.5-12)*scale};
 }
 
 
@@ -97,5 +98,5 @@ function drawRobot(){
  if(robot.hits<ROBOT_MAX_HITS)drawEnemyHealthBar(robot.x,robot.y-77,robot.hits/ROBOT_MAX_HITS,68,'#ff685d');
 }
 function drawRobotBolts(now){for(const b of robotBolts){drawLightning(b.startX,b.startY,b.x,b.y,Math.floor(now/24)+b.x,'#70eaff',4);ctx.save();ctx.fillStyle='#e6ffff';ctx.shadowColor='#6eeaff';ctx.shadowBlur=18;ctx.beginPath();ctx.arc(b.x,b.y,5,0,Math.PI*2);ctx.fill();ctx.restore()}}
-function hitRobot(now){if(!robot)return;recordScore('Robots',robot.x,robot.y,now);const x=robot.x,y=robot.y,zapped=robot.zapped,pieces=[];const colors=['#d6e0e7','#596477','#fb534a','#fff2b2'];for(let i=0;i<24;i++){const a=Math.random()*Math.PI*2,speed=65+Math.random()*205;pieces.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-65,size:4+Math.random()*12,life:.75+Math.random()*.65,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*14})}robotBurst={x,y,start:now,pieces};robot=null;robotRespawnAt=now+ENEMY_RESPAWN_MS;robotBolts.length=0;creativity=Math.min(MAX_CREATIVITY,creativity+1);updateLifeDisplay();syncFireCadence();whiteFlashUntil=now+520;launchHudBolt(x,y,'creativityBar','#baffd8',now);}
+function hitRobot(now){if(!robot)return;recordScore('Robots',robot.x,robot.y,now);const x=robot.x,y=robot.y,zapped=robot.zapped,pieces=[];const colors=['#d6e0e7','#596477','#fb534a','#fff2b2'];for(let i=0;i<24;i++){const a=Math.random()*Math.PI*2,speed=65+Math.random()*205;pieces.push({x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-65,size:4+Math.random()*12,life:.75+Math.random()*.65,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*14})}robotBurst={x,y,start:now,pieces};robot=null;robotRespawnAt=now+ENEMY_RESPAWN_MS;robotBolts.length=0;whiteFlashUntil=now+520;}
 function drawRobotBurst(){if(!robotBurst)return;for(const p of robotBurst.pieces){if(p.life<=0)continue;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size);ctx.restore()}}
