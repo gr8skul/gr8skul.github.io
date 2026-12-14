@@ -149,10 +149,11 @@ function mazeSegmentHitsDot(x1,y1,x2,y2){
 }
 function drawMazeGirl(now){
  const win=now<mazeDot.boomUntil;
- const middle=!win&&mazeDot.stage>0&&liftSteps.naturalWidth;
+ const middle=!win&&mazeDot.stage>=2&&liftSteps.naturalWidth;
  const sheet=middle?liftSteps:mazeGirlSprite;
  if(sheet.complete&&sheet.naturalWidth){
-  const frame=win?5:middle?mazeDot.stage-1:0;
+  // Original idle and one-hand poses, six two-hand poses, then the original smile.
+  const frame=win?5:middle?mazeDot.stage-2:Math.min(1,mazeDot.stage);
   const fw=sheet.naturalWidth/2,fh=sheet.naturalHeight/3;
   const sx=(frame%2)*fw,sy=Math.floor(frame/2)*fh;
   ctx.save();ctx.translate(mazeDot.x,mazeDot.y);ctx.scale(1+Math.sin(now/260)*.012,1+Math.sin(now/260)*.012);
@@ -329,7 +330,7 @@ roundGoal=function(){return mazeActive?'Keep her safe and land whole notes':maze
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Land whole notes on the blonde character in the center.',
  'Each whole note raises her arms one step. After five seconds without a hit she drops one step every five seconds.',
- 'Reach seven steps for 1,000 points. After three seconds she resets and you can score again.',
+ 'Reach eight steps for 1,000 points. After three seconds she resets and you can score again.',
  'You have 43 seconds to start each sequence. Once she lowers fully, hit within five seconds or the Goblin gets you.',
  'The Goblin, robot, spiders, and fart cloud stalk you and contest your vantage points.'
 ]};
@@ -341,7 +342,7 @@ beginLevel=function(selection,keepRun=false){
 };
 function liftMazeGirl(now){
  if(playerDead||mazeDot.boomUntil)return;
- if(++mazeDot.stage===7){
+ if(++mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   score.Staves++;updateScore();
  }else mazeDot.lowerAt=now+5000;
@@ -381,7 +382,7 @@ restoreRunProgress=function(saved){
  mazeActive=true;buildMaze();mazeGrid=saved.mazeGrid??mazeGrid;
  if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);
  if(saved.mazeDot?.stage==null){
-  mazeDot.stage=Math.min(6,Math.round((saved.mazeDot?.lift||0)*6));
+  mazeDot.stage=Math.min(7,Math.round((saved.mazeDot?.lift||0)*7));
   mazeDot.boomUntil=0;mazeDot.lowerAt=saved.time+(mazeDot.stage?5000:43000);
  }
  if(saved.hero)Object.assign(hero,saved.hero);
