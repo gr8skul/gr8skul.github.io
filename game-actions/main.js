@@ -140,8 +140,8 @@ for(const select of [startLevel,liveLevel]){
  select.value=FREE_PLAY_SELECTION;
 }
 let savedRun=readRunSave();
-if(savedRun&&!savedRun.freePlay){clearRunSave();savedRun=null}
-else if(savedRun){savedRun.roundNumber=1;savedRun.restartRound=true}
+if(savedRun){clearRunSave();savedRun=null}
+try{const mazeSave=JSON.parse(localStorage.getItem('gr8skul.maze-run'));if(mazeSave?.mazeRun===true&&mazeSave.version===1)savedRun=mazeSave}catch{}
 startLevel.addEventListener('change',()=>{
  if(savedRun)startButton.textContent=startLevel.value===levelSelection(savedRun.freePlay,savedRun.roundNumber)
   ?'Resume':'Start';
@@ -149,7 +149,7 @@ startLevel.addEventListener('change',()=>{
 startButton.addEventListener('click',()=>{
  const selectedLevel=startLevel.value;
  if(!savedRun){beginLevel(selectedLevel);return}
- const currentSave=readRunSave();
+ const currentSave=savedRun?.mazeRun===true?JSON.parse(localStorage.getItem('gr8skul.maze-run')||'null'):readRunSave();
  savedRun=null;
  if(!currentSave){beginLevel(selectedLevel);return}
 
