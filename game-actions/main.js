@@ -12,6 +12,7 @@ function frame(realNow){
  const now=gameNow(realNow);
  const dt=last?Math.min(.04,(now-last)/1000):0;last=now;
  updateRoundTempo(now);
+ updateMazeDot(dt,now);
  move(dt);
  updateSpider(dt,now);
  updateRobot(dt,now);
@@ -58,7 +59,7 @@ const pauseRuleList=document.getElementById('pauseRuleList');
 const pauseLevel=document.getElementById('pauseLevel');
 const pauseGoal=document.getElementById('pauseGoal');
 let quitWasPaused=false;
-const startMessage='WRITE SOME MUSIC';
+const startMessage='KEEP THE DOT ALIVE';
 
 function levelSelection(isFreePlay,round){return isFreePlay?FREE_PLAY_SELECTION:String(round)}
 function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
@@ -76,12 +77,10 @@ function enterPlay(){
  syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});
 }
 function beginLevel(selection,keepRun=false){
- const isFreePlay=selection===FREE_PLAY_SELECTION;
- const level=isFreePlay?1:Number(selection);
- if(!Number.isInteger(level)||!levels[level-1])return;
+ if(selection!==FREE_PLAY_SELECTION)return;
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
  if(!keepRun)hiScoreRunId=null;
- freePlay=isFreePlay;roundNumber=level;resetPlayer(keepRun);startRound(gameNow());
+ freePlay=true;roundNumber=1;resetPlayer(keepRun);startRound(gameNow());
  enterPlay();saveRunProgress(!keepRun);
 }
 
@@ -130,7 +129,7 @@ document.getElementById('quitConfirm').addEventListener('click',()=>{
 
 for(const select of [startLevel,liveLevel]){
  const option=document.createElement('option');
- option.value=FREE_PLAY_SELECTION;option.textContent='Free Play · C major scale';
+ option.value=FREE_PLAY_SELECTION;option.textContent='Free Play · Maze';
  select.appendChild(option);
  for(const [index,level] of levels.entries()){
   const option=document.createElement('option');
@@ -141,6 +140,8 @@ for(const select of [startLevel,liveLevel]){
  select.value=FREE_PLAY_SELECTION;
 }
 let savedRun=readRunSave();
+if(savedRun&&!savedRun.freePlay){clearRunSave();savedRun=null}
+else if(savedRun){savedRun.roundNumber=1;savedRun.restartRound=true}
 startLevel.addEventListener('change',()=>{
  if(savedRun)startButton.textContent=startLevel.value===levelSelection(savedRun.freePlay,savedRun.roundNumber)
   ?'Resume':'Start';
