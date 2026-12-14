@@ -1,7 +1,7 @@
 /* GR8SKUL Free Play maze mode */
 'use strict';
 
-let mazeActive=false, mazeGrid=[], mazeLeft=20, mazeTop=10, mazeCell=40, mazeCols=23, mazeRows=13;
+let mazeGrid=[], mazeLeft=20, mazeTop=10, mazeCell=40, mazeCols=23, mazeRows=13;
 let mazeDot={x:480,y:270,radius:30,maxRadius:54,shrinkPerSecond:.7};
 const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=10;
 const mazeOriginal={move,updateSpider,updateRobot,updateGoblin,updateGoblinEffects,drawHero,drawSpider,drawRobot,drawGoblin,drawFieldBackground,checkEnemyContact,startRound,checkRoundProgress,continueRound,roundGoal,roundRules,beginLevel,saveRunProgress,restoreRunProgress,muzzlePoint};
