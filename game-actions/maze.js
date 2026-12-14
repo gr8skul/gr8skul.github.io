@@ -184,7 +184,7 @@ function mazeDraw(){
  ctx.restore();
 }
 
-drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#111';ctx.fillText('WHOLE NOTES LIFT HER SHIRT · DON'T LET THE GOBLIN GET HER',W/2,12);ctx.restore()};
+drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#111';ctx.fillText("WHOLE NOTES LIFT HER SHIRT · DON'T LET THE GOBLIN GET YOU",W/2,12);ctx.restore()};
 muzzlePoint=function(){return mazeActive?{x:hero.x+hero.dx*14,y:hero.y-9+hero.dy*14}:mazeOriginal.muzzlePoint()};
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
