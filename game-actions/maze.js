@@ -147,13 +147,21 @@ function mazeTraceClear(x1,y1,x2,y2,radius=2){
 function mazeSegmentHitsDot(x1,y1,x2,y2){
  return pointSegmentDistance(mazeDot.x,mazeDot.y,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS+8;
 }
+// Order by hand and hem height across both sheets. Skip the two-hand
+// waistband pose, which would undo the one-handed lift.
+const mazeLiftPoses=[
+ [mazeGirlSprite,0],[mazeGirlSprite,1],[liftSteps,1],
+ [liftSteps,2],[mazeGirlSprite,2],[liftSteps,3],
+ [liftSteps,4],[liftSteps,5],[mazeGirlSprite,5]
+];
 function drawMazeGirl(now){
  const win=now<mazeDot.boomUntil;
- const middle=!win&&mazeDot.stage>=2&&liftSteps.naturalWidth;
- const sheet=middle?liftSteps:mazeGirlSprite;
+ let [sheet,frame]=mazeLiftPoses[win?8:Math.min(7,mazeDot.stage)];
+ if(sheet===liftSteps&&!sheet.naturalWidth){
+  sheet=mazeGirlSprite;
+  frame=mazeDot.stage<4?1:mazeDot.stage<6?2:3;
+ }
  if(sheet.complete&&sheet.naturalWidth){
-  // Original idle and one-hand poses, six two-hand poses, then the original smile.
-  const frame=win?5:middle?mazeDot.stage-2:Math.min(1,mazeDot.stage);
   const fw=sheet.naturalWidth/2,fh=sheet.naturalHeight/3;
   const sx=(frame%2)*fw,sy=Math.floor(frame/2)*fh;
   ctx.save();ctx.translate(mazeDot.x,mazeDot.y);
@@ -332,7 +340,7 @@ continueRound=function(...args){return mazeActive?undefined:mazeOriginal.continu
 roundGoal=function(){return mazeActive?'Keep her safe and land whole notes':mazeOriginal.roundGoal()};
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Land whole notes on the blonde character in the center.',
- 'Each whole note raises her arms one step. After five seconds without a hit she drops one step every five seconds.',
+ 'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Reach eight steps for 1,000 points. After three seconds she resets and you can score again.',
  'You have 43 seconds to start each sequence. Once she lowers fully, hit within five seconds or the Goblin gets you.',
  'The Goblin, robot, spiders, and fart cloud stalk you and contest your vantage points.'
@@ -348,7 +356,7 @@ function liftMazeGirl(now){
  if(++mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   score.Staves++;updateScore();
- }else mazeDot.lowerAt=now+5000;
+ }else mazeDot.lowerAt=now+3000;
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
@@ -356,10 +364,11 @@ function updateMazeDot(dt,now){
   if(now<mazeDot.boomUntil)return;
   mazeDot.stage=0;mazeDot.boomUntil=0;mazeDot.lowerAt=now+43000;
  }
- if(now<mazeDot.lowerAt)return;
- if(mazeDot.stage>0){
-  mazeDot.stage--;mazeDot.lowerAt=now+5000;
- }else{
+ while(mazeDot.stage>0&&now>=mazeDot.lowerAt){
+  mazeDot.stage--;
+  mazeDot.lowerAt+=mazeDot.stage===0?5000:2000;
+ }
+ if(mazeDot.stage===0&&now>=mazeDot.lowerAt){
   if(!goblin)spawnGoblin(now);
   goblin.x=mazeDot.x;goblin.y=mazeDot.y;
   consumePlayer(now,true);
@@ -386,7 +395,7 @@ restoreRunProgress=function(saved){
  if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);
  if(saved.mazeDot?.stage==null){
   mazeDot.stage=Math.min(7,Math.round((saved.mazeDot?.lift||0)*7));
-  mazeDot.boomUntil=0;mazeDot.lowerAt=saved.time+(mazeDot.stage?5000:43000);
+  mazeDot.boomUntil=0;mazeDot.lowerAt=saved.time+(mazeDot.stage?3000:43000);
  }
  if(saved.hero)Object.assign(hero,saved.hero);
  life=saved.life;creativity=saved.creativity;freePlay=true;roundNumber=1;roundWon=false;
