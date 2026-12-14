@@ -244,9 +244,9 @@ function updateMazeGoblinSmoke(dt,now){
 function drawMazeGoblinSmoke(){
  for(const shot of mazeGoblinSmokeShots){
   ctx.save();ctx.translate(shot.x,shot.y);
-  ctx.fillStyle='rgba(127,105,75,.48)';ctx.beginPath();ctx.arc(-shot.dx*11,-shot.dy*11,10,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='rgba(161,137,99,.72)';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='rgba(224,207,171,.92)';ctx.beginPath();ctx.arc(shot.dx*2,shot.dy*2,4.5,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(79,93,73,.48)';ctx.beginPath();ctx.arc(-shot.dx*11,-shot.dy*11,10,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(120,135,109,.72)';ctx.beginPath();ctx.arc(0,0,8,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(208,218,193,.92)';ctx.beginPath();ctx.arc(shot.dx*2,shot.dy*2,4.5,0,Math.PI*2);ctx.fill();
   ctx.restore();
 }
 }
@@ -278,7 +278,6 @@ function mazeStartRound(now=gameNow()){
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
  p=mazeCellCenter(1,11);spawnSpider(p.x,p.y);spiders[0].radius=17.5;
- mazeGoblinSmokeShots=[];mazeNextSmokeAt=now+1800;
  mazeDot.radius=30;updateLifeDisplay();
 }
 startRound=function(now){return mazeActive?mazeStartRound(now):mazeOriginal.startRound(now)};
