@@ -145,8 +145,8 @@ updateGoblinEffects=function(dt,now){
  const farX=Math.max(cloud.x,W-cloud.x),farY=Math.max(cloud.y,H-cloud.y);
  if(cloud.radius>=Math.hypot(farX,farY))fartClouds.length=0;
 };
-drawHero=function(){ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(.28,.28);ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
-drawSpider=function(){const all=spiders;for(const s of all){spiders=[s];ctx.save();ctx.translate(s.x,s.y);ctx.scale(.38,.38);ctx.translate(-s.x,-s.y);mazeOriginal.drawSpider();ctx.restore()}spiders=all};
+drawHero=function(){ctx.save();ctx.translate(hero.x,hero.y);ctx.scale(.25,.25);ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
+drawSpider=function(){const all=spiders;for(const s of all){spiders=[s];ctx.save();ctx.translate(s.x,s.y);ctx.scale(.32,.32);ctx.translate(-s.x,-s.y);mazeOriginal.drawSpider();ctx.restore()}spiders=all};
 drawRobot=function(){if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(.27,.27);ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
 drawGoblin=function(){if(!goblin)return;ctx.save();ctx.translate(goblin.x,goblin.y);ctx.scale(.27,.27);ctx.translate(-goblin.x,-goblin.y);mazeOriginal.drawGoblin();ctx.restore()};
 
@@ -188,7 +188,7 @@ roundRules=function(){return[
 beginLevel=function(selection,keepRun=false){
  if(selection!==FREE_PLAY_SELECTION)return;
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
- clearRunSave();hiScoreRunId=null;resetPlayer(false);mazeStartRound(gameNow());
+ clearRunSave();localStorage.removeItem(MAZE_SAVE_KEY);hiScoreRunId=null;resetPlayer(false);mazeStartRound(gameNow());
  enterPlay();saveRunProgress(true);
 };
 function updateMazeDot(dt,now){
@@ -200,7 +200,41 @@ function updateMazeDot(dt,now){
   consumePlayer(now,true);
  }
 }
-const mazeOriginalSave=saveRunProgress;
-saveRunProgress=function(){};
+const MAZE_SAVE_KEY='gr8skul.maze-run';
+function readMazeRun(){
+ try{const saved=JSON.parse(localStorage.getItem(MAZE_SAVE_KEY));return saved?.mazeRun===true&&saved.version===1?saved:null}catch{return null}
+}
+saveRunProgress=function(){
+ if(!gameActive||playerDead)return;
+ try{localStorage.setItem(MAZE_SAVE_KEY,JSON.stringify({
+  mazeRun:true,version:1,time:gameNow(),freePlay:true,roundNumber:1,
+  mazeGrid,mazeDot,hero,life,creativity,score,hiScoreRunId,
+  roundStartedAt,spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
+  goblin,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,
+  notes,currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
+ }))}catch{}
+};
+restoreRunProgress=function(saved){
+ if(!saved?.mazeRun){mazeStartRound(gameNow());return}
+ mazeActive=true;buildMaze();mazeGrid=saved.mazeGrid??mazeGrid;
+ Object.assign(mazeDot,saved.mazeDot);Object.assign(hero,saved.hero);
+ life=saved.life;creativity=saved.creativity;freePlay=true;roundNumber=1;roundWon=false;
+ roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
+ overtimeSteps=overtimeStepCount(saved.time);hiScoreRunId=saved.hiScoreRunId??null;
+ spiders=saved.spiders??[];nextSpiderId=saved.nextSpiderId??1;spiderBursts=saved.spiderBursts??[];
+ robot=saved.robot??null;robotRespawnAt=saved.robotRespawnAt??0;robotBurst=saved.robotBurst??null;robotBolts=saved.robotBolts??[];
+ goblin=saved.goblin??null;goblinRespawnAt=saved.goblinRespawnAt??0;goblinEatCount=saved.goblinEatCount??0;
+ goblinBurst=saved.goblinBurst??null;goblinFarts=saved.goblinFarts??[];goblinEatenNotes=saved.goblinEatenNotes??[];fartClouds=saved.fartClouds??[];
+ notes.length=0;notes.push(...(saved.notes??[]));notesPlacedThisRound=2;
+ currentNote=saved.currentNote??0;lastFireInput=saved.lastFireInput??0;lastShot=saved.lastShot??0;firePace=saved.firePace??0;
+ nextAllowedShotAt=saved.nextAllowedShotAt??0;hurtUntil=saved.hurtUntil??0;whiteFlashUntil=saved.whiteFlashUntil??0;nextDamageAt=saved.nextDamageAt??0;
+ Object.assign(score,{Clouds:0},saved.score??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
+ updateScore();updateLifeDisplay();
+};
+const mazeOriginalShowGameMenu=showGameMenu;
+showGameMenu=function(message,level,finished=false){
+ if(finished)localStorage.removeItem(MAZE_SAVE_KEY);
+ mazeOriginalShowGameMenu(message,FREE_PLAY_SELECTION,finished);
+};
 
 buildMaze();mazeStartRound(gameNow());paintField();drawFieldBackground(gameNow());drawHero();
