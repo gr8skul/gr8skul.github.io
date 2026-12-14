@@ -85,6 +85,19 @@ button:hover{background:#eee}
  .player-dock.in-music .bandcamp-player{height:min(500px,calc(100vh - 105px));min-height:280px}
  .view-frame{height:calc(100vh - 220px);min-height:250px}
 }
+@media (any-pointer:coarse), (max-width:500px){
+ .app.game-active{
+  display:grid;grid-template-columns:minmax(0,1fr);
+  grid-template-rows:auto minmax(410px,1fr) auto;
+  height:100vh;height:100dvh;padding-bottom:0
+ }
+ .game-active main{grid-row:2;min-height:0}
+ .game-active #gameView,.game-active .game-frame{height:100%;min-height:0}
+ .game-active .player-dock{position:static;grid-row:3;padding-inline:0;box-shadow:none}
+}
+@media (any-pointer:coarse) and (orientation:landscape){
+ .app.game-active{grid-template-rows:auto minmax(290px,1fr) auto}
+}
 </style>
 </head>
 <body>
@@ -116,7 +129,7 @@ button:hover{background:#eee}
       <iframe class="view-frame" title="GR8SKUL Art gallery" data-src="/gallery.html?embedded=1" loading="lazy"></iframe>
     </section>
     <section class="view" id="gameView" aria-label="Game" hidden>
-      <iframe class="view-frame game-frame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=lift-scale130" loading="lazy"></iframe>
+      <iframe class="view-frame game-frame" title="GR8SKUL Game" data-src="/game-actions/game.html?embedded=1&amp;v=walk-dock1" loading="lazy"></iframe>
     </section>
   </main>
 
@@ -136,6 +149,7 @@ button:hover{background:#eee}
     buttons.forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.view===name)));
     // Keep the Bandcamp iframe mounted in one place. Changing its position with CSS
     // avoids reparenting/reloading the cross-origin player, preserving playback.
+    document.querySelector('.app').classList.toggle('game-active',name==='game');
     playerDock.classList.toggle('in-music',name==='music');
     document.querySelector('.app').classList.toggle('music-active',name==='music');
     const frame=views[name]?.querySelector('iframe[data-src]');

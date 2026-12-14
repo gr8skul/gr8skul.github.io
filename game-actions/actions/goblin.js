@@ -182,7 +182,8 @@ function updateGoblin(dt,now){
  if(goblinOpeningTimerEnabled()&&!roundWon&&!playerDead&&!hasPlacedTwoNotes()&&now>=goblinOpeningDeadline){
   consumePlayer(now,true);return;
  }
- advanceEnemyWalk(goblin,x,y);
+ // Maze movement counts the actual step after restoring the patrol position.
+ if(!mazeActive)advanceEnemyWalk(goblin,x,y);
  if(!roundWon&&!playerDead&&now>=goblin.nextEatAt){
   eatGoblinNote(now);
   spawnGoblinEffects(now);
@@ -211,7 +212,7 @@ function drawGoblinPose(x,y,flipped,bite,reacting){
   if(goblinSprite.complete&&goblinSprite.naturalWidth)drawGoblinBiteNose(width,height);
   ctx.restore();
  }else{
-  const pose=enemyWalkSprite(enemyWalkPhase(goblin,13),goblinSprite,goblinStepSprite,goblinOppositeStepSprite);
+  const pose=enemyWalkSprite(enemyWalkPhase(goblin,mazeActive?22:16),goblinSprite,goblinStepSprite,goblinOppositeStepSprite);
   if(!drawEnemySprite(pose,goblinHitSprite,x,y,GOBLIN_WIDTH,GOBLIN_HEIGHT,reacting,flipped))drawLetter('G',x,y,78,reacting?'#fff':'#f2ad74');
  }
 }
