@@ -322,11 +322,11 @@ checkRoundProgress=function(...args){return mazeActive?undefined:mazeOriginal.ch
 continueRound=function(...args){return mazeActive?undefined:mazeOriginal.continueRound(...args)};
 roundGoal=function(){return mazeActive?'Keep her safe and land whole notes':mazeOriginal.roundGoal()};
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
- 'Guide whole notes into the blonde character in the center.',
- 'Each whole note lifts her shirt a little. As time passes without another hit, she lowers it.',
- 'A complete lift shows the BOOM! 1,000 banner and awards 1,000 points once per Maze run.',
- 'Without whole-note hits she lowers. When she is fully lowered, the Goblin consumes you. Notes stop at obstacles.',
- 'The Goblin, robot, spiders, and fart cloud stalk you and crowd the firing lanes.'
+ 'Land whole notes on the blonde character in the center.',
+ 'Each whole note lifts her shirt one stage. Time without hits lowers it, and her pose shows the remaining life.',
+ 'A full lift shows the BOOM! 1,000 badge and awards 1,000 points once in this Maze run.',
+ 'When her shirt is fully lowered, the Goblin consumes you. Notes stop at obstacles.',
+ 'The Goblin, robot, spiders, and fart cloud stalk you and contest your vantage points.'
 ]};
 beginLevel=function(selection,keepRun=false){
  if(selection!==MAZE_SELECTION){mazeActive=false;try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}return mazeOriginal.beginLevel(selection,keepRun)}
