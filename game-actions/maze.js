@@ -233,7 +233,7 @@ restoreRunProgress=function(saved){
 };
 const mazeOriginalShowGameMenu=showGameMenu;
 showGameMenu=function(message,level,finished=false){
- if(finished)localStorage.removeItem(MAZE_SAVE_KEY);
+ if(finished){try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}}
  mazeOriginalShowGameMenu(message,FREE_PLAY_SELECTION,finished);
 };
 
