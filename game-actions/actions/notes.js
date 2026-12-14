@@ -71,7 +71,10 @@ function updateAndDrawNotes(dt,now){
    }else{n.x+=n.dx*420*dt;n.y+=n.dy*420*dt}
    if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){notes.splice(i,1);continue}
    if(mazeActive&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
-    if(n.type===0)mazeDot.radius=Math.min(mazeDot.maxRadius,mazeDot.radius+18);
+    if(n.type===0){
+     mazeDot.radius=Math.min(mazeDot.maxRadius,mazeDot.radius+18);
+     liftMazeGirl(now);
+    }
     notes.splice(i,1);continue
    }
    shrinkFartCloud(n,startX,startY,now);

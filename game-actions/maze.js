@@ -2,7 +2,10 @@
 'use strict';
 
 let mazeGrid=[], mazeLeft=20, mazeTop=10, mazeCell=40, mazeCols=23, mazeRows=13;
-let mazeDot={x:480,y:270,radius:30,maxRadius:54,shrinkPerSecond:.7};
+let mazeDot={x:480,y:270,radius:30,maxRadius:54,shrinkPerSecond:.7,lift:0,rewarded:false,boomUntil:0};
+const MAZE_GIRL_HIT_RADIUS=30,MAZE_GIRL_LIFT_PER_HIT=.2,MAZE_GIRL_LIFT_DECAY=.035,MAZE_GIRL_BOOM_MS=1800;
+const mazeGirlSprite=new Image();
+mazeGirlSprite.src='assets/characters/girl/blonde-lift.png?v=20261214-girl-target';
 const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=12.5;
 let mazeGoblinSmokeShots=[],mazeNextSmokeAt=0;
 const mazeGoblinSmokeSprite=new Image();
@@ -33,7 +36,7 @@ function buildMaze(){
  // Four marked positions on the clear cardinal firing lanes.
  for(const [x,y] of [[11,3],[11,9],[5,6],[17,6]])mazeGrid[y][x]=0;
  const cx=11,cy=6;
- mazeDot={x:mazeLeft+(cx+.5)*mazeCell,y:mazeTop+(cy+.5)*mazeCell,radius:30,maxRadius:54,shrinkPerSecond:.7};
+ mazeDot={x:mazeLeft+(cx+.5)*mazeCell,y:mazeTop+(cy+.5)*mazeCell,radius:30,maxRadius:54,shrinkPerSecond:.7,lift:0,rewarded:false,boomUntil:0};
 }
 function mazeOpenCell(x,y){return y>=0&&y<mazeRows&&x>=0&&x<mazeCols&&mazeGrid[y]?.[x]===0}
 function mazeCellCenter(x,y){return{x:mazeLeft+(x+.5)*mazeCell,y:mazeTop+(y+.5)*mazeCell}}
@@ -140,7 +143,33 @@ function mazeTraceClear(x1,y1,x2,y2,radius=2){
  return true;
 }
 function mazeSegmentHitsDot(x1,y1,x2,y2){
- return pointSegmentDistance(mazeDot.x,mazeDot.y,x1,y1,x2,y2)<=mazeDot.radius+8;
+ return pointSegmentDistance(mazeDot.x,mazeDot.y,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS+8;
+}
+function drawMazeGirl(now){
+ const ready=mazeGirlSprite.complete&&mazeGirlSprite.naturalWidth>0;
+ if(ready){
+  const frame=Math.max(0,Math.min(5,Math.floor((mazeDot.lift||0)*6)));
+  const fw=mazeGirlSprite.naturalWidth/2,fh=mazeGirlSprite.naturalHeight/3;
+  const sx=(frame%2)*fw,sy=Math.floor(frame/2)*fh;
+  ctx.save();ctx.translate(mazeDot.x,mazeDot.y);ctx.scale(1+Math.sin(now/260)*.012,1+Math.sin(now/260)*.012);
+  ctx.drawImage(mazeGirlSprite,sx,sy,fw,fh,-46,-46,92,92);ctx.restore();
+ }
+ if(now<(mazeDot.boomUntil||0)){
+  const x=mazeDot.x,y=mazeDot.y-8,pulse=1+Math.sin(now/65)*.04;
+  ctx.save();ctx.translate(x,y);ctx.scale(pulse,pulse);
+  ctx.beginPath();
+  for(let i=0;i<16;i++){
+   const a=-Math.PI/2+i*Math.PI/8,r=i%2===0?23:17;
+   const px=Math.cos(a)*r,py=Math.sin(a)*r;
+   if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();ctx.fillStyle='#ffe477';ctx.strokeStyle='#55251c';ctx.lineWidth=3;ctx.fill();ctx.stroke();
+  ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineJoin='round';
+  ctx.font='bold 10px system-ui';ctx.lineWidth=2;ctx.strokeStyle='#381c1a';ctx.fillStyle='#f05242';
+  ctx.strokeText('BOOM!',0,-5);ctx.fillText('BOOM!',0,-5);
+  ctx.font='bold 9px system-ui';ctx.fillStyle='#30211b';ctx.strokeText('1,000',0,7);ctx.fillText('1,000',0,7);
+  ctx.restore();
+ }
 }
 function mazeDraw(){
  ctx.save();ctx.fillStyle='#d9d0b8';ctx.fillRect(0,0,W,H);
@@ -151,15 +180,11 @@ function mazeDraw(){
   ctx.fillStyle='#29353d';ctx.fillRect(px+2,py+2,mazeCell-4,mazeCell-4);
   ctx.fillStyle='#3e4d55';ctx.fillRect(px+4,py+4,mazeCell-8,5);
  }
- const pulse=1+Math.sin(gameNow()/260)*.08;
- ctx.save();ctx.translate(mazeDot.x,mazeDot.y);ctx.scale(pulse,pulse);
- ctx.shadowColor='#111';ctx.shadowBlur=mazeDot.radius*.7;
- ctx.fillStyle='#f2e8ce';ctx.beginPath();ctx.arc(0,0,mazeDot.radius+5,0,Math.PI*2);ctx.fill();
- ctx.shadowBlur=0;ctx.fillStyle='#000';ctx.beginPath();ctx.arc(0,0,mazeDot.radius,0,Math.PI*2);ctx.fill();
- ctx.restore();ctx.restore();
+ drawMazeGirl(gameNow());
+ ctx.restore();
 }
 
-drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#111';ctx.fillText('KEEP THE CENTER DOT ALIVE · WHOLE NOTES RESTORE IT',W/2,12);ctx.restore()};
+drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#111';ctx.fillText('WHOLE NOTES LIFT HER SHIRT · DON'T LET THE GOBLIN GET HER',W/2,12);ctx.restore()};
 muzzlePoint=function(){return mazeActive?{x:hero.x+hero.dx*14,y:hero.y-9+hero.dy*14}:mazeOriginal.muzzlePoint()};
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
@@ -290,17 +315,17 @@ function mazeStartRound(now=gameNow()){
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
  p=mazeCellCenter(1,11);spawnSpider(p.x,p.y);spiders[0].radius=17.5;
- mazeDot.radius=30;updateLifeDisplay();
+ mazeDot.radius=30;mazeDot.lift=0;mazeDot.rewarded=false;mazeDot.boomUntil=0;updateLifeDisplay();
 }
 startRound=function(now){return mazeActive?mazeStartRound(now):mazeOriginal.startRound(now)};
 checkRoundProgress=function(...args){return mazeActive?undefined:mazeOriginal.checkRoundProgress(...args)};
 continueRound=function(...args){return mazeActive?undefined:mazeOriginal.continueRound(...args)};
-roundGoal=function(){return mazeActive?'Keep the center dot alive':mazeOriginal.roundGoal()};
+roundGoal=function(){return mazeActive?'Keep her safe and land whole notes':mazeOriginal.roundGoal()};
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
- 'Move through the open arena. Four marked vantage points have clear shots at the center dot.',
- 'Shoot the black dot with whole notes to make it grow. Other note values do not restore it.',
- 'The dot shrinks continuously. If it disappears, the Goblin consumes you using the same smoke animation.',
- 'Notes stop when they hit an obstacle.',
+ 'Guide whole notes into the blonde character in the center.',
+ 'Each whole note lifts her shirt a little. As time passes without another hit, she lowers it.',
+ 'A complete lift shows the BOOM! 1,000 banner and awards 1,000 points. The award can happen again after she lowers fully.',
+ 'If the center timer runs out, the Goblin consumes you. Notes stop when they hit an obstacle.',
  'The Goblin, robot, spiders, and fart cloud stalk you and crowd the firing lanes.'
 ]};
 beginLevel=function(selection,keepRun=false){
@@ -309,9 +334,20 @@ beginLevel=function(selection,keepRun=false){
  clearRunSave();try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}hiScoreRunId=null;resetPlayer(false);mazeActive=true;mazeStartRound(gameNow());
  enterPlay();saveRunProgress(true);
 };
+function liftMazeGirl(now){
+ mazeDot.lift=Math.min(1,(mazeDot.lift||0)+MAZE_GIRL_LIFT_PER_HIT);
+ if(mazeDot.lift>=1&&!mazeDot.rewarded){
+  mazeDot.rewarded=true;mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
+  score.Staves++;updateScore();
+ }
+}
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
  mazeDot.radius=Math.max(0,mazeDot.radius-mazeDot.shrinkPerSecond*dt);
+ if(now>=(mazeDot.boomUntil||0)){
+  mazeDot.lift=Math.max(0,(mazeDot.lift||0)-MAZE_GIRL_LIFT_DECAY*dt);
+  if(mazeDot.lift===0&&mazeDot.rewarded)mazeDot.rewarded=false;
+ }else mazeDot.lift=1;
  if(mazeDot.radius<=0){
   if(!goblin)spawnGoblin(now);
   goblin.x=mazeDot.x;goblin.y=mazeDot.y;
@@ -336,7 +372,7 @@ saveRunProgress=function(...args){
 restoreRunProgress=function(saved){
  if(!saved?.mazeRun){mazeActive=false;return mazeOriginal.restoreRunProgress(saved)}
  mazeActive=true;buildMaze();mazeGrid=saved.mazeGrid??mazeGrid;
- if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);if(saved.hero)Object.assign(hero,saved.hero);
+ if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);mazeDot.lift??=0;mazeDot.rewarded??=false;mazeDot.boomUntil??=0;if(saved.hero)Object.assign(hero,saved.hero);
  life=saved.life;creativity=saved.creativity;freePlay=true;roundNumber=1;roundWon=false;
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);hiScoreRunId=saved.hiScoreRunId??null;
