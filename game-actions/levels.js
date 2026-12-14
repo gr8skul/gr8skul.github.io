@@ -20,6 +20,7 @@ const guidedScaleLesson={goal:'Write the C major scale',description:'C major sca
 const freePlayLevel={...guidedScaleLesson,clef:'treble'};
 const FREE_PLAY_SELECTION='free';
 const MAZE_SELECTION='maze';
+let mazeActive=false;
 
 // Both level selectors and the staff use this catalog.
 const trebleLessons=[
