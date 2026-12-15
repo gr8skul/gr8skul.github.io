@@ -80,6 +80,13 @@ function updateFireStick(now){
  if(stick.firedAt!==null&&now-stick.firedAt<noteTypes[tier].interval)return;
  if(fire(now,stick,null,true,tier))stick.firedAt=now;
 }
+// Safari can still zoom on rapid taps. Gameplay uses pointer events.
+for(const surface of [fireStick,joystick,canvas]){
+  const preventZoom=e=>{if(e.cancelable)e.preventDefault()};
+  for(const type of ['touchstart','touchend','dblclick','gesturestart','gesturechange']){
+    surface.addEventListener(type,preventZoom,{passive:false});
+  }
+}
 fireStick.addEventListener('pointerdown',e=>{
  if(fireStickState.id!==null||!gameActive||pausedAt!==null||playerDead||roundWon)return;
  endPointerFire();stopFire();
