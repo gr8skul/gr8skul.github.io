@@ -14,6 +14,7 @@ function frame(realNow){
  updateRoundTempo(now);
  updateMazeDot(dt,now);
  move(dt);
+ updateFireStick(now);
  updateSpider(dt,now);
  updateRobot(dt,now);
  updateGoblin(dt,now);

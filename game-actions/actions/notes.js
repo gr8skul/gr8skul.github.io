@@ -30,7 +30,8 @@ function noteTierLabel(){return ['whole notes only','half notes or slower','quar
 function syncFireCadence(){if(!fireHeld)return;clearInterval(fireTimer);currentNote=fireLocked?autoNoteIndex():Math.min(currentNote,allowedNoteIndex());const cadence=fireLocked?noteTypes[currentNote].interval:Math.max(noteTypes[currentNote].interval,noteTypes[allowedNoteIndex()].interval);fireTimer=setInterval(()=>{if(fireHeld)fire(gameNow(),null,mouseAutoFiring?mouseFirePoint:null,true)},cadence)}
 
 // Aim and fire a note or start and stop autofire
-function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false){
+function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stickTier=null){
+ if(stickTier===null&&fireStickState.id!==null)return false;
  if(playerDead||roundWon||now<nextAllowedShotAt)return false;
  let aimed;
  if(targetPoint)aimed=facePoint(targetPoint);
@@ -39,7 +40,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false){
  const autoIndex=autoNoteIndex();
  const delta=fireLocked?noteTypes[autoIndex].interval:(lastFireInput?now-lastFireInput:1000);
  firePace=fireLocked?autoIndex:(delta>800?0:delta>400?1:delta>205?2:delta>95?3:4);
- currentNote=fireLocked?autoIndex:Math.min(firePace,allowedNoteIndex());
+ currentNote=stickTier??(fireLocked?autoIndex:Math.min(firePace,allowedNoteIndex()));
  lastFireInput=now;lastShot=now;
  const shot={x:aimed.origin.x,y:aimed.origin.y,dx:aimed.dx,dy:aimed.dy,age:0,type:currentNote,contactRadius:12,damage:noteDamageForEnemy(ROBOT_MAX_HITS,creativity),spiderDamage:noteDamageForEnemy(SPIDER_MAX_HITS,creativity),goblinDamage:noteDamageForEnemy(GOBLIN_MAX_HITS,creativity)};
  if(targetPoint){
@@ -47,13 +48,15 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false){
   if(targetPoint.touch)shot.touchAim=true;
   shot.life=Math.hypot(targetPoint.x-shot.x,targetPoint.y-shot.y)/420+.5;
  }
+ if(stickTier!==null)shot.touchAim=true;
  notes.push(shot);
  const cooldown=noteTypes[fireLocked?autoNoteIndex():allowedNoteIndex()].interval;
- playStrum(now,cooldown,automatic);
+ playStrum(now,stickTier===null?cooldown:noteTypes[currentNote].interval,automatic);
  nextAllowedShotAt=now+cooldown;
  return true;
 }
 function startFire(){
+ if(fireStickState.id!==null)return;
  if(playerDead||roundWon||fireHeld)return;
  fireHeld=true;fire();
  syncFireCadence();

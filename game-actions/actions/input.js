@@ -15,6 +15,57 @@ addEventListener('keyup',e=>{keys.delete(arrow[e.code]);if((e.code==='Space'||e.
 const joystick=document.getElementById('joystick');
 let joystickPointer=null,touchAimPointer=null;
 
+const fireStick=document.getElementById('fireStick');
+const fireKnob=fireStick.querySelector('.joystick-knob');
+const fireStickState={id:null,x:0,y:0,tier:-1};
+const stickLabels=['1','1/2','1/4','1/8','1/16'];
+function resetFireStick(){
+ fireStickState.id=null;
+ fireStickState.tier=-1;
+ fireStick.style.removeProperty('--stick-x');
+ fireStick.style.removeProperty('--stick-y');
+ fireStick.classList.remove('engaged');
+ fireKnob.textContent='Fire';
+}
+function moveFireStick(e){
+ const stick=fireStickState;
+ if(e.pointerId!==stick.id)return;
+ e.preventDefault();
+ const box=fireStick.getBoundingClientRect(),radius=box.width/2;
+ const x=e.clientX-box.left-radius,y=e.clientY-box.top-radius;
+ const d=Math.hypot(x,y),strength=Math.min(1,d/radius);
+ const offset=d?strength*radius*.6/d:0;
+ fireStick.style.setProperty('--stick-x',x*offset+'px');
+ fireStick.style.setProperty('--stick-y',y*offset+'px');
+ if(strength<=.09){stick.tier=-1;fireKnob.textContent='Fire';return}
+ stick.x=x/d;stick.y=y/d;
+ stick.tier=Math.min(4,Math.floor((strength-.09)*5/.91));
+}
+function updateFireStick(now){
+ const stick=fireStickState;
+ if(stick.id===null)return;
+ if(playerDead||roundWon||!gameActive||pausedAt!==null){resetFireStick();return}
+ if(stick.tier<0)return;
+ // Movement has already used the left stick for this frame.
+ setFacing(stick.x,stick.y);
+ const tier=Math.min(stick.tier,allowedNoteIndex());
+ if(fireKnob.textContent!==stickLabels[tier])fireKnob.textContent=stickLabels[tier];
+ if(lastShot&&now-lastShot<noteTypes[tier].interval)return;
+ fire(now,stick,null,true,tier);
+}
+fireStick.addEventListener('pointerdown',e=>{
+ if(fireStickState.id!==null||!gameActive||pausedAt!==null||playerDead||roundWon)return;
+ endPointerFire();stopFire();
+ fireStickState.id=e.pointerId;
+ fireStick.setPointerCapture(e.pointerId);
+ fireStick.classList.add('engaged');
+ moveFireStick(e);
+ updateFireStick(gameNow());
+});
+fireStick.addEventListener('pointermove',moveFireStick);
+for(const type of ['pointerup','pointercancel','lostpointercapture']){
+ fireStick.addEventListener(type,e=>{if(e.pointerId===fireStickState.id)resetFireStick()});
+}
 function resetJoystick(){
  joystickPointer=null;
  joystickMove.x=joystickMove.y=0;
@@ -23,7 +74,7 @@ function resetJoystick(){
  joystick.classList.remove('engaged');
 }
 function clearInputs(){
- keys.clear();resetJoystick();endPointerFire();
+ keys.clear();resetJoystick();resetFireStick();endPointerFire();
  mouseMoveHeld=false;mouseTarget=null;stopFire();
 }
 addEventListener('blur',clearInputs);
@@ -75,7 +126,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(!gameActive||pausedAt!==null||playerDead)return;
  if(e.pointerType==='touch'){
   e.preventDefault();
-  if(touchAimPointer!==null||mouseLeftHeld)return;
+  if(fireStickState.id!==null||touchAimPointer!==null||mouseLeftHeld)return;
   touchAimPointer=e.pointerId;
   beginPointerFire(e);
   return;
@@ -85,6 +136,7 @@ canvas.addEventListener('pointerdown',e=>{
  if(e.button===0&&touchAimPointer===null){e.preventDefault();beginPointerFire(e)}
 });
 function beginPointerFire(e){
+ if(fireStickState.id!==null)return;
  if(mouseLeftHeld)return;
  mouseLeftHeld=true;mouseAutoFiring=false;fireLocked=false;mouseFirePoint=pointerWorld(e);
  try{canvas.setPointerCapture(e.pointerId)}catch{}

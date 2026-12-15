@@ -47,7 +47,7 @@ const motionHeads=[
 
 function playerMotionRow(now){
  if(now<strumUntil)return STRUM_ROW;
- if(fireHeld&&now>=autoStrumStart&&now<autoStrumThrough){
+ if((fireHeld||fireStickState.tier>=0)&&now>=autoStrumStart&&now<autoStrumThrough){
   const progress=(now-autoStrumStart)%autoStrumPeriod;
   if(progress<Math.min(115,autoStrumPeriod*.55))return STRUM_ROW;
  }
