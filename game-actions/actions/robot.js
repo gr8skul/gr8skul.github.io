@@ -49,9 +49,12 @@ function updateRobot(dt,now){
  if(robot){
    const x=robot.x,y=robot.y;
    robot.phase+=dt*2;
+   if(mazeActive)mazeMoveActor(robot,dt,72);
+   else{
    const dx=hero.x-robot.x,dy=hero.y-62-robot.y,d=Math.hypot(dx,dy)||1;
    const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(35,Math.min(H+82,robot.y+dy/d*speed*dt));
    advanceEnemyWalk(robot,x,y);
+   }
    if(!robotBolts.length&&robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon){
     const side=robotFacing(),arm=robotLaserArm(side);
     robotBolts.push({x:arm.x,y:arm.y,startX:arm.x,startY:arm.y,side,
@@ -74,8 +77,17 @@ function updateRobot(dt,now){
    }else{
     beam.x+=dx/distance*step;beam.y+=dy/distance*step;
    }
+   if(mazeActive){
+    if(!mazeTraceClear(robot.x,robot.y,arm.x,arm.y,2)){robotBolts.splice(i,1);continue}
+    const dx=beam.x-arm.x,dy=beam.y-arm.y,count=Math.ceil(Math.hypot(dx,dy)/2);
+    for(let k=1;k<=count;k++){
+     if(mazeCanOccupy(arm.x+dx*k/count,arm.y+dy*k/count,3))continue;
+     beam.x=arm.x+dx*(k-1)/count;beam.y=arm.y+dy*(k-1)/count;
+     beam.holdUntil??=now+ROBOT_BEAM_HOLD_MS;break;
+    }
+   }
    const playerY=robotTargetY();
-   if(!playerDead&&!beam.hit&&(mazeActive?mazeHeroDistance(beam.startX,beam.startY,beam.x,beam.y)<=MAZE_BODY_RADIUS+2:pointSegmentDistance(hero.x,playerY,beam.startX,beam.startY,beam.x,beam.y)<=28)){
+   if(!playerDead&&!beam.hit&&(mazeActive?mazeHeroDistance(beam.startX,beam.startY,beam.x,beam.y)<=MAZE_BODY_RADIUS+2&&mazeTraceClear(arm.x,arm.y,hero.x,hero.y,1):pointSegmentDistance(hero.x,playerY,beam.startX,beam.startY,beam.x,beam.y)<=28)){
     beam.hit=true;
     applyRobotBoltHit(now);
    }
@@ -86,7 +98,7 @@ function updateRobot(dt,now){
 // Draw the robot, lightning, and destruction effects
 function drawLightning(x1,y1,x2,y2,seed=1,color='#8ceaff',width=5){
  const dx=x2-x1,dy=y2-y1,len=Math.hypot(dx,dy)||1,n=Math.max(5,Math.ceil(len/22));let q=(seed|0)||1;const rand=()=>{q=(Math.imul(q,1664525)+1013904223)>>>0;return q/4294967296};
- ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor=color;ctx.shadowBlur=14;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);for(let i=1;i<n;i++){const t=i/n,off=(rand()-.5)*22;ctx.lineTo(x1+dx*t-dy/len*off,y1+dy*t+dx/len*off)}ctx.lineTo(x2,y2);ctx.stroke();ctx.strokeStyle='#f5ffff';ctx.lineWidth=Math.max(1,width*.34);ctx.beginPath();ctx.moveTo(x1,y1);for(let i=1;i<n;i++){const t=i/n,off=(rand()-.5)*10;ctx.lineTo(x1+dx*t-dy/len*off,y1+dy*t+dx/len*off)}ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
+ ctx.save();ctx.lineCap='round';ctx.lineJoin='round';ctx.shadowColor=color;ctx.shadowBlur=14;ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x1,y1);for(let i=1;i<n;i++){const t=i/n,off=mazeActive?0:(rand()-.5)*22;ctx.lineTo(x1+dx*t-dy/len*off,y1+dy*t+dx/len*off)}ctx.lineTo(x2,y2);ctx.stroke();ctx.strokeStyle='#f5ffff';ctx.lineWidth=Math.max(1,width*.34);ctx.beginPath();ctx.moveTo(x1,y1);for(let i=1;i<n;i++){const t=i/n,off=mazeActive?0:(rand()-.5)*10;ctx.lineTo(x1+dx*t-dy/len*off,y1+dy*t+dx/len*off)}ctx.lineTo(x2,y2);ctx.stroke();ctx.restore();
 }
 function drawRobot(){
  if(!robot)return;const bob=Math.sin(robot.phase)*2.5;ctx.save();ctx.globalAlpha=.35;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(robot.x,robot.y+40,43,10,0,0,Math.PI*2);ctx.fill();ctx.restore();

@@ -3,12 +3,12 @@
 
 let mazeGrid=[], mazeLeft=20, mazeTop=10, mazeCell=40, mazeCols=23, mazeRows=13;
 let mazeDot={x:480,y:270,stage:0,lowerAt:0,boomUntil:0};
-const MAZE_GIRL_HIT_RADIUS=35,MAZE_GIRL_BOOM_MS=3000;
+const MAZE_GIRL_HIT_RADIUS=26.25,MAZE_GIRL_BOOM_MS=3000;
 const liftSteps=new Image();
 liftSteps.src='assets/characters/girl/lift-steps.png';
 const mazeGirlSprite=new Image();
 mazeGirlSprite.src='assets/characters/girl/blonde-lift.png?v=20261214-girl-target';
-const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=18.75, MAZE_BODY_RADIUS=26, MAZE_BODY_HALF=frameHeight*SPRITE_SCALE*MAZE_HERO_SCALE/2;
+const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=14, MAZE_BODY_RADIUS=19.5, MAZE_BODY_HALF=frameHeight*SPRITE_SCALE*MAZE_HERO_SCALE/2;
 let mazeGoblinSmokeShots=[],mazeNextSmokeAt=0;
 const mazeGoblinSmokeSprite=new Image();
 mazeGoblinSmokeSprite.src='assets/characters/goblin/goblin-smoke.png?v=20261214-smoke-alpha';
@@ -17,10 +17,40 @@ const mazeOriginal={move,updateSpider,updateRobot,updateGoblin,updateGoblinEffec
 
 function mazeRandom(){return Math.random()}
 const mazeWalls=[];
+let laneWidth=40;
+const wideTouch=matchMedia('(any-pointer:coarse) and (orientation:landscape)');
+function fitArena(){
+ const wide=mazeActive&&wideTouch.matches;
+ const width=wide?Math.max(960,Math.min(1440,2*Math.round(innerWidth*H/innerHeight/2))):960;
+ gameShell.classList.toggle('wide-maze',wide);
+ gameShell.style.setProperty('--arena-ratio',String(width/H));
+ if(width===W)return;
+ W=width;laneWidth=40*W/960;mazeLeft=20*W/960;
+ canvas.width=W*1.5;
+}
+function resizeMaze(){
+ if(!mazeActive)return;
+ const old=W,progress=mazeDot;
+ fitArena();
+ if(old===W)return;
+ buildMaze();
+ const center=mazeDot.x;
+ mazeDot={...progress,x:center};
+ scaleMazePositions(W/old);
+ drawFieldBackground(gameNow());drawHero();
+}
+function scaleMazePositions(ratio){
+ for(const obj of [hero,robot,goblin,...spiders,...fartClouds,...notes,...robotBolts,...mazeGoblinSmokeShots,...goblinFarts]){
+  if(!obj)continue;
+  for(const key of ['x','startX','targetX'])if(Number.isFinite(obj[key]))obj[key]*=ratio;
+ }
+}
+addEventListener('resize',resizeMaze);
 function buildMaze(){
+ fitArena();
  const edge=20;
  mazeWalls.length=0;
- // Open arena with a solid border and separated obstacle islands.
+ // Keep the outside lane open.
  // The central cross stays clear so the dot has four reliable firing lanes.
  mazeGrid=Array.from({length:mazeRows},(_,y)=>
   Array.from({length:mazeCols},(_,x)=>(x===0||y===0||x===mazeCols-1||y===mazeRows-1)?1:0)
@@ -28,29 +58,27 @@ function buildMaze(){
  const block=(x1,y1,x2=x1,y2=y1)=>{
   // Keep the coarse grid for routing and use inset rectangles for contact and drawing.
   const inset=edge/2;
-  mazeWalls.push([mazeLeft+x1*mazeCell+inset,mazeTop+y1*mazeCell+inset,
-   (x2-x1+1)*mazeCell-2*inset,(y2-y1+1)*mazeCell-2*inset]);
+  mazeWalls.push([mazeLeft+x1*laneWidth+inset,mazeTop+y1*mazeCell+inset,
+   (x2-x1+1)*laneWidth-2*inset,(y2-y1+1)*mazeCell-2*inset]);
   for(let y=y1;y<=y2;y++)for(let x=x1;x<=x2;x++){
-   if(x!==11&&y!==6)mazeGrid[y][x]=1;
+   mazeGrid[y][x]=1;
   }
  };
- // Freestanding cover blocks shape open routes without creating long corridors.
- [
-  [3,2,5,2],[17,2,19,2],[3,4,4,5],[18,4,19,5],
-  [6,3,6,4],[16,3,16,4],[3,8,4,9],[18,8,19,9],
-  [6,8,6,9],[16,8,16,9],[8,3,9,3],[13,3,14,3],
-  [8,9,9,9],[13,9,14,9],[7,4,7,5],[7,7,7,8],
-  [15,4,15,5],[15,7,15,8]
- ].forEach(([x1,y1,x2,y2])=>block(x1,y1,x2,y2));
- // Four marked positions on the clear cardinal firing lanes.
- for(const [x,y] of [[11,3],[11,9],[5,6],[17,6]])mazeGrid[y][x]=0;
+ // Rotational symmetry gives both sides a long bunker, a short wing
+ // and a pair of offset screens. Leave the center cross open.
+ for(const [x,y,u,v] of [
+  [3,2,5,2],[3,3,3,4],[7,4,8,4],[9,1,9,2],
+  [2,8,2,9],[5,7,5,8],[7,10,9,10],[9,7,9,7]
+ ]){
+  block(x,y,u,v);block(22-u,12-v,22-x,12-y);
+ }
  const cx=11,cy=6;
- mazeDot={x:mazeLeft+(cx+.5)*mazeCell,y:mazeTop+(cy+.5)*mazeCell,stage:0,lowerAt:0,boomUntil:0};
+ mazeDot={x:mazeLeft+(cx+.5)*laneWidth,y:mazeTop+(cy+.5)*mazeCell,stage:0,lowerAt:0,boomUntil:0};
 }
 function mazeOpenCell(x,y){return y>=0&&y<mazeRows&&x>=0&&x<mazeCols&&mazeGrid[y]?.[x]===0}
-function mazeCellCenter(x,y){return{x:mazeLeft+(x+.5)*mazeCell,y:mazeTop+(y+.5)*mazeCell}}
+function mazeCellCenter(x,y){return{x:mazeLeft+(x+.5)*laneWidth,y:mazeTop+(y+.5)*mazeCell}}
 function mazeNearestOpenCell(x,y){
- const cx=Math.max(0,Math.min(mazeCols-1,Math.floor((x-mazeLeft)/mazeCell)));
+ const cx=Math.max(0,Math.min(mazeCols-1,Math.floor((x-mazeLeft)/laneWidth)));
  const cy=Math.max(0,Math.min(mazeRows-1,Math.floor((y-mazeTop)/mazeCell)));
  let best=null,bestD=Infinity;
  for(let yy=0;yy<mazeRows;yy++)for(let xx=0;xx<mazeCols;xx++)if(mazeOpenCell(xx,yy)){
@@ -75,10 +103,10 @@ function mazePathNext(start,goal){
  }
  return node;
 }
-function mazeActorRadius(actor){return actor===robot||actor===goblin?18:actor?.id!==undefined?15:8}
+function mazeActorRadius(actor){return actor===robot||actor===goblin?14:actor?.id!==undefined?11:8}
 function mazeEnemyActors(){return [...spiders,...(robot?[robot]:[]),...(goblin?[goblin]:[])]}
 function mazeEnemySpacing(actor,other){
- const size=a=>a===robot||a===goblin?66:55;
+ const size=a=>a===robot||a===goblin?49.5:41.25;
  return size(actor)+size(other)+5;
 }
 function mazeCanEnemyOccupy(actor,x,y){
@@ -103,6 +131,31 @@ function mazeEnemySeparation(actor){
  }
  return{x,y};
 }
+function mazeDodge(actor,dt){
+ if(actor!==robot&&actor!==goblin&&!spiders.includes(actor))return false;
+ const now=gameNow();
+ if(now>=(actor.evadeAgain||0)){
+  for(const n of notes){
+   const x=actor.x-n.x,y=actor.y-n.y,ahead=x*n.dx+y*n.dy,side=y*n.dx-x*n.dy;
+   if(ahead<78||ahead>185||Math.abs(side)>42)continue;
+   if(n.targetX!==undefined&&Math.hypot(n.targetX-n.x,n.targetY-n.y)<ahead-40)continue;
+   if(!mazeTraceClear(n.x,n.y,actor.x,actor.y))continue;
+   const sign=side<0?-1:1;
+   for(const dir of [sign,-sign]){
+    const dx=-n.dy*dir,dy=n.dx*dir,tx=actor.x+dx*58,ty=actor.y+dy*58;
+    if(!mazeTraceClear(actor.x,actor.y,tx,ty,mazeActorRadius(actor))||!mazeCanEnemyOccupy(actor,tx,ty))continue;
+    actor.evade={dx,dy,until:now+265};actor.evadeAgain=now+2100+Math.random()*1000;
+    actor.mazeTargetCell=null;break;
+   }
+   if(actor.evadeAgain>now)break;
+  }
+ }
+ const step=actor.evade;
+ if(!step||now>=step.until)return false;
+ const x=actor.x,y=actor.y,nx=x+step.dx*215*dt,ny=y+step.dy*215*dt;
+ if(!mazeCanEnemyOccupy(actor,nx,ny)){actor.evade=null;return false}
+ actor.x=nx;actor.y=ny;advanceEnemyWalk(actor,x,y);return true;
+}
 function mazeMoveActorTo(actor,destination,dt,speed){
  if(!actor||playerDead||!destination)return;
  const radius=mazeActorRadius(actor);
@@ -110,6 +163,7 @@ function mazeMoveActorTo(actor,destination,dt,speed){
   const nearest=mazeNearestOpenCell(actor.x,actor.y),cell=mazeCellCenter(nearest.x,nearest.y);
   actor.x=cell.x;actor.y=cell.y;actor.mazeTargetCell=null;
  }
+ if(mazeDodge(actor,dt))return;
  const start=mazeNearestOpenCell(actor.x,actor.y),goal=mazeNearestOpenCell(destination.x,destination.y);
  const goalPoint=mazeCanOccupy(destination.x,destination.y,radius)?destination:mazeCellCenter(goal.x,goal.y);
  let target=goalPoint;
@@ -165,7 +219,7 @@ function mazeHeroDistance(ax,ay,bx=ax,by=ay){
  return mazeBodyDistance(hero.x,hero.y,MAZE_BODY_HALF-MAZE_BODY_RADIUS,ax,ay,bx,by);
 }
 function mazeSegmentHitsDot(x1,y1,x2,y2){
- return mazeBodyDistance(mazeDot.x,mazeDot.y,75,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS+8;
+ return mazeBodyDistance(mazeDot.x,mazeDot.y,56.25,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS+8;
 }
 // Order by hand and hem height across both sheets. Skip the two-hand
 // waistband pose, which would undo the one-handed lift.
@@ -185,7 +239,7 @@ function drawMazeGirl(now){
   const fw=sheet.naturalWidth/2,fh=sheet.naturalHeight/3;
   const sx=(frame%2)*fw,sy=Math.floor(frame/2)*fh;
   ctx.save();ctx.translate(mazeDot.x,mazeDot.y);
-  const scale=2.535;
+  const scale=1.90125;
   ctx.scale(scale,scale);
   ctx.drawImage(sheet,sx,sy,fw,fh,-46,-46,92,92);
   if(win){
@@ -239,7 +293,7 @@ move=function(dt){
  const diff=Math.atan2(Math.sin(target-hero.yaw),Math.cos(target-hero.yaw));
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
- const oldX=hero.x,oldY=hero.y,nx=Math.max(36,Math.min(W-36,hero.x+hero.dx*step)),ny=Math.max(MAZE_BODY_HALF,Math.min(H-MAZE_BODY_HALF,hero.y+hero.dy*step));
+ const oldX=hero.x,oldY=hero.y,nx=Math.max(27,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(MAZE_BODY_HALF,Math.min(H-MAZE_BODY_HALF,hero.y+hero.dy*step));
  if(mazeCanOccupy(nx,ny,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=ny}
  else{
   if(mazeCanOccupy(nx,hero.y,MAZE_PLAYER_RADIUS))hero.x=nx;
@@ -252,11 +306,7 @@ move=function(dt){
 updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt,now);
  const old=new Map(spiders.map(s=>[s,{x:s.x,y:s.y}]));
  mazeOriginal.updateSpider(dt,now);
- for(const s of spiders){const p=old.get(s);if(p){s.x=p.x;s.y=p.y}else{const c=mazeNearestOpenCell(s.x,s.y),q=mazeCellCenter(c.x,c.y);s.x=q.x;s.y=q.y}mazeMoveActor(s,dt,86);s.radius=52.5}
-};
-updateRobot=function(dt,now){if(!mazeActive)return mazeOriginal.updateRobot(dt,now);
- const old=robot?{x:robot.x,y:robot.y}:null;mazeOriginal.updateRobot(dt,now);
- if(robot){if(old){robot.x=old.x;robot.y=old.y}else{const c=mazeNearestOpenCell(robot.x,robot.y),p=mazeCellCenter(c.x,c.y);robot.x=p.x;robot.y=p.y}mazeMoveActor(robot,dt,72)}
+ for(const s of spiders){const p=old.get(s);if(p){s.x=p.x;s.y=p.y}else{const c=mazeNearestOpenCell(s.x,s.y),q=mazeCellCenter(c.x,c.y);s.x=q.x;s.y=q.y}mazeMoveActor(s,dt,86);s.radius=39.375}
 };
 updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt,now);
  const old=goblin?{x:goblin.x,y:goblin.y}:null,fartStart=goblinFarts.length,spiderStart=spiders.length,cloudStart=fartClouds.length;
@@ -266,16 +316,16 @@ updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt
  if(old){goblin.x=old.x;goblin.y=old.y}else{const c=mazeNearestOpenCell(goblin.x,goblin.y),p=mazeCellCenter(c.x,c.y);goblin.x=p.x;goblin.y=p.y}
  const target=Math.hypot(hero.x-goblin.x,hero.y-goblin.y)<300?hero:patrol;
  mazeMoveActorTo(goblin,target,dt,74);
- const dropX=goblin.x-43,dropY=goblin.y+42;
+ const dropX=goblin.x-33,dropY=goblin.y+32;
  for(let i=fartStart;i<goblinFarts.length;i++){goblinFarts[i].x=dropX;goblinFarts[i].y=dropY}
- for(let i=spiderStart;i<spiders.length;i++){spiders[i].x=dropX;spiders[i].y=dropY}
- for(let i=cloudStart;i<fartClouds.length;i++){fartClouds[i].radius*=3;fartClouds[i].x=dropX;fartClouds[i].y=dropY}
+ for(let i=spiderStart;i<spiders.length;i++){spiders[i].radius=39.375;spiders[i].x=dropX;spiders[i].y=dropY}
+ for(let i=cloudStart;i<fartClouds.length;i++){fartClouds[i].radius*=2.25;fartClouds[i].x=dropX;fartClouds[i].y=dropY}
  updateMazeGoblinSmoke(dt,now);
 };
 updateGoblinEffects=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblinEffects(dt,now);
  const clouds=fartClouds;fartClouds=[];mazeOriginal.updateGoblinEffects(dt,now);fartClouds=clouds;
  const cloud=fartClouds[0];if(!cloud)return;
- cloud.age+=dt;cloud.phase+=dt*4;cloud.radius+=3*FART_CLOUD_GROWTH_RATE*dt;
+ cloud.age+=dt;cloud.phase+=dt*4;cloud.radius+=2.25*FART_CLOUD_GROWTH_RATE*dt;
  mazeMoveActor(cloud,dt,Math.max(FART_CLOUD_SPEED,72));
  const touching=!playerDead&&mazeHeroDistance(cloud.x,cloud.y)<=cloud.radius+MAZE_BODY_RADIUS&&mazeTraceClear(cloud.x,cloud.y,hero.x,hero.y);
  const quarter=cloud.radius>=FART_CLOUD_QUARTER_RADIUS;
@@ -295,7 +345,7 @@ function updateMazeGoblinSmoke(dt,now){
  if(now>=mazeNextSmokeAt){
   const origin=mazeGoblinMouth(),targetX=hero.x,targetY=hero.y;
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
-  mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:275,radius:18,age:0});
+  mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:275,radius:13.5,age:0});
   mazeNextSmokeAt=now+2500;
  }
  for(let i=mazeGoblinSmokeShots.length-1;i>=0;i--){
@@ -317,10 +367,10 @@ function drawMazeGoblinSmoke(){
   if(!ready)continue;
   const angle=Math.atan2(shot.dy,shot.dx),sideX=-shot.dy,sideY=shot.dx;
   for(let layer=2;layer>=0;layer--){
-   const trail=layer*14,wave=Math.sin(shot.age*9+layer*2.1)*2.4;
+   const trail=layer*10.5,wave=Math.sin(shot.age*9+layer*2.1)*2.4;
    const x=shot.x-shot.dx*trail+sideX*wave,y=shot.y-shot.dy*trail+sideY*wave;
    const frame=Math.floor((shot.age*MAZE_GOBLIN_SMOKE_FPS+layer*1.35)%4);
-   const size=layer===0?50:layer===1?40:30;
+   const size=layer===0?37.5:layer===1?30:22.5;
    ctx.save();ctx.translate(x,y);ctx.rotate(angle);
    ctx.globalAlpha=layer===0?.76:layer===1?.48:.28;
    ctx.drawImage(mazeGoblinSmokeSprite,(frame%2)*fw,Math.floor(frame/2)*fh,fw,fh,-size/2,-size/2,size,size);
@@ -339,7 +389,7 @@ checkEnemyContact=function(now){
  if(playerDead||now<nextDamageAt)return;
  const heroCenterY=hero.y;
  const spiderTouch=spiders.find(s=>mazeHeroDistance(s.x,s.y)<=s.radius+MAZE_BODY_RADIUS);
- const robotTouch=robot&&mazeHeroDistance(robot.x,robot.y)<=60+MAZE_BODY_RADIUS;
+ const robotTouch=robot&&mazeHeroDistance(robot.x,robot.y)<=45+MAZE_BODY_RADIUS;
  const attacker=robotTouch?robot:spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
@@ -355,7 +405,7 @@ function mazeStartRound(now=gameNow()){
  const now0=now;spawnRobot(now0);spawnGoblin(now0);
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
- p=mazeCellCenter(1,11);spawnSpider(p.x,p.y);spiders[0].radius=52.5;
+ p=mazeCellCenter(1,11);spawnSpider(p.x,p.y);spiders[0].radius=39.375;
  mazeDot.lowerAt=0;mazeDot.sequenceStart=now;updateLifeDisplay();
 }
 startRound=function(now){return mazeActive?mazeStartRound(now):mazeOriginal.startRound(now)};
@@ -363,7 +413,7 @@ checkRoundProgress=function(...args){return mazeActive?undefined:mazeOriginal.ch
 continueRound=function(...args){return mazeActive?undefined:mazeOriginal.continueRound(...args)};
 roundGoal=function(){return mazeActive?'Land whole notes and dodge Goblin smoke':mazeOriginal.roundGoal()};
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
- 'Land whole notes on the blonde character in the center.',
+ 'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
  'Reach eight steps for 1,000 points and full Joy and Creativity. After three seconds she resets and you can score again.',
@@ -371,7 +421,7 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'The Goblin, robot, spiders, and fart cloud stalk you and contest your vantage points.'
 ]};
 beginLevel=function(selection,keepRun=false){
- if(selection!==MAZE_SELECTION){mazeActive=false;try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}return mazeOriginal.beginLevel(selection,keepRun)}
+ if(selection!==MAZE_SELECTION){mazeActive=false;fitArena();try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}return mazeOriginal.beginLevel(selection,keepRun)}
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
  clearRunSave();try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}hiScoreRunId=null;resetPlayer(false);mazeActive=true;mazeStartRound(gameNow());
  enterPlay();saveRunProgress(true);
@@ -422,16 +472,16 @@ saveRunProgress=function(...args){
  if(!gameActive||playerDead)return;
  try{localStorage.setItem(MAZE_SAVE_KEY,JSON.stringify({
   mazeRun:true,version:1,time:gameNow(),freePlay:true,roundNumber:1,
-  largeCast:true,mazeGrid,mazeDot,hero,life,creativity,score,hiScoreRunId,
+  arenaWidth:W,coverArena:true,largeCast:true,mazeGrid,mazeDot,hero,life,creativity,score,hiScoreRunId,
   roundStartedAt,spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
   goblin,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,mazeGoblinSmokeShots,mazeNextSmokeAt,
   notes,currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
  }))}catch{}
 };
 restoreRunProgress=function(saved){
- if(!saved?.mazeRun){mazeActive=false;return mazeOriginal.restoreRunProgress(saved)}
- mazeActive=true;buildMaze();mazeGrid=saved.mazeGrid??mazeGrid;
- if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot);
+ if(!saved?.mazeRun){mazeActive=false;fitArena();return mazeOriginal.restoreRunProgress(saved)}
+ mazeActive=true;buildMaze();
+ if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot,{x:W/2});
  if(saved.mazeDot?.stage==null){
   mazeDot.stage=Math.min(7,Math.round((saved.mazeDot?.lift||0)*7));
   mazeDot.boomUntil=0;mazeDot.lowerAt=mazeDot.stage?saved.time+3000:0;
@@ -449,8 +499,18 @@ restoreRunProgress=function(saved){
   for(const cloud of fartClouds)cloud.radius*=2;
   for(const shot of mazeGoblinSmokeShots)shot.radius=18;
  }
- for(const spider of spiders)spider.radius=52.5;
- notes.length=0;notes.push(...(saved.notes??[]));notesPlacedThisRound=2;
+ if(!saved.coverArena){
+  for(const cloud of fartClouds)cloud.radius*=.75;
+  for(const shot of mazeGoblinSmokeShots)shot.radius=13.5;
+ }
+ for(const spider of spiders)spider.radius=39.375;
+ notes.length=0;notes.push(...(saved.notes??[]));
+ scaleMazePositions(W/(saved.arenaWidth||960));
+ if(!mazeCanOccupy(hero.x,hero.y)){
+  const cell=mazeNearestOpenCell(hero.x,hero.y);
+  Object.assign(hero,mazeCellCenter(cell.x,cell.y));
+ }
+ notesPlacedThisRound=2;
  currentNote=saved.currentNote??0;lastFireInput=saved.lastFireInput??0;lastShot=saved.lastShot??0;firePace=saved.firePace??0;
  nextAllowedShotAt=saved.nextAllowedShotAt??0;hurtUntil=saved.hurtUntil??0;whiteFlashUntil=saved.whiteFlashUntil??0;nextDamageAt=saved.nextDamageAt??0;
  Object.assign(score,{Clouds:0,Rockstar:0},saved.score??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;

@@ -1,7 +1,10 @@
 <!doctype html>
 <html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<link rel="manifest" href="/game-actions/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Amazing Appreciation</title>
 <link rel="icon" href="/gr8skul-icon.PNG">
 <style>
@@ -187,6 +190,13 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #fireStick.fire-button{background:linear-gradient(#ca7047,#943e22);border:2px solid #82371c;box-shadow:inset 0 -5px #67281055,0 2px 5px #0003}
 #fireStick.fire-button .joystick-knob{background:none;border:0;box-shadow:none;font:bold 17px system-ui;text-transform:uppercase}
 #fireStick.fire-button.engaged{background:#83351d;box-shadow:inset 0 3px 7px #42190999}
+#gameShell.game-fullscreen.wide-maze #arena{width:min(100cqw,calc(100cqh * var(--arena-ratio)))}
+@media(any-pointer:coarse) and (orientation:landscape){
+ #gameShell.wide-maze{max-width:none;padding:0}
+ #gameShell.game-fullscreen.wide-maze .life-panel{left:18%;right:18%;bottom:max(4px,env(safe-area-inset-bottom))}
+ #gameShell.game-fullscreen.wide-maze #gameHeader{right:max(6px,env(safe-area-inset-right))}
+ #gameShell.game-fullscreen.wide-maze #arenaSlot{container-type:size;display:grid;place-items:center}
+}
 </style>
 <body>
 <main id="gameShell">
@@ -258,14 +268,14 @@ window.addEventListener('error',event=>{
 });
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
-<script src="state.js?v=rockstar1"></script>
-<script src="levels.js?v=large-cast2"></script>
+<script src="state.js?v=cover3"></script>
+<script src="levels.js?v=cover3"></script>
 <script src="view.js?v=a6cef3ead29a"></script>
 <script src="actions/player.js?v=eight-way1"></script>
 <script src="actions/spider.js?v=a6cef3ead29a"></script>
-<script src="actions/robot.js?v=large-cast2"></script>
-<script src="actions/goblin.js?v=large-cast2"></script>
-<script src="actions/notes.js?v=hold-aim1"></script>
+<script src="actions/robot.js?v=cover3"></script>
+<script src="actions/goblin.js?v=cover3"></script>
+<script src="actions/notes.js?v=cover3"></script>
 <script src="notation.js?v=3f35213f0b44"></script>
 <script src="actions/staff.js?v=46c6d6b5747c"></script>
 <script src="actions/rounds.js?v=stick-start2"></script>
@@ -275,6 +285,6 @@ window.addEventListener('error',event=>{
 <script src="run-save.js?v=appreciation1"></script>
 <script src="main.js?v=hold-aim1"></script>
 <script src="title-text.js?v=d94831b9545f"></script>
-<script src="maze.js?v=large-cast2"></script>
+<script src="maze.js?v=cover3"></script>
 </body>
 </html>
