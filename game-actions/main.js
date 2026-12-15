@@ -39,6 +39,7 @@ function frame(realNow){
  drawPlayerDeath(now);
  checkRoundProgress(now);
  drawRoundClearEffects(now);
+ if(mazeActive)drawRockstarBonus(now);
  drawPointAwards(now);drawHudBolts(now);drawTrophyFlights(now);
  if(realNow>=nextRunSaveAt){
   nextRunSaveAt=realNow+1000;saveRunProgress();

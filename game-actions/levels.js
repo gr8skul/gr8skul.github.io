@@ -21,7 +21,7 @@ const freePlayLevel={...guidedScaleLesson,clef:'treble'};
 const FREE_PLAY_SELECTION='free';
 const MAZE_SELECTION='maze';
 let mazeActive=false;
-const MAZE_HERO_SCALE=.3125,MAZE_SPIDER_SCALE=.4,MAZE_ROBOT_SCALE=.3375,MAZE_GOBLIN_SCALE=.3375;
+const MAZE_HERO_SCALE=.46875,MAZE_SPIDER_SCALE=.6,MAZE_ROBOT_SCALE=.50625,MAZE_GOBLIN_SCALE=.50625;
 
 // Both level selectors and the staff use this catalog.
 const trebleLessons=[

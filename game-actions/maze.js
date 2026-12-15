@@ -8,7 +8,7 @@ const liftSteps=new Image();
 liftSteps.src='assets/characters/girl/lift-steps.png';
 const mazeGirlSprite=new Image();
 mazeGirlSprite.src='assets/characters/girl/blonde-lift.png?v=20261214-girl-target';
-const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=12.5;
+const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=18.75;
 let mazeGoblinSmokeShots=[],mazeNextSmokeAt=0;
 const mazeGoblinSmokeSprite=new Image();
 mazeGoblinSmokeSprite.src='assets/characters/goblin/goblin-smoke.png?v=20261214-smoke-alpha';
@@ -18,10 +18,8 @@ const mazeOriginal={move,updateSpider,updateRobot,updateGoblin,updateGoblinEffec
 function mazeRandom(){return Math.random()}
 const mazeWalls=[];
 function buildMaze(){
- const edge=20,width=mazeCols*mazeCell,height=mazeRows*mazeCell;
+ const edge=20;
  mazeWalls.length=0;
- mazeWalls.push([mazeLeft,mazeTop,width,edge],[mazeLeft,mazeTop+height-edge,width,edge],
-  [mazeLeft,mazeTop+edge,edge,height-2*edge],[mazeLeft+width-edge,mazeTop+edge,edge,height-2*edge]);
  // Open arena with a solid border and separated obstacle islands.
  // The central cross stays clear so the dot has four reliable firing lanes.
  mazeGrid=Array.from({length:mazeRows},(_,y)=>
@@ -77,10 +75,10 @@ function mazePathNext(start,goal){
  }
  return node;
 }
-function mazeActorRadius(actor){return actor===robot||actor===goblin?12:actor?.id!==undefined?10:8}
+function mazeActorRadius(actor){return actor===robot||actor===goblin?18:actor?.id!==undefined?15:8}
 function mazeEnemyActors(){return [...spiders,...(robot?[robot]:[]),...(goblin?[goblin]:[])]}
 function mazeEnemySpacing(actor,other){
- const size=a=>a===robot||a===goblin?24:18;
+ const size=a=>a===robot||a===goblin?36:27;
  return size(actor)+size(other)+5;
 }
 function mazeCanEnemyOccupy(actor,x,y){
@@ -141,7 +139,7 @@ function mazeMoveActorTo(actor,destination,dt,speed){
 }
 function mazeMoveActor(actor,dt,speed){mazeMoveActorTo(actor,hero,dt,speed)}
 function mazeCanOccupy(x,y,r=MAZE_PLAYER_RADIUS){
- if(x<mazeLeft||x>mazeLeft+mazeCols*mazeCell||y<mazeTop||y>mazeTop+mazeRows*mazeCell)return false;
+ if(x<r||x>W-r||y<r||y>H-r)return false;
  for(const [left,top,w,h] of mazeWalls){
   const dx=Math.max(left-x,0,x-left-w),dy=Math.max(top-y,0,y-top-h);
   if(dx*dx+dy*dy<=r*r)return false;
@@ -174,7 +172,7 @@ function drawMazeGirl(now){
   const fw=sheet.naturalWidth/2,fh=sheet.naturalHeight/3;
   const sx=(frame%2)*fw,sy=Math.floor(frame/2)*fh;
   ctx.save();ctx.translate(mazeDot.x,mazeDot.y);
-  const scale=1.3*(win?1.3:1+Math.sin(now/260)*.012);
+  const scale=1.69;
   ctx.scale(scale,scale);
   ctx.drawImage(sheet,sx,sy,fw,fh,-46,-46,92,92);
   if(win){
@@ -209,8 +207,8 @@ function mazeDraw(){
  ctx.restore();
 }
 
-drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#fff';ctx.fillText("LAND WHOLE NOTES · DODGE GOBLIN SMOKE",W/2,12);ctx.restore()};
-muzzlePoint=function(){return mazeActive?{x:hero.x+hero.dx*14,y:hero.y-9+hero.dy*14}:mazeOriginal.muzzlePoint()};
+drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw();if(now<mazeDot.rockstarUntil)return;ctx.save();ctx.textAlign='center';ctx.textBaseline='top';ctx.font='bold 15px system-ui';ctx.fillStyle='#202a30';ctx.fillText("LAND WHOLE NOTES · DODGE GOBLIN SMOKE",W/2,12);ctx.restore()};
+muzzlePoint=function(){return mazeActive?{x:hero.x+hero.dx*21,y:hero.y-13.5+hero.dy*21}:mazeOriginal.muzzlePoint()};
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
  if(playerDead){hero.phase=0;return}
@@ -223,7 +221,7 @@ move=function(dt){
  const diff=Math.atan2(Math.sin(target-hero.yaw),Math.cos(target-hero.yaw));
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
- const oldX=hero.x,oldY=hero.y,nx=hero.x+hero.dx*step,ny=hero.y+hero.dy*step;
+ const oldX=hero.x,oldY=hero.y,nx=hero.x+hero.dx*step,ny=Math.max(36,hero.y+hero.dy*step);
  if(mazeCanOccupy(nx,ny,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=ny}
  else{
   if(mazeCanOccupy(nx,hero.y,MAZE_PLAYER_RADIUS))hero.x=nx;
@@ -236,7 +234,7 @@ move=function(dt){
 updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt,now);
  const old=new Map(spiders.map(s=>[s,{x:s.x,y:s.y}]));
  mazeOriginal.updateSpider(dt,now);
- for(const s of spiders){const p=old.get(s);if(p){s.x=p.x;s.y=p.y}else{const c=mazeNearestOpenCell(s.x,s.y),q=mazeCellCenter(c.x,c.y);s.x=q.x;s.y=q.y}mazeMoveActor(s,dt,86);s.radius=17.5}
+ for(const s of spiders){const p=old.get(s);if(p){s.x=p.x;s.y=p.y}else{const c=mazeNearestOpenCell(s.x,s.y),q=mazeCellCenter(c.x,c.y);s.x=q.x;s.y=q.y}mazeMoveActor(s,dt,86);s.radius=26.25}
 };
 updateRobot=function(dt,now){if(!mazeActive)return mazeOriginal.updateRobot(dt,now);
  const old=robot?{x:robot.x,y:robot.y}:null;mazeOriginal.updateRobot(dt,now);
@@ -253,15 +251,15 @@ updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt
  const dropX=goblin.x-43,dropY=goblin.y+42;
  for(let i=fartStart;i<goblinFarts.length;i++){goblinFarts[i].x=dropX;goblinFarts[i].y=dropY}
  for(let i=spiderStart;i<spiders.length;i++){spiders[i].x=dropX;spiders[i].y=dropY}
- for(let i=cloudStart;i<fartClouds.length;i++){fartClouds[i].x=dropX;fartClouds[i].y=dropY}
+ for(let i=cloudStart;i<fartClouds.length;i++){fartClouds[i].radius*=1.5;fartClouds[i].x=dropX;fartClouds[i].y=dropY}
  updateMazeGoblinSmoke(dt,now);
 };
 updateGoblinEffects=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblinEffects(dt,now);
  const clouds=fartClouds;fartClouds=[];mazeOriginal.updateGoblinEffects(dt,now);fartClouds=clouds;
  const cloud=fartClouds[0];if(!cloud)return;
- cloud.age+=dt;cloud.phase+=dt*4;cloud.radius+=FART_CLOUD_GROWTH_RATE*dt;
+ cloud.age+=dt;cloud.phase+=dt*4;cloud.radius+=1.5*FART_CLOUD_GROWTH_RATE*dt;
  mazeMoveActor(cloud,dt,Math.max(FART_CLOUD_SPEED,72));
- const touching=!playerDead&&Math.hypot(cloud.x-hero.x,cloud.y-(hero.y-8))<=cloud.radius+MAZE_PLAYER_RADIUS&&mazeTraceClear(cloud.x,cloud.y,hero.x,hero.y);
+ const touching=!playerDead&&Math.hypot(cloud.x-hero.x,cloud.y-(hero.y-12))<=cloud.radius+MAZE_PLAYER_RADIUS&&mazeTraceClear(cloud.x,cloud.y,hero.x,hero.y);
  const quarter=cloud.radius>=FART_CLOUD_QUARTER_RADIUS;
  if(touching&&(!cloud.hasHitPlayer||(quarter&&!cloud.hasHitPlayerAtQuarter))){
   if(cloud.hasHitPlayer)cloud.hasHitPlayerAtQuarter=true;else cloud.hasHitPlayer=true;
@@ -277,7 +275,7 @@ function mazeGoblinMouth(){
 function updateMazeGoblinSmoke(dt,now){
  if(!mazeActive||playerDead||!goblin)return;
  if(now>=mazeNextSmokeAt){
-  const origin=mazeGoblinMouth(),targetX=hero.x,targetY=hero.y-8;
+  const origin=mazeGoblinMouth(),targetX=hero.x,targetY=hero.y-12;
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
   mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:275,radius:9,age:0});
   mazeNextSmokeAt=now+2500;
@@ -287,11 +285,11 @@ function updateMazeGoblinSmoke(dt,now){
   const nx=x+shot.dx*step,ny=y+shot.dy*step;
   shot.age+=dt;
   if(!mazeTraceClear(x,y,nx,ny,shot.radius)){mazeGoblinSmokeShots.splice(i,1);continue}
-  if(pointSegmentDistance(hero.x,hero.y-8,x,y,nx,ny)<=shot.radius+MAZE_PLAYER_RADIUS){
+  if(pointSegmentDistance(hero.x,hero.y-12,x,y,nx,ny)<=shot.radius+MAZE_PLAYER_RADIUS){
    mazeGoblinSmokeShots.splice(i,1);consumePlayer(now,true);return;
   }
   shot.x=nx;shot.y=ny;
-  if(shot.age>4||nx<mazeLeft||nx>mazeLeft+mazeCols*mazeCell||ny<mazeTop||ny>mazeTop+mazeRows*mazeCell)mazeGoblinSmokeShots.splice(i,1);
+  if(shot.age>4)mazeGoblinSmokeShots.splice(i,1);
  }
 }
 function drawMazeGoblinSmoke(){
@@ -321,9 +319,9 @@ drawGoblin=function(){if(!mazeActive)return mazeOriginal.drawGoblin();if(!goblin
 checkEnemyContact=function(now){
  if(!mazeActive)return mazeOriginal.checkEnemyContact(now);
  if(playerDead||now<nextDamageAt)return;
- const heroCenterY=hero.y-8;
+ const heroCenterY=hero.y-12;
  const spiderTouch=spiders.find(s=>Math.hypot(hero.x-s.x,heroCenterY-s.y)<=s.radius+MAZE_PLAYER_RADIUS);
- const robotTouch=robot&&Math.hypot(hero.x-robot.x,heroCenterY-robot.y)<=31.25;
+ const robotTouch=robot&&Math.hypot(hero.x-robot.x,heroCenterY-robot.y)<=46.875;
  const attacker=robotTouch?robot:spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
@@ -339,8 +337,8 @@ function mazeStartRound(now=gameNow()){
  const now0=now;spawnRobot(now0);spawnGoblin(now0);
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
- p=mazeCellCenter(1,11);spawnSpider(p.x,p.y);spiders[0].radius=17.5;
- mazeDot.lowerAt=0;updateLifeDisplay();
+ p=mazeCellCenter(1,11);spawnSpider(p.x,p.y);spiders[0].radius=26.25;
+ mazeDot.lowerAt=0;mazeDot.sequenceStart=now;updateLifeDisplay();
 }
 startRound=function(now){return mazeActive?mazeStartRound(now):mazeOriginal.startRound(now)};
 checkRoundProgress=function(...args){return mazeActive?undefined:mazeOriginal.checkRoundProgress(...args)};
@@ -349,6 +347,7 @@ roundGoal=function(){return mazeActive?'Land whole notes and dodge Goblin smoke'
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Land whole notes on the blonde character in the center.',
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
+ 'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
  'Reach eight steps for 1,000 points and full Joy and Creativity. After three seconds she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. A direct hit ends your run.',
  'The Goblin, robot, spiders, and fart cloud stalk you and contest your vantage points.'
@@ -359,11 +358,27 @@ beginLevel=function(selection,keepRun=false){
  clearRunSave();try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}hiScoreRunId=null;resetPlayer(false);mazeActive=true;mazeStartRound(gameNow());
  enterPlay();saveRunProgress(true);
 };
+function drawRockstarBonus(now){
+ if(!(now<mazeDot.rockstarUntil))return;
+ const remaining=mazeDot.rockstarUntil-now;
+ ctx.save();ctx.translate(W/2,28);
+ ctx.globalAlpha=Math.min(1,remaining/300);
+ ctx.font='900 26px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.lineJoin='round';ctx.strokeStyle='#362031';ctx.lineWidth=6;
+ const label='ROCKSTAR BONUS  +2,000';
+ ctx.fillStyle=Math.floor(remaining/300)%2?'#ffda52':'#fff8db';
+ ctx.strokeText(label,0,0);ctx.fillText(label,0,0);ctx.restore();
+}
 function liftMazeGirl(now){
  if(playerDead||mazeDot.boomUntil)return;
  if(++mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
-  score.Staves++;updateScore();
+  score.Staves++;
+  if(now-mazeDot.sequenceStart<=10000){
+   score.Rockstar++;
+   mazeDot.rockstarUntil=mazeDot.boomUntil;
+  }
+  updateScore();
   life=MAX_LIFE;creativity=MAX_CREATIVITY;
   updateLifeDisplay();syncFireCadence();
   pulseHud('lifeBar');pulseHud('creativityBar');
@@ -373,7 +388,7 @@ function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
  if(mazeDot.boomUntil){
   if(now<mazeDot.boomUntil)return;
-  mazeDot.stage=0;mazeDot.boomUntil=0;mazeDot.lowerAt=0;
+  mazeDot.stage=0;mazeDot.sequenceStart=mazeDot.boomUntil;mazeDot.boomUntil=0;mazeDot.lowerAt=0;
  }
  while(mazeDot.stage>0&&now>=mazeDot.lowerAt){
   mazeDot.stage--;
@@ -403,6 +418,7 @@ restoreRunProgress=function(saved){
   mazeDot.stage=Math.min(7,Math.round((saved.mazeDot?.lift||0)*7));
   mazeDot.boomUntil=0;mazeDot.lowerAt=mazeDot.stage?saved.time+3000:0;
  }
+ mazeDot.sequenceStart??=saved.roundStartedAt??saved.time;
  if(saved.hero)Object.assign(hero,saved.hero);
  life=saved.life;creativity=saved.creativity;freePlay=true;roundNumber=1;roundWon=false;
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
@@ -414,7 +430,7 @@ restoreRunProgress=function(saved){
  notes.length=0;notes.push(...(saved.notes??[]));notesPlacedThisRound=2;
  currentNote=saved.currentNote??0;lastFireInput=saved.lastFireInput??0;lastShot=saved.lastShot??0;firePace=saved.firePace??0;
  nextAllowedShotAt=saved.nextAllowedShotAt??0;hurtUntil=saved.hurtUntil??0;whiteFlashUntil=saved.whiteFlashUntil??0;nextDamageAt=saved.nextDamageAt??0;
- Object.assign(score,{Clouds:0},saved.score??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
+ Object.assign(score,{Clouds:0,Rockstar:0},saved.score??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
  updateScore();updateLifeDisplay();
 };
 const mazeOriginalShowGameMenu=showGameMenu;
