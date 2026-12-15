@@ -34,11 +34,16 @@ function moveFireStick(e){
  const box=fireStick.getBoundingClientRect(),radius=box.width/2;
  const x=e.clientX-box.left-radius,y=e.clientY-box.top-radius;
  const d=Math.hypot(x,y),strength=Math.min(1,d/radius);
- const offset=d?strength*radius*.6/d:0;
- fireStick.style.setProperty('--stick-x',x*offset+'px');
- fireStick.style.setProperty('--stick-y',y*offset+'px');
+ // Snap only the angle. Raw thumb distance selects the note tier.
+ const angle=Math.round(Math.atan2(y,x)/(Math.PI/4))*(Math.PI/4);
+ stick.x=Math.round(Math.cos(angle));
+ stick.y=Math.round(Math.sin(angle));
+ const length=Math.hypot(stick.x,stick.y);
+ stick.x/=length;stick.y/=length;
+ const offset=strength<=.09?0:strength*radius*.6;
+ fireStick.style.setProperty('--stick-x',stick.x*offset+'px');
+ fireStick.style.setProperty('--stick-y',stick.y*offset+'px');
  if(strength<=.09){stick.tier=-1;fireKnob.textContent='Fire';return}
- stick.x=x/d;stick.y=y/d;
  stick.tier=Math.min(4,Math.floor((strength-.09)*5/.91));
 }
 function updateFireStick(now){
