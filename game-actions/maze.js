@@ -87,21 +87,79 @@ function mazeNearestOpenCell(x,y){
  }
  return best||{x:1,y:1};
 }
-function mazePathNext(start,goal){
- const key=(x,y)=>y*mazeCols+x,queue=[[start.x,start.y]],prev=new Map([[key(start.x,start.y),null]]);
- for(let i=0;i<queue.length;i++){
-  const [x,y]=queue[i];if(x===goal.x&&y===goal.y)break;
-  for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]){
-   const nx=x+dx,ny=y+dy,k=key(nx,ny);
-   if(mazeOpenCell(nx,ny)&&!prev.has(k)){prev.set(k,[x,y]);queue.push([nx,ny])}
+// Precompute wall-safe moves once per arena width. Actor plans stay out of saved games.
+let mazeNavWidth=0,mazeNodes=[];
+const mazePlans=new WeakMap();
+function mazeNavigation(){
+ if(mazeNavWidth===W)return mazeNodes;
+ mazeNavWidth=W;mazeNodes=[];
+ const grid=new Map();
+ for(let y=20;y<H;y+=30)for(let x=20;x<W-14;x+=30){
+  if(!mazeCanOccupy(x,y,15))continue;
+  const p={x,y,index:mazeNodes.length,edges:[]};
+  for(const [dx,dy] of [[-30,0],[-30,-30],[0,-30],[30,-30]]){
+   const q=grid.get((y+dy)*W+x+dx);
+   if(q&&mazeTraceClear(x,y,q.x,q.y,15)){
+    const cost=Math.hypot(dx,dy);
+    p.edges.push([q.index,cost]);q.edges.push([p.index,cost]);
+   }
+  }
+  mazeNodes.push(p);grid.set(y*W+x,p);
+ }
+ return mazeNodes;
+}
+function mazePlanMove(actor,destination,plan,now){
+ const nodes=mazeNavigation(),radius=mazeActorRadius(actor);
+ const others=mazeEnemyActors().filter(a=>a!==actor);
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+ let goal=destination;
+ // Estimate motion from real displacement so a stationary player aiming is never leading the chase.
+ if(destination===hero&&plan.sample&&now>plan.sample.time&&dist(actor,hero)>150){
+  const lead=actor===robot?320:actor===goblin?180:actor.id%2?420:0;
+  const scale=lead/(now-plan.sample.time);
+  const x=hero.x+Math.max(-85,Math.min(85,(hero.x-plan.sample.x)*scale));
+  const y=hero.y+Math.max(-85,Math.min(85,(hero.y-plan.sample.y)*scale));
+  if(mazeTraceClear(hero.x,hero.y,x,y,radius))goal={x,y};
+ }
+ plan.sample={x:hero.x,y:hero.y,time:now};
+ const clear=p=>mazeTraceClear(actor.x,actor.y,p.x,p.y,radius)&&others.every(a=>{
+  const gap=mazeEnemySpacing(actor,a);
+  if(dist(actor,a)<gap)return (p.x-actor.x)*(actor.x-a.x)+(p.y-actor.y)*(actor.y-a.y)>=0;
+  return pointSegmentDistance(a.x,a.y,actor.x,actor.y,p.x,p.y)>=gap;
+ });
+ if(mazeCanOccupy(goal.x,goal.y,radius)&&clear(goal))return {x:goal.x,y:goal.y};
+ // Search reachable lanes, penalizing tight passes and the last blocked approach.
+ const cost=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1);
+ const penalty=new Float32Array(nodes.length),queued=new Uint8Array(nodes.length),queue=[];
+ let best=-1,nearest=Infinity;
+ for(const p of nodes){
+  const i=p.index,d=dist(actor,p);
+  for(const a of others){
+   const gap=dist(a,p)-mazeEnemySpacing(actor,a);
+   if(gap<0){penalty[i]=Infinity;break}
+   if(gap<35)penalty[i]+=(35-gap)*.6;
+  }
+  if(plan.avoidUntil>now&&dist(p,plan.avoid)<36)penalty[i]+=130;
+  if(d<=85&&Number.isFinite(penalty[i])&&clear(p)){
+   cost[i]=d+penalty[i];queue.push(i);queued[i]=1;
   }
  }
- const goalKey=key(goal.x,goal.y);if(!prev.has(goalKey))return start;
- let node=goal, parent=prev.get(key(node.x,node.y));
- while(parent&&!(parent[0]===start.x&&parent[1]===start.y)){
-  node={x:parent[0],y:parent[1]};parent=prev.get(key(node.x,node.y));
+ for(let k=0;k<queue.length;k++){
+  const i=queue[k],p=nodes[i];queued[i]=0;
+  const score=dist(p,goal)+cost[i]*.035;
+  if(score<nearest){nearest=score;best=i}
+  for(const [j,length] of p.edges){
+   const next=cost[i]+length+penalty[j];
+   if(next>=cost[j])continue;
+   cost[j]=next;prev[j]=i;
+   if(!queued[j]){queue.push(j);queued[j]=1}
+  }
  }
- return node;
+ for(let i=best;i>=0;i=prev[i]){
+  const p=nodes[i];
+  if(dist(actor,p)>3&&dist(actor,p)<130&&clear(p))return p;
+ }
+ return null;
 }
 // Choose an open spot across the arena at the instant the timer expires.
 function mazeRespawnPoint(){
@@ -133,20 +191,9 @@ function mazeCanEnemyOccupy(actor,x,y){
   const min=mazeEnemySpacing(actor,other),next=Math.hypot(x-other.x,y-other.y);
   if(next>=min)continue;
   const current=Math.hypot(actor.x-other.x,actor.y-other.y);
-  if(next<=current+.05)return false;
+  if(next<=current)return false;
  }
  return true;
-}
-function mazeEnemySeparation(actor){
- let x=0,y=0;
- for(const other of mazeEnemyActors()){
-  if(other===actor)continue;
-  let dx=actor.x-other.x,dy=actor.y-other.y,d=Math.hypot(dx,dy);
-  if(d<.01){const seed=actor===robot?1:actor===goblin?2:Number(actor.id)||3,a=seed*2.399963;dx=Math.cos(a);dy=Math.sin(a);d=1}
-  const min=mazeEnemySpacing(actor,other),range=min+28;
-  if(d<range){const push=(range-d)/range;x+=dx/d*push*2.2;y+=dy/d*push*2.2}
- }
- return{x,y};
 }
 function mazeDodge(actor,dt){
  if(actor!==robot&&actor!==goblin&&!spiders.includes(actor))return false;
@@ -162,7 +209,7 @@ function mazeDodge(actor,dt){
     const dx=-n.dy*dir,dy=n.dx*dir,tx=actor.x+dx*58,ty=actor.y+dy*58;
     if(!mazeTraceClear(actor.x,actor.y,tx,ty,mazeActorRadius(actor))||!mazeCanEnemyOccupy(actor,tx,ty))continue;
     actor.evade={dx,dy,until:now+265};actor.evadeAgain=now+2100+Math.random()*1000;
-    actor.mazeTargetCell=null;break;
+    break;
    }
    if(actor.evadeAgain>now)break;
   }
@@ -178,35 +225,58 @@ function mazeMoveActorTo(actor,destination,dt,speed){
  const radius=mazeActorRadius(actor);
  if(!mazeCanOccupy(actor.x,actor.y,radius)){
   const nearest=mazeNearestOpenCell(actor.x,actor.y),cell=mazeCellCenter(nearest.x,nearest.y);
-  actor.x=cell.x;actor.y=cell.y;actor.mazeTargetCell=null;
+  actor.x=cell.x;actor.y=cell.y;
  }
- if(mazeDodge(actor,dt))return;
- const start=mazeNearestOpenCell(actor.x,actor.y),goal=mazeNearestOpenCell(destination.x,destination.y);
- const goalPoint=mazeCanOccupy(destination.x,destination.y,radius)?destination:mazeCellCenter(goal.x,goal.y);
- let target=goalPoint;
- if(start.x!==goal.x||start.y!==goal.y){
-  let next=actor.mazeTargetCell;
-  const adjacent=next&&Math.abs(next.x-start.x)+Math.abs(next.y-start.y)===1;
-  const nextCenter=next?mazeCellCenter(next.x,next.y):null;
-  const reached=nextCenter&&Math.hypot(actor.x-nextCenter.x,actor.y-nextCenter.y)<4;
-  if(!next||!mazeOpenCell(next.x,next.y)||(!adjacent&&!(next.x===start.x&&next.y===start.y))||((next.x===start.x&&next.y===start.y)&&reached)){
-   next=mazePathNext(start,goal);actor.mazeTargetCell=next;
+ if(mazeDodge(actor,dt)){mazePlans.delete(actor);return}
+ const now=gameNow(),x=actor.x,y=actor.y;
+ let plan=mazePlans.get(actor);
+ if(!plan||plan.width!==W){
+  plan={width:W,x,y,check:now+600,next:0};
+  mazePlans.set(actor,plan);
+ }
+ if(now>=plan.check){
+  if(Math.hypot(x-plan.x,y-plan.y)<9&&Math.hypot(x-destination.x,y-destination.y)>35){
+   plan.avoid=plan.target||{x,y};plan.avoidUntil=now+1000;plan.next=0;
+
   }
-  target=mazeCellCenter(actor.mazeTargetCell.x,actor.mazeTargetCell.y);
- }else actor.mazeTargetCell=null;
- const dx=target.x-actor.x,dy=target.y-actor.y,d=Math.hypot(dx,dy),oldX=actor.x,oldY=actor.y;
- const separation=mazeEnemySeparation(actor);
- let vx=(d>.01?dx/d:0)+separation.x,vy=(d>.01?dy/d:0)+separation.y,vl=Math.hypot(vx,vy);
- if(vl>.01){
-  vx/=vl;vy/=vl;
-  const step=Math.min(speed*dt,d||speed*dt),nx=actor.x+vx*step,ny=actor.y+vy*step;
-  if(mazeCanEnemyOccupy(actor,nx,ny)){actor.x=nx;actor.y=ny}
-  else if(mazeCanEnemyOccupy(actor,nx,actor.y))actor.x=nx;
-  else if(mazeCanEnemyOccupy(actor,actor.x,ny))actor.y=ny;
-  else actor.mazeTargetCell=null;
+  plan.x=x;plan.y=y;plan.check=now+600;
  }
- actor.walking=Math.hypot(actor.x-oldX,actor.y-oldY)>.01;
- if(actor.walking)advanceEnemyWalk(actor,oldX,oldY);
+ if(now>=plan.next){
+  plan.target=mazePlanMove(actor,destination,plan,now);
+  plan.next=now+230;
+ }
+ const target=plan.target||destination;
+ const dx=target.x-x,dy=target.y-y,d=Math.hypot(dx,dy);
+ const step=Math.min(speed*dt,d);
+ if(!step){actor.walking=false;return}
+ const nx=x+dx/d*step,ny=y+dy/d*step;
+ if(plan.target&&mazeCanEnemyOccupy(actor,nx,ny)){
+  actor.x=nx;actor.y=ny;
+  if(step>=d&&Math.hypot(target.x-destination.x,target.y-destination.y)>3)plan.next=0;
+ }else{
+  // Try both shoulders and back out if another enemy took the lane.
+  if(plan.target){
+   plan.avoid=plan.target;plan.avoidUntil=now+800;
+   plan.next=now+250;plan.target=null;
+  }
+  const angle=Math.atan2(dy,dx);
+  if(!plan.turn||now>=plan.turnUntil){
+   plan.turn=null;
+   for(const offset of [0,1,-1,2,-2,3,-3,4]){
+    const a=angle+offset*Math.PI/4,tx=x+Math.cos(a)*26,ty=y+Math.sin(a)*26;
+    if(!mazeTraceClear(x,y,tx,ty,radius)||!mazeCanEnemyOccupy(actor,tx,ty))continue;
+    if(!mazeCanEnemyOccupy(actor,x+Math.cos(a)*step,y+Math.sin(a)*step))continue;
+    plan.turn={x:Math.cos(a),y:Math.sin(a)};plan.turnUntil=now+350;break;
+   }
+  }
+  if(plan.turn){
+   const tx=x+plan.turn.x*step,ty=y+plan.turn.y*step;
+   if(mazeCanEnemyOccupy(actor,tx,ty)){actor.x=tx;actor.y=ty}
+   else plan.turn=null;
+  }
+ }
+ actor.walking=Math.hypot(actor.x-x,actor.y-y)>.01;
+ if(actor.walking)advanceEnemyWalk(actor,x,y);
 }
 function mazeMoveActor(actor,dt,speed){mazeMoveActorTo(actor,hero,dt,speed)}
 function mazeCanOccupy(x,y,r=MAZE_PLAYER_RADIUS){
