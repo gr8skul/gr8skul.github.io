@@ -45,7 +45,11 @@ function applyRobotBoltHit(now){
  updateLifeDisplay();syncFireCadence();if(life===0)killPlayer(now,'youbot');
 }
 function updateRobot(dt,now){
- if(!roundWon&&!robot&&robotRespawnAt&&now>=robotRespawnAt)spawnRobot(now);
+ if(!roundWon&&!robot&&robotRespawnAt&&now>=robotRespawnAt){
+  const point=mazeActive?mazeRespawnPoint():null;
+  if(mazeActive&&!point)robotRespawnAt=now+250;
+  else{spawnRobot(now);if(point)Object.assign(robot,point)}
+ }
  if(robot){
    const x=robot.x,y=robot.y;
    robot.phase+=dt*2;

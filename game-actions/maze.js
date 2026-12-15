@@ -103,6 +103,23 @@ function mazePathNext(start,goal){
  }
  return node;
 }
+// Choose an open spot across the arena at the instant the timer expires.
+function mazeRespawnPoint(){
+ const dx=hero.x/W-.5,dy=hero.y/H-.5;
+ const others=[...mazeEnemyActors(),...fartClouds];
+ let best=null,score=-Infinity;
+ for(let col=1;col<mazeCols-1;col++)for(let row=1;row<mazeRows-1;row++){
+  if(!mazeOpenCell(col,row))continue;
+  const p=mazeCellCenter(col,row),u=p.x/W-.5,v=p.y/H-.5;
+  if(Math.abs(dx)>=Math.abs(dy)?dx*u>0:dy*v>0)continue;
+  if(dx*u+dy*v>0||Math.hypot(u-dx,v-dy)<.4)continue;
+  if(!mazeCanOccupy(p.x,p.y,32))continue;
+  if(others.some(a=>Math.hypot(a.x-p.x,a.y-p.y)<Math.max(104,55+(a.radius||0))))continue;
+  const rank=Math.hypot(u-dx,v-dy)+Math.random()*.09;
+  if(rank>score){score=rank;best=p}
+ }
+ return best;
+}
 function mazeActorRadius(actor){return actor===robot||actor===goblin?14:actor?.id!==undefined?11:8}
 function mazeEnemyActors(){return [...spiders,...(robot?[robot]:[]),...(goblin?[goblin]:[])]}
 function mazeEnemySpacing(actor,other){
@@ -309,6 +326,11 @@ updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt
  for(const s of spiders){const p=old.get(s);if(p){s.x=p.x;s.y=p.y}else{const c=mazeNearestOpenCell(s.x,s.y),q=mazeCellCenter(c.x,c.y);s.x=q.x;s.y=q.y}mazeMoveActor(s,dt,86);s.radius=39.375}
 };
 updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt,now);
+ if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){
+  const point=mazeRespawnPoint();
+  if(!point){goblinRespawnAt=now+250;return}
+  spawnGoblin(now);Object.assign(goblin,point);goblinRespawnAt=0;
+ }
  const old=goblin?{x:goblin.x,y:goblin.y}:null,fartStart=goblinFarts.length,spiderStart=spiders.length,cloudStart=fartClouds.length;
  mazeOriginal.updateGoblin(dt,now);
  if(!goblin)return;
