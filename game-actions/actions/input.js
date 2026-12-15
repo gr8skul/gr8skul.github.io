@@ -19,6 +19,20 @@ const fireStick=document.getElementById('fireStick');
 const fireKnob=fireStick.querySelector('.joystick-knob');
 const fireStickState={id:null,x:0,y:0,tier:-1,firedAt:null};
 const stickLabels=['1','1/2','1/4','1/8','1/16'];
+const touchHelp=document.querySelector('.touch-instructions');
+const freeHelp=touchHelp.innerHTML,freeLabel=fireStick.getAttribute('aria-label');
+function configureFireControl(){
+ fireStick.classList.toggle('fire-button',mazeActive);
+ fireStick.setAttribute('role',mazeActive?'button':'group');
+ fireStick.setAttribute('aria-label',mazeActive?'Fire. Hold to stand still and aim with the left stick.':freeLabel);
+ touchHelp.innerHTML=mazeActive?'<span>Tap to shoot</span><span>Hold for auto</span><span>Left stick aims while firing</span>':freeHelp;
+}
+function aimWhileFiring(){
+ const moving=joystickMove.x||joystickMove.y;
+ const angle=Math.round(Math.atan2(moving?joystickMove.y:hero.dy,moving?joystickMove.x:hero.dx)/(Math.PI/4))*(Math.PI/4);
+ setFacing(Math.round(Math.cos(angle)),Math.round(Math.sin(angle)));
+ return {x:hero.dx,y:hero.dy};
+}
 function resetFireStick(){
  fireStickState.id=null;
  fireStickState.tier=-1;
@@ -50,6 +64,13 @@ function updateFireStick(now){
  const stick=fireStickState;
  if(stick.id===null)return;
  if(playerDead||roundWon||!gameActive||pausedAt!==null){resetFireStick();return}
+ if(mazeActive){
+  const direction=aimWhileFiring();
+  if(now-stick.pressedAt<180)return;
+  stick.tier=allowedNoteIndex();
+  if(now-lastShot>=noteTypes[stick.tier].interval)fire(now,direction,null,true,stick.tier);
+  return;
+ }
  if(stick.tier<0)return;
  // Movement has already used the left stick for this frame.
  setFacing(stick.x,stick.y);
@@ -65,12 +86,19 @@ fireStick.addEventListener('pointerdown',e=>{
  fireStickState.id=e.pointerId;
  try{fireStick.setPointerCapture(e.pointerId)}catch{}
  fireStick.classList.add('engaged');
+ if(mazeActive){
+  e.preventDefault();
+  fireStickState.pressedAt=gameNow();
+  hero.phase=0;
+  fire(fireStickState.pressedAt,aimWhileFiring());
+  return;
+ }
  moveFireStick(e);
  updateFireStick(gameNow());
 });
 // Also handle short flicks that end before the next animation frame.
 window.addEventListener('pointermove',e=>{
- if(e.pointerId!==fireStickState.id)return;
+ if(mazeActive||e.pointerId!==fireStickState.id)return;
  moveFireStick(e);
  updateFireStick(gameNow());
 },{passive:false});

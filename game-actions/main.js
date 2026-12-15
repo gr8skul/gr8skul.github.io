@@ -13,7 +13,8 @@ function frame(realNow){
  const dt=last?Math.min(.04,(now-last)/1000):0;last=now;
  updateRoundTempo(now);
  updateMazeDot(dt,now);
- move(dt);
+ if(mazeActive&&fireStickState.id!==null)hero.phase=0;
+ else move(dt);
  updateFireStick(now);
  updateSpider(dt,now);
  updateRobot(dt,now);
@@ -74,6 +75,7 @@ function showGameMenu(message,level,finished=false){
  pauseButton.disabled=true;liveLevel.disabled=true;quitButton.disabled=true;
 }
 function enterPlay(){
+ configureFireControl();
  paintField();gameActive=true;gameMenu.hidden=true;hiScores.open=false;showHiScoreEntry(false);
  pauseRules.close();pauseButton.textContent='Pause/Rules';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
  syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});

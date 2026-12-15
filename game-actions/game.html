@@ -184,6 +184,9 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  #fireStick{background:repeating-radial-gradient(circle closest-side,transparent 0 18%,#995c4333 19% 20%),radial-gradient(#fff6db,#efb790);border-color:#a96245}
  #fireStick .joystick-knob{display:grid;place-items:center;color:white;font:bold 12px system-ui;background:linear-gradient(#c76b43,#934526);border-color:#80331c}
 }
+#fireStick.fire-button{background:linear-gradient(#ca7047,#943e22);border:2px solid #82371c;box-shadow:inset 0 -5px #67281055,0 2px 5px #0003}
+#fireStick.fire-button .joystick-knob{background:none;border:0;box-shadow:none;font:bold 17px system-ui;text-transform:uppercase}
+#fireStick.fire-button.engaged{background:#83351d;box-shadow:inset 0 3px 7px #42190999}
 </style>
 <body>
 <main id="gameShell">
@@ -262,15 +265,15 @@ window.addEventListener('error',event=>{
 <script src="actions/spider.js?v=a6cef3ead29a"></script>
 <script src="actions/robot.js?v=large-cast2"></script>
 <script src="actions/goblin.js?v=large-cast2"></script>
-<script src="actions/notes.js?v=twin-stick1"></script>
+<script src="actions/notes.js?v=hold-aim1"></script>
 <script src="notation.js?v=3f35213f0b44"></script>
 <script src="actions/staff.js?v=46c6d6b5747c"></script>
 <script src="actions/rounds.js?v=stick-start2"></script>
 <script src="actions/trophies.js?v=d94831b9545f"></script>
-<script src="actions/input.js?v=stick-start2"></script>
+<script src="actions/input.js?v=hold-aim1"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=appreciation1"></script>
-<script src="main.js?v=twin-stick1"></script>
+<script src="main.js?v=hold-aim1"></script>
 <script src="title-text.js?v=d94831b9545f"></script>
 <script src="maze.js?v=large-cast2"></script>
 </body>

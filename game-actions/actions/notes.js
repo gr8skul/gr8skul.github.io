@@ -31,7 +31,7 @@ function syncFireCadence(){if(!fireHeld)return;clearInterval(fireTimer);currentN
 
 // Aim and fire a note or start and stop autofire
 function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stickTier=null){
- if(stickTier===null&&fireStickState.id!==null)return false;
+ if(stickTier===null&&fireStickState.id!==null&&!(mazeActive&&direction))return false;
  if(playerDead||roundWon||now<nextAllowedShotAt)return false;
  let aimed;
  if(targetPoint)aimed=facePoint(targetPoint);
