@@ -273,7 +273,7 @@ function drawPlayerDeath(now){
  }
 }
 function resetPlayer(keepRun=false){
- playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerSwallow=null;playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;nextAllowedShotAt=0;currentNote=0;playerFragments=[];
+ playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerSwallow=null;playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;lastShot=0;nextAllowedShotAt=0;fireStickState.firedAt=null;currentNote=0;playerFragments=[];
  hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;strumUntil=0;autoStrumThrough=0;
  if(!keepRun){
   life=MAX_LIFE;creativity=MAX_CREATIVITY;

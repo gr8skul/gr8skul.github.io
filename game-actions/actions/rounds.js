@@ -102,6 +102,6 @@ function completeRound(now){
 function continueRound(now){
  if(!freePlay&&roundNumber===levels.length){clearRunSave();showGameMenu('Game complete',roundNumber,true);return}
  roundNumber++;syncLevelSelect();life=MAX_LIFE;creativity=MAX_CREATIVITY;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;
- lastFireInput=0;nextAllowedShotAt=0;
+ lastFireInput=0;lastShot=0;nextAllowedShotAt=0;fireStickState.firedAt=null;
  updateLifeDisplay();startRound(now);paintField();saveRunProgress();
 }

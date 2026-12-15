@@ -17,7 +17,7 @@ let joystickPointer=null,touchAimPointer=null;
 
 const fireStick=document.getElementById('fireStick');
 const fireKnob=fireStick.querySelector('.joystick-knob');
-const fireStickState={id:null,x:0,y:0,tier:-1};
+const fireStickState={id:null,x:0,y:0,tier:-1,firedAt:null};
 const stickLabels=['1','1/2','1/4','1/8','1/16'];
 function resetFireStick(){
  fireStickState.id=null;
@@ -50,21 +50,27 @@ function updateFireStick(now){
  setFacing(stick.x,stick.y);
  const tier=Math.min(stick.tier,allowedNoteIndex());
  if(fireKnob.textContent!==stickLabels[tier])fireKnob.textContent=stickLabels[tier];
- if(lastShot&&now-lastShot<noteTypes[tier].interval)return;
- fire(now,stick,null,true,tier);
+ // Only a successful stick shot starts the repeat interval.
+ if(stick.firedAt!==null&&now-stick.firedAt<noteTypes[tier].interval)return;
+ if(fire(now,stick,null,true,tier))stick.firedAt=now;
 }
 fireStick.addEventListener('pointerdown',e=>{
  if(fireStickState.id!==null||!gameActive||pausedAt!==null||playerDead||roundWon)return;
  endPointerFire();stopFire();
  fireStickState.id=e.pointerId;
- fireStick.setPointerCapture(e.pointerId);
+ try{fireStick.setPointerCapture(e.pointerId)}catch{}
  fireStick.classList.add('engaged');
  moveFireStick(e);
  updateFireStick(gameNow());
 });
-fireStick.addEventListener('pointermove',moveFireStick);
+// Also handle short flicks that end before the next animation frame.
+window.addEventListener('pointermove',e=>{
+ if(e.pointerId!==fireStickState.id)return;
+ moveFireStick(e);
+ updateFireStick(gameNow());
+},{passive:false});
 for(const type of ['pointerup','pointercancel','lostpointercapture']){
- fireStick.addEventListener(type,e=>{if(e.pointerId===fireStickState.id)resetFireStick()});
+ window.addEventListener(type,e=>{if(e.pointerId===fireStickState.id)resetFireStick()});
 }
 function resetJoystick(){
  joystickPointer=null;
@@ -74,7 +80,7 @@ function resetJoystick(){
  joystick.classList.remove('engaged');
 }
 function clearInputs(){
- keys.clear();resetJoystick();resetFireStick();endPointerFire();
+ keys.clear();resetJoystick();resetFireStick();fireStickState.firedAt=null;endPointerFire();
  mouseMoveHeld=false;mouseTarget=null;stopFire();
 }
 addEventListener('blur',clearInputs);
