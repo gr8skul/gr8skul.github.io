@@ -61,6 +61,11 @@ function startFire(){
 function stopFire(){fireHeld=false;fireLocked=false;autoStrumThrough=0;clearInterval(fireTimer);clearTimeout(mouseHoldTimer);mouseHoldTimer=0}
 
 // Advance shots, apply hit checks in their original order, and draw flying notes.
+function noteHitsActor(n,actor,radius,startX,startY){
+ if(!mazeActive)return Math.hypot(n.x-actor.x,n.y-actor.y)<=radius+n.contactRadius;
+ return pointSegmentDistance(actor.x,actor.y,startX,startY,n.x,n.y)<=radius+n.contactRadius&&
+  mazeTraceClear(n.x,n.y,actor.x,actor.y,1);
+}
 function updateAndDrawNotes(dt,now){
  for(let i=notes.length-1;i>=0;i--){
    const n=notes[i],startX=n.x,startY=n.y;n.age+=dt;
@@ -77,9 +82,9 @@ function updateAndDrawNotes(dt,now){
     notes.splice(i,1);continue
    }
    shrinkFartCloud(n,startX,startY,now);
-   let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(Math.hypot(n.x-spider.x,n.y-spider.y)<=spider.radius+n.contactRadius){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;showSpiderHitPose(spider,now);if(spider.hp<=0)burstSpider(spider,now);notes.splice(i,1);hitSpider=true;break}}if(hitSpider)continue
-   if(robot&&Math.hypot(n.x-robot.x,n.y-robot.y)<=(mazeActive?30:60)+n.contactRadius){robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);notes.splice(i,1);continue}
-   if(goblin&&Math.hypot(n.x-goblin.x,n.y-goblin.y)<=(mazeActive?30:58)+n.contactRadius){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);notes.splice(i,1);continue}
+   let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(noteHitsActor(n,spider,spider.radius,startX,startY)){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;showSpiderHitPose(spider,now);if(spider.hp<=0)burstSpider(spider,now);notes.splice(i,1);hitSpider=true;break}}if(hitSpider)continue
+   if(robot&&noteHitsActor(n,robot,60,startX,startY)){robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);notes.splice(i,1);continue}
+   if(goblin&&noteHitsActor(n,goblin,58,startX,startY)){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);notes.splice(i,1);continue}
    if(restoreSheetNote(n,now)){notes.splice(i,1);continue}
    if(n.age>(n.life||2.4)||n.x<-100||n.y<-100||n.x>W+100||n.y>H+100){notes.splice(i,1);continue}
    const note=noteTypes[n.type];

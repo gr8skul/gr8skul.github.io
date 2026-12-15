@@ -14,7 +14,7 @@ const ROBOT_BEAM_HOLD_MS=1200,ROBOT_FIRST_SHOT_MS=1800,ROBOT_SHOT_DELAY_MS=2200;
 function robotShotInterval(baseline){return Math.max(900,baseline-enemyTimerReduction())}
 
 function robotTargetY(){
- return hero.y-frameHeight*SPRITE_SCALE*.48*(mazeActive?MAZE_HERO_SCALE:1);
+ return mazeActive?hero.y:hero.y-frameHeight*SPRITE_SCALE*.48;
 }
 function robotFacing(){
  return robotBolts[0]?.side??(hero.x<robot.x?-1:1);
@@ -75,7 +75,7 @@ function updateRobot(dt,now){
     beam.x+=dx/distance*step;beam.y+=dy/distance*step;
    }
    const playerY=robotTargetY();
-   if(!playerDead&&!beam.hit&&pointSegmentDistance(hero.x,playerY,beam.startX,beam.startY,beam.x,beam.y)<=(mazeActive?MAZE_PLAYER_RADIUS:28)){
+   if(!playerDead&&!beam.hit&&(mazeActive?mazeHeroDistance(beam.startX,beam.startY,beam.x,beam.y)<=MAZE_BODY_RADIUS+2:pointSegmentDistance(hero.x,playerY,beam.startX,beam.startY,beam.x,beam.y)<=28)){
     beam.hit=true;
     applyRobotBoltHit(now);
    }

@@ -69,8 +69,8 @@ function shrinkFartCloud(note,startX,startY,now){
  const cloud=fartClouds[0];
  if(!cloud||note.hitCloudId===cloud.id||!noteCrossesFartCloud(cloud,note,startX,startY))return;
  note.hitCloudId=cloud.id;
- cloud.radius-=Math.max(8,cloud.radius*.1);
- if(cloud.radius<=FART_CLOUD_START_RADIUS){
+ cloud.radius-=Math.max(mazeActive?16:8,cloud.radius*.1);
+ if(cloud.radius<=FART_CLOUD_START_RADIUS*(mazeActive?2:1)){
   fartClouds.length=0;
   goblinFarts.push({x:cloud.x,y:cloud.y,start:now});
   recordScore('Clouds',cloud.x,cloud.y,now);

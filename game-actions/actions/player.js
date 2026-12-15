@@ -171,17 +171,17 @@ function killPlayer(now,cause='contact'){
  playerDead=true;playerDeathAt=now;playerDeathCause=cause;clearInputs();
  playerFragments=[];playerShirt=null;
  if(cause==='spider'){
-  playerShirt={x:hero.x,y:hero.y-76,vx:(Math.random()-.5)*45,vy:-80,angle:0,spin:(Math.random()-.5)*1.4,life:SELLOUT_SHIRT_FADE_SECONDS};
+  playerShirt={x:hero.x,y:hero.y-(mazeActive?0:76),vx:(Math.random()-.5)*45,vy:-80,angle:0,spin:(Math.random()-.5)*1.4,life:SELLOUT_SHIRT_FADE_SECONDS};
  }else if(cause==='youbot'){
   for(let i=0;i<34;i++){
    const a=Math.random()*Math.PI*2,speed=75+Math.random()*260;
-   playerFragments.push({kind:'bill',x:hero.x,y:hero.y-76,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-115,width:22+Math.random()*12,height:11+Math.random()*6,life:.9+Math.random()*.8,angle:Math.random()*6,spin:(Math.random()-.5)*15});
+   playerFragments.push({kind:'bill',x:hero.x,y:hero.y-(mazeActive?0:76),vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-115,width:22+Math.random()*12,height:11+Math.random()*6,life:.9+Math.random()*.8,angle:Math.random()*6,spin:(Math.random()-.5)*15});
   }
  }else{
   const colors=['#ffda73','#f66d58','#e7b66e','#f4f0df','#79c6bd'];
   for(let i=0;i<22;i++){
    const a=Math.random()*Math.PI*2,speed=55+Math.random()*210;
-   playerFragments.push({kind:'debris',x:hero.x,y:hero.y-76,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-70,size:3+Math.random()*8,life:.75+Math.random()*.65,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*12});
+   playerFragments.push({kind:'debris',x:hero.x,y:hero.y-(mazeActive?0:76),vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-70,size:3+Math.random()*8,life:.75+Math.random()*.65,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*12});
   }
  }
 }
@@ -189,22 +189,22 @@ function consumePlayer(now,bypassNoteMinimum=false){
  if(playerDead||(!bypassNoteMinimum&&!hasPlacedTwoNotes()))return;
  clearRunSave();
  playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';clearInputs();playerFragments=[];playerSmoke=[];
- const mouth=goblin?goblinMouth():{x:hero.x,y:hero.y-76};
+ const mouth=goblin?(mazeActive?mazeGoblinMouth():goblinMouth()):{x:hero.x,y:hero.y-(mazeActive?0:76)};
  playerSwallow={startX:hero.x,startY:hero.y,mouth,distanceProgress:0,nextPuffAt:now};
  beginGoblinBite(now,PLAYER_SWALLOW_MS);
 }
 function updateSwallowPull(now){
  const pull=playerSwallow;
- if(goblin)pull.mouth=goblinMouth();
+ if(goblin)pull.mouth=(mazeActive?mazeGoblinMouth():goblinMouth());
  const progress=Math.min(1,(now-playerDeathAt)/PLAYER_SWALLOW_MS);
  const distanceProgress=progress*progress*(3-2*progress);
  pull.distanceProgress=distanceProgress;
  hero.x=pull.startX+(pull.mouth.x-pull.startX)*distanceProgress;
- hero.y=pull.startY+(pull.mouth.y+76-pull.startY)*distanceProgress;
+ hero.y=pull.startY+(pull.mouth.y+(mazeActive?0:76)-pull.startY)*distanceProgress;
  if(pull.mouth.x!==hero.x)hero.dx=Math.sign(pull.mouth.x-hero.x);
  if(progress>=.82||now<pull.nextPuffAt)return;
  pull.nextPuffAt=now+75;
- emitSwallowSmoke(playerSmoke,hero.x,hero.y-76,36,57,1);
+ emitSwallowSmoke(playerSmoke,hero.x,hero.y-(mazeActive?0:76),36,57,1);
 }
 function checkEnemyContact(now){
  if(playerDead||now<nextDamageAt)return;
@@ -266,7 +266,7 @@ function drawPlayerDeath(now){
   ctx.restore();
  }
  if(age<.78&&playerDeathCause==='youbot'){
-  const scale=1+age*.22,label='MONOTIZED';ctx.save();ctx.translate(hero.x,hero.y-78);ctx.scale(scale,scale);ctx.beginPath();
+  const scale=1+age*.22,label='MONOTIZED';ctx.save();ctx.translate(hero.x,hero.y-(mazeActive?0:78));ctx.scale(scale,scale);ctx.beginPath();
   const outer=70,inner=56;
   for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?inner:outer,x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
   ctx.closePath();ctx.fillStyle='#f4c34d';ctx.strokeStyle='#59242a';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeText(label,0,1);ctx.fillStyle='#fff5d0';ctx.fillText(label,0,1);ctx.restore();
