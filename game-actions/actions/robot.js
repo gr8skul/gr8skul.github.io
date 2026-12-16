@@ -40,7 +40,7 @@ function pointSegmentDistance(px,py,x1,y1,x2,y2){
 }
 function applyRobotBoltHit(now){
  if(playerDead)return;
- if(creativity>0){creativity--;if(robot)robot.zapped++}
+ if(!mazeActive&&creativity>0){creativity--;if(robot)robot.zapped++}
  loseJoy();hurtUntil=now+850;whiteFlashUntil=now+420;nextDamageAt=now+1050;
  updateLifeDisplay();syncFireCadence();if(life===0)killPlayer(now,'youbot');
 }

@@ -61,6 +61,7 @@ button:focus-visible,select:focus-visible,#hiScores summary:focus-visible{outlin
  border:1px solid #777;border-radius:999px;background:#ddd
 }
 #lifeBar{--meter-color:#ef82bd;--meter-shade:#db589e}
+#gameShell.aa-hud :is(.creativity-part,#creativityBar,#creativityCount){display:none!important}
 #creativityBar{--meter-color:#8bd9ff;--meter-shade:#4caee5}
 .life-panel progress::-webkit-progress-bar{background:#ddd}
 .life-panel progress::-webkit-progress-value{
@@ -199,7 +200,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 }
 </style>
 <body>
-<main id="gameShell">
+<main id="gameShell" class="aa-hud">
 <header id="gameHeader"><strong>Amazing Appreciation</strong><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
 <div class="life-panel">
 <details id="hiScores">
@@ -220,7 +221,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <button id="hiScoreSignOut" type="button" hidden>Sign out</button>
 </div>
 </details>
-<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span aria-hidden="true">·</span><span class="meter-label">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause/Rules</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Switch mode or level" disabled></select>
+<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span class="creativity-part" aria-hidden="true">·</span><span class="meter-label creativity-part">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause/Rules</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Switch mode or level" disabled></select>
 
 </div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
@@ -270,12 +271,12 @@ window.addEventListener('error',event=>{
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
 <script src="state.js?v=clearfield4"></script>
 <script src="levels.js?v=cover3"></script>
-<script src="view.js?v=tactics1"></script>
+<script src="view.js?v=joyonly1"></script>
 <script src="actions/player.js?v=joyguard3"></script>
 <script src="actions/spider.js?v=clearfield4"></script>
-<script src="actions/robot.js?v=tactics1"></script>
+<script src="actions/robot.js?v=joyonly1"></script>
 <script src="actions/goblin.js?v=waves1"></script>
-<script src="actions/notes.js?v=aaauto7"></script>
+<script src="actions/notes.js?v=joyonly1"></script>
 <script src="notation.js?v=3f35213f0b44"></script>
 <script src="actions/staff.js?v=46c6d6b5747c"></script>
 <script src="actions/rounds.js?v=clearfield4"></script>
@@ -283,8 +284,8 @@ window.addEventListener('error',event=>{
 <script src="actions/input.js?v=aaauto7"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=clearfield4"></script>
-<script src="main.js?v=aaauto7"></script>
+<script src="main.js?v=joyonly1"></script>
 <script src="title-text.js?v=d94831b9545f"></script>
-<script src="maze.js?v=aaauto7"></script>
+<script src="maze.js?v=joyonly1"></script>
 </body>
 </html>

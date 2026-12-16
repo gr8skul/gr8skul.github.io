@@ -68,12 +68,14 @@ function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
 function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();pauseRules.close();
  gameMessage.textContent=message;startLevel.value=String(level);
+ gameShell.classList.toggle('aa-hud',startLevel.value===MAZE_SELECTION);
  startLevel.disabled=false;startButton.textContent='Start';
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
  showHiScoreEntry(finished);
  pauseButton.disabled=true;liveLevel.disabled=true;quitButton.disabled=true;
 }
 function enterPlay(){
+ gameShell.classList.toggle('aa-hud',mazeActive);
  configureFireControl();
  paintField();gameActive=true;gameMenu.hidden=true;hiScores.open=false;showHiScoreEntry(false);
  pauseRules.close();pauseButton.textContent='Pause/Rules';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
@@ -156,6 +158,7 @@ function selectedSave(){
  return readRunSave();
 }
 function updateStartChoice(){
+ gameShell.classList.toggle('aa-hud',startLevel.value===MAZE_SELECTION);
  if(!choosingInitialGame)return;
  const maze=startLevel.value===MAZE_SELECTION,saved=selectedSave();
  const label=maze?startMessage:'Free Play · C major scale';

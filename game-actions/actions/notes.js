@@ -23,7 +23,7 @@ const noteSprites=[
 });
 
 // Creativity, note power, and automatic firing cadence
-function allowedNoteIndex(){if(mazeActive)return creativity>=3?2:creativity>=2?1:0;return creativity>=7?4:creativity>=5?3:creativity>=3?2:creativity>=2?1:0}
+function allowedNoteIndex(){if(mazeActive)return 2;return creativity>=7?4:creativity>=5?3:creativity>=3?2:creativity>=2?1:0}
 function autoNoteIndex(){return allowedNoteIndex()}
 function noteDamageForEnemy(baseHits,power=creativity){if(mazeActive)return 1;const loss=MAX_CREATIVITY-Math.max(0,Math.min(MAX_CREATIVITY,power));return baseHits/(baseHits+loss)}
 function noteTierLabel(){return ['whole notes only','half notes or slower','quarter notes or slower','eighth notes or slower','all note values'][allowedNoteIndex()]}

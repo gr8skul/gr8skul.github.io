@@ -575,7 +575,7 @@ function progressMazeWave(now){
  if(w.bonus&&!spiders.length&&!robot&&!goblin)startMazeWave(w.number+1,now);
 }
 function mazeStartRound(now=gameNow()){
- mazeActive=true;creativity=4;roundStartedAt=now;overtimeSteps=0;roundNumber=1;freePlay=true;roundWon=false;
+ mazeActive=true;roundStartedAt=now;overtimeSteps=0;roundNumber=1;freePlay=true;roundWon=false;
  buildMaze();const spawn=mazeCellCenter(1,1);hero.x=spawn.x;hero.y=Math.max(spawn.y,MAZE_BODY_HALF);hero.dx=1;hero.dy=0;hero.phase=0;
  notes.length=0;sheetNotes=[];sheetNoteCount=0;notesPlacedThisRound=2;roundChords=[];currentSheetPage=0;sheetFlipStartedAt=0;
  spiders=[];spiderBursts=[];robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;roundClearEffects=[];roundClearConfetti=[];collectionStartedAt=0;pointAwards.length=0;
@@ -587,12 +587,12 @@ checkRoundProgress=function(...args){return mazeActive?progressMazeWave(args[0])
 continueRound=function(...args){return mazeActive?undefined:mazeOriginal.continueRound(...args)};
 roundGoal=function(){return mazeActive?'Land whole notes and dodge Goblin smoke':mazeOriginal.roundGoal()};
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
- 'Tap once per shot. Creativity 3–4 allows quarters, 2 allows halves, and 0–1 allows whole notes only.',
+ 'Tap for whole, half or quarter notes. In continuous play, hold Fire for automatic quarter notes.',
  'Robots and spiders take three hits. Goblins take four.',
  'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
- 'Reach eight steps for 1,000 points and full Joy and Creativity. After three seconds she resets and you can score again.',
+ 'Reach eight steps for 1,000 points and full Joy. After three seconds she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin can drop spiders until three are on the field.'
 ]};
@@ -685,9 +685,9 @@ function liftMazeGirl(now){
    mazeDot.rockstarUntil=mazeDot.boomUntil;
   }
   updateScore();
-  life=MAX_LIFE;creativity=4;
+  life=MAX_LIFE;
   updateLifeDisplay();syncFireCadence();
-  pulseHud('lifeBar');pulseHud('creativityBar');
+  pulseHud('lifeBar');
  }else mazeDot.lowerAt=now+3000;
 }
 function updateMazeDot(dt,now){
@@ -711,7 +711,7 @@ saveRunProgress=function(...args){
  if(!gameActive||playerDead)return;
  try{localStorage.setItem(MAZE_SAVE_KEY,JSON.stringify({
   mazeRun:true,mazeWave,combatRules:2,version:1,time:gameNow(),freePlay:true,roundNumber:1,
-  arenaWidth:W,coverArena:true,largeCast:true,mazeGrid,mazeDot,hero,life,creativity,score,hiScoreRunId,
+  arenaWidth:W,coverArena:true,largeCast:true,mazeGrid,mazeDot,hero,life,score,hiScoreRunId,
   roundStartedAt,spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
   goblin,goblinRespawnAt,goblinEatCount,goblinBurst,goblinEatenNotes,mazeGoblinSmokeShots,mazeNextSmokeAt,
   notes,currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
@@ -739,7 +739,7 @@ restoreRunProgress=function(saved){
  }
  mazeDot.sequenceStart??=saved.roundStartedAt??saved.time;
  if(saved.hero)Object.assign(hero,saved.hero);
- life=saved.life;creativity=Math.min(4,saved.creativity);freePlay=true;roundNumber=1;roundWon=false;
+ life=saved.life;freePlay=true;roundNumber=1;roundWon=false;
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);hiScoreRunId=saved.hiScoreRunId??null;
  spiders=(saved.spiders??[]).slice(0,SPIDER_LIMIT);nextSpiderId=saved.nextSpiderId??1;spiderBursts=saved.spiderBursts??[];
@@ -765,7 +765,7 @@ restoreRunProgress=function(saved){
   for(const n of notes){n.type=Math.min(2,n.type);n.damage=n.spiderDamage=n.goblinDamage=1}
  }
  currentNote=Math.min(2,saved.currentNote??0);lastFireInput=saved.lastFireInput??0;lastShot=saved.lastShot??0;firePace=saved.firePace??0;
- nextAllowedShotAt=saved.nextAllowedShotAt??0;hurtUntil=saved.hurtUntil??0;whiteFlashUntil=saved.whiteFlashUntil??0;nextDamageAt=saved.nextDamageAt??0;
+ nextAllowedShotAt=Math.min(saved.nextAllowedShotAt??0,lastShot+noteTypes[2].interval);hurtUntil=saved.hurtUntil??0;whiteFlashUntil=saved.whiteFlashUntil??0;nextDamageAt=saved.nextDamageAt??0;
  Object.assign(score,{Clouds:0,Rockstar:0},saved.score??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
  updateScore();updateLifeDisplay();
 };
