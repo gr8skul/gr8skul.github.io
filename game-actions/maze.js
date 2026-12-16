@@ -14,7 +14,7 @@ let mazeGoblinSmokeShots=[],mazeNextSmokeAt=0;
 const mazeGoblinSmokeSprite=new Image();
 mazeGoblinSmokeSprite.src='assets/characters/goblin/goblin-smoke.png?v=20261214-smoke-alpha';
 const MAZE_GOBLIN_SMOKE_FPS=10;
-const mazeOriginal={move,updateSpider,updateRobot,updateGoblin,updateGoblinEffects,drawHero,drawSpider,drawRobot,drawGoblin,drawGoblinFarts,drawFieldBackground,checkEnemyContact,startRound,checkRoundProgress,continueRound,roundGoal,roundRules,beginLevel,saveRunProgress,restoreRunProgress,muzzlePoint};
+const mazeOriginal={move,updateSpider,updateRobot,updateGoblin,updateGoblinEffects,drawHero,drawSpider,drawRobot,drawGoblin,drawFieldBackground,checkEnemyContact,startRound,checkRoundProgress,continueRound,roundGoal,roundRules,beginLevel,saveRunProgress,restoreRunProgress,muzzlePoint};
 
 function mazeRandom(){return Math.random()}
 const mazeWalls=[];
@@ -495,7 +495,6 @@ function drawMazeGoblinSmoke(){
   }
  }
 }
-drawGoblinFarts=function(now){if(mazeActive)drawMazeGoblinSmoke();else mazeOriginal.drawGoblinFarts(now)};
 drawHero=function(){if(!mazeActive)return mazeOriginal.drawHero();ctx.save();ctx.translate(hero.x,hero.y+MAZE_BODY_HALF-2);ctx.scale(MAZE_HERO_SCALE,MAZE_HERO_SCALE);ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
 drawSpider=function(){if(!mazeActive)return mazeOriginal.drawSpider();const all=spiders;for(const s of all){spiders=[s];ctx.save();ctx.translate(s.x,s.y);ctx.scale(MAZE_SPIDER_SCALE,MAZE_SPIDER_SCALE);ctx.translate(-s.x,-s.y);mazeOriginal.drawSpider();ctx.restore()}spiders=all};
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(MAZE_ROBOT_SCALE,MAZE_ROBOT_SCALE);ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
@@ -518,7 +517,7 @@ function mazeStartRound(now=gameNow()){
  buildMaze();const spawn=mazeCellCenter(1,1);hero.x=spawn.x;hero.y=Math.max(spawn.y,MAZE_BODY_HALF);hero.dx=1;hero.dy=0;hero.phase=0;
  notes.length=0;sheetNotes=[];sheetNoteCount=0;notesPlacedThisRound=2;roundChords=[];currentSheetPage=0;sheetFlipStartedAt=0;
  spiders=[];spiderBursts=[];robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;roundClearEffects=[];roundClearConfetti=[];collectionStartedAt=0;pointAwards.length=0;
- goblin=null;goblinRespawnAt=0;goblinBurst=null;goblinEatCount=0;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];mazeGoblinSmokeShots=[];mazeNextSmokeAt=now+1800;nextSmokeDamageAt=0;
+ goblin=null;goblinRespawnAt=0;goblinBurst=null;goblinEatCount=0;goblinEatenNotes=[];mazeGoblinSmokeShots=[];mazeNextSmokeAt=now+1800;nextSmokeDamageAt=0;
  const now0=now;spawnRobot(now0);spawnGoblin(now0);
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
@@ -610,10 +609,10 @@ restoreRunProgress=function(saved){
  life=saved.life;creativity=Math.min(4,saved.creativity);freePlay=true;roundNumber=1;roundWon=false;
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);hiScoreRunId=saved.hiScoreRunId??null;
- spiders=(saved.spiders??[]).slice(0,MAZE_SPIDER_LIMIT);nextSpiderId=saved.nextSpiderId??1;spiderBursts=saved.spiderBursts??[];
+ spiders=(saved.spiders??[]).slice(0,SPIDER_LIMIT);nextSpiderId=saved.nextSpiderId??1;spiderBursts=saved.spiderBursts??[];
  robot=saved.robot??null;if(robot)robot.hits=Math.min(3,Math.ceil(robot.hits));robotRespawnAt=saved.robotRespawnAt??0;robotBurst=saved.robotBurst??null;robotBolts=saved.robotBolts??[];
  goblin=saved.goblin??null;if(goblin)goblin.hits=Math.min(4,Math.ceil(goblin.hits));goblinRespawnAt=saved.goblinRespawnAt??0;goblinEatCount=saved.goblinEatCount??0;
- goblinBurst=saved.goblinBurst??null;goblinFarts=[];goblinEatenNotes=saved.goblinEatenNotes??[];fartClouds=[];nextSmokeDamageAt=0;mazeGoblinSmokeShots=saved.mazeGoblinSmokeShots??[];mazeNextSmokeAt=saved.mazeNextSmokeAt??gameNow()+1000;
+ goblinBurst=saved.goblinBurst??null;goblinEatenNotes=saved.goblinEatenNotes??[];nextSmokeDamageAt=0;mazeGoblinSmokeShots=saved.mazeGoblinSmokeShots??[];mazeNextSmokeAt=saved.mazeNextSmokeAt??gameNow()+1000;
  if(!saved.largeCast){
   for(const shot of mazeGoblinSmokeShots)shot.radius=18;
  }

@@ -51,7 +51,7 @@ function saveRunProgress(claim=false){
    sheetNotes,currentSheetPage,sheetFlipStartedAt,goblinRewoundPage,promptedNote,notesPlacedThisRound,
    roundWon,collectionStartedAt,roundClearEffects,roundClearConfetti,
    spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
-   goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,
+   goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinEatenNotes,
    notes,currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
   }));
  }catch{
@@ -65,13 +65,12 @@ function restoreRunProgress(saved){
   sheetNotes,currentSheetPage,sheetFlipStartedAt,goblinRewoundPage,promptedNote,notesPlacedThisRound,
   roundWon,collectionStartedAt,roundClearEffects,roundClearConfetti,
   spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
-  goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinFarts,goblinEatenNotes,fartClouds,
+  goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinEatenNotes,
   currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
  }=saved);
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);
- fartClouds.splice(1);
- if(fartClouds[0])fartClouds[0].id??=goblinEatCount;
+ spiders=spiders.slice(0,SPIDER_LIMIT);
  roundChords=saved.roundChords??[];
  sheetNoteCount=sheetNotes.length;
  if(goblin)goblin.hits=Math.min(goblin.hits,GOBLIN_MAX_HITS);

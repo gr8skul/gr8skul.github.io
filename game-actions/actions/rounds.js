@@ -50,9 +50,7 @@ function roundRules(){
   rules.push('Spider defeats award '+actionPoints.Spiders+' points.');
   rules.push('In Free Play, the Goblin and robot timers shorten by 0.25 seconds each round.');
  }
- rules.push('The Goblin spawns a Spider and passes gas from the start, then every '+goblinEatInterval()/1000+' seconds. If a note is available, he steals it on the same beat. After two minutes, enemy timers shorten by 0.25 seconds every 20 seconds.');
- rules.push('A chasing fart cloud drains four Creativity on contact. Once its footprint reaches a quarter of the field, it can drain four more.');
- rules.push('Shoot the growing fart cloud to shrink it. Dispersing it earns '+actionPoints.Clouds+' points, and your notes keep flying through.');
+ rules.push('The Goblin can spawn up to three spiders, one at the start, then every '+goblinEatInterval()/1000+' seconds. If a note is available, he steals it on the same beat. After two minutes, enemy timers shorten by 0.25 seconds every 20 seconds.');
  if(goblinOpeningTimerEnabled()){
   const seconds=goblinOpeningWindow()/1000;
   rules.push('Place the first note within '+seconds+' seconds, then the second within another '+seconds+' seconds to avoid being eaten.');
@@ -67,9 +65,9 @@ function startRound(now=gameNow()){
  hiScores.open=false;
  const level=currentLevel();
  roundChords=prepareChordRound(level);
- sheetNoteCount=roundChords.length?roundChords.reduce((count,chord)=>count+chord.pitches.length,0):level.pitches.length*level.pages;currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;fartClouds=[];
+ sheetNoteCount=roundChords.length?roundChords.reduce((count,chord)=>count+chord.pitches.length,0):level.pitches.length*level.pages;currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;
  notesPlacedThisRound=0;resetGoblinOpeningTimer(now);sheetNotes=Array(sheetNoteCount).fill(false);pickNextPrompt();goblinRespawnAt=0;
- goblin=null;goblinBurst=null;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];
+ goblin=null;goblinBurst=null;goblinEatenNotes=[];
  robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);spawnGoblin(now);goblin.nextEatAt=now;
  spiders=[];spiderBursts=[];notes.length=0;roundWon=false;roundClearEffects=[];roundClearConfetti=[];
 }
@@ -96,7 +94,7 @@ function completeRound(now){
   addRoundClearEffect('computer',goblin.x,goblin.y,now);
  }
  spiders=[];robot=null;robotRespawnAt=0;goblin=null;goblinRespawnAt=0;
- goblinFarts=[];goblinEatenNotes=[];fartClouds=[];spiderBursts=[];robotBurst=null;goblinBurst=null;
+ goblinEatenNotes=[];spiderBursts=[];robotBurst=null;goblinBurst=null;
  saveRunProgress();
 }
 function continueRound(now){

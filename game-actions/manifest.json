@@ -2,7 +2,7 @@
   "id": "/game-actions/",
   "name": "Amazing Appreciation",
   "short_name": "Amazing Appreciation",
-  "start_url": "/game-actions/game.html",
+  "start_url": "/game-actions/game.html?v=clearfield4",
   "scope": "/game-actions/",
   "display": "standalone",
   "background_color": "#ffffff",

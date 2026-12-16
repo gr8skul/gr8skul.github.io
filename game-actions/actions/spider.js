@@ -17,9 +17,9 @@ function showSpiderHitPose(spider,now){
 }
 
 // Spawn and burst a spider
-const MAZE_SPIDER_LIMIT=3;
+const SPIDER_LIMIT=3;
 function spawnSpider(x,y){
-  if(mazeActive&&spiders.length>=MAZE_SPIDER_LIMIT)return;
+  if(spiders.length>=SPIDER_LIMIT)return;
   const offset=(spiders.length%5)*7;
   spiders.push({id:nextSpiderId++,x:x+offset,y:y-offset,radius:38,hp:SPIDER_MAX_HITS,flashUntil:0,phase:Math.random()*Math.PI*2});
  }
