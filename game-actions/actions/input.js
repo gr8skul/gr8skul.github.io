@@ -136,7 +136,7 @@ function setPaused(paused){
  const now=performance.now();
  if(paused&&pausedAt===null){pausedAt=now;clearInputs()}
  if(!paused&&pausedAt!==null){pausedDuration+=now-pausedAt;pausedAt=null}
- pauseButton.textContent=paused?'Resume':'Pause/Rules';
+ pauseButton.textContent=paused?'Resume':'Pause';
 }
 function moveJoystick(e){
  if(e.pointerId!==joystickPointer)return;

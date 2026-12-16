@@ -56,17 +56,18 @@ const startControls=document.getElementById('startControls');
 const quitButton=document.getElementById('quit');
 const quitControls=document.getElementById('quitControls');
 const quitResume=document.getElementById('quitResume');
-const pauseRules=document.getElementById('pauseRules');
-const pauseRuleList=document.getElementById('pauseRuleList');
-const pauseLevel=document.getElementById('pauseLevel');
-const pauseGoal=document.getElementById('pauseGoal');
-let quitWasPaused=false;
+const pauseMenu=document.getElementById('pauseMenu');
+function closePauseMenu(){
+ hiScores.open=false;
+ pauseMenu.close();
+ if(hiScores.parentElement!==gameMenu)gameMenu.insertBefore(hiScores,hiScoreEntry);
+}
 const startMessage='AMAZING APPRECIATION';
 
 function levelSelection(isFreePlay,round){return mazeActive?MAZE_SELECTION:isFreePlay?FREE_PLAY_SELECTION:String(round)}
 function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
 function showGameMenu(message,level,finished=false){
- gameActive=false;clearInputs();pauseRules.close();
+ gameActive=false;clearInputs();closePauseMenu();
  gameMessage.textContent=message;startLevel.value=String(level);
  gameShell.classList.toggle('aa-hud',startLevel.value===MAZE_SELECTION);
  startLevel.disabled=false;startButton.textContent='Start';
@@ -78,7 +79,7 @@ function enterPlay(){
  gameShell.classList.toggle('aa-hud',mazeActive);
  configureFireControl();
  paintField();gameActive=true;gameMenu.hidden=true;hiScores.open=false;showHiScoreEntry(false);
- pauseRules.close();pauseButton.textContent='Pause/Rules';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
+ closePauseMenu();pauseButton.textContent='Pause';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
  syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});
 }
 function beginLevel(selection,keepRun=false){
@@ -89,33 +90,24 @@ function beginLevel(selection,keepRun=false){
  enterPlay();saveRunProgress(!keepRun);
 }
 
-function openPauseRules(){
+function openPauseMenu(){
  setPaused(true);
+ syncLevelSelect();
  hiScores.open=false;
- pauseLevel.textContent=mazeActive?'Maze · Amazing Appreciation':freePlay?'Free Play · Round '+roundNumber:'Level '+roundNumber+' · '+currentLevel().description;
- pauseGoal.textContent=roundGoal();
- pauseRuleList.replaceChildren(...roundRules().map(text=>{
-  const rule=document.createElement('li');
-  rule.textContent=text;
-  return rule;
- }));
- if(!pauseRules.open)pauseRules.showModal();
+ pauseMenu.appendChild(hiScores);
+ pauseMenu.showModal();
 }
-function resumeFromRules(){
- pauseRules.close();setPaused(false);canvas.focus({preventScroll:true});
+function resumePlay(){
+ closePauseMenu();setPaused(false);canvas.focus({preventScroll:true});
 }
 pauseButton.addEventListener('click',()=>{
- if(!gameActive||playerDead)return;
- if(pausedAt===null)openPauseRules();
- else resumeFromRules();
+ if(gameActive&&!playerDead&&pausedAt===null)openPauseMenu();
 });
-document.getElementById('pauseResume').addEventListener('click',resumeFromRules);
-pauseRules.addEventListener('cancel',e=>{e.preventDefault();resumeFromRules()});
-document.getElementById('pauseQuit').addEventListener('click',()=>quitButton.click());
-
+document.getElementById('pauseResume').addEventListener('click',resumePlay);
+pauseMenu.addEventListener('cancel',e=>{e.preventDefault();resumePlay()});
 quitButton.addEventListener('click',()=>{
  if(!gameActive||playerDead||!quitControls.hidden)return;
- quitWasPaused=pausedAt!==null;setPaused(true);pauseRules.close();
+ closePauseMenu();
  hiScores.open=false;
  gameMessage.textContent='Quit game?';startControls.hidden=true;quitControls.hidden=false;
  quitResume.disabled=false;quitResume.hidden=false;gameMenu.hidden=false;
@@ -125,11 +117,12 @@ quitButton.addEventListener('click',()=>{
 quitResume.addEventListener('click',()=>{
  showHiScoreEntry(false);gameMenu.hidden=true;quitControls.hidden=true;
  pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
- if(quitWasPaused)openPauseRules();
- else resumeFromRules();
+ resumePlay();
 });
 document.getElementById('quitConfirm').addEventListener('click',()=>{
- clearRunSave();showGameMenu(startMessage,FREE_PLAY_SELECTION);
+ if(mazeActive){try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}}
+ else clearRunSave();
+ showGameMenu(startMessage,MAZE_SELECTION);
 });
 
 for(const select of [startLevel,liveLevel]){
@@ -181,7 +174,7 @@ startButton.addEventListener('click',()=>{
  saveRunProgress(true);
 });
 liveLevel.addEventListener('change',()=>{
- if(playerDead){syncLevelSelect();return}
+ if(playerDead||!pauseMenu.open){syncLevelSelect();return}
  beginLevel(liveLevel.value,true);
 });
 const previewTime=gameNow();
