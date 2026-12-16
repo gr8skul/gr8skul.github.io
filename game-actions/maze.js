@@ -804,9 +804,9 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Tap for whole, half or quarter notes. In continuous play, hold Fire for automatic quarter notes.',
  'Robots and spiders take three hits. Goblins take four.',
  'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
- mazeMode===WALK_SELECTION?'Land four whole notes to stop Barbie and trigger the reveal. Progress drops one hit after three seconds, then every two seconds.':'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
- 'Complete all '+(mazeMode===WALK_SELECTION?'four':'eight')+' steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
- 'Reach '+(mazeMode===WALK_SELECTION?'four':'eight')+' steps for 100 points and full Joy. After three seconds she resets and you can score again.',
+ mazeMode===WALK_SELECTION?'Land six whole notes to stop Barbie and trigger the reveal. Progress drops one hit after three seconds, then every two seconds.':'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
+ 'Complete all '+(mazeMode===WALK_SELECTION?'six':'eight')+' steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
+ 'Reach '+(mazeMode===WALK_SELECTION?'six':'eight')+' steps for 100 points and full Joy. After three seconds she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin can drop spiders until three are on the field.'
 ]};
@@ -916,7 +916,7 @@ function drawMazeAura(now){
  ctx.restore();
 }
 // Walking progress is independent of the pose shown during the celebration.
-const BCB_FRAME_MS=120;
+const BCB_FRAME_MS=120,BCB_PAYOUT_HITS=6;
 function awardMazeBonus(now,hitAt){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   if(mazeMode!==WALK_SELECTION){
@@ -939,7 +939,7 @@ function liftMazeGirl(now){
  const b=mazeDot;
  if(playerDead||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){
-  if(++b.hitCount<4){
+  if(++b.hitCount<BCB_PAYOUT_HITS){
    b.rings.push({start:now,duration:820,worldX:b.worldX});
    bomHalfHit(now);
    b.lowerAt=now+3000;
@@ -1048,7 +1048,7 @@ restoreRunProgress=function(saved){
   mazeDot.boomUntil=0;mazeDot.lowerAt=mazeDot.stage?saved.time+3000:0;
  }
  if(mazeMode===WALK_SELECTION&&saved.mazeDot?.hitCount==null){
-  mazeDot.hitCount=mazeDot.boomUntil?4:Math.min(3,Math.ceil(mazeDot.stage/2));
+  mazeDot.hitCount=mazeDot.boomUntil?BCB_PAYOUT_HITS:Math.min(3,Math.ceil(mazeDot.stage/2));
   mazeDot.stage=mazeDot.boomUntil?8:0;
   mazeDot.walking=!mazeDot.boomUntil;
  }
