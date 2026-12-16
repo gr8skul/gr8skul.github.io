@@ -19,7 +19,10 @@ function pitchForClef(pitch,clef){
 const guidedScaleLesson={goal:'Write the C major scale',description:'C major scale (guided)',pitches:C_MAJOR_SCALE,hints:true,pages:1};
 const freePlayLevel={...guidedScaleLesson,clef:'treble'};
 const FREE_PLAY_SELECTION='free';
-const MAZE_SELECTION='maze';
+const MAZE_SELECTION='maze',WALK_SELECTION='barbie-walk';
+let mazeMode=MAZE_SELECTION;
+function isArenaMode(value){return value===MAZE_SELECTION||value===WALK_SELECTION}
+function arenaSaveKey(mode=mazeMode){return mode===WALK_SELECTION?'gr8skul.barbie-walk-run':'gr8skul.maze-run'}
 let mazeActive=false;
 const MAZE_HERO_SCALE=.703125,MAZE_SPIDER_SCALE=.9,MAZE_ROBOT_SCALE=.759375,MAZE_GOBLIN_SCALE=.759375;
 

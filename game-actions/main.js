@@ -83,7 +83,7 @@ suggestionForm.addEventListener('submit',async e=>{
   const response=await fetch(leaderboardConfig.url+'/rest/v1/rpc/game_suggest',{
    method:'POST',credentials:'omit',signal:controller.signal,
    headers:{'Content-Type':'application/json',apikey:leaderboardConfig.publishableKey},
-   body:JSON.stringify({p_game:mode===MAZE_SELECTION?'aa':'free',p_text:message})
+   body:JSON.stringify({p_game:isArenaMode(mode)?'aa':'free',p_text:message})
   });
   if(!response.ok||await response.json()!==true)throw Error();
   suggestionText.value='';
@@ -103,13 +103,13 @@ function closePauseMenu(){
 }
 const startMessage='AMAZING APPRECIATION';
 
-function levelSelection(isFreePlay,round){return mazeActive?MAZE_SELECTION:isFreePlay?FREE_PLAY_SELECTION:String(round)}
+function levelSelection(isFreePlay,round){return mazeActive?mazeMode:isFreePlay?FREE_PLAY_SELECTION:String(round)}
 function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
 function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();closePauseMenu();
  suggestionPanel.hidden=false;
  gameMessage.textContent=message;startLevel.value=String(level);
- gameShell.classList.toggle('aa-hud',startLevel.value===MAZE_SELECTION);
+ gameShell.classList.toggle('aa-hud',isArenaMode(startLevel.value));
  startLevel.disabled=false;startButton.textContent='Start';
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
  showHiScoreEntry(finished);
@@ -162,7 +162,7 @@ quitResume.addEventListener('click',()=>{
  resumePlay();
 });
 document.getElementById('quitConfirm').addEventListener('click',()=>{
- if(mazeActive){try{localStorage.removeItem(MAZE_SAVE_KEY)}catch{}}
+ if(mazeActive){try{localStorage.removeItem(arenaSaveKey())}catch{}}
  else clearRunSave();
  showGameMenu(startMessage,MAZE_SELECTION);
 });
@@ -173,6 +173,9 @@ for(const select of [startLevel,liveLevel]){
  const mazeOption=document.createElement('option');
  mazeOption.value=MAZE_SELECTION;mazeOption.textContent='Maze · Amazing Appreciation';
  select.appendChild(mazeOption);
+ const walking=document.createElement('option');
+ walking.value=WALK_SELECTION;walking.textContent='Barbie on the Move';
+ select.appendChild(walking);
  select.appendChild(option);
  for(const [index,level] of levels.entries()){
   const option=document.createElement('option');
@@ -184,29 +187,30 @@ for(const select of [startLevel,liveLevel]){
 }
 let choosingInitialGame=true;
 function selectedSave(){
- if(startLevel.value===MAZE_SELECTION){
+ if(isArenaMode(startLevel.value)){
   try{
-   const saved=JSON.parse(localStorage.getItem('gr8skul.maze-run'));
+   const saved=JSON.parse(localStorage.getItem(arenaSaveKey(startLevel.value)));
    return saved?.mazeRun===true&&saved.version===1?saved:null;
   }catch{return null}
  }
  return readRunSave();
 }
 function updateStartChoice(){
- gameShell.classList.toggle('aa-hud',startLevel.value===MAZE_SELECTION);
- if(!choosingInitialGame)return;
- const maze=startLevel.value===MAZE_SELECTION,saved=selectedSave();
- const label=maze?startMessage:'Free Play · C major scale';
- gameMessage.textContent=saved?'Resume your run · '+label:label;
+ gameShell.classList.toggle('aa-hud',isArenaMode(startLevel.value));
+ if(!choosingInitialGame&&!isArenaMode(startLevel.value)){startButton.textContent='Start';return}
+ const maze=isArenaMode(startLevel.value),saved=selectedSave();
+ const label=startLevel.value===WALK_SELECTION?'BARBIE ON THE MOVE':maze?startMessage:'Free Play · C major scale';
+ if(choosingInitialGame)gameMessage.textContent=saved?'Resume your run · '+label:label;
  startButton.textContent=saved?'Resume':'Start';
 }
 startLevel.addEventListener('change',updateStartChoice);
 startButton.addEventListener('click',()=>{
  const selectedLevel=startLevel.value;
- const currentSave=choosingInitialGame?selectedSave():null;
+ const currentSave=choosingInitialGame||isArenaMode(selectedLevel)?selectedSave():null;
  choosingInitialGame=false;
  if(!currentSave){beginLevel(selectedLevel);return}
 
+ if(currentSave.mazeRun)resetPlayer(false);
  restoreRunProgress(currentSave);
  if(selectedLevel!==levelSelection(freePlay,roundNumber))beginLevel(selectedLevel,true);
  else{
@@ -217,7 +221,13 @@ startButton.addEventListener('click',()=>{
 });
 liveLevel.addEventListener('change',()=>{
  if(playerDead||!pauseMenu.open){syncLevelSelect();return}
- beginLevel(liveLevel.value,true);
+ const next=liveLevel.value;
+ if(mazeActive)saveRunProgress(true);
+ if(isArenaMode(next)){
+  const save=readMazeRun(next);
+  if(save){clearInputs();resetPlayer(false);restoreRunProgress(save);enterPlay();return}
+ }
+ beginLevel(next,true);
 });
 const previewTime=gameNow();
 startRound(previewTime);paintField();drawFieldBackground(previewTime);drawHero();
