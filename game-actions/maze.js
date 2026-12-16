@@ -181,6 +181,7 @@ function mazePlanMove(actor,destination,plan,now){
 }
 // Choose an open spot across the arena at the instant the timer expires.
 function mazeRespawnPoint(){
+ if(mazeWave?.number===7)return mazeRandomEntry();
  const dx=hero.x/W-.5,dy=hero.y/H-.5;
  const others=mazeEnemyActors();
  let best=null,score=-Infinity;
@@ -516,6 +517,42 @@ checkEnemyContact=function(now){
 
 // Internal progression only. Keep the shared level selection and HUD unchanged.
 let mazeWave;
+// Continuous play uses the whole arena, even when the player stays still.
+function mazeRandomEntry(){
+ const actors=mazeEnemyActors(),recent=mazeWave.recentCells??=[],choices=[];
+ for(let col=1;col<mazeCols-1;col++)for(let row=1;row<mazeRows-1;row++){
+  if(!mazeOpenCell(col,row))continue;
+  const p=mazeCellCenter(col,row),cell=row*mazeCols+col;
+  if(!mazeCanOccupy(p.x,p.y,32)||Math.hypot(p.x-hero.x,p.y-hero.y)<128)continue;
+  if(Math.abs(p.x-mazeDot.x)<70&&Math.abs(p.y-mazeDot.y)<105)continue;
+  if(recent.includes(cell))continue;
+  const space=Math.min(Infinity,...actors.map(a=>Math.hypot(p.x-a.x,p.y-a.y)));
+  if(space>=108)choices.push({p,cell,space});
+ }
+ const spread=choices.filter(c=>c.space>=180);
+ const pool=spread.length?spread:choices;
+ if(!pool.length)return null;
+ const pick=pool[Math.floor(Math.random()*pool.length)];
+ mazeWave.recentCells=[...recent,pick.cell].slice(-10);
+ return pick.p;
+}
+function populateContinuousArena(now){
+ // Called only at round entry or once the aura has cleared the entire field.
+ robotRespawnAt=goblinRespawnAt=0;
+ mazeNextSmokeAt=now+1800;
+ const g=mazeRandomEntry();
+ if(g){spawnGoblin(now);Object.assign(goblin,g)}
+ else goblinRespawnAt=now+250;
+ const r=mazeRandomEntry();
+ if(r){spawnRobot(now);Object.assign(robot,r)}
+ else robotRespawnAt=now+250;
+ while(spiders.length<SPIDER_LIMIT){
+  const p=mazeRandomEntry();
+  if(!p)break;
+  spawnSpider(p.x,p.y);
+  Object.assign(spiders[spiders.length-1],p,{radius:39.375});
+ }
+}
 function mazeAddSpider(){
  if(spiders.length>=SPIDER_LIMIT)return false;
  let p=null;
@@ -543,6 +580,7 @@ function startMazeWave(number,now){
  robotBolts.length=0;mazeGoblinSmokeShots.length=0;notes.length=0;
  mazeNextSmokeAt=now+1800;
  mazeDot.stage=0;mazeDot.lowerAt=0;mazeDot.sequenceStart=now;
+ if(number===7){populateContinuousArena(now);return}
  if(number>=2){
   const p=mazeRespawnPoint()||mazeCellCenter(21,1);
   spawnGoblin(now);Object.assign(goblin,p);
@@ -551,7 +589,7 @@ function startMazeWave(number,now){
   const p=mazeRespawnPoint()||mazeCellCenter(1,11);
   spawnRobot(now);Object.assign(robot,p);
  }
- const initial=[0,1,1,1,2,3,3,1][number];
+ const initial=[0,1,1,1,2,3,3][number];
  for(let i=0;i<initial;i++)if(!mazeAddSpider())mazeWave.pending++;
  if(mazeWave.pending)mazeWave.nextDrop=now+250;
 }
@@ -640,7 +678,10 @@ function updateMazeAura(now){
  for(const s of [...spiders])if(reached(s))burstSpider(s,now);
  if(robot&&reached(robot))hitRobot(now);
  if(goblin&&reached(goblin))boomGoblin(now);
- if(t>=1)delete mazeDot.auraStart;
+ if(t>=1){
+  delete mazeDot.auraStart;
+  populateContinuousArena(now);
+ }
 }
 function drawMazeAura(now){
  if(mazeDot.auraStart==null)return;
