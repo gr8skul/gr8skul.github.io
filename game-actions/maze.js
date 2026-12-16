@@ -346,6 +346,9 @@ function mazeSegmentHitsDot(x1,y1,x2,y2){
 }
 // Order by hand and hem height across both sheets. Skip the two-hand
 // waistband pose, which would undo the one-handed lift.
+function usesHundredBonus(){
+ return mazeMode===WALK_SELECTION||(mazeMode===MAZE_SELECTION&&mazeWave?.number>=1&&mazeWave.number<=6);
+}
 const bomHundred=new Image();
 bomHundred.src='assets/characters/girl/bonus-100.webp';
 actionPoints.BomBonus=100;
@@ -468,7 +471,7 @@ function drawMazeGirl(now){
    // Anchor the burst to the chest in the original 512px victory frame.
    ctx.translate((262/512-.5)*92,(144/512-.5)*92);
    // Midpoint of the two zero centers is 54.6% across the artwork.
-   if(mazeMode===WALK_SELECTION&&bomHundred.naturalWidth){
+   if(usesHundredBonus()&&bomHundred.naturalWidth){
     ctx.drawImage(bomHundred,-.546*32,-8.2,32,16);
     ctx.restore();return;
    }
@@ -483,7 +486,7 @@ function drawMazeGirl(now){
    ctx.font='900 4.8px Arial,sans-serif';ctx.fillStyle='#a52210';
    ctx.fillText('BOOM!',0,-2.1,16);
    ctx.font='900 5px Arial,sans-serif';ctx.fillStyle='#261510';
-   ctx.fillText(mazeMode===WALK_SELECTION?'100':'1,000',0,2.25,15);
+   ctx.fillText(usesHundredBonus()?'100':'1,000',0,2.25,15);
   }
   ctx.restore();
  }
@@ -744,6 +747,8 @@ function progressMazeWave(now){
  // The shared enemy defeat routines schedule respawns for continuous play.
  robotRespawnAt=goblinRespawnAt=0;
  const w=mazeWave;
+ // Let the sweep and badge finish before spawning the next wave.
+ if(w.bonus&&mazeDot.boomUntil)return;
  if(w.pending){
   if(now>=w.nextDrop){
    const added=mazeAddSpider();
@@ -776,7 +781,7 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
- 'Reach eight steps for '+(mazeMode===WALK_SELECTION?'100':'1,000')+' points and full Joy. After three seconds she resets and you can score again.',
+ 'Reach eight steps for '+(usesHundredBonus()?'100':'1,000')+' points and full Joy. After three seconds she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin can drop spiders until three are on the field.'
 ]};
@@ -800,7 +805,6 @@ function drawRockstarBonus(now){
 }
 const MAZE_AURA_MS=1250;
 function startMazeAura(now){
- if(mazeWave.number!==7&&mazeMode!==WALK_SELECTION)return;
  mazeDot.auraStart=now;
  // A newly arrived enemy was never part of this payout.
  if(mazeMode===WALK_SELECTION){
@@ -891,9 +895,13 @@ function liftMazeGirl(now){
  mazeDot.stage=cleared?8:mazeDot.stage+1;
  if(mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
-  if(mazeMode!==WALK_SELECTION)mazeWave.bonus=true;
+  if(mazeMode!==WALK_SELECTION){
+   mazeWave.bonus=true;
+   mazeWave.pending=0;
+   mazeWave.nextDrop=0;
+  }
   startMazeAura(now);
-  if(mazeMode===WALK_SELECTION)score.BomBonus++;
+  if(usesHundredBonus())score.BomBonus++;
   else score.Staves++;
   if(now-mazeDot.sequenceStart<=10000){
    score.Rockstar++;
