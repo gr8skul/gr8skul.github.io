@@ -68,9 +68,9 @@ function spawnSpider(x,y){
 }
 
 // Draw spiders and their bursts
- function drawSpider(){
+ function drawSpider(group=spiders){
   const now=gameNow();
-  for(const spider of spiders){
+  for(const spider of group){
    const bob=Math.sin(spider.phase)*2;
    ctx.save();ctx.globalAlpha=.34;ctx.fillStyle='#120a07';ctx.beginPath();ctx.ellipse(spider.x,spider.y+20,34,9,0,0,Math.PI*2);ctx.fill();ctx.restore();
    const hitTimeLeft=spider.flashUntil-now;

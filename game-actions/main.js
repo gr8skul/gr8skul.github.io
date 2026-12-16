@@ -26,14 +26,14 @@ function frame(realNow){
  updatePlayerDeath(dt,now);
  updateRoundClearEffects(dt,now);
  drawFieldBackground(now);
- drawSpider();
- drawRobot();
- drawGoblin();
+ const bom=mazeActive&&mazeMode===WALK_SELECTION;
+ if(bom)drawBomCast(now);
+ else{drawSpider();drawRobot();drawGoblin()}
  if(mazeActive)drawGoblinSmokeShots(mazeGoblinSmokeShots);
  else if(freePlay){drawGoblinFarts(now);drawChasingFartClouds();drawGoblinSmokeShots(freeSmokeShots)}
  drawGoblinEatenNotes(now);
  drawRobotBolts(now);
- drawHero();
+ if(!bom)drawHero();
  updateAndDrawNotes(dt,now);
  drawSpiderBurst();
  drawRobotBurst();
