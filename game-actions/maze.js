@@ -44,7 +44,7 @@ function resizeMaze(){
 function scaleMazePositions(ratio){
  resizeWalkingTarget(ratio);
  for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots]){
-  if(!obj||(obj===hero&&mazeMode===WALK_SELECTION))continue;
+  if(!obj||(mazeMode===WALK_SELECTION&&(obj===hero||obj===robot||obj===goblin||spiders.includes(obj))))continue;
   for(const key of ['x','startX','targetX'])if(Number.isFinite(obj[key]))obj[key]*=ratio;
  }
 }
@@ -210,7 +210,10 @@ function mazeEnemySpacing(actor,other){
  return size(actor)+size(other)+5;
 }
 function mazeCanEnemyOccupy(actor,x,y){
- if(!mazeCanOccupy(x,y,mazeActorRadius(actor)))return false;
+ const radius=mazeActorRadius(actor);
+ if(mazeMode===WALK_SELECTION){
+  if(x+mazeDot.scroll<radius||y<radius||y>H-radius)return false;
+ }else if(!mazeCanOccupy(x,y,radius))return false;
  for(const other of mazeEnemyActors()){
   if(other===actor)continue;
   const min=mazeEnemySpacing(actor,other),next=Math.hypot(x-other.x,y-other.y);
@@ -256,9 +259,33 @@ function mazeDodge(actor,dt){
  if(!mazeCanEnemyOccupy(actor,nx,ny)){actor.evade=null;return false}
  actor.x=nx;actor.y=ny;advanceEnemyWalk(actor,x,y);return true;
 }
+// Pursue beyond the camera without routing to a visible maze cell.
+// Fan out while distant, then hand control back to normal flanking and dodging.
+function pursueBcb(actor,dt,speed){
+ const {x,y}=actor;
+ mazePlans.delete(actor);
+ const lane=actor===robot?-2:actor===goblin?2:((actor.id||0)%3)-1;
+ const targetY=Math.max(70,Math.min(H-70,hero.y+lane*100));
+ const angle=Math.atan2(targetY-y,hero.x-x);
+ const behind=Math.max(0,-x,x-W);
+ const pace=speed+(speed*1.35)*Math.min(1,behind/260);
+ const step=pace*dt;
+ actor.walking=false;
+ for(const turn of [0,1,-1,2,-2,3,-3,4,-4]){
+  const heading=angle+turn*Math.PI/8;
+  const nx=x+Math.cos(heading)*step,ny=y+Math.sin(heading)*step;
+  if(!mazeCanEnemyOccupy(actor,nx,ny))continue;
+  actor.x=nx;actor.y=ny;actor.walking=true;
+  advanceEnemyWalk(actor,x,y);
+  break;
+ }
+}
 function mazeMoveActorTo(actor,destination,dt,speed){
  if(!actor||playerDead||!destination)return;
  const radius=mazeActorRadius(actor);
+ if(mazeMode===WALK_SELECTION&&(actor.x<radius||actor.x>W-radius)){
+  pursueBcb(actor,dt,speed);return;
+ }
  if(!mazeCanOccupy(actor.x,actor.y,radius)){
   const nearest=mazeNearestOpenCell(actor.x,actor.y),cell=mazeCellCenter(nearest.x,nearest.y);
   actor.x=cell.x;actor.y=cell.y;
@@ -371,6 +398,18 @@ function updateBarbieWalk(dt,now){
  b.x=b.worldX-b.scroll;
  b.stride=(b.stride+768*dt)%1040;
 }
+// Enemy x + camera scroll is the persistent street coordinate, including
+// when the actor is outside the viewport. Shift cached steering points too.
+function shiftBcbEnemies(dx){
+ for(const a of mazeEnemyActors()){
+  a.x-=dx;
+  const plan=mazePlans.get(a);
+  if(!plan)continue;
+  for(const p of new Set([plan,plan.sample,plan.target,plan.avoid])){
+   if(p&&p!==hero&&p!==a&&Number.isFinite(p.x))p.x-=dx;
+  }
+ }
+}
 function scrollBom(oldX){
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
@@ -381,10 +420,7 @@ function scrollBom(oldX){
  hero.x-=d;
  b.scroll+=d;
  b.x=b.worldX-b.scroll;
- for(const a of mazeEnemyActors()){
-  const margin=mazeActorRadius(a)+2;
-  a.x=Math.max(margin,Math.min(W-margin,a.x-d));
- }
+ shiftBcbEnemies(d);
  for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
   if(!a)continue;
   if(Number.isFinite(a.x))a.x-=d;
@@ -474,6 +510,7 @@ function resizeWalkingTarget(ratio){
  const b=mazeDot;
  const playerWorldX=b.scroll+hero.x;
  hero.x=Math.min(hero.x*ratio,playerWorldX,W-27);
+ shiftBcbEnemies(playerWorldX-hero.x-b.scroll);
  b.scroll=playerWorldX-hero.x;
  b.x=b.worldX-b.scroll;
 }
@@ -647,12 +684,22 @@ drawSpider=function(){
  if(!mazeActive)return mazeOriginal.drawSpider();
  for(const s of spiders)drawArenaSpider(s);
 };
+function drawBcbEnemy(a,draw){
+ // Fade across the edge, but keep close threats visible near the player.
+ const edge=Math.min(a.x,W-a.x);
+ if(edge<=-70)return;
+ const opacity=Math.min(1,Math.max(0,(edge+38)/110));
+ const close=Math.max(0,Math.min(1,(180-Math.hypot(a.x-hero.x,a.y-hero.y))/90));
+ const alpha=Math.max(close,opacity*opacity*(3-2*opacity));
+ if(!alpha)return;
+ ctx.save();ctx.globalAlpha*=alpha;draw();ctx.restore();
+}
 function drawBomCast(now){
  // Use stable floor contacts, not bobbing, recoil or raised arms.
  const cast=[{feet:hero.y+MAZE_BODY_HALF-2+MAZE_HERO_SCALE,draw:drawHero}];
- for(const s of spiders)cast.push({feet:s.y+20*MAZE_SPIDER_SCALE,draw:()=>drawArenaSpider(s)});
- if(robot)cast.push({feet:robot.y+40*MAZE_ROBOT_SCALE,draw:drawRobot});
- if(goblin)cast.push({feet:goblin.y+49*MAZE_GOBLIN_SCALE,draw:drawGoblin});
+ for(const s of spiders)cast.push({feet:s.y+20*MAZE_SPIDER_SCALE,draw:()=>drawBcbEnemy(s,()=>drawArenaSpider(s))});
+ if(robot)cast.push({feet:robot.y+40*MAZE_ROBOT_SCALE,draw:()=>drawBcbEnemy(robot,drawRobot)});
+ if(goblin)cast.push({feet:goblin.y+49*MAZE_GOBLIN_SCALE,draw:()=>drawBcbEnemy(goblin,drawGoblin)});
  if(mazeDot.x>=-90&&mazeDot.x<=W+90)
   cast.push({feet:mazeDot.y+46*1.90125,draw:()=>drawMazeGirl(now)});
  cast.sort((a,b)=>a.feet-b.feet);
