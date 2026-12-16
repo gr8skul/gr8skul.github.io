@@ -393,17 +393,34 @@ function scrollBom(oldX){
   if(Number.isFinite(a.targetX))a.targetX-=d;
  }
 }
+const bcbStreet=new Image();
+bcbStreet.src='assets/scenery/bcb-street.webp';
 function drawBomField(){
- // The highest foot position defines the vanishing line.
- const horizon=2*MAZE_BODY_HALF-2,scroll=mazeDot.scroll;
+ const horizon=2*Math.round(MAZE_BODY_HALF-1);
+ const height=H-horizon;
+ // Leave the upper strip free for the distant scenery and storefronts.
  ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
- ctx.drawImage(ground,0,horizon,W,H-horizon);
- for(let i=1;i<=14;i++){
-  const z=i/14,y=horizon+(H-horizon)*z*z,pitch=42+206*z;
-  ctx.fillStyle='rgba(17,20,30,'+(.16*z)+')';
-  for(let x=-((scroll*(.16+z)+i*53)%pitch);x<W;x+=pitch)
-   ctx.fillRect(x,y,pitch*.27,1+z*2);
+ if(!bcbStreet.naturalWidth){
+  ctx.drawImage(ground,0,horizon,W,height);
+  return;
  }
+ // The street is on the same plane as the cast. Anchor every tile to
+ // world distance, including when reversing or changing viewport width.
+ const width=height*3;
+ const offset=(mazeDot.scroll%width+width)%width;
+ ctx.save();
+ // Snap only the camera, never individual tile edges, to the backing pixels.
+ const start=-Math.round(offset*1.5)/1.5;
+ for(let x=start;x<W;x+=width){
+  ctx.drawImage(bcbStreet,x,horizon,width,height);
+ }
+ const shade=ctx.createLinearGradient(0,horizon,0,H);
+ shade.addColorStop(0,'rgba(12,8,23,.52)');
+ shade.addColorStop(.19,'rgba(25,15,35,.09)');
+ shade.addColorStop(.55,'rgba(25,15,35,0)');
+ shade.addColorStop(1,'rgba(33,12,28,.12)');
+ ctx.fillStyle=shade;ctx.fillRect(0,horizon,W,height);
+ ctx.restore();
 }
 function bomHalfHit(now){
  for(const s of [...spiders]){
