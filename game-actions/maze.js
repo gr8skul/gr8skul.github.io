@@ -364,17 +364,23 @@ function updateBarbieWalk(dt,now){
  b.walking=true;
  b.x+=96*dt;
  b.stride=(b.stride+768*dt)%1040;
- if(b.x>W+70)b.escaped=true;
+ if(b.x>W+70+((b.furthest??b.scroll)-b.scroll))b.escaped=true;
 }
-function scrollBom(now){
- const b=mazeDot,advance=Math.max(0,hero.x-W*.34);
- if(!advance)return;
- hero.x-=advance;
- const d=b.escaped?advance:Math.min(advance,Math.max(0,b.x-W*.46));
+function scrollBom(now,oldX){
+ const b=mazeDot;
+ // Follow either edge of a central window, independently of Barbie.
+ const dx=hero.x-oldX;
+ const d=dx>0?Math.min(dx,Math.max(0,hero.x-.60*W)):
+  Math.max(dx,-b.scroll,Math.min(0,hero.x-.34*W));
  if(!d)return;
+ hero.x-=d;
  b.scroll+=d;
+ b.furthest=Math.max(b.furthest??0,b.scroll);
  if(!b.escaped)b.x-=d;
- for(const a of mazeEnemyActors())a.x=Math.max(mazeActorRadius(a)+2,a.x-d);
+ for(const a of mazeEnemyActors()){
+  const margin=mazeActorRadius(a)+2;
+  a.x=Math.max(margin,Math.min(W-margin,a.x-d));
+ }
  for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
   if(!a)continue;
   if(Number.isFinite(a.x))a.x-=d;
@@ -384,21 +390,13 @@ function scrollBom(now){
  if(b.escaped&&(b.chase+=d)>=W*.32)bomScene(now);
 }
 function drawBomField(){
- ctx.drawImage(ground,0,0,W,H);
- const scroll=mazeDot.scroll;
- // Distant ridges move more slowly than the textured foreground.
- for(let j=0;j<2;j++){
-  const step=76+j*35,offset=scroll*(.08+j*.12);
-  ctx.fillStyle=j?'#161821':'#313340';
-  ctx.beginPath();ctx.moveTo(0,H*.245);
-  for(let i=Math.floor(offset/step);i*step-offset<W+step;i++){
-   ctx.lineTo(i*step-offset,H*(.13+j*.055)+18*Math.sin(i*13.81+j)+9*Math.cos(i*4.75));
-  }
-  ctx.lineTo(W,H*.245);ctx.closePath();ctx.fill();
- }
+ // The highest foot position defines the vanishing line.
+ const horizon=2*MAZE_BODY_HALF-2,scroll=mazeDot.scroll;
+ ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ ctx.drawImage(ground,0,horizon,W,H-horizon);
  for(let i=1;i<=14;i++){
-  const z=i/14,y=H*(.245+.75*z*z),pitch=42+206*z;
-  ctx.fillStyle='rgba(17,20,30,.14)';
+  const z=i/14,y=horizon+(H-horizon)*z*z,pitch=42+206*z;
+  ctx.fillStyle='rgba(17,20,30,'+(.16*z)+')';
   for(let x=-((scroll*(.16+z)+i*53)%pitch);x<W;x+=pitch)
    ctx.fillRect(x,y,pitch*.27,1+z*2);
  }
@@ -419,12 +417,12 @@ function drawBomRings(now){
  b.rings=b.rings.filter(p=>now-p.start<p.duration);
  for(const p of b.rings){
   const {x,y,gap,r,t}=mazeAuraGeometry(now,p);
-  ctx.save();ctx.globalAlpha=(1-t*t)*(p.sweep?1:.78);
+  ctx.save();ctx.globalAlpha=(1-t*t)*.78;
   for(const sign of [-1,1]){
    ctx.beginPath();ctx.arc(x+sign*gap,y,r,0,Math.PI*2);
    ctx.fillStyle='rgba(255,255,255,.055)';ctx.fill();
-   ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=p.sweep?16:9;ctx.stroke();
-   ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=p.sweep?5:3;ctx.stroke();
+   ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=9;ctx.stroke();
+   ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.stroke();
   }
   ctx.restore();
  }
@@ -441,7 +439,7 @@ function drawBarbieWalk(){
 }
 function resizeWalkingTarget(ratio){
  if(mazeMode!==WALK_SELECTION)return;
- mazeDot.x*=ratio;mazeDot.scroll*=ratio;mazeDot.chase*=ratio;
+ mazeDot.x*=ratio;mazeDot.furthest=(mazeDot.furthest??mazeDot.scroll)*ratio;mazeDot.scroll*=ratio;mazeDot.chase*=ratio;
 }
 function drawMazeGirl(now){
  if(mazeMode===WALK_SELECTION&&mazeDot.walking&&barbieWalkSheet.naturalWidth){drawBarbieWalk();return}
@@ -521,7 +519,7 @@ move=function(dt){
  }
  const distance=Math.hypot(hero.x-oldX,hero.y-oldY);
  hero.phase=distance?hero.phase+distance*15/215:0;
- if(mazeMode===WALK_SELECTION)scrollBom(gameNow());
+ if(mazeMode===WALK_SELECTION)scrollBom(gameNow(),oldX);
  if(touchAimPointer!==null&&mouseFirePoint)facePoint(mouseFirePoint);
 };
 updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt,now);
@@ -770,7 +768,7 @@ function startMazeAura(now){
  if(robot)robot.nextShot=Math.max(robot.nextShot,end);
 }
 function mazeAuraGeometry(now,pulse){
- if(mazeMode===WALK_SELECTION){
+ if(mazeMode===WALK_SELECTION&&pulse){
   const t=Math.max(0,Math.min(1,(now-(pulse?.start??mazeDot.auraStart))/(pulse?.duration??MAZE_AURA_MS)));
   const x=mazeDot.x+2,y=mazeDot.y-38;
   const r=16+Math.hypot(Math.max(x,W-x),Math.max(y,H-y))*t**1.45;
@@ -797,7 +795,7 @@ function updateMazeAura(now){
  }
 }
 function drawMazeAura(now){
- if(mazeMode===WALK_SELECTION)return drawBomRings(now);
+ if(mazeMode===WALK_SELECTION&&mazeDot.auraStart==null)return drawBomRings(now);
  if(mazeDot.auraStart==null)return;
  const {x,y,gap,t,r}=mazeAuraGeometry(now);
  ctx.save();
@@ -834,8 +832,11 @@ function liftMazeGirl(now){
   if(mazeDot.escaped)return;
   stopBarbieWalk();
   const sweep=mazeDot.stage===7;
-  mazeDot.rings.push({start:now,duration:sweep?MAZE_AURA_MS:820,sweep});
-  if(!sweep)bomHalfHit(now);
+  if(sweep)mazeDot.rings=[];
+  else{
+   mazeDot.rings.push({start:now,duration:820});
+   bomHalfHit(now);
+  }
  }
  if(++mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
