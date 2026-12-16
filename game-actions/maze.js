@@ -361,11 +361,10 @@ barbieWalkSheet.src='assets/characters/girl/walk-right.webp?v=1';
 const barbieFrameEnds=[160,260,420,520,680,780,940,1040];
 function bomScene(now){
  Object.assign(mazeDot,{x:W*.16+320,worldX:W*.16+320,y:H*.56,walking:true,facing:1,stride:0,stage:0,
-  lowerAt:0,walkAt:0,sequenceStart:now,rings:[],path:null});
+  lowerAt:0,hitCount:0,sequenceStart:now,rings:[],path:null});
 }
 function updateBarbieWalk(dt,now){
  const b=mazeDot;
- if(b.stage||now<b.walkAt)return;
  b.walking=true;
  // Only walking changes distance along the route. The camera only projects it.
  b.worldX+=96*dt;
@@ -805,7 +804,7 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Tap for whole, half or quarter notes. In continuous play, hold Fire for automatic quarter notes.',
  'Robots and spiders take three hits. Goblins take four.',
  'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
- 'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
+ mazeMode===WALK_SELECTION?'Land four whole notes to stop Barbie and trigger the reveal. Progress drops one hit after three seconds, then every two seconds.':'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Complete all '+(mazeMode===WALK_SELECTION?'four':'eight')+' steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
  'Reach '+(mazeMode===WALK_SELECTION?'four':'eight')+' steps for 100 points and full Joy. After three seconds she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
@@ -819,9 +818,20 @@ beginLevel=function(selection,keepRun=false){
  enterPlay();saveRunProgress(true);
 };
 function drawRockstarBonus(now){
+ const boobness=mazeMode===WALK_SELECTION&&now<mazeDot.boomUntil;
+ if(boobness){
+  const left=mazeDot.boomUntil-now;
+  const label='100 POINT BOOBNESS';
+  ctx.save();ctx.translate(W/2,30);
+  ctx.globalAlpha=Math.min(1,left/250);
+  ctx.font='900 32px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+  ctx.lineJoin='round';ctx.strokeStyle='#421435';ctx.lineWidth=7;
+  ctx.fillStyle=Math.floor(left/300)%2?'#ff90c8':'#fff8db';
+  ctx.strokeText(label,0,0);ctx.fillText(label,0,0);ctx.restore();
+ }
  if(!(now<mazeDot.rockstarUntil))return;
  const remaining=mazeDot.rockstarUntil-now;
- ctx.save();ctx.translate(W/2,28);
+ ctx.save();ctx.translate(W/2,boobness?68:28);
  ctx.globalAlpha=Math.min(1,remaining/300);
  ctx.font='900 26px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
  ctx.lineJoin='round';ctx.strokeStyle='#362031';ctx.lineWidth=6;
@@ -848,7 +858,7 @@ function startMazeAura(now){
 function mazeAuraGeometry(now,pulse){
  if(mazeMode===WALK_SELECTION&&pulse){
   const t=Math.max(0,Math.min(1,(now-(pulse?.start??mazeDot.auraStart))/(pulse?.duration??MAZE_AURA_MS)));
-  const x=mazeDot.x+2,y=mazeDot.y-38;
+  const x=(pulse.worldX==null?mazeDot.x:pulse.worldX-mazeDot.scroll)+2,y=mazeDot.y-38;
   const r=16+Math.hypot(Math.max(x,W-x),Math.max(y,H-y))*t**1.45;
   return {x,y,t,r,gap:10+r*.28};
  }
@@ -856,14 +866,9 @@ function mazeAuraGeometry(now,pulse){
  // Use the same victory-frame coordinates as the BOOM badge.
  const scale=92*1.90125;
  const x=mazeDot.x+(262/512-.5)*scale,y=mazeDot.y+(144/512-.5)*scale;
- if(mazeMode===MAZE_SELECTION){
-  const reach=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+55;
-  const r=15+reach*t**1.35;
-  return {x,y,t,r,gap:10+.31*r};
- }
- const gap=13*Math.max(0,1-t/.32);
  const reach=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+55;
- return {x,y,gap,t,r:5+reach*t**1.45};
+ const r=15+reach*t**1.35;
+ return {x,y,t,r,gap:10+.31*r};
 }
 function updateMazeAura(now){
  if(mazeDot.auraStart==null)return;
@@ -889,8 +894,8 @@ function drawMazeAura(now){
   const glow=ctx.createRadialGradient(cx,y,r-band,cx,y,r+12);
   glow.addColorStop(0,'rgba(240,42,140,0)');
   glow.addColorStop(.55,'rgba(249,60,145,.32)');
-  glow.addColorStop(.78,mazeMode===MAZE_SELECTION?'#ff158b':'rgba(255,183,55,.8)');
-  glow.addColorStop(.86,mazeMode===MAZE_SELECTION?'#ffb6e5':'#fff9c5');
+  glow.addColorStop(.78,'#ff158b');
+  glow.addColorStop(.86,'#ffb6e5');
   glow.addColorStop(1,'rgba(255,87,149,0)');
   ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,y,r+12,0,Math.PI*2);ctx.fill();
   ctx.strokeStyle='#fffde5';ctx.lineWidth=2.5;
@@ -910,24 +915,9 @@ function drawMazeAura(now){
  }
  ctx.restore();
 }
-// BCB advances through poses 0, 2, 4, 6 and the shared payout at 8.
-function liftStepSize(){return mazeMode===WALK_SELECTION?2:1}
-function liftMazeGirl(now){
- if(playerDead||mazeDot.boomUntil)return;
- if(mazeMode===WALK_SELECTION){
-  stopBarbieWalk();
-  const sweep=mazeDot.stage+liftStepSize()>=8;
-  if(sweep)mazeDot.rings=[];
-  else{
-   mazeDot.rings.push({start:now,duration:820});
-   bomHalfHit(now);
-  }
- }
- // Only a cleared opening A.A. wave can finish on a single whole note.
- const cleared=mazeMode===MAZE_SELECTION&&mazeWave.number>=1&&mazeWave.number<=6&&
-  !mazeWave.pending&&!mazeWave.bonus&&!spiders.length&&!robot&&!goblin;
- mazeDot.stage=cleared?8:Math.min(8,mazeDot.stage+liftStepSize());
- if(mazeDot.stage===8){
+// Walking progress is independent of the pose shown during the celebration.
+const BCB_FRAME_MS=120;
+function awardMazeBonus(now,hitAt){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   if(mazeMode!==WALK_SELECTION){
    mazeWave.bonus=true;
@@ -936,7 +926,7 @@ function liftMazeGirl(now){
   }
   startMazeAura(now);
   score.BomBonus++;
-  if(now-mazeDot.sequenceStart<=10000){
+  if(hitAt-mazeDot.sequenceStart<=10000){
    score.Rockstar++;
    mazeDot.rockstarUntil=mazeDot.boomUntil;
   }
@@ -944,30 +934,74 @@ function liftMazeGirl(now){
   life=MAX_LIFE;
   updateLifeDisplay();syncFireCadence();
   pulseHud('lifeBar');
- }else mazeDot.lowerAt=now+3000;
+}
+function liftMazeGirl(now){
+ const b=mazeDot;
+ if(playerDead||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
+ if(mazeMode===WALK_SELECTION){
+  if(++b.hitCount<4){
+   b.rings.push({start:now,duration:820,worldX:b.worldX});
+   bomHalfHit(now);
+   b.lowerAt=now+3000;
+  }else{
+   stopBarbieWalk();
+   b.revealAt=now;b.stage=0;b.lowerAt=0;
+  }
+  return;
+ }
+ const cleared=mazeWave.number>=1&&mazeWave.number<=6&&!mazeWave.pending&&
+  !mazeWave.bonus&&!spiders.length&&!robot&&!goblin;
+ b.stage=cleared?8:Math.min(8,b.stage+1);
+ if(b.stage===8)awardMazeBonus(now,now);
+ else b.lowerAt=now+3000;
+}
+function updateBcbCycle(dt,now){
+ const b=mazeDot;
+ if(b.revealAt!=null){
+  b.stage=Math.min(8,Math.floor((now-b.revealAt)/BCB_FRAME_MS));
+  if(b.stage===8){
+   const hitAt=b.revealAt;
+   delete b.revealAt;
+   b.rings=[];
+   awardMazeBonus(now,hitAt);
+  }
+  return;
+ }
+ if(b.boomUntil){
+  if(now<b.boomUntil)return;
+  b.reverseAt=b.boomUntil;b.boomUntil=0;
+ }
+ if(b.reverseAt!=null){
+  const frame=Math.floor((now-b.reverseAt)/BCB_FRAME_MS);
+  if(frame<8){b.stage=7-frame;return}
+  delete b.reverseAt;
+  b.stage=0;b.hitCount=0;b.sequenceStart=now;b.lowerAt=0;
+ }
+ while(b.hitCount>0&&now>=b.lowerAt){
+  b.hitCount--;b.lowerAt=b.hitCount?b.lowerAt+2000:0;
+ }
+ updateBarbieWalk(dt,now);
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
  updateMazeAura(now);
+ if(mazeMode===WALK_SELECTION)return updateBcbCycle(dt,now);
  if(mazeDot.refillAfterSweep&&now<mazeDot.boomUntil){
   robotRespawnAt=goblinRespawnAt=0;
   if(goblin)goblin.nextEatAt=mazeDot.boomUntil;
  }
  if(mazeDot.boomUntil){
   if(now<mazeDot.boomUntil)return;
-  if(mazeMode===WALK_SELECTION)mazeDot.walkAt=mazeDot.boomUntil;
-  else if(mazeWave.number===7&&mazeDot.refillAfterSweep){
+  if(mazeWave.number===7&&mazeDot.refillAfterSweep){
    delete mazeDot.refillAfterSweep;
    populateContinuousArena(now);
   }
   mazeDot.stage=0;mazeDot.sequenceStart=mazeDot.boomUntil;mazeDot.boomUntil=0;mazeDot.lowerAt=0;
  }
  while(mazeDot.stage>0&&now>=mazeDot.lowerAt){
-  mazeDot.stage=Math.max(0,mazeDot.stage-liftStepSize());
-  if(mazeMode===WALK_SELECTION&&!mazeDot.stage)mazeDot.walkAt=mazeDot.lowerAt+1500;
+  mazeDot.stage--;
   mazeDot.lowerAt=mazeDot.stage>0?mazeDot.lowerAt+2000:0;
  }
- if(mazeMode===WALK_SELECTION)updateBarbieWalk(dt,now);
 }
 function readMazeRun(mode=mazeMode){
  try{const saved=JSON.parse(localStorage.getItem(arenaSaveKey(mode)));return saved?.mazeRun===true&&saved.version===1?saved:null}catch{return null}
@@ -1013,9 +1047,11 @@ restoreRunProgress=function(saved){
   mazeDot.stage=Math.min(7,Math.round((saved.mazeDot?.lift||0)*7));
   mazeDot.boomUntil=0;mazeDot.lowerAt=mazeDot.stage?saved.time+3000:0;
  }
- // Round older BCB saves to a retained pose without awarding a free payout.
- if(mazeMode===WALK_SELECTION&&!mazeDot.boomUntil)
-  mazeDot.stage=Math.min(6,2*Math.ceil(mazeDot.stage/2));
+ if(mazeMode===WALK_SELECTION&&saved.mazeDot?.hitCount==null){
+  mazeDot.hitCount=mazeDot.boomUntil?4:Math.min(3,Math.ceil(mazeDot.stage/2));
+  mazeDot.stage=mazeDot.boomUntil?8:0;
+  mazeDot.walking=!mazeDot.boomUntil;
+ }
  mazeDot.sequenceStart??=saved.roundStartedAt??saved.time;
  if(saved.hero)Object.assign(hero,saved.hero);
  life=saved.life;freePlay=true;roundNumber=1;roundWon=false;
