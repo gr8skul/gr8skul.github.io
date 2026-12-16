@@ -534,7 +534,7 @@ function mazeAddSpider(){
  return true;
 }
 function startMazeWave(number,now){
- mazeWave={number,bonus:false,pending:number===5?2:0,nextDrop:0};
+ mazeWave={number,bonus:false,pending:0,nextDrop:0};
  roundStartedAt=now;overtimeSteps=0;
  robotRespawnAt=goblinRespawnAt=0;
  robotBolts.length=0;mazeGoblinSmokeShots.length=0;notes.length=0;
@@ -548,9 +548,9 @@ function startMazeWave(number,now){
   const p=mazeRespawnPoint()||mazeCellCenter(1,11);
   spawnRobot(now);Object.assign(robot,p);
  }
- const initial=number===4||number===6?3:1;
+ const initial=[0,1,1,1,2,3,3,1][number];
  for(let i=0;i<initial;i++)if(!mazeAddSpider())mazeWave.pending++;
- if(mazeWave.pending)mazeWave.nextDrop=now+(number===5?goblinEatInterval():250);
+ if(mazeWave.pending)mazeWave.nextDrop=now+250;
 }
 function progressMazeWave(now){
  if(playerDead||!mazeWave||mazeWave.number===7)return;
@@ -561,7 +561,7 @@ function progressMazeWave(now){
   if(now>=w.nextDrop){
    const added=mazeAddSpider();
    if(added)w.pending--;
-   w.nextDrop=w.pending?now+(added&&w.number===5?goblinEatInterval():250):0;
+   w.nextDrop=w.pending?now+250:0;
   }
   return;
  }
