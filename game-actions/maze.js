@@ -654,8 +654,19 @@ saveRunProgress=function(...args){
 };
 restoreRunProgress=function(saved){
  if(!saved?.mazeRun){mazeActive=false;fitArena();return mazeOriginal.restoreRunProgress(saved)}
- mazeActive=true;buildMaze();
- mazeWave=saved.mazeWave??{number:7,bonus:false,pending:0,nextDrop:0};
+ mazeActive=true;
+ // Runs from before progression have no earned wave. Keep the score and start at one.
+ if(!saved.mazeWave){
+  pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
+  resetPlayer(false);
+  Object.assign(score,saved.score??{});
+  hiScoreRunId=saved.hiScoreRunId??null;
+  mazeStartRound(saved.time);
+  updateScore();
+  return;
+ }
+ buildMaze();
+ mazeWave=saved.mazeWave;
  if(saved.mazeDot)Object.assign(mazeDot,saved.mazeDot,{x:W/2});
  if(saved.mazeDot?.stage==null){
   mazeDot.stage=Math.min(7,Math.round((saved.mazeDot?.lift||0)*7));
