@@ -114,7 +114,7 @@ function updateGoblin(dt,now){
  if(!mazeActive)advanceEnemyWalk(goblin,x,y);
  if(!roundWon&&!playerDead&&now>=goblin.nextEatAt){
   if(!mazeActive)eatGoblinNote(now);
-  spawnGoblinEffects(now);
+  if(!mazeActive||mazeWave.number===7)spawnGoblinEffects(now);
   goblin.nextEatAt=now+goblinEatInterval();
  }
 }
