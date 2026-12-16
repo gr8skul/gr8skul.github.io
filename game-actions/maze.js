@@ -346,6 +346,10 @@ function mazeSegmentHitsDot(x1,y1,x2,y2){
 }
 // Order by hand and hem height across both sheets. Skip the two-hand
 // waistband pose, which would undo the one-handed lift.
+const bomHundred=new Image();
+bomHundred.src='assets/characters/girl/bonus-100.webp';
+actionPoints.BomBonus=100;
+score.BomBonus=0;
 const mazeLiftPoses=[
  [mazeGirlSprite,0],[mazeGirlSprite,1],[liftSteps,1],
  [liftSteps,2],[mazeGirlSprite,2],[liftSteps,3],
@@ -463,6 +467,11 @@ function drawMazeGirl(now){
   if(win){
    // Anchor the burst to the chest in the original 512px victory frame.
    ctx.translate((262/512-.5)*92,(144/512-.5)*92);
+   // Midpoint of the two zero centers is 54.6% across the artwork.
+   if(mazeMode===WALK_SELECTION&&bomHundred.naturalWidth){
+    ctx.drawImage(bomHundred,-.546*32,-8.2,32,16);
+    ctx.restore();return;
+   }
    ctx.beginPath();
    for(let i=0;i<24;i++){
     const a=i*Math.PI/12,r=i%2 ? .79 : 1;
@@ -474,7 +483,7 @@ function drawMazeGirl(now){
    ctx.font='900 4.8px Arial,sans-serif';ctx.fillStyle='#a52210';
    ctx.fillText('BOOM!',0,-2.1,16);
    ctx.font='900 5px Arial,sans-serif';ctx.fillStyle='#261510';
-   ctx.fillText('1,000',0,2.25,15);
+   ctx.fillText(mazeMode===WALK_SELECTION?'100':'1,000',0,2.25,15);
   }
   ctx.restore();
  }
@@ -767,7 +776,7 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
- 'Reach eight steps for 1,000 points and full Joy. After three seconds she resets and you can score again.',
+ 'Reach eight steps for '+(mazeMode===WALK_SELECTION?'100':'1,000')+' points and full Joy. After three seconds she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin can drop spiders until three are on the field.'
 ]};
@@ -880,7 +889,8 @@ function liftMazeGirl(now){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   if(mazeMode!==WALK_SELECTION)mazeWave.bonus=true;
   startMazeAura(now);
-  score.Staves++;
+  if(mazeMode===WALK_SELECTION)score.BomBonus++;
+  else score.Staves++;
   if(now-mazeDot.sequenceStart<=10000){
    score.Rockstar++;
    mazeDot.rockstarUntil=mazeDot.boomUntil;
@@ -983,7 +993,7 @@ restoreRunProgress=function(saved){
  }
  currentNote=Math.min(2,saved.currentNote??0);lastFireInput=saved.lastFireInput??0;lastShot=saved.lastShot??0;firePace=saved.firePace??0;
  nextAllowedShotAt=Math.min(saved.nextAllowedShotAt??0,lastShot+noteTypes[2].interval);hurtUntil=saved.hurtUntil??0;whiteFlashUntil=saved.whiteFlashUntil??0;nextDamageAt=saved.nextDamageAt??0;
- Object.assign(score,{Clouds:0,Rockstar:0},saved.score??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
+ Object.assign(score,{Clouds:0,Rockstar:0,BomBonus:0},saved.score??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
  updateScore();updateLifeDisplay();
 };
 const mazeOriginalShowGameMenu=showGameMenu;
