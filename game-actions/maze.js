@@ -412,9 +412,9 @@ updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt
  for(let i=fartStart;i<goblinFarts.length;i++){goblinFarts[i].x=dropX;goblinFarts[i].y=dropY}
  for(let i=spiderStart;i<spiders.length;i++){spiders[i].radius=39.375;spiders[i].x=dropX;spiders[i].y=dropY}
  for(let i=cloudStart;i<fartClouds.length;i++){fartClouds[i].radius*=2.25;fartClouds[i].x=dropX;fartClouds[i].y=dropY}
- updateMazeGoblinSmoke(dt,now);
 };
 updateGoblinEffects=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblinEffects(dt,now);
+ updateMazeGoblinSmoke(dt,now);
  const clouds=fartClouds;fartClouds=[];mazeOriginal.updateGoblinEffects(dt,now);fartClouds=clouds;
  const cloud=fartClouds[0];if(!cloud)return;
  cloud.age+=dt;cloud.phase+=dt*4;cloud.radius+=2.25*FART_CLOUD_GROWTH_RATE*dt;
@@ -433,8 +433,8 @@ function mazeGoblinMouth(){
  return{x:goblin.x+(mouth.x-goblin.x)*scale,y:goblin.y+(mouth.y-goblin.y)*scale};
 }
 function updateMazeGoblinSmoke(dt,now){
- if(!mazeActive||playerDead||!goblin)return;
- if(now>=mazeNextSmokeAt){
+ if(!mazeActive||playerDead)return;
+ if(goblin&&now>=mazeNextSmokeAt){
   const origin=mazeGoblinMouth(),targetX=hero.x,targetY=hero.y;
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
   mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:275,radius:13.5,age:0});
