@@ -171,7 +171,7 @@ function updateGoblin(dt,now){
  goblin.pathDistance=(goblin.pathDistance+goblin.patrolSpeed*dt)%perimeter;
  const location=goblinPatrolPoint(goblin.pathDistance,b);
  goblin.x=location.x;goblin.y=location.y;
- if(!roundWon&&!playerDead&&goblin.emptySheetBiteAt!==undefined){
+ if(!mazeActive&&!roundWon&&!playerDead&&goblin.emptySheetBiteAt!==undefined){
   if(!sheetNotes.some(Boolean)){
    if(now<goblin.emptySheetBiteAt)return;
    consumePlayer(now);
@@ -179,13 +179,13 @@ function updateGoblin(dt,now){
   delete goblin.emptySheetBiteAt;
   if(playerDead)return;
  }
- if(goblinOpeningTimerEnabled()&&!roundWon&&!playerDead&&!hasPlacedTwoNotes()&&now>=goblinOpeningDeadline){
+ if(!mazeActive&&goblinOpeningTimerEnabled()&&!roundWon&&!playerDead&&!hasPlacedTwoNotes()&&now>=goblinOpeningDeadline){
   consumePlayer(now,true);return;
  }
  // Maze movement counts the actual step after restoring the patrol position.
  if(!mazeActive)advanceEnemyWalk(goblin,x,y);
  if(!roundWon&&!playerDead&&now>=goblin.nextEatAt){
-  eatGoblinNote(now);
+  if(!mazeActive)eatGoblinNote(now);
   spawnGoblinEffects(now);
   goblin.nextEatAt=now+goblinEatInterval();
  }

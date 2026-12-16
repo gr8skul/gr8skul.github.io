@@ -9,6 +9,7 @@ liftSteps.src='assets/characters/girl/lift-steps.png';
 const mazeGirlSprite=new Image();
 mazeGirlSprite.src='assets/characters/girl/blonde-lift.png?v=20261214-girl-target';
 const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=14, MAZE_BODY_RADIUS=19.5, MAZE_BODY_HALF=frameHeight*SPRITE_SCALE*MAZE_HERO_SCALE/2;
+let nextSmokeDamageAt=0;
 let mazeGoblinSmokeShots=[],mazeNextSmokeAt=0;
 const mazeGoblinSmokeSprite=new Image();
 mazeGoblinSmokeSprite.src='assets/characters/goblin/goblin-smoke.png?v=20261214-smoke-alpha';
@@ -477,6 +478,8 @@ function updateMazeGoblinSmoke(dt,now){
   if(!mazeTraceClear(x,y,nx,ny,shot.radius)){mazeGoblinSmokeShots.splice(i,1);continue}
   if(mazeHeroDistance(x,y,nx,ny)<=shot.radius+MAZE_BODY_RADIUS){
    mazeGoblinSmokeShots.splice(i,1);
+   if(now<nextSmokeDamageAt)return;
+   nextSmokeDamageAt=now+850;
    life=Math.max(0,life-2);
    hurtUntil=now+850;nextDamageAt=now+1050;
    updateLifeDisplay();
@@ -528,7 +531,7 @@ function mazeStartRound(now=gameNow()){
  buildMaze();const spawn=mazeCellCenter(1,1);hero.x=spawn.x;hero.y=Math.max(spawn.y,MAZE_BODY_HALF);hero.dx=1;hero.dy=0;hero.phase=0;
  notes.length=0;sheetNotes=[];sheetNoteCount=0;notesPlacedThisRound=2;roundChords=[];currentSheetPage=0;sheetFlipStartedAt=0;
  spiders=[];spiderBursts=[];robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;roundClearEffects=[];roundClearConfetti=[];collectionStartedAt=0;pointAwards.length=0;
- goblin=null;goblinRespawnAt=0;goblinBurst=null;goblinEatCount=0;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];mazeGoblinSmokeShots=[];mazeNextSmokeAt=now+1800;
+ goblin=null;goblinRespawnAt=0;goblinBurst=null;goblinEatCount=0;goblinFarts=[];goblinEatenNotes=[];fartClouds=[];mazeGoblinSmokeShots=[];mazeNextSmokeAt=now+1800;nextSmokeDamageAt=0;
  const now0=now;spawnRobot(now0);spawnGoblin(now0);
  let p=mazeCellCenter(21,11);robot.x=p.x;robot.y=p.y;
  p=mazeCellCenter(21,1);goblin.x=p.x;goblin.y=p.y;
@@ -623,7 +626,7 @@ restoreRunProgress=function(saved){
  spiders=saved.spiders??[];nextSpiderId=saved.nextSpiderId??1;spiderBursts=saved.spiderBursts??[];
  robot=saved.robot??null;if(robot)robot.hits=Math.min(3,Math.ceil(robot.hits));robotRespawnAt=saved.robotRespawnAt??0;robotBurst=saved.robotBurst??null;robotBolts=saved.robotBolts??[];
  goblin=saved.goblin??null;if(goblin)goblin.hits=Math.min(4,Math.ceil(goblin.hits));goblinRespawnAt=saved.goblinRespawnAt??0;goblinEatCount=saved.goblinEatCount??0;
- goblinBurst=saved.goblinBurst??null;goblinFarts=saved.goblinFarts??[];goblinEatenNotes=saved.goblinEatenNotes??[];fartClouds=saved.fartClouds??[];mazeGoblinSmokeShots=saved.mazeGoblinSmokeShots??[];mazeNextSmokeAt=saved.mazeNextSmokeAt??gameNow()+1000;
+ goblinBurst=saved.goblinBurst??null;goblinFarts=saved.goblinFarts??[];goblinEatenNotes=saved.goblinEatenNotes??[];fartClouds=saved.fartClouds??[];nextSmokeDamageAt=0;mazeGoblinSmokeShots=saved.mazeGoblinSmokeShots??[];mazeNextSmokeAt=saved.mazeNextSmokeAt??gameNow()+1000;
  if(!saved.largeCast){
   for(const cloud of fartClouds)cloud.radius*=2;
   for(const shot of mazeGoblinSmokeShots)shot.radius=18;

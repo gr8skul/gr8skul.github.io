@@ -186,6 +186,7 @@ function killPlayer(now,cause='contact'){
  }
 }
 function consumePlayer(now,bypassNoteMinimum=false){
+ if(mazeActive&&life>0)return;
  if(playerDead||(!bypassNoteMinimum&&!hasPlacedTwoNotes()))return;
  clearRunSave();
  playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';clearInputs();playerFragments=[];playerSmoke=[];
