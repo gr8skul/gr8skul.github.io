@@ -102,6 +102,9 @@ function closePauseMenu(){
  if(hiScores.parentElement!==gameMenu)gameMenu.insertBefore(hiScores,suggestionPanel);
 }
 const startMessage='BARBIE BARRICADE';
+function gameTitle(mode){
+ return mode===WALK_SELECTION?'Barbie Come Back':mode===MAZE_SELECTION?'Barbie Barricade':'Free Play · C major scale';
+}
 
 function levelSelection(isFreePlay,round){return mazeActive?mazeMode:isFreePlay?FREE_PLAY_SELECTION:String(round)}
 function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
@@ -109,6 +112,7 @@ function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();closePauseMenu();
  suggestionPanel.hidden=false;
  gameMessage.textContent=message;startLevel.value=String(level);
+ document.title=gameTitle(startLevel.value);
  gameShell.classList.toggle('aa-hud',isArenaMode(startLevel.value));
  startLevel.disabled=false;startButton.textContent='Start';
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
@@ -116,6 +120,8 @@ function showGameMenu(message,level,finished=false){
  pauseButton.disabled=true;liveLevel.disabled=true;quitButton.disabled=true;
 }
 function enterPlay(){
+ document.title=gameTitle(levelSelection(freePlay,roundNumber));
+ gameMessage.textContent='';
  gameShell.classList.toggle('aa-hud',mazeActive);
  configureFireControl();
  paintField();gameActive=true;gameMenu.hidden=true;hiScores.open=false;showHiScoreEntry(false);
@@ -196,11 +202,15 @@ function selectedSave(){
  return readRunSave();
 }
 function updateStartChoice(){
+ document.title=gameTitle(startLevel.value);
  gameShell.classList.toggle('aa-hud',isArenaMode(startLevel.value));
- if(!choosingInitialGame&&!isArenaMode(startLevel.value)){startButton.textContent='Start';return}
+ if(!choosingInitialGame&&!isArenaMode(startLevel.value)){
+  if(!playerDead)gameMessage.textContent=gameTitle(startLevel.value);
+  startButton.textContent='Start';return
+ }
  const maze=isArenaMode(startLevel.value),saved=selectedSave();
  const label=startLevel.value===WALK_SELECTION?'BARBIE COME BACK':maze?startMessage:'Free Play · C major scale';
- if(choosingInitialGame)gameMessage.textContent=saved?'Resume your run · '+label:label;
+ if(choosingInitialGame||!playerDead)gameMessage.textContent=saved?'Resume your run · '+label:label;
  startButton.textContent=saved?'Resume':'Start';
 }
 startLevel.addEventListener('change',updateStartChoice);
