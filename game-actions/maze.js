@@ -186,7 +186,7 @@ function mazePlanMove(actor,destination,plan,now){
 }
 // Choose an open spot across the arena at the instant the timer expires.
 function mazeRespawnPoint(){
- if(mazeWave?.number===7)return mazeRandomEntry();
+ if(mazeMode===WALK_SELECTION||mazeWave?.number===7)return mazeRandomEntry();
  const dx=hero.x/W-.5,dy=hero.y/H-.5;
  const others=mazeEnemyActors();
  let best=null,score=-Infinity;
@@ -683,7 +683,7 @@ function startMazeWave(number,now){
   bomScene(now);hero.x=W*.16;hero.y=mazeDot.y;
  }
  mazeDot.stage=0;mazeDot.lowerAt=0;mazeDot.sequenceStart=now;
- if(number===7){populateContinuousArena(now);return}
+ if(mazeMode===WALK_SELECTION||number===7){populateContinuousArena(now);return}
  if(number>=2){
   const p=mazeRespawnPoint()||mazeCellCenter(21,1);
   spawnGoblin(now);Object.assign(goblin,p);
@@ -696,11 +696,22 @@ function startMazeWave(number,now){
  for(let i=0;i<initial;i++)if(!mazeAddSpider())mazeWave.pending++;
  if(mazeWave.pending)mazeWave.nextDrop=now+250;
 }
+// BOM runs one continuous encounter. Refill vacancies on gameplay time,
+ // independently of scene changes, bonus progress and the Goblin's survival.
+function maintainBomEnemies(now){
+ const w=mazeWave;
+ if(!goblin&&(!goblinRespawnAt||goblinRespawnAt>now+4000))goblinRespawnAt=now+4000;
+ if(!robot&&(!robotRespawnAt||robotRespawnAt>now+6000))robotRespawnAt=now+6000;
+ if(spiders.length>=SPIDER_LIMIT){w.nextSpiderAt=0;return}
+ if(!w.nextSpiderAt)w.nextSpiderAt=now+1600;
+ if(now>=w.nextSpiderAt)w.nextSpiderAt=now+(mazeAddSpider()?1600:250);
+}
 function progressMazeWave(now){
- if(playerDead||!mazeWave||mazeWave.number===7)return;
+ if(playerDead||!mazeWave)return;
+ if(mazeMode===WALK_SELECTION)return maintainBomEnemies(now);
+ if(mazeWave.number===7)return;
  // The shared enemy defeat routines schedule respawns for continuous play.
  robotRespawnAt=goblinRespawnAt=0;
- if(mazeMode===WALK_SELECTION&&mazeDot.boomUntil)return;
  const w=mazeWave;
  if(w.pending){
   if(now>=w.nextDrop){
@@ -760,6 +771,11 @@ const MAZE_AURA_MS=1250;
 function startMazeAura(now){
  if(mazeWave.number!==7&&mazeMode!==WALK_SELECTION)return;
  mazeDot.auraStart=now;
+ // A newly arrived enemy was never part of this payout.
+ if(mazeMode===WALK_SELECTION){
+  mazeWave.bomRoster=true;
+  for(const enemy of mazeEnemyActors())enemy.sweepAt=now;
+ }
  // Clear incoming fire and keep the new bonus health safe during the sweep.
  robotBolts.length=0;mazeGoblinSmokeShots.length=0;
  const end=now+MAZE_AURA_MS;
@@ -785,13 +801,14 @@ function mazeAuraGeometry(now,pulse){
 function updateMazeAura(now){
  if(mazeDot.auraStart==null)return;
  const {x,y,gap,t,r}=mazeAuraGeometry(now);
- const reached=a=>t>=1||Math.hypot(Math.abs(a.x-x)-gap,a.y-y)<=r;
+ const reached=a=>(mazeMode!==WALK_SELECTION||a.sweepAt===mazeDot.auraStart)&&
+  (t>=1||Math.hypot(Math.abs(a.x-x)-gap,a.y-y)<=r);
  for(const s of [...spiders])if(reached(s))burstSpider(s,now);
  if(robot&&reached(robot))hitRobot(now);
  if(goblin&&reached(goblin))boomGoblin(now);
  if(t>=1){
   delete mazeDot.auraStart;
-  if(mazeWave.number===7)populateContinuousArena(now);
+  if(mazeMode!==WALK_SELECTION&&mazeWave.number===7)populateContinuousArena(now);
  }
 }
 function drawMazeAura(now){
@@ -840,7 +857,7 @@ function liftMazeGirl(now){
  }
  if(++mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
-  mazeWave.bonus=true;
+  if(mazeMode!==WALK_SELECTION)mazeWave.bonus=true;
   startMazeAura(now);
   score.Staves++;
   if(now-mazeDot.sequenceStart<=10000){
@@ -898,6 +915,9 @@ restoreRunProgress=function(saved){
  }
  buildMaze();
  mazeWave=saved.mazeWave;
+ if(mazeMode===WALK_SELECTION&&saved.mazeDot?.auraStart!=null){
+  for(const a of [saved.robot,saved.goblin,...(saved.spiders||[])])if(a&&a.sweepAt==null&&!mazeWave.bomRoster)a.sweepAt=saved.mazeDot.auraStart;
+ }
  if(saved.mazeDot){
   Object.assign(mazeDot,saved.mazeDot);
   if(mazeMode===WALK_SELECTION){
