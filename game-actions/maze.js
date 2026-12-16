@@ -885,7 +885,11 @@ function liftMazeGirl(now){
    bomHalfHit(now);
   }
  }
- if(++mazeDot.stage===8){
+ // Only a cleared opening A.A. wave can finish on a single whole note.
+ const cleared=mazeMode===MAZE_SELECTION&&mazeWave.number>=1&&mazeWave.number<=6&&
+  !mazeWave.pending&&!mazeWave.bonus&&!spiders.length&&!robot&&!goblin;
+ mazeDot.stage=cleared?8:mazeDot.stage+1;
+ if(mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   if(mazeMode!==WALK_SELECTION)mazeWave.bonus=true;
   startMazeAura(now);
