@@ -136,6 +136,7 @@ function goblinMouth(){
 }
 function spawnGoblinEffects(now){
  const x=goblin.x-43,y=goblin.y+42;
+ if(mazeActive){spawnSpider(x,y);return}
  goblinFarts.push({x,y,start:now});spawnSpider(x,y);goblinEatCount++;
  if(goblinEatCount%2===0||fartClouds.length)return;
  const aim=Math.atan2(hero.y-34-y,hero.x-x);
