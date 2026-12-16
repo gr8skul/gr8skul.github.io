@@ -386,7 +386,9 @@ function mazeDraw(){
   ctx.fillStyle='#29353d';ctx.fillRect(px+2,py+2,w-4,h-4);
   ctx.fillStyle='#3e4d55';ctx.fillRect(px+4,py+3,w-8,3);
  }
- drawMazeGirl(gameNow());
+ const now=gameNow();
+ drawMazeGirl(now);
+ drawMazeAura(now);
  ctx.restore();
 }
 
@@ -610,11 +612,72 @@ function drawRockstarBonus(now){
  ctx.fillStyle=Math.floor(remaining/300)%2?'#ffda52':'#fff8db';
  ctx.strokeText(label,0,0);ctx.fillText(label,0,0);ctx.restore();
 }
+const MAZE_AURA_MS=1250;
+function startMazeAura(now){
+ if(mazeWave.number!==7)return;
+ mazeDot.auraStart=now;
+ // Clear incoming fire and keep the new bonus health safe during the sweep.
+ robotBolts.length=0;mazeGoblinSmokeShots.length=0;
+ const end=now+MAZE_AURA_MS;
+ nextDamageAt=Math.max(nextDamageAt,end);
+ mazeNextSmokeAt=Math.max(mazeNextSmokeAt,end);
+ if(robot)robot.nextShot=Math.max(robot.nextShot,end);
+}
+function mazeAuraGeometry(now){
+ const t=Math.min(1,Math.max(0,(now-mazeDot.auraStart)/MAZE_AURA_MS));
+ // Use the same victory-frame coordinates as the BOOM badge.
+ const scale=92*1.90125;
+ const x=mazeDot.x+(262/512-.5)*scale,y=mazeDot.y+(144/512-.5)*scale;
+ const gap=13*Math.max(0,1-t/.32);
+ const reach=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+55;
+ return {x,y,gap,t,r:5+reach*t**1.45};
+}
+function updateMazeAura(now){
+ if(mazeDot.auraStart==null)return;
+ const {x,y,gap,t,r}=mazeAuraGeometry(now);
+ const reached=a=>t>=1||Math.hypot(Math.abs(a.x-x)-gap,a.y-y)<=r;
+ for(const s of [...spiders])if(reached(s))burstSpider(s,now);
+ if(robot&&reached(robot))hitRobot(now);
+ if(goblin&&reached(goblin))boomGoblin(now);
+ if(t>=1)delete mazeDot.auraStart;
+}
+function drawMazeAura(now){
+ if(mazeDot.auraStart==null)return;
+ const {x,y,gap,t,r}=mazeAuraGeometry(now);
+ ctx.save();
+ const band=Math.min(r,55),fade=Math.min(1,(1-t)*7);
+ for(const cx of gap>0?[x-gap,x+gap]:[x]){
+  ctx.globalAlpha=fade;
+  const glow=ctx.createRadialGradient(cx,y,r-band,cx,y,r+12);
+  glow.addColorStop(0,'rgba(240,42,140,0)');
+  glow.addColorStop(.55,'rgba(249,60,145,.32)');
+  glow.addColorStop(.78,'rgba(255,183,55,.8)');
+  glow.addColorStop(.86,'#fff9c5');
+  glow.addColorStop(1,'rgba(255,87,149,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,y,r+12,0,Math.PI*2);ctx.fill();
+  ctx.strokeStyle='#fffde5';ctx.lineWidth=2.5;
+  ctx.beginPath();ctx.arc(cx,y,r,0,Math.PI*2);ctx.stroke();
+ }
+ ctx.translate(x,y);ctx.fillStyle='#fffbe3';
+ for(let i=0;i<42;i++){
+  const angle=i*2.39996+t*.24,d=r*(.72+.26*Math.sin(i*37)**2);
+  const size=(2+3*Math.sin(i+t*12)**2)*Math.min(1,r/110);
+  ctx.save();ctx.translate(d*Math.cos(angle),d*Math.sin(angle));
+  ctx.beginPath();
+  for(let j=0;j<8;j++){
+   const a=j*Math.PI/4,s=j%2?size*.27:size;
+   ctx.lineTo(Math.cos(a)*s,Math.sin(a)*s);
+  }
+  ctx.closePath();ctx.fill();ctx.restore();
+ }
+ ctx.restore();
+}
 function liftMazeGirl(now){
  if(playerDead||mazeDot.boomUntil)return;
  if(++mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   mazeWave.bonus=true;
+  startMazeAura(now);
   score.Staves++;
   if(now-mazeDot.sequenceStart<=10000){
    score.Rockstar++;
@@ -628,6 +691,7 @@ function liftMazeGirl(now){
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
+ updateMazeAura(now);
  if(mazeDot.boomUntil){
   if(now<mazeDot.boomUntil)return;
   mazeDot.stage=0;mazeDot.sequenceStart=mazeDot.boomUntil;mazeDot.boomUntil=0;mazeDot.lowerAt=0;
