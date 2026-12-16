@@ -394,6 +394,18 @@ function scrollBom(oldX){
  }
 }
 const bcbStreet=new Image();
+// Brighten the opaque street once, leaving sprite colors and the HUD untouched.
+let bcbRoadTexture;
+bcbStreet.onload=()=>{
+ const tile=document.createElement('canvas');
+ tile.width=bcbStreet.naturalWidth;tile.height=bcbStreet.naturalHeight;
+ const paint=tile.getContext('2d');
+ paint.drawImage(bcbStreet,0,0);
+ paint.globalCompositeOperation='lighter';
+ paint.globalAlpha=.5;
+ paint.drawImage(bcbStreet,0,0);
+ bcbRoadTexture=tile;
+};
 bcbStreet.src='assets/scenery/bcb-street.webp';
 function drawBomField(){
  const horizon=2*Math.round(MAZE_BODY_HALF-1);
@@ -412,7 +424,7 @@ function drawBomField(){
  // Snap only the camera, never individual tile edges, to the backing pixels.
  const start=-Math.round(offset*1.5)/1.5;
  for(let x=start;x<W;x+=width){
-  ctx.drawImage(bcbStreet,x,horizon,width,height);
+  ctx.drawImage(bcbRoadTexture||bcbStreet,x,horizon,width,height);
  }
  const shade=ctx.createLinearGradient(0,horizon,0,H);
  shade.addColorStop(0,'rgba(12,8,23,.52)');

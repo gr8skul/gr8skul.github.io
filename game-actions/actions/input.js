@@ -22,7 +22,7 @@ const stickLabels=['1','1/2','1/4','1/8','1/16'];
 const touchHelp=document.querySelector('.touch-instructions');
 const freeHelp=touchHelp.innerHTML,freeLabel=fireStick.getAttribute('aria-label');
 function continuousFireEnabled(){
- return mazeActive&&mazeWave?.number===7;
+ return mazeActive&&(mazeMode===WALK_SELECTION||mazeWave?.number===7);
 }
 function configureFireControl(){
  fireStick.classList.toggle('fire-button',mazeActive);
@@ -65,7 +65,7 @@ function moveFireStick(e){
 }
 function updateFireStick(now){
  const stick=fireStickState;
- // Use the game clock for all round-seven repeats, including mouse and Space.
+ // Use the game clock for all arena repeats, including mouse and Space.
  if(continuousFireEnabled()&&gameActive&&pausedAt===null&&!playerDead&&!roundWon){
   const direction=stick.id!==null?aimWhileFiring():null;
   if((direction||mouseLeftHeld||fireHeld)&&now-lastShot>=noteTypes[allowedNoteIndex()].interval){
