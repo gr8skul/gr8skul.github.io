@@ -57,10 +57,48 @@ const quitButton=document.getElementById('quit');
 const quitControls=document.getElementById('quitControls');
 const quitResume=document.getElementById('quitResume');
 const pauseMenu=document.getElementById('pauseMenu');
+const suggestionPanel=document.getElementById('suggestions');
+const suggestionForm=document.getElementById('suggestionForm');
+const suggestionText=document.getElementById('suggestionText');
+const suggestionStatus=document.getElementById('suggestionStatus');
+const sendSuggestion=suggestionForm.querySelector('button');
+suggestionPanel.addEventListener('toggle',()=>{
+ if(!suggestionPanel.open)return;
+ hiScores.open=false;
+ suggestionPanel.scrollIntoView({block:'nearest'});
+});
+hiScores.addEventListener('toggle',()=>{if(hiScores.open)suggestionPanel.open=false});
+suggestionText.addEventListener('input',()=>{suggestionStatus.textContent=''});
+suggestionForm.addEventListener('submit',async e=>{
+ e.preventDefault();
+ if(sendSuggestion.disabled)return;
+ const message=suggestionText.value.trim();
+ if(!message){suggestionStatus.textContent='Please enter a suggestion.';return}
+ const mode=pauseMenu.open?liveLevel.value:startLevel.value;
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
+ sendSuggestion.disabled=true;suggestionText.readOnly=true;
+ suggestionStatus.textContent='Sending…';
+ try{
+  const response=await fetch(leaderboardConfig.url+'/rest/v1/rpc/game_suggest',{
+   method:'POST',credentials:'omit',signal:controller.signal,
+   headers:{'Content-Type':'application/json',apikey:leaderboardConfig.publishableKey},
+   body:JSON.stringify({p_game:mode===MAZE_SELECTION?'aa':'free',p_text:message})
+  });
+  if(!response.ok||await response.json()!==true)throw Error();
+  suggestionText.value='';
+  suggestionStatus.textContent='Thanks! Your suggestion was sent.';
+ }catch{
+  suggestionStatus.textContent='Could not send. Please try again in a minute.';
+ }finally{
+  clearTimeout(timer);sendSuggestion.disabled=false;suggestionText.readOnly=false;
+ }
+});
 function closePauseMenu(){
+ suggestionPanel.open=false;
+ if(suggestionPanel.parentElement!==gameMenu)gameMenu.insertBefore(suggestionPanel,hiScoreEntry);
  hiScores.open=false;
  pauseMenu.close();
- if(hiScores.parentElement!==gameMenu)gameMenu.insertBefore(hiScores,hiScoreEntry);
+ if(hiScores.parentElement!==gameMenu)gameMenu.insertBefore(hiScores,suggestionPanel);
 }
 const startMessage='AMAZING APPRECIATION';
 
@@ -68,6 +106,7 @@ function levelSelection(isFreePlay,round){return mazeActive?MAZE_SELECTION:isFre
 function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
 function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();closePauseMenu();
+ suggestionPanel.hidden=false;
  gameMessage.textContent=message;startLevel.value=String(level);
  gameShell.classList.toggle('aa-hud',startLevel.value===MAZE_SELECTION);
  startLevel.disabled=false;startButton.textContent='Start';
@@ -94,7 +133,8 @@ function openPauseMenu(){
  setPaused(true);
  syncLevelSelect();
  hiScores.open=false;
- pauseMenu.appendChild(hiScores);
+ suggestionPanel.hidden=false;suggestionPanel.open=false;
+ pauseMenu.append(hiScores,suggestionPanel);
  pauseMenu.showModal();
 }
 function resumePlay(){
@@ -109,6 +149,7 @@ quitButton.addEventListener('click',()=>{
  if(!gameActive||playerDead||!quitControls.hidden)return;
  closePauseMenu();
  hiScores.open=false;
+ suggestionPanel.hidden=true;
  gameMessage.textContent='Quit game?';startControls.hidden=true;quitControls.hidden=false;
  quitResume.disabled=false;quitResume.hidden=false;gameMenu.hidden=false;
  pauseButton.disabled=true;liveLevel.disabled=true;quitButton.disabled=true;
