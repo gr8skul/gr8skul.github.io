@@ -51,6 +51,7 @@ function saveRunProgress(claim=false){
    sheetNotes,currentSheetPage,sheetFlipStartedAt,goblinRewoundPage,promptedNote,notesPlacedThisRound,
    roundWon,collectionStartedAt,roundClearEffects,roundClearConfetti,
    spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
+   goblinFarts,fartClouds,freeSmokeShots,
    goblin,goblinOpeningDeadline,goblinRespawnAt,goblinEatCount,goblinBurst,goblinEatenNotes,
    notes,currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
   }));
@@ -71,6 +72,10 @@ function restoreRunProgress(saved){
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);
  spiders=spiders.slice(0,SPIDER_LIMIT);
+ goblinFarts=saved.goblinFarts??[];
+ fartClouds=(saved.fartClouds??[]).slice(0,1);
+ freeSmokeShots=saved.freeSmokeShots??[];
+ if(fartClouds[0])fartClouds[0].id??=goblinEatCount;
  roundChords=saved.roundChords??[];
  sheetNoteCount=sheetNotes.length;
  if(goblin)goblin.hits=Math.min(goblin.hits,GOBLIN_MAX_HITS);

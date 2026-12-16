@@ -29,7 +29,8 @@ function frame(realNow){
  drawSpider();
  drawRobot();
  drawGoblin();
- if(mazeActive)drawMazeGoblinSmoke();
+ if(mazeActive)drawGoblinSmokeShots(mazeGoblinSmokeShots);
+ else if(freePlay){drawGoblinFarts(now);drawChasingFartClouds();drawGoblinSmokeShots(freeSmokeShots)}
  drawGoblinEatenNotes(now);
  drawRobotBolts(now);
  drawHero();

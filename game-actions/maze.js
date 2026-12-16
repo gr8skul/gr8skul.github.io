@@ -480,10 +480,10 @@ function updateMazeGoblinSmoke(dt,now){
   if(shot.age>4)mazeGoblinSmokeShots.splice(i,1);
  }
 }
-function drawMazeGoblinSmoke(){
+function drawGoblinSmokeShots(shots){
  const ready=mazeGoblinSmokeSprite.complete&&mazeGoblinSmokeSprite.naturalWidth>0;
  const fw=ready?mazeGoblinSmokeSprite.naturalWidth/2:0,fh=ready?mazeGoblinSmokeSprite.naturalHeight/2:0;
- for(const shot of mazeGoblinSmokeShots){
+ for(const shot of shots){
   if(!ready)continue;
   const angle=Math.atan2(shot.dy,shot.dx),sideX=-shot.dy,sideY=shot.dx;
   for(let layer=2;layer>=0;layer--){

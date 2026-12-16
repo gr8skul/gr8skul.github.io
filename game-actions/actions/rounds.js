@@ -67,6 +67,7 @@ function startRound(now=gameNow()){
  roundChords=prepareChordRound(level);
  sheetNoteCount=roundChords.length?roundChords.reduce((count,chord)=>count+chord.pitches.length,0):level.pitches.length*level.pages;currentSheetPage=0;sheetFlipStartedAt=0;goblinRewoundPage=false;goblinEatCount=0;
  notesPlacedThisRound=0;resetGoblinOpeningTimer(now);sheetNotes=Array(sheetNoteCount).fill(false);pickNextPrompt();goblinRespawnAt=0;
+ goblinFarts=[];fartClouds=[];freeSmokeShots=[];
  goblin=null;goblinBurst=null;goblinEatenNotes=[];
  robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;spawnRobot(now);spawnGoblin(now);goblin.nextEatAt=now;
  spiders=[];spiderBursts=[];notes.length=0;roundWon=false;roundClearEffects=[];roundClearConfetti=[];
@@ -77,6 +78,7 @@ function checkRoundProgress(now){
 }
 function completeRound(now){
  if(roundWon)return;
+ goblinFarts=[];fartClouds=[];freeSmokeShots=[];
  roundWon=true;collectionStartedAt=now;notes.length=0;robotBolts.length=0;
  stopFire();endPointerFire();
  roundClearEffects=[];roundClearConfetti=[];
