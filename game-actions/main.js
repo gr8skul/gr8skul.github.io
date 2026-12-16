@@ -174,7 +174,7 @@ for(const select of [startLevel,liveLevel]){
  mazeOption.value=MAZE_SELECTION;mazeOption.textContent='Barbie Barricade';
  select.appendChild(mazeOption);
  const walking=document.createElement('option');
- walking.value=WALK_SELECTION;walking.textContent='Barbie on the Move';
+ walking.value=WALK_SELECTION;walking.textContent='Barbie Come Back';
  select.appendChild(walking);
  select.appendChild(option);
  for(const [index,level] of levels.entries()){
@@ -199,7 +199,7 @@ function updateStartChoice(){
  gameShell.classList.toggle('aa-hud',isArenaMode(startLevel.value));
  if(!choosingInitialGame&&!isArenaMode(startLevel.value)){startButton.textContent='Start';return}
  const maze=isArenaMode(startLevel.value),saved=selectedSave();
- const label=startLevel.value===WALK_SELECTION?'BARBIE ON THE MOVE':maze?startMessage:'Free Play · C major scale';
+ const label=startLevel.value===WALK_SELECTION?'BARBIE COME BACK':maze?startMessage:'Free Play · C major scale';
  if(choosingInitialGame)gameMessage.textContent=saved?'Resume your run · '+label:label;
  startButton.textContent=saved?'Resume':'Start';
 }
