@@ -31,7 +31,7 @@ function syncFireCadence(){if(mazeActive||!fireHeld)return;clearInterval(fireTim
 
 // Aim and fire a note or start and stop autofire
 function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stickTier=null){
- if(mazeActive&&automatic)return false;
+ if(mazeActive&&automatic&&!continuousFireEnabled())return false;
  if(stickTier===null&&fireStickState.id!==null&&!(mazeActive&&direction))return false;
  if(playerDead||roundWon||now<nextAllowedShotAt)return false;
  let aimed;
@@ -42,7 +42,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
  const delta=fireLocked?noteTypes[autoIndex].interval:(lastFireInput?now-lastFireInput:1000);
  firePace=fireLocked?autoIndex:(delta>800?0:delta>400?1:delta>205?2:delta>95?3:4);
  currentNote=stickTier??(fireLocked?autoIndex:Math.min(firePace,allowedNoteIndex()));
- if(mazeActive)currentNote=Math.min(currentNote,allowedNoteIndex());
+ if(mazeActive)currentNote=automatic?allowedNoteIndex():Math.min(currentNote,allowedNoteIndex());
  lastFireInput=now;lastShot=now;
  const shot={x:aimed.origin.x,y:aimed.origin.y,dx:aimed.dx,dy:aimed.dy,age:0,type:currentNote,contactRadius:12,damage:noteDamageForEnemy(ROBOT_MAX_HITS,creativity),spiderDamage:noteDamageForEnemy(SPIDER_MAX_HITS,creativity),goblinDamage:noteDamageForEnemy(GOBLIN_MAX_HITS,creativity)};
  if(targetPoint){

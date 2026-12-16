@@ -537,6 +537,7 @@ function mazeAddSpider(){
 }
 function startMazeWave(number,now){
  mazeWave={number,bonus:false,pending:0,nextDrop:0};
+ if(number===7)configureFireControl();
  roundStartedAt=now;overtimeSteps=0;
  robotRespawnAt=goblinRespawnAt=0;
  robotBolts.length=0;mazeGoblinSmokeShots.length=0;notes.length=0;

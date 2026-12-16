@@ -133,30 +133,40 @@ document.getElementById('quitConfirm').addEventListener('click',()=>{
 for(const select of [startLevel,liveLevel]){
  const option=document.createElement('option');
  option.value=FREE_PLAY_SELECTION;option.textContent='Free Play · C major scale';
- select.appendChild(option);
  const mazeOption=document.createElement('option');
  mazeOption.value=MAZE_SELECTION;mazeOption.textContent='Maze · Amazing Appreciation';
  select.appendChild(mazeOption);
+ select.appendChild(option);
  for(const [index,level] of levels.entries()){
   const option=document.createElement('option');
   option.value=String(index+1);
   option.textContent='Level '+(index+1)+' · '+level.description;
   select.appendChild(option);
  }
- select.value=FREE_PLAY_SELECTION;
+ select.value=MAZE_SELECTION;
 }
-let savedRun=readRunSave();
-try{const mazeSave=JSON.parse(localStorage.getItem('gr8skul.maze-run'));if(!savedRun&&mazeSave?.mazeRun===true&&mazeSave.version===1)savedRun=mazeSave}catch{}
-startLevel.addEventListener('change',()=>{
- if(savedRun)startButton.textContent=startLevel.value===(savedRun.mazeRun?MAZE_SELECTION:levelSelection(savedRun.freePlay,savedRun.roundNumber))
-  ?'Resume':'Start';
- if(!savedRun)gameMessage.textContent=startLevel.value===MAZE_SELECTION?'AMAZING APPRECIATION':startMessage;
-});
+let choosingInitialGame=true;
+function selectedSave(){
+ if(startLevel.value===MAZE_SELECTION){
+  try{
+   const saved=JSON.parse(localStorage.getItem('gr8skul.maze-run'));
+   return saved?.mazeRun===true&&saved.version===1?saved:null;
+  }catch{return null}
+ }
+ return readRunSave();
+}
+function updateStartChoice(){
+ if(!choosingInitialGame)return;
+ const maze=startLevel.value===MAZE_SELECTION,saved=selectedSave();
+ const label=maze?startMessage:'Free Play · C major scale';
+ gameMessage.textContent=saved?'Resume your run · '+label:label;
+ startButton.textContent=saved?'Resume':'Start';
+}
+startLevel.addEventListener('change',updateStartChoice);
 startButton.addEventListener('click',()=>{
  const selectedLevel=startLevel.value;
- if(!savedRun){beginLevel(selectedLevel);return}
- const currentSave=savedRun?.mazeRun===true?JSON.parse(localStorage.getItem('gr8skul.maze-run')||'null'):readRunSave();
- savedRun=null;
+ const currentSave=choosingInitialGame?selectedSave():null;
+ choosingInitialGame=false;
  if(!currentSave){beginLevel(selectedLevel);return}
 
  restoreRunProgress(currentSave);
@@ -176,11 +186,9 @@ startRound(previewTime);paintField();drawFieldBackground(previewTime);drawHero()
 playerSprite.addEventListener('load',()=>{
  if(!gameActive&&!playerDead&&!roundWon){drawFieldBackground(gameNow());drawHero()}
 });
-if(savedRun){
- const label=savedRun.mazeRun?'Maze · ':'Free Play · Round ';
- showGameMenu('Resume your run · '+label+(savedRun.mazeRun?'Amazing Appreciation':savedRun.roundNumber),savedRun.mazeRun?MAZE_SELECTION:levelSelection(savedRun.freePlay,savedRun.roundNumber));
- startButton.textContent='Resume';
-}else showGameMenu(startMessage,FREE_PLAY_SELECTION);
+showGameMenu(startMessage,MAZE_SELECTION);
+liveLevel.value=MAZE_SELECTION;
+updateStartChoice();
 syncFullscreenLayout();
 updateLifeDisplay();
 requestAnimationFrame(frame);

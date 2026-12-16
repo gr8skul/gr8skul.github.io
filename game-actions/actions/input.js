@@ -21,11 +21,14 @@ const fireStickState={id:null,x:0,y:0,tier:-1,firedAt:null};
 const stickLabels=['1','1/2','1/4','1/8','1/16'];
 const touchHelp=document.querySelector('.touch-instructions');
 const freeHelp=touchHelp.innerHTML,freeLabel=fireStick.getAttribute('aria-label');
+function continuousFireEnabled(){
+ return mazeActive&&mazeWave?.number===7;
+}
 function configureFireControl(){
  fireStick.classList.toggle('fire-button',mazeActive);
  fireStick.setAttribute('role',mazeActive?'button':'group');
- fireStick.setAttribute('aria-label',mazeActive?'Fire. Hold to stand still and aim with the left stick.':freeLabel);
- touchHelp.innerHTML=mazeActive?'<span>Tap to shoot</span><span>Hold to aim</span><span>Left stick aims while firing</span>':freeHelp;
+ fireStick.setAttribute('aria-label',continuousFireEnabled()?'Fire. Hold for automatic fire and aim with the left stick.':mazeActive?'Fire. Hold to stand still and aim with the left stick.':freeLabel);
+ touchHelp.innerHTML=mazeActive?`<span>Tap to shoot</span><span>${continuousFireEnabled()?"Hold for auto":"Hold to aim"}</span><span>Left stick aims while firing</span>`:freeHelp;
 }
 function aimWhileFiring(){
  const moving=joystickMove.x||joystickMove.y;
@@ -62,6 +65,14 @@ function moveFireStick(e){
 }
 function updateFireStick(now){
  const stick=fireStickState;
+ // Use the game clock for all round-seven repeats, including mouse and Space.
+ if(continuousFireEnabled()&&gameActive&&pausedAt===null&&!playerDead&&!roundWon){
+  const direction=stick.id!==null?aimWhileFiring():null;
+  if((direction||mouseLeftHeld||fireHeld)&&now-lastShot>=noteTypes[allowedNoteIndex()].interval){
+   fire(now,direction,direction?null:mouseFirePoint,true);
+  }
+  return;
+ }
  if(stick.id===null)return;
  if(playerDead||roundWon||!gameActive||pausedAt!==null){resetFireStick();return}
  if(mazeActive){
