@@ -1,8 +1,8 @@
 {
   "id": "/game-actions/",
-  "name": "Amazing Appreciation",
-  "short_name": "Amazing Appreciation",
-  "start_url": "/game-actions/game.html?v=pink-twins2",
+  "name": "Barbie Barricade",
+  "short_name": "Barbie Barricade",
+  "start_url": "/game-actions/game.html?v=barricade1",
   "scope": "/game-actions/",
   "display": "standalone",
   "background_color": "#ffffff",

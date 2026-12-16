@@ -101,7 +101,7 @@ function closePauseMenu(){
  pauseMenu.close();
  if(hiScores.parentElement!==gameMenu)gameMenu.insertBefore(hiScores,suggestionPanel);
 }
-const startMessage='AMAZING APPRECIATION';
+const startMessage='BARBIE BARRICADE';
 
 function levelSelection(isFreePlay,round){return mazeActive?mazeMode:isFreePlay?FREE_PLAY_SELECTION:String(round)}
 function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
@@ -171,7 +171,7 @@ for(const select of [startLevel,liveLevel]){
  const option=document.createElement('option');
  option.value=FREE_PLAY_SELECTION;option.textContent='Free Play · C major scale';
  const mazeOption=document.createElement('option');
- mazeOption.value=MAZE_SELECTION;mazeOption.textContent='Maze · Amazing Appreciation';
+ mazeOption.value=MAZE_SELECTION;mazeOption.textContent='Barbie Barricade';
  select.appendChild(mazeOption);
  const walking=document.createElement('option');
  walking.value=WALK_SELECTION;walking.textContent='Barbie on the Move';
