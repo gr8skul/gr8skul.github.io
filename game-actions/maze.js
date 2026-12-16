@@ -476,7 +476,12 @@ function updateMazeGoblinSmoke(dt,now){
   shot.age+=dt;
   if(!mazeTraceClear(x,y,nx,ny,shot.radius)){mazeGoblinSmokeShots.splice(i,1);continue}
   if(mazeHeroDistance(x,y,nx,ny)<=shot.radius+MAZE_BODY_RADIUS){
-   mazeGoblinSmokeShots.splice(i,1);consumePlayer(now,true);return;
+   mazeGoblinSmokeShots.splice(i,1);
+   life=Math.max(0,life-2);
+   hurtUntil=now+850;nextDamageAt=now+1050;
+   updateLifeDisplay();
+   if(life===0)consumePlayer(now,true);
+   return;
   }
   shot.x=nx;shot.y=ny;
   if(shot.age>4)mazeGoblinSmokeShots.splice(i,1);
@@ -541,7 +546,7 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
  'Reach eight steps for 1,000 points and full Joy and Creativity. After three seconds she resets and you can score again.',
- 'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. A direct hit ends your run.',
+ 'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 2 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin, robot, spiders, and fart cloud stalk you and contest your vantage points.'
 ]};
 beginLevel=function(selection,keepRun=false){
