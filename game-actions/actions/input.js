@@ -120,11 +120,18 @@ for(const type of ['pointerup','pointercancel','lostpointercapture']){
  window.addEventListener(type,e=>{if(e.pointerId===fireStickState.id)resetFireStick()});
 }
 function resetJoystick(){
+ const id=joystickPointer;
  joystickPointer=null;
+ if(id!==null&&joystick.hasPointerCapture?.(id)){
+  try{joystick.releasePointerCapture(id)}catch{}
+ }
+ centerJoystick();
+ joystick.classList.remove('engaged');
+}
+function centerJoystick(){
  joystickMove.x=joystickMove.y=0;
  joystick.style.setProperty('--stick-x','0px');
  joystick.style.setProperty('--stick-y','0px');
- joystick.classList.remove('engaged');
 }
 function clearInputs(){
  keys.clear();resetJoystick();resetFireStick();fireStickState.firedAt=null;endPointerFire();
@@ -140,10 +147,14 @@ function setPaused(paused){
 }
 function moveJoystick(e){
  if(e.pointerId!==joystickPointer)return;
- e.preventDefault();
+ if(e.buttons===0)return resetJoystick();
+ if(e.cancelable)e.preventDefault();
  const rect=joystick.getBoundingClientRect(),radius=rect.width*.35,deadZone=radius*.15;
  const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
  const distance=Math.hypot(x,y);
+ // Allow a little overshoot for full speed. Outside that range, neutralize
+ // movement but keep tracking this thumb so it can slide straight back in.
+ if(!radius||distance>rect.width*.8)return centerJoystick();
  const offset=distance?Math.min(distance,radius)/distance:0;
  const strength=distance>deadZone?(Math.min(distance,radius)-deadZone)/(radius-deadZone)/distance:0;
  joystickMove.x=x*strength;joystickMove.y=y*strength;
@@ -151,16 +162,24 @@ function moveJoystick(e){
  joystick.style.setProperty('--stick-y',y*offset+'px');
 }
 joystick.addEventListener('pointerdown',e=>{
+ if(e.pointerType==='touch'&&e.isPrimary&&joystickPointer!==null)resetJoystick();
  if(e.pointerType!=='touch'||joystickPointer!==null||!gameActive||pausedAt!==null||playerDead)return;
  joystickPointer=e.pointerId;
- joystick.setPointerCapture(e.pointerId);
+ try{joystick.setPointerCapture(e.pointerId)}catch{}
  joystick.classList.add('engaged');
  moveJoystick(e);
 });
-joystick.addEventListener('pointermove',moveJoystick);
+// Capture-phase listeners also see releases outside the control if capture failed.
+window.addEventListener('pointermove',moveJoystick,{capture:true,passive:false});
 for(const type of ['pointerup','pointercancel','lostpointercapture']){
- joystick.addEventListener(type,e=>{if(e.pointerId===joystickPointer)resetJoystick()});
+ window.addEventListener(type,e=>{if(e.pointerId===joystickPointer)resetJoystick()},true);
 }
+for(const type of ['touchend','touchcancel']){
+ window.addEventListener(type,e=>{
+  if(joystickPointer!==null&&!Array.from(e.touches).some(t=>joystick.contains(t.target)))resetJoystick();
+ },{capture:true,passive:true});
+}
+window.addEventListener('pagehide',resetJoystick);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)clearInputs()});
 updateLifeDisplay();
 function pointerWorld(e){
