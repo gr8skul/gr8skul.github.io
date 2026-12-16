@@ -117,7 +117,7 @@ function spawnGoblin(now=gameNow()){
  const side=Math.floor(Math.random()*3),offset=Math.random();
  const distance=[2*w+h+offset*h,w+offset*h,w+h+offset*w][side];
  const entry=goblinPatrolPoint(distance,b);
- goblin={...entry,pathDistance:distance,patrolSpeed:freePlay?48:48+Math.min(18,(roundNumber-1)*3),hits:GOBLIN_MAX_HITS,flashUntil:0,phase:Math.random()*6.28,nextEatAt:now+goblinEatInterval()};
+ goblin={...entry,pathDistance:distance,patrolSpeed:freePlay?48:48+Math.min(18,(roundNumber-1)*3),hits:(mazeActive?4:GOBLIN_MAX_HITS),flashUntil:0,phase:Math.random()*6.28,nextEatAt:now+goblinEatInterval()};
 }
 function beginGoblinBite(now,swallowDuration){
  if(!goblin)return;
@@ -200,7 +200,7 @@ function drawGoblin(){
  if(!drawEnemyContactStrike(goblinContactSprite,goblin,now,x,y,114,15)){
   drawGoblinPose(x,y,flipped,goblinBiteFrame(now),now<goblin.flashUntil);
  }
- if(goblin.hits<GOBLIN_MAX_HITS)drawEnemyHealthBar(x,goblin.y-68,goblin.hits/GOBLIN_MAX_HITS,78,'#e77443');
+ if(goblin.hits<(mazeActive?4:GOBLIN_MAX_HITS))drawEnemyHealthBar(x,goblin.y-68,goblin.hits/(mazeActive?4:GOBLIN_MAX_HITS),78,'#e77443');
 }
 function drawGoblinPose(x,y,flipped,bite,reacting){
  if(!reacting&&bite>=0&&goblinBiteSprite.complete&&goblinBiteSprite.naturalWidth){

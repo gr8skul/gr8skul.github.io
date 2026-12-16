@@ -25,7 +25,7 @@ function configureFireControl(){
  fireStick.classList.toggle('fire-button',mazeActive);
  fireStick.setAttribute('role',mazeActive?'button':'group');
  fireStick.setAttribute('aria-label',mazeActive?'Fire. Hold to stand still and aim with the left stick.':freeLabel);
- touchHelp.innerHTML=mazeActive?'<span>Tap to shoot</span><span>Hold for auto</span><span>Left stick aims while firing</span>':freeHelp;
+ touchHelp.innerHTML=mazeActive?'<span>Tap to shoot</span><span>Hold to aim</span><span>Left stick aims while firing</span>':freeHelp;
 }
 function aimWhileFiring(){
  const moving=joystickMove.x||joystickMove.y;
@@ -65,11 +65,7 @@ function updateFireStick(now){
  if(stick.id===null)return;
  if(playerDead||roundWon||!gameActive||pausedAt!==null){resetFireStick();return}
  if(mazeActive){
-  const direction=aimWhileFiring();
-  if(now-stick.pressedAt<180)return;
-  stick.tier=allowedNoteIndex();
-  if(now-lastShot>=noteTypes[stick.tier].interval)fire(now,direction,null,true,stick.tier);
-  return;
+  aimWhileFiring();return;
  }
  if(stick.tier<0)return;
  // Movement has already used the left stick for this frame.
@@ -188,6 +184,7 @@ function beginPointerFire(e){
  try{canvas.setPointerCapture(e.pointerId)}catch{}
  fire(gameNow(),null,mouseFirePoint);
  clearTimeout(mouseHoldTimer);
+ if(mazeActive)return;
  mouseHoldTimer=setTimeout(()=>{
    if(!mouseLeftHeld||playerDead||roundWon)return;
    mouseAutoFiring=true;fireLocked=true;fireHeld=true;currentNote=autoNoteIndex();

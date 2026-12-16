@@ -191,7 +191,7 @@ function updateLifeDisplay(){
  const bar=document.getElementById('lifeBar'),count=document.getElementById('lifeCount');
  bar.value=life;count.textContent=life+' / '+MAX_LIFE;
  bar.style.accentColor=life<=5?'#f35b88':life<=10?'#f278af':'#ef82bd';
- const cbar=document.getElementById('creativityBar'),ccount=document.getElementById('creativityCount');cbar.value=creativity;ccount.textContent=creativity+' / '+MAX_CREATIVITY;cbar.style.accentColor=creativity<=2?'#ee9fdf':'#8bd9ff';
+ const cbar=document.getElementById('creativityBar'),ccount=document.getElementById('creativityCount');cbar.max=mazeActive?4:MAX_CREATIVITY;cbar.value=creativity;ccount.textContent=creativity+' / '+cbar.max;cbar.style.accentColor=creativity<=2?'#ee9fdf':'#8bd9ff';
 }
 
 // Enemy health bars

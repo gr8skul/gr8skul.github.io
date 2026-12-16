@@ -23,14 +23,15 @@ const noteSprites=[
 });
 
 // Creativity, note power, and automatic firing cadence
-function allowedNoteIndex(){return creativity>=7?4:creativity>=5?3:creativity>=3?2:creativity>=2?1:0}
+function allowedNoteIndex(){if(mazeActive)return creativity>=3?2:creativity>=2?1:0;return creativity>=7?4:creativity>=5?3:creativity>=3?2:creativity>=2?1:0}
 function autoNoteIndex(){return allowedNoteIndex()}
-function noteDamageForEnemy(baseHits,power=creativity){const loss=MAX_CREATIVITY-Math.max(0,Math.min(MAX_CREATIVITY,power));return baseHits/(baseHits+loss)}
+function noteDamageForEnemy(baseHits,power=creativity){if(mazeActive)return 1;const loss=MAX_CREATIVITY-Math.max(0,Math.min(MAX_CREATIVITY,power));return baseHits/(baseHits+loss)}
 function noteTierLabel(){return ['whole notes only','half notes or slower','quarter notes or slower','eighth notes or slower','all note values'][allowedNoteIndex()]}
-function syncFireCadence(){if(!fireHeld)return;clearInterval(fireTimer);currentNote=fireLocked?autoNoteIndex():Math.min(currentNote,allowedNoteIndex());const cadence=fireLocked?noteTypes[currentNote].interval:Math.max(noteTypes[currentNote].interval,noteTypes[allowedNoteIndex()].interval);fireTimer=setInterval(()=>{if(fireHeld)fire(gameNow(),null,mouseAutoFiring?mouseFirePoint:null,true)},cadence)}
+function syncFireCadence(){if(mazeActive||!fireHeld)return;clearInterval(fireTimer);currentNote=fireLocked?autoNoteIndex():Math.min(currentNote,allowedNoteIndex());const cadence=fireLocked?noteTypes[currentNote].interval:Math.max(noteTypes[currentNote].interval,noteTypes[allowedNoteIndex()].interval);fireTimer=setInterval(()=>{if(fireHeld)fire(gameNow(),null,mouseAutoFiring?mouseFirePoint:null,true)},cadence)}
 
 // Aim and fire a note or start and stop autofire
 function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stickTier=null){
+ if(mazeActive&&automatic)return false;
  if(stickTier===null&&fireStickState.id!==null&&!(mazeActive&&direction))return false;
  if(playerDead||roundWon||now<nextAllowedShotAt)return false;
  let aimed;
@@ -41,6 +42,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
  const delta=fireLocked?noteTypes[autoIndex].interval:(lastFireInput?now-lastFireInput:1000);
  firePace=fireLocked?autoIndex:(delta>800?0:delta>400?1:delta>205?2:delta>95?3:4);
  currentNote=stickTier??(fireLocked?autoIndex:Math.min(firePace,allowedNoteIndex()));
+ if(mazeActive)currentNote=Math.min(currentNote,allowedNoteIndex());
  lastFireInput=now;lastShot=now;
  const shot={x:aimed.origin.x,y:aimed.origin.y,dx:aimed.dx,dy:aimed.dy,age:0,type:currentNote,contactRadius:12,damage:noteDamageForEnemy(ROBOT_MAX_HITS,creativity),spiderDamage:noteDamageForEnemy(SPIDER_MAX_HITS,creativity),goblinDamage:noteDamageForEnemy(GOBLIN_MAX_HITS,creativity)};
  if(targetPoint){
