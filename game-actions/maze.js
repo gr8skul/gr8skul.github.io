@@ -806,8 +806,8 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Robots and spiders take three hits. Goblins take four.',
  'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
  'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
- 'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
- 'Reach eight steps for 100 points and full Joy. After three seconds she resets and you can score again.',
+ 'Complete all '+(mazeMode===WALK_SELECTION?'four':'eight')+' steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
+ 'Reach '+(mazeMode===WALK_SELECTION?'four':'eight')+' steps for 100 points and full Joy. After three seconds she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin can drop spiders until three are on the field.'
 ]};
@@ -910,11 +910,13 @@ function drawMazeAura(now){
  }
  ctx.restore();
 }
+// BCB advances through poses 0, 2, 4, 6 and the shared payout at 8.
+function liftStepSize(){return mazeMode===WALK_SELECTION?2:1}
 function liftMazeGirl(now){
  if(playerDead||mazeDot.boomUntil)return;
  if(mazeMode===WALK_SELECTION){
   stopBarbieWalk();
-  const sweep=mazeDot.stage===7;
+  const sweep=mazeDot.stage+liftStepSize()>=8;
   if(sweep)mazeDot.rings=[];
   else{
    mazeDot.rings.push({start:now,duration:820});
@@ -924,7 +926,7 @@ function liftMazeGirl(now){
  // Only a cleared opening A.A. wave can finish on a single whole note.
  const cleared=mazeMode===MAZE_SELECTION&&mazeWave.number>=1&&mazeWave.number<=6&&
   !mazeWave.pending&&!mazeWave.bonus&&!spiders.length&&!robot&&!goblin;
- mazeDot.stage=cleared?8:mazeDot.stage+1;
+ mazeDot.stage=cleared?8:Math.min(8,mazeDot.stage+liftStepSize());
  if(mazeDot.stage===8){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   if(mazeMode!==WALK_SELECTION){
@@ -961,7 +963,7 @@ function updateMazeDot(dt,now){
   mazeDot.stage=0;mazeDot.sequenceStart=mazeDot.boomUntil;mazeDot.boomUntil=0;mazeDot.lowerAt=0;
  }
  while(mazeDot.stage>0&&now>=mazeDot.lowerAt){
-  mazeDot.stage--;
+  mazeDot.stage=Math.max(0,mazeDot.stage-liftStepSize());
   if(mazeMode===WALK_SELECTION&&!mazeDot.stage)mazeDot.walkAt=mazeDot.lowerAt+1500;
   mazeDot.lowerAt=mazeDot.stage>0?mazeDot.lowerAt+2000:0;
  }
@@ -1011,6 +1013,9 @@ restoreRunProgress=function(saved){
   mazeDot.stage=Math.min(7,Math.round((saved.mazeDot?.lift||0)*7));
   mazeDot.boomUntil=0;mazeDot.lowerAt=mazeDot.stage?saved.time+3000:0;
  }
+ // Round older BCB saves to a retained pose without awarding a free payout.
+ if(mazeMode===WALK_SELECTION&&!mazeDot.boomUntil)
+  mazeDot.stage=Math.min(6,2*Math.ceil(mazeDot.stage/2));
  mazeDot.sequenceStart??=saved.roundStartedAt??saved.time;
  if(saved.hero)Object.assign(hero,saved.hero);
  life=saved.life;freePlay=true;roundNumber=1;roundWon=false;
