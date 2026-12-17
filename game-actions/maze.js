@@ -102,6 +102,7 @@ function mazeNavigation(){
  mazeNavWidth=W;mazeNodes=[];
  const grid=new Map();
  for(let y=20;y<H;y+=30)for(let x=20;x<W-14;x+=30){
+  if(mazeMode===WALK_SELECTION&&y<BCB_SHOP_HEIGHT-14)continue;
   if(!mazeCanOccupy(x,y,15))continue;
   const p={x,y,index:mazeNodes.length,edges:[]};
   for(const [dx,dy] of [[-30,0],[-30,-30],[0,-30],[30,-30]]){
@@ -139,6 +140,7 @@ function mazePlanMove(actor,destination,plan,now){
   for(const turn of [1,2,-1,3,-2,0,4,-4,6,-6,8]){
    const angle=bearing+turn*plan.flank*Math.PI/8;
    const p={x:goal.x+range*Math.cos(angle),y:goal.y+range*Math.sin(angle)};
+   if(mazeMode===WALK_SELECTION&&p.y<BCB_SHOP_HEIGHT-14)continue;
    if(!mazeCanOccupy(p.x,p.y,radius)||others.some(a=>dist(a,p)<mazeEnemySpacing(actor,a)))continue;
    if(!mazeTraceClear(p.x,p.y,hero.x,hero.y,shotRadius))continue;
    const score=dist(actor,p)+Math.abs(turn-1)*38+(mazeTraceClear(actor.x,actor.y,p.x,p.y,radius)?0:140);
@@ -151,6 +153,7 @@ function mazePlanMove(actor,destination,plan,now){
   if(dist(actor,a)<gap)return (p.x-actor.x)*(actor.x-a.x)+(p.y-actor.y)*(actor.y-a.y)>=0;
   return pointSegmentDistance(a.x,a.y,actor.x,actor.y,p.x,p.y)>=gap;
  });
+ if(mazeMode===WALK_SELECTION&&goal.y<BCB_SHOP_HEIGHT-14)goal={x:goal.x,y:BCB_SHOP_HEIGHT-14};
  if(mazeCanOccupy(goal.x,goal.y,radius)&&clear(goal))return {x:goal.x,y:goal.y};
  // Search reachable lanes, penalizing tight passes and the last blocked approach.
  const cost=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1);
@@ -246,7 +249,7 @@ function bcbCounterattack(direction,now){
   for(let row=0;row<3&&!point;row++){
    const x=right?W+80+row*112:-80-row*112;
    if(x+mazeDot.scroll<20)break;
-   for(const y of [270,60,480,165,375]){
+   for(const y of [270,480,166,375]){
     if(active.every(p=>Math.hypot(p.x-x,p.y-y)>=104)){point={x,y,reinforcement:true};break}
    }
   }
@@ -277,7 +280,7 @@ function mazeEnemySpacing(actor,other){
 function mazeCanEnemyOccupy(actor,x,y){
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION){
-  if(x+mazeDot.scroll<radius||y<radius||y>H-radius)return false;
+  if(x+mazeDot.scroll<radius||y<BCB_SHOP_HEIGHT-14||y>H-radius)return false;
  }else if(!mazeCanOccupy(x,y,radius))return false;
  for(const other of mazeEnemyActors()){
   if(other===actor)continue;
@@ -330,7 +333,7 @@ function pursueBcb(actor,dt,speed){
  const {x,y}=actor;
  mazePlans.delete(actor);
  const lane=actor===robot?-2:actor===goblin?2:((actor.id||0)%3)-1;
- const targetY=Math.max(70,Math.min(H-70,hero.y+lane*100));
+ const targetY=Math.max(BCB_SHOP_HEIGHT,Math.min(H-70,hero.y+lane*100));
  const angle=Math.atan2(targetY-y,hero.x-x);
  const behind=Math.max(0,-x,x-W);
  const pace=speed+(speed*1.35)*Math.min(1,behind/260);
@@ -347,6 +350,7 @@ function pursueBcb(actor,dt,speed){
 }
 function mazeMoveActorTo(actor,destination,dt,speed){
  if(!actor||playerDead||!destination)return;
+ if(mazeMode===WALK_SELECTION)actor.y=Math.max(BCB_SHOP_HEIGHT-14,actor.y);
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION&&(actor.x<radius||actor.x>W-radius)){
   pursueBcb(actor,dt,speed);return;
@@ -494,6 +498,53 @@ function scrollBom(oldX){
   if(Number.isFinite(a.targetX))a.targetX-=d;
  }
 }
+// The sidewalk meets the shop thresholds here. Each facade is a separate
+// 5:2 asset. Append a slug to expand the street without changing the renderer.
+const BCB_SHOP_HEIGHT=180,BCB_SHOP_WIDTH=450;
+const bcbShopNames=['dive','arcade','films','burgers','music','records','chins'];
+const bcbShopArt=new Map();
+function bcbShopOrder(seed,block){
+ let state=(seed+Math.imul(block,0x9e3779b9))>>>0;
+ const order=bcbShopNames.slice();
+ for(let i=order.length-1;i>0;i--){
+  state=(Math.imul(state,1664525)+1013904223)>>>0;
+  const j=Math.floor(state/4294967296*(i+1));
+  [order[i],order[j]]=[order[j],order[i]];
+ }
+ return order;
+}
+function bcbShopAt(seed,index){
+ const n=bcbShopNames.length,block=Math.floor(index/n),order=bcbShopOrder(seed,block);
+ if(block&&n>2&&order[0]===bcbShopOrder(seed,block-1)[n-1]){
+  [order[0],order[1]]=[order[1],order[0]];
+ }
+ return order[index%n];
+}
+function drawBcbShops(){
+ const seed=mazeDot.shopSeed??=Math.floor(Math.random()*4294967296);
+ const scroll=Math.round(mazeDot.scroll*1.5)/1.5;
+ const first=Math.floor(scroll/BCB_SHOP_WIDTH);
+ ctx.save();
+ ctx.fillStyle='#392936';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
+ // Prefetch a neighbor on either side for direction changes.
+ for(let i=Math.max(0,first-1);i<=Math.ceil((scroll+W)/BCB_SHOP_WIDTH);i++){
+  const name=bcbShopAt(seed,i);
+  let art=bcbShopArt.get(name);
+  if(!art){
+   art=new Image();art.src='assets/scenery/shops/'+name+'.webp';
+   bcbShopArt.set(name,art);
+  }
+  const x=i*BCB_SHOP_WIDTH-scroll;
+  if(x>=W||x+BCB_SHOP_WIDTH<=0||!art.naturalWidth)continue;
+  ctx.drawImage(art,x,0,BCB_SHOP_WIDTH,BCB_SHOP_HEIGHT);
+ }
+ const shade=ctx.createLinearGradient(0,0,0,BCB_SHOP_HEIGHT);
+ shade.addColorStop(0,'rgba(40,23,56,.06)');
+ shade.addColorStop(.45,'rgba(40,23,56,.13)');
+ shade.addColorStop(1,'rgba(30,16,41,.34)');
+ ctx.fillStyle=shade;ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
+ ctx.restore();
+}
 const bcbStreet=new Image();
 // Brighten the opaque street once, leaving sprite colors and the HUD untouched.
 let bcbRoadTexture;
@@ -509,10 +560,9 @@ bcbStreet.onload=()=>{
 };
 bcbStreet.src='assets/scenery/bcb-street.webp';
 function drawBomField(){
- const horizon=2*Math.round(MAZE_BODY_HALF-1);
+ const horizon=BCB_SHOP_HEIGHT;
  const height=H-horizon;
- // Leave the upper strip free for the distant scenery and storefronts.
- ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);
+ drawBcbShops();
  if(!bcbStreet.naturalWidth){
   ctx.drawImage(ground,0,horizon,W,height);
   return;
@@ -658,7 +708,7 @@ move=function(dt){
  const diff=Math.atan2(Math.sin(target-hero.yaw),Math.cos(target-hero.yaw));
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
- const oldX=hero.x,oldY=hero.y,nx=Math.max(27,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(MAZE_BODY_HALF,Math.min(H-MAZE_BODY_HALF,hero.y+hero.dy*step));
+ const oldX=hero.x,oldY=hero.y,nx=Math.max(27,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-MAZE_BODY_HALF:MAZE_BODY_HALF,Math.min(H-MAZE_BODY_HALF,hero.y+hero.dy*step));
  if(mazeCanOccupy(nx,ny,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=ny}
  else{
   if(mazeCanOccupy(nx,hero.y,MAZE_PLAYER_RADIUS))hero.x=nx;
@@ -802,6 +852,7 @@ function mazeRandomEntry(){
  for(let col=1;col<mazeCols-1;col++)for(let row=1;row<mazeRows-1;row++){
   if(!mazeOpenCell(col,row))continue;
   const p=mazeCellCenter(col,row),cell=row*mazeCols+col;
+  if(mazeMode===WALK_SELECTION&&p.y<BCB_SHOP_HEIGHT-14)continue;
   if(!mazeCanOccupy(p.x,p.y,32)||Math.hypot(p.x-hero.x,p.y-hero.y)<128)continue;
   if(Math.abs(p.x-mazeDot.x)<70&&Math.abs(p.y-mazeDot.y)<105)continue;
   if(recent.includes(cell))continue;
@@ -840,6 +891,7 @@ function mazeAddSpider(){
   const angle=Math.atan2(hero.y-goblin.y,hero.x-goblin.x);
   for(const turn of [0,1,-1,2,-2,3,-3,4]){
    const a=angle+turn*Math.PI/4,x=goblin.x+104*Math.cos(a),y=goblin.y+104*Math.sin(a);
+   if(mazeMode===WALK_SELECTION&&y<BCB_SHOP_HEIGHT-14)continue;
    if(!mazeTraceClear(goblin.x,goblin.y,x,y,12)||Math.hypot(hero.x-x,hero.y-y)<130)continue;
    if(mazeEnemyActors().some(e=>Math.hypot(e.x-x,e.y-y)<98))continue;
    p={x,y};break;
@@ -1207,6 +1259,7 @@ restoreRunProgress=function(saved){
   hero.x=W*.16;hero.y=mazeDot.y=H*.56;mazeDot.x=mazeDot.worldX=hero.x+320;mazeDot.facing=1;
   mazeDot.walking=!mazeDot.stage&&!mazeDot.boomUntil;
  }
+ if(mazeMode===WALK_SELECTION)hero.y=Math.max(hero.y,BCB_SHOP_HEIGHT+6-MAZE_BODY_HALF);
  if(!mazeCanOccupy(hero.x,hero.y)){
   const cell=mazeNearestOpenCell(hero.x,hero.y);
   Object.assign(hero,mazeCellCenter(cell.x,cell.y));
