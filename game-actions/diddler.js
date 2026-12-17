@@ -1,7 +1,7 @@
 'use strict';
 // This adapter loads only on diddler.html, after the normal BCB scripts.
 (()=>{
-const rules={pause:950,prize:4,interval:2350,spacing:330,speed:310};
+const rules={pause:950,gsGoal:8,bossGoal:4,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
 const hint=document.getElementById('bossHint');
 let finale,redNote;
@@ -52,7 +52,7 @@ showGameMenu=function(message,level,finished=false){
  gameMessage.textContent=finished?message:'The Diddler';
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
- hint.textContent='Land whole notes on Barbie and block red notes. Any note that hits The Diddler briefly stops his playing.';
+ hint.textContent='Gain an eight-note lead on Barbie. Red notes hunt you and Barbie. Green notes block shots. Hit The Diddler to interrupt him.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
@@ -101,7 +101,7 @@ function pull(side,now){
  const d=duel,b=mazeDot;
  if(side>0)d.impact={at:now,x:b.x,y:streetY(b)};
  d.prize+=side;d.flash=now+230;d.side=side;
- if(Math.abs(d.prize)<rules.prize)return;
+ if(d.prize>-rules.gsGoal&&d.prize<rules.bossGoal)return;
  stopBarbieWalk();
  Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now,walkStep:0,rings:[]});
  d.lost=side>0;d.shots=[];d.queue=[];d.contact=0;
@@ -148,23 +148,26 @@ updateMazeDot=function(dt,now){
 };
 function launch(d,now){
  if(now>=d.next&&!d.queue.length){
-  // Choose one slot per volley, avoiding adjacent reds across the break.
+  // Keep the two seekers separated by at least one blocker.
   const choices=[0,1,2,3,4].filter(i=>now+i*rules.spacing-(d.lastRed??-Infinity)>=1700);
   const slot=choices[Math.floor(Math.random()*choices.length)]??4;
-  const lanes=[1,2,3,4];
-  lanes.splice(slot,0,0);
+  const slots=[0,1,2,3,4].filter(i=>Math.abs(i-slot)>=2);
+  const playerSlot=slots[Math.floor(Math.random()*slots.length)];
+  const blocks=[1,3,4];
+  const lanes=Array.from({length:5},(_,i)=>i===slot?0:i===playerSlot?2:blocks.shift());
   d.queue=lanes.map((lane,i)=>({lane,at:now+i*rules.spacing}));
   d.next=now+rules.interval;
  }
  if(!d.queue.length||now<d.queue[0].at)return;
  const {lane}=d.queue.shift(),{gx,gy}=spots();
- const a=lane?[0,-.68,.32,.64,1.04][lane]+.18*Math.sin(now/530):Math.atan2(streetY(mazeDot)-gy,gx-mazeDot.x);
+ const target=lane===0?mazeDot:lane===2?hero:null;
+ const a=target?Math.atan2(streetY(target)-gy,gx-target.x):[0,-.68,0,.64,1.04][lane]+.18*Math.sin(now/530);
  if(!lane)d.lastRed=now;
- d.shots.push({lane,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200});
+ d.shots.push({lane,red:!!target,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200});
 }
 function shotScale(y){
  const depth=Math.max(0,Math.min(1,(y-135)/(H-151)));
- return .53+.88*depth+.57*depth*depth;
+ return .32+1.12*depth+1.26*depth*depth;
 }
 function steer(n,dt,now,claimed){
  if(!n.lane){
@@ -174,7 +177,7 @@ function steer(n,dt,now,claimed){
  }
  if(now-n.born<180)return;
  let x=hero.x,y=streetY(hero),target,nearest=480;
- if(n.lane%2){
+ if(!n.red){
   for(const p of notes){
    if(claimed.has(p))continue;
    const dist=Math.hypot(p.x-n.x,p.y-n.y);
@@ -184,7 +187,7 @@ function steer(n,dt,now,claimed){
    claimed.add(target);
    const lead=Math.min(90,nearest*.45);
    x=target.x+(target.dx||0)*lead;y=target.y+(target.dy||0)*lead;
-  }else y+=n.lane===1?-78:78;
+  }else return;
  }
  const angle=Math.atan2(n.vy,n.vx),delta=Math.atan2(y-n.y,x-n.x)-angle;
  const limit=dt*(target?5.2:2.45),turn=Math.atan2(Math.sin(delta),Math.cos(delta));
@@ -199,7 +202,7 @@ checkEnemyContact=function(now){
   const n=d.shots[i];steer(n,dt,now,claimed);
   const x=n.x+n.vx*dt,y=n.y+n.vy*dt;
   if(now>n.until||x<-28||x>W+28){d.shots.splice(i,1);continue}
-  if(arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
+  if(n.lane===2&&arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
    d.shots.splice(i,1);
    if(now>=nextDamageAt){
     loseJoy();updateLifeDisplay();hurtUntil=now+650;nextDamageAt=now+900;
@@ -285,10 +288,10 @@ drawBomCast=function(now){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
   ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
   const glow=ctx.createRadialGradient(0,0,5,0,0,49);
-  glow.addColorStop(0,n.lane?'#eeff64ee':'#ffb097ff');glow.addColorStop(1,n.lane?'#abff0000':'#ff002200');
+  glow.addColorStop(0,!n.red?'#eeff64ee':'#ffb097ff');glow.addColorStop(1,!n.red?'#abff0000':'#ff002200');
   ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
   if(flames.naturalWidth)ctx.drawImage(flames,f%2*160,Math.floor(f/2)*160,160,160,-46,-49,92,88);
-  if(!n.lane){
+  if(n.red){
    ctx.shadowColor='#ff142e';ctx.shadowBlur=7;
    ctx.drawImage(redNote,-27,-36,54,72);
   }
@@ -301,7 +304,7 @@ drawBomCast=function(now){
  label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
  ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
  ctx.fillStyle='#b0d01d';ctx.fillRect(W/2,87,235,5);
- ctx.fillStyle='white';ctx.fillRect(W/2+235*d.prize/rules.prize-4,84,8,11);
+ ctx.fillStyle='white';ctx.fillRect(W/2+235*d.prize/(d.prize<0?rules.gsGoal:rules.bossGoal)-4,84,8,11);
  label(action,W/2,113,18,quiet?'#7fffc5':'#fff6e1');
  if(quiet){ctx.fillStyle='#79ffc8';ctx.fillRect(W/2-254,117,508*Math.max(0,1-age/rules.pause),3)}
 };
