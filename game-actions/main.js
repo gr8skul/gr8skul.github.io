@@ -22,7 +22,7 @@ function frame(realNow){
  updateGoblin(dt,now);
  updateGoblinEffects(dt,now);
  if(mazeActive&&mazeMode===WALK_SELECTION)updateBcbExtras(dt,now);
- updateSheetPage(now);
+ if(!(mazeActive&&mazeMode===WALK_SELECTION))updateSheetPage(now);
  checkEnemyContact(now);
 
  updatePlayerDeath(dt,now);
@@ -54,9 +54,7 @@ function frame(realNow){
  requestAnimationFrame(frame);
 }
 const gameMenu=document.getElementById('gameMenu');
-const startLevel=document.getElementById('startLevel');
 const startButton=document.getElementById('startGame');
-const liveLevel=document.getElementById('liveLevel');
 const gameMessage=document.getElementById('gameMessage');
 const startControls=document.getElementById('startControls');
 const quitButton=document.getElementById('quit');
@@ -80,7 +78,7 @@ suggestionForm.addEventListener('submit',async e=>{
  if(sendSuggestion.disabled)return;
  const message=suggestionText.value.trim();
  if(!message){suggestionStatus.textContent='Please enter a suggestion.';return}
- const mode=pauseMenu.open?liveLevel.value:startLevel.value;
+ const mode=WALK_SELECTION;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
  sendSuggestion.disabled=true;suggestionText.readOnly=true;
  suggestionStatus.textContent='Sending…';
@@ -106,31 +104,35 @@ function closePauseMenu(){
  pauseMenu.close();
  if(hiScores.parentElement!==gameMenu)gameMenu.insertBefore(hiScores,suggestionPanel);
 }
-const startMessage='BARBIE BARRICADE';
+const startMessage='gr8skul';
 function gameTitle(mode){
- return mode===WALK_SELECTION?'Barbie Come Back':mode===MAZE_SELECTION?'Barbie Barricade':'Free Play · C major scale';
+ return mode===WALK_SELECTION?'BCB (Barbie, Come Back)':mode===MAZE_SELECTION?'Barbie Barricade':'Free Play · C major scale';
 }
 
 function levelSelection(isFreePlay,round){return mazeActive?mazeMode:isFreePlay?FREE_PLAY_SELECTION:String(round)}
-function syncLevelSelect(){liveLevel.value=levelSelection(freePlay,roundNumber)}
+function syncLevelSelect(){document.title=gameTitle(levelSelection(freePlay,roundNumber))}
 function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();closePauseMenu();
  suggestionPanel.hidden=false;
- gameMessage.textContent=message;startLevel.value=String(level);
- document.title=gameTitle(startLevel.value);
- gameShell.classList.toggle('aa-hud',isArenaMode(startLevel.value));
- startLevel.disabled=false;startButton.textContent='Start';
+ gameShell.classList.toggle('intro',!finished);
+ titleStreet.hidden=finished;
+ gameMessage.textContent=finished?message:startMessage;
+ document.title=finished?gameTitle(WALK_SELECTION):startMessage;
+ gameShell.classList.add('aa-hud');
+ startButton.textContent=!finished&&readMazeRun(WALK_SELECTION)?'Resume':'Start';
+ if(!finished)chooseTitleStreet();
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
  showHiScoreEntry(finished);
- pauseButton.disabled=true;liveLevel.disabled=true;quitButton.disabled=true;
+ pauseButton.disabled=true;quitButton.disabled=true;
 }
 function enterPlay(){
+ gameShell.classList.remove('intro');titleStreet.hidden=true;
  document.title=gameTitle(levelSelection(freePlay,roundNumber));
  gameMessage.textContent='';
  gameShell.classList.toggle('aa-hud',mazeActive);
  configureFireControl();
  paintField();gameActive=true;gameMenu.hidden=true;hiScores.open=false;showHiScoreEntry(false);
- closePauseMenu();pauseButton.textContent='Pause';pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
+ closePauseMenu();pauseButton.textContent='Pause';pauseButton.disabled=false;quitButton.disabled=false;
  syncLevelSelect();syncFullscreenLayout();canvas.focus({preventScroll:true});
 }
 function beginLevel(selection,keepRun=false){
@@ -164,95 +166,25 @@ quitButton.addEventListener('click',()=>{
  suggestionPanel.hidden=true;
  gameMessage.textContent='Quit game?';startControls.hidden=true;quitControls.hidden=false;
  quitResume.disabled=false;quitResume.hidden=false;gameMenu.hidden=false;
- pauseButton.disabled=true;liveLevel.disabled=true;quitButton.disabled=true;
+ pauseButton.disabled=true;quitButton.disabled=true;
  showHiScoreEntry(true,true);
 });
 quitResume.addEventListener('click',()=>{
  showHiScoreEntry(false);gameMenu.hidden=true;quitControls.hidden=true;
- pauseButton.disabled=false;liveLevel.disabled=false;quitButton.disabled=false;
+ pauseButton.disabled=false;quitButton.disabled=false;
  resumePlay();
 });
 document.getElementById('quitConfirm').addEventListener('click',()=>{
  if(mazeActive){try{localStorage.removeItem(arenaSaveKey())}catch{}}
  else clearRunSave();
- showGameMenu(startMessage,MAZE_SELECTION);
+ showGameMenu(startMessage,WALK_SELECTION);
 });
 
-for(const select of [startLevel,liveLevel]){
- const option=document.createElement('option');
- option.value=FREE_PLAY_SELECTION;option.textContent='Free Play · C major scale';
- const mazeOption=document.createElement('option');
- mazeOption.value=MAZE_SELECTION;mazeOption.textContent='Barbie Barricade';
- select.appendChild(mazeOption);
- const walking=document.createElement('option');
- walking.value=WALK_SELECTION;walking.textContent='Barbie Come Back';
- select.appendChild(walking);
- select.appendChild(option);
- for(const [index,level] of levels.entries()){
-  const option=document.createElement('option');
-  option.value=String(index+1);
-  option.textContent='Level '+(index+1)+' · '+level.description;
-  select.appendChild(option);
- }
- select.value=MAZE_SELECTION;
-}
-let choosingInitialGame=true;
-function selectedSave(){
- if(isArenaMode(startLevel.value)){
-  try{
-   const saved=JSON.parse(localStorage.getItem(arenaSaveKey(startLevel.value)));
-   return saved?.mazeRun===true&&saved.version===1?saved:null;
-  }catch{return null}
- }
- return readRunSave();
-}
-function updateStartChoice(){
- document.title=gameTitle(startLevel.value);
- gameShell.classList.toggle('aa-hud',isArenaMode(startLevel.value));
- if(!choosingInitialGame&&!isArenaMode(startLevel.value)){
-  if(!playerDead)gameMessage.textContent=gameTitle(startLevel.value);
-  startButton.textContent='Start';return
- }
- const maze=isArenaMode(startLevel.value),saved=selectedSave();
- const label=startLevel.value===WALK_SELECTION?'BARBIE COME BACK':maze?startMessage:'Free Play · C major scale';
- if(choosingInitialGame||!playerDead)gameMessage.textContent=saved?'Resume your run · '+label:label;
- startButton.textContent=saved?'Resume':'Start';
-}
-startLevel.addEventListener('change',updateStartChoice);
+const titleStreet=document.getElementById('titleStreet');
 startButton.addEventListener('click',()=>{
- const selectedLevel=startLevel.value;
- const currentSave=choosingInitialGame||isArenaMode(selectedLevel)?selectedSave():null;
- choosingInitialGame=false;
- if(!currentSave){beginLevel(selectedLevel);return}
-
- if(currentSave.mazeRun)resetPlayer(false);
- restoreRunProgress(currentSave);
- if(selectedLevel!==levelSelection(freePlay,roundNumber))beginLevel(selectedLevel,true);
- else{
-  if(currentSave.restartRound)startRound(gameNow());
-  enterPlay();
- }
- saveRunProgress(true);
+ const saved=readMazeRun(WALK_SELECTION);
+ if(!saved){beginLevel(WALK_SELECTION);return}
+ resetPlayer(false);restoreRunProgress(saved);
+ if(saved.restartRound)startRound(gameNow());
+ enterPlay();saveRunProgress(true);
 });
-liveLevel.addEventListener('change',()=>{
- if(playerDead||!pauseMenu.open){syncLevelSelect();return}
- const next=liveLevel.value;
- if(mazeActive)saveRunProgress(true);
- if(isArenaMode(next)){
-  const save=readMazeRun(next);
-  if(save){clearInputs();resetPlayer(false);restoreRunProgress(save);enterPlay();return}
- }
- beginLevel(next,true);
-});
-const previewTime=gameNow();
-startRound(previewTime);paintField();drawFieldBackground(previewTime);drawHero();
-playerSprite.addEventListener('load',()=>{
- if(!gameActive&&!playerDead&&!roundWon){drawFieldBackground(gameNow());drawHero()}
-});
-showGameMenu(startMessage,MAZE_SELECTION);
-liveLevel.value=MAZE_SELECTION;
-updateStartChoice();
-syncFullscreenLayout();
-updateLifeDisplay();
-requestAnimationFrame(frame);
-document.getElementById('startupStatus').hidden=true;

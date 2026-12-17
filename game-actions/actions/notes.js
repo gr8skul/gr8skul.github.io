@@ -111,7 +111,7 @@ function updateAndDrawNotes(dt,now){
    if(noteHitsPair(n,startX,startY,now)||(mazeActive&&mazeMode===WALK_SELECTION&&withBcbExtras(()=>noteHitsPair(n,startX,startY,now)))){
     notes.splice(i,1);continue;
    }
-   if(restoreSheetNote(n,now)){notes.splice(i,1);continue}
+   if(!(mazeActive&&mazeMode===WALK_SELECTION)&&restoreSheetNote(n,now)){notes.splice(i,1);continue}
    if(n.age>(n.life||2.4)||n.x<-100||n.y<-100||n.x>W+100||n.y>H+100){notes.splice(i,1);continue}
    const note=noteTypes[n.type];
    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';

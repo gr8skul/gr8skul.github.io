@@ -1507,4 +1507,61 @@ showGameMenu=function(message,level,finished=false){
  mazeOriginalShowGameMenu(message,mazeActive?mazeMode:level,finished);
 };
 
-buildMaze();paintField();drawFieldBackground(gameNow());drawHero();
+let titleShop;
+function chooseTitleStreet(){
+ let previous=titleShop?.name;
+ try{previous??=sessionStorage.getItem('gr8skul.lastShop')}catch{}
+ const pool=bcbShopNames.filter(name=>name!==previous);
+ const name=pool[Math.floor(Math.random()*pool.length)];
+ try{sessionStorage.setItem('gr8skul.lastShop',name)}catch{}
+ const art=new Image();
+ titleShop={name,art};
+ art.onload=paintTitleStreet;
+ art.src='assets/scenery/shops/'+name+'.webp'+(name==='burgers'?'?v=soda2':'');
+ paintTitleStreet();
+}
+function paintTitleStreet(){
+ if(titleStreet.hidden||!titleShop)return;
+ const w=titleStreet.clientWidth,h=titleStreet.clientHeight;
+ if(!w||!h)return;
+ const dpr=Math.min(2,window.devicePixelRatio||1);
+ titleStreet.width=Math.round(w*dpr);titleStreet.height=Math.round(h*dpr);
+ const g=titleStreet.getContext('2d'),portrait=h>=w;
+ g.scale(dpr,dpr);
+ g.fillStyle='#241624';g.fillRect(0,0,w,h);
+ const horizon=portrait?Math.min(.395*h,.53*w):Math.min(.65*h,.49*w);
+ const {art}=titleShop;
+ if(art.naturalWidth){
+  const width=horizon*2.5;
+  for(let x=Math.min(0,(w-width)/2);x<w;x+=width)g.drawImage(art,x,0,width+1,horizon);
+ }
+ if(bcbStreet.naturalWidth){
+  const roadHeight=Math.max(w/3,h-horizon);
+  g.drawImage(bcbStreet,(w-roadHeight*3)/2,horizon,roadHeight*3,roadHeight);
+ }
+ g.fillStyle='#23132840';g.fillRect(0,0,w,h);
+ const shade=portrait?g.createLinearGradient(0,h*.34,0,h*.82):g.createLinearGradient(w*.38,0,w*.97,0);
+ shade.addColorStop(0,'rgba(20,8,29,0)');shade.addColorStop(.57,'rgba(20,8,29,.80)');shade.addColorStop(1,'#150c20');
+ g.fillStyle=shade;g.fillRect(0,0,w,h);
+ const center=w*(portrait ? .5:.276),feet=h*(portrait ? .535:.91);
+ const size=portrait?Math.min(h*.355,w*.8):Math.min(h*.61,w*.435);
+ g.shadowColor='#100715b0';g.shadowBlur=9*dpr;
+ for(const x of [center-size*.265,center+size*.265]){
+  g.fillStyle='#140b1a99';g.beginPath();g.ellipse(x,feet,size*.20,size*.035,0,0,2*Math.PI);g.fill();
+ }
+ if(playerSprite.naturalWidth){
+  const fw=playerSprite.naturalWidth/6,fh=playerSprite.naturalHeight,k=size/(fh*341/362);
+  g.drawImage(playerSprite,0,0,fw,fh,center-size*.265-fw*k/2,feet-fh*k*351/362,fw*k,fh*k);
+ }
+ if(mazeGirlSprite.naturalWidth){
+  const side=size*512/493;
+  g.drawImage(mazeGirlSprite,0,0,512,512,center+size*.265-side/2,feet-side*503/512,side,side);
+ }
+}
+for(const art of [playerSprite,mazeGirlSprite,bcbStreet])art.addEventListener('load',paintTitleStreet);
+addEventListener('resize',paintTitleStreet);
+showGameMenu(startMessage,WALK_SELECTION);
+syncFullscreenLayout();
+updateLifeDisplay();
+requestAnimationFrame(frame);
+document.getElementById('startupStatus').hidden=true;

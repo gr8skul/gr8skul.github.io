@@ -20,7 +20,7 @@ const guidedScaleLesson={goal:'Write the C major scale',description:'C major sca
 const freePlayLevel={...guidedScaleLesson,clef:'treble'};
 const FREE_PLAY_SELECTION='free';
 const MAZE_SELECTION='maze',WALK_SELECTION='barbie-walk';
-let mazeMode=MAZE_SELECTION;
+let mazeMode=WALK_SELECTION;
 function isArenaMode(value){return value===MAZE_SELECTION||value===WALK_SELECTION}
 function arenaSaveKey(mode=mazeMode){return mode===WALK_SELECTION?'gr8skul.barbie-walk-run':'gr8skul.maze-run'}
 let mazeActive=false;

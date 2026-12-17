@@ -2,11 +2,11 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=bcb-joy13">
-<meta name="apple-mobile-web-app-title" content="Barbie Barricade">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-home14">
+<meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>Barbie Barricade</title>
+<title>gr8skul</title>
 <link rel="icon" href="/gr8skul-icon.PNG">
 <style>
 *{box-sizing:border-box}body{margin:0;background:#fff;color:#111;font:14px system-ui}
@@ -221,9 +221,24 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #gameShell.city-desktop .keyboard{display:none}
 #gameShell.city-desktop .life-panel{left:8px;padding:3px 8px;background:#140e22ad;border-radius:8px;max-width:calc(100% - 150px)}
 #gameShell.city-desktop .life-panel progress{width:min(12vw,160px)}
+
+#titleStreet[hidden]{display:none}
+#gameShell.intro{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;padding:0;background:#201422;overflow:hidden}
+#gameShell.intro #arenaSlot,#gameShell.intro #arena,#titleStreet{position:absolute;inset:0;width:100%;height:100%}
+#gameShell.intro :is(#field,.life-panel,.controls,.keyboard){display:none}
+#gameShell.intro #gameHeader{position:absolute;top:8px;right:10px;z-index:3}
+#gameShell.intro #gameMenu{left:54%;padding:48px 3vw 16px;gap:clamp(6px,2vh,20px)}
+#gameShell.intro #gameMessage{font:italic 1000 min(9vw,16vh)/1.2 system-ui;letter-spacing:-.075em;color:#ffedbb;-webkit-text-stroke:.022em #461d2b;text-shadow:0 .045em #e64e38,0 .09em #491629,0 .13em .18em #160a18}
+#gameShell.intro #startGame{font-size:clamp(19px,3.6vh,34px);min-width:clamp(135px,17vw,260px);padding:5px 20px}
+#gameShell.intro #gameMenu:has(details[open]){background:#180e20ed}
+@media (orientation:portrait){
+ #gameShell.intro #gameMenu{left:0;top:54%;padding:6px 10px 14px}
+ #gameShell.intro #gameMessage{font-size:min(17vw,10vh)}
+ #gameShell.intro #gameMenu:has(details[open]){top:0;padding-top:46px}
+}
 </style>
 <body>
-<main id="gameShell" class="aa-hud">
+<main id="gameShell" class="aa-hud intro">
 <header id="gameHeader"><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
 <div class="life-panel">
 <span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span class="creativity-part" aria-hidden="true">·</span><span class="meter-label creativity-part">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button>
@@ -233,9 +248,10 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <noscript>Open this HTML file in a browser with JavaScript enabled to play.</noscript>
 <div id="arenaSlot"><div id="arena">
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
+<canvas id="titleStreet" hidden aria-hidden="true"></canvas>
 <section id="gameMenu" aria-labelledby="gameMessage">
-<h1 id="gameMessage">BARBIE BARRICADE</h1>
-<div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button><select id="startLevel" aria-label="Starting mode or level"></select></div>
+<h1 id="gameMessage">gr8skul</h1>
+<div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button></div>
 <details id="hiScores">
 <summary>Hi-Score</summary>
 <div id="hiScorePanel">
@@ -278,7 +294,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 </div></div>
 <dialog id="pauseMenu" aria-labelledby="pauseTitle">
  <h2 id="pauseTitle">Paused</h2>
- <div class="menu-controls"><button id="pauseResume" type="button" autofocus>Resume</button><button id="quit" type="button" disabled>Quit</button><select id="liveLevel" aria-label="Switch game" disabled></select></div>
+ <div class="menu-controls"><button id="pauseResume" type="button" autofocus>Resume</button><button id="quit" type="button" disabled>Quit</button></div>
 </dialog>
 <div class="controls">
 <div id="joystick" role="group" aria-label="Movement joystick"><span class="joystick-knob" aria-hidden="true"></span></div>
@@ -295,13 +311,13 @@ window.addEventListener('error',event=>{
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
 <script src="state.js?v=clearfield4"></script>
-<script src="levels.js?v=walk1"></script>
+<script src="levels.js?v=gr8-home14"></script>
 <script src="view.js?v=joyonly1"></script>
 <script src="actions/player.js?v=joyguard3"></script>
 <script src="actions/spider.js?v=bcb-safe6"></script>
-<script src="actions/robot.js?v=bcb-joy13"></script>
+<script src="actions/robot.js?v=gr8-home14"></script>
 <script src="actions/goblin.js?v=freecloud1"></script>
-<script src="actions/notes.js?v=bcb-joy13"></script>
+<script src="actions/notes.js?v=gr8-home14"></script>
 <script src="notation.js?v=3f35213f0b44"></script>
 <script src="actions/staff.js?v=46c6d6b5747c"></script>
 <script src="actions/rounds.js?v=freecloud1"></script>
@@ -309,9 +325,9 @@ window.addEventListener('error',event=>{
 <script src="actions/input.js?v=bcb-stick2"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=freecloud1"></script>
-<script src="main.js?v=bcb-joy13"></script>
-<script src="title-text.js?v=d94831b9545f"></script>
-<script src="depth-walk.js?v=bcb-joy13"></script>
-<script src="maze.js?v=bcb-joy13"></script>
+<script src="main.js?v=gr8-home14"></script>
+<script src="title-text.js?v=gr8-home14"></script>
+<script src="depth-walk.js?v=gr8-home14"></script>
+<script src="maze.js?v=gr8-home14"></script>
 </body>
 </html>
