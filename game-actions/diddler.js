@@ -196,21 +196,43 @@ function pull(side,now){
  if(d.prize>-rules.gsGoal&&d.prize<rules.bossGoal)return;
  stopBarbieWalk();
  Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now+(side<0?strikeMs:0),walkStep:0,rings:[]});
- d.lost=side>0;d.shots=[];d.queue=[];d.contact=0;
+ d.lost=side>0;
+ if(d.lost){clearInputs();hero.phase=0;strumUntil=0;d.followAt=now+900}
+ d.shots=[];d.queue=[];d.contact=0;
 
  hurtUntil=whiteFlashUntil=0;
+}
+function walkToWitness(d,dt,now){
+ if(now<d.followAt)return false;
+ const {bossX}=spots();
+ const x=bossX-Math.min(205,W*.32),y=H-68-streetOffset(hero);
+ const dx=x-hero.x,dy=y-hero.y,dist=Math.hypot(dx,dy);
+ const step=dt*Math.max(185,W*.235);
+ if(dist>step){
+  setFacing(dx,dy);
+  hero.x+=dx*step/dist;hero.y+=dy*step/dist;
+  hero.phase+=step*15/215;
+  return false;
+ }
+ hero.x=x;hero.y=y;hero.phase=0;setFacing(1,0);
+ return true;
 }
 function sequence(dt,now){
  const d=duel,b=mazeDot;
  if(d.lost&&b.crossing){
+  const ready=walkToWitness(d,dt,now);
   if(now-b.walkAt<strikeMs)return;
   const t=Math.min(1,(now-b.walkAt-strikeMs)/BCB_CROSS_MS);
   b.x=b.worldX=W*(.36+.45*Math.min(1,t/.9));
   b.y=bcbWalkY()+(H-115-bcbWalkY())*t;
   b.facing=1;b.stride=(now-b.walkAt)%1040;
   b.walkStep=Math.floor(t*20);
-  if(t===1){delete b.crossing;b.revealAt=now;d.turn=0}
+  if(t===1){
+   d.turn=0;
+   if(ready){delete b.crossing;b.revealAt=now}
+  }
  }else if(d.lost&&b.revealAt!=null){
+  setFacing(1,0);
   const elapsed=now-b.revealAt;
   d.turn=elapsed<310?Math.floor(elapsed/155):Math.min(5,2+Math.floor(Math.max(0,elapsed-610)/155));
   if(d.turn===5&&!d.burst){d.burst=true;startMazeAura(now)}
