@@ -83,7 +83,7 @@ function updateRobot(dt,now){
     for(let j=0;j<steps;j++){
      const x=beam.x+Math.cos(beam.angle)*step,y=beam.y+Math.sin(beam.angle)*step;
      if(!mazeCanOccupy(x,y,5)){robotBolts.splice(i,1);break}
-     if(!playerDead&&mazeHeroDistance(beam.x,beam.y,x,y)<=arenaBodyRadius()+5&&mazeTraceClear(x,y,hero.x,hero.y,1)){
+     if(!playerDead&&arenaShotHits(beam.x,beam.y,x,y,5)&&mazeTraceClear(x,y,hero.x,hero.y,1)){
       robotBolts.splice(i,1);applyRobotBoltHit(now);break;
      }
      beam.x=x;beam.y=y;beam.travel+=step;

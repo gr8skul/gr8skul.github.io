@@ -29,7 +29,7 @@ function frame(realNow){
  updateRoundClearEffects(dt,now);
  drawFieldBackground(now);
  const bom=mazeActive&&mazeMode===WALK_SELECTION;
- if(bom)drawBomCast(now);
+ if(bom){drawRockstarBonus(now);drawBomCast(now)}
  else{drawSpider();drawRobot();drawGoblin()}
  if(mazeActive)drawGoblinSmokeShots(mazeGoblinSmokeShots);
  else if(freePlay){drawGoblinFarts(now);drawChasingFartClouds();drawGoblinSmokeShots(freeSmokeShots)}
@@ -45,7 +45,7 @@ function frame(realNow){
  drawPlayerDeath(now);
  checkRoundProgress(now);
  drawRoundClearEffects(now);
- if(mazeActive)drawRockstarBonus(now);
+ if(mazeActive&&!bom)drawRockstarBonus(now);
  drawPointAwards(now);drawHudBolts(now);drawTrophyFlights(now);
  if(realNow>=nextRunSaveAt){
   nextRunSaveAt=realNow+1000;saveRunProgress();

@@ -22,7 +22,9 @@ let laneWidth=40;
 const wideTouch=matchMedia('(any-pointer:coarse) and (orientation:landscape)');
 function fitArena(){
  const wide=mazeActive&&wideTouch.matches;
- const width=wide?Math.max(960,Math.min(1440,2*Math.round(innerWidth*H/innerHeight/2))):960;
+ const desktop=mazeActive&&mazeMode===WALK_SELECTION&&matchMedia('(pointer:fine) and (orientation:landscape)').matches;
+ gameShell.classList.toggle('city-desktop',desktop);
+ const width=desktop?2*Math.round(innerWidth*H/innerHeight/2):wide?Math.max(960,Math.min(1440,2*Math.round(innerWidth*H/innerHeight/2))):960;
  gameShell.classList.toggle('wide-maze',wide);
  gameShell.style.setProperty('--arena-ratio',String(width/H));
  if(width===W)return;
@@ -140,7 +142,7 @@ function mazePlanMove(actor,destination,plan,now){
   for(const turn of [1,2,-1,3,-2,0,4,-4,6,-6,8]){
    const angle=bearing+turn*plan.flank*Math.PI/8;
    const p={x:goal.x+range*Math.cos(angle),y:goal.y+range*Math.sin(angle)};
-   if(mazeMode===WALK_SELECTION&&p.y<BCB_SHOP_HEIGHT-14)continue;
+   if(mazeMode===WALK_SELECTION&&(p.y<bcbMinY(actor)||p.y>H-(bot?40*arenaRobotScale():49*MAZE_GOBLIN_SCALE)))continue;
    if(!mazeCanOccupy(p.x,p.y,radius)||others.some(a=>dist(a,p)<mazeEnemySpacing(actor,a)))continue;
    if(!mazeTraceClear(p.x,p.y,hero.x,hero.y,shotRadius))continue;
    const score=dist(actor,p)+Math.abs(turn-1)*38+(mazeTraceClear(actor.x,actor.y,p.x,p.y,radius)?0:140);
@@ -153,7 +155,7 @@ function mazePlanMove(actor,destination,plan,now){
   if(dist(actor,a)<gap)return (p.x-actor.x)*(actor.x-a.x)+(p.y-actor.y)*(actor.y-a.y)>=0;
   return pointSegmentDistance(a.x,a.y,actor.x,actor.y,p.x,p.y)>=gap;
  });
- if(mazeMode===WALK_SELECTION&&goal.y<BCB_SHOP_HEIGHT-14)goal={x:goal.x,y:BCB_SHOP_HEIGHT-14};
+ if(mazeMode===WALK_SELECTION&&goal.y<bcbMinY(actor))goal={x:goal.x,y:bcbMinY(actor)};
  if(mazeCanOccupy(goal.x,goal.y,radius)&&clear(goal))return {x:goal.x,y:goal.y};
  // Search reachable lanes, penalizing tight passes and the last blocked approach.
  const cost=new Float64Array(nodes.length).fill(Infinity),prev=new Int32Array(nodes.length).fill(-1);
@@ -280,7 +282,7 @@ function mazeEnemySpacing(actor,other){
 function mazeCanEnemyOccupy(actor,x,y){
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION){
-  if(x+mazeDot.scroll<radius||y<BCB_SHOP_HEIGHT-14||y>H-(actor.nextShot!=null?arenaRobotRadius():radius))return false;
+  if(x+mazeDot.scroll<radius||y<bcbMinY(actor)||y>H-(actor.nextShot!=null?40*arenaRobotScale():radius))return false;
  }else if(!mazeCanOccupy(x,y,radius))return false;
  for(const other of mazeEnemyActors()){
   if(other===actor)continue;
@@ -350,7 +352,7 @@ function pursueBcb(actor,dt,speed){
 }
 function mazeMoveActorTo(actor,destination,dt,speed){
  if(!actor||playerDead||!destination)return;
- if(mazeMode===WALK_SELECTION)actor.y=Math.max(BCB_SHOP_HEIGHT-14,actor.nextShot!=null?Math.min(actor.y,H-arenaRobotRadius()):actor.y);
+ if(mazeMode===WALK_SELECTION)actor.y=Math.max(bcbMinY(actor),actor.nextShot!=null?Math.min(actor.y,H-40*arenaRobotScale()):actor.y);
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION&&(actor.x<radius||actor.x>W-radius)){
   pursueBcb(actor,dt,speed);return;
@@ -434,6 +436,16 @@ function mazeBodyDistance(x,y,half,ax,ay,bx,by){
  return Math.min(pointSegmentDistance(x,top,ax,ay,bx,by),pointSegmentDistance(x,bottom,ax,ay,bx,by),
   pointSegmentDistance(ax,ay,x,top,x,bottom),pointSegmentDistance(bx,by,x,top,x,bottom));
 }
+// A projectile must cross the player's lane, even when the sprites overlap vertically.
+function arenaShotHits(x,y,nx,ny,r){
+ if(mazeMode!==WALK_SELECTION)return mazeHeroDistance(x,y,nx,ny)<=r+arenaBodyRadius();
+ return pointSegmentDistance(hero.x,hero.y,x,y,nx,ny)<=24+r;
+}
+function robotContact(a){
+ if(mazeMode!==WALK_SELECTION)return mazeHeroDistance(a.x,a.y)<=arenaRobotRadius()+arenaBodyRadius();
+ const feet=hero.y+arenaHalfHeight()-2+arenaHeroScale();
+ return Math.abs(a.y+40*arenaRobotScale()-feet)<=24&&Math.abs(a.x-hero.x)<=arenaRobotRadius()+arenaBodyRadius();
+}
 function mazeHeroDistance(ax,ay,bx=ax,by=ay){
  return mazeBodyDistance(hero.x,hero.y,arenaHalfHeight()-arenaBodyRadius(),ax,ay,bx,by);
 }
@@ -500,8 +512,9 @@ function scrollBom(oldX){
 }
 // The sidewalk meets the shop thresholds here. Each facade is a separate
 // 5:2 asset. Append a slug to expand the street without changing the renderer.
-const BCB_SHOP_HEIGHT=180,BCB_SHOP_WIDTH=450;
+const BCB_SHOP_HEIGHT=270,BCB_SHOP_WIDTH=675;
 // Sidewalk occupies the first 12% of the street. Walking shoes sit 85px below center.
+function bcbMinY(a){return BCB_SHOP_HEIGHT+5-(a.nextShot!=null?40*arenaRobotScale():a===goblin?49*MAZE_GOBLIN_SCALE:19)}
 function bcbWalkY(){return BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.06-85}
 // Match 234 visible rows in a 256px walking frame to 342 in a 362px guitar frame.
 function arenaHeroScale(){return mazeMode===WALK_SELECTION?1.145:MAZE_HERO_SCALE}
@@ -771,7 +784,7 @@ function updateMazeGoblinSmoke(dt,now){
   const nx=x+shot.dx*step,ny=y+shot.dy*step;
   shot.age+=dt;
   if(!mazeTraceClear(x,y,nx,ny,shot.radius)){mazeGoblinSmokeShots.splice(i,1);continue}
-  if(mazeHeroDistance(x,y,nx,ny)<=shot.radius+arenaBodyRadius()){
+  if(arenaShotHits(x,y,nx,ny,shot.radius)){
    mazeGoblinSmokeShots.splice(i,1);
    if(bcbProtected()||now<nextSmokeDamageAt)return;
    nextSmokeDamageAt=now+850;
@@ -845,7 +858,7 @@ checkEnemyContact=function(now){
  if(playerDead||bcbProtected()||now<nextDamageAt)return;
  const heroCenterY=hero.y;
  const spiderTouch=spiders.find(s=>mazeHeroDistance(s.x,s.y)<=s.radius+arenaBodyRadius());
- const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&mazeHeroDistance(a.x,a.y)<=arenaRobotRadius()+arenaBodyRadius());
+ const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&robotContact(a));
  const attacker=robotTouch||spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
