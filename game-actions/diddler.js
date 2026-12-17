@@ -52,7 +52,7 @@ showGameMenu=function(message,level,finished=false){
  gameMessage.textContent=finished?message:'The Diddler';
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
- hint.textContent='Land whole notes on Barbie. After two hits, flank the shield or shoot down the red note headed for her. Hit The Diddler to pause his playing.';
+ hint.textContent='Land whole notes on Barbie. After two hits, flank the swarm or shoot down the red note headed for her. Hit The Diddler to pause his playing.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
@@ -178,17 +178,17 @@ function sequence(dt,now){
   if(d.turn===5&&!d.burst){d.burst=true;startMazeAura(now)}
  }else updateBcbCycle(dt,now);
  b.walking=false;
- if(b.auraStart!=null&&!d.contact){
-  const {x,y,r,gap}=mazeAuraGeometry(now),{gx,gy}=spots();
-  const [u,v]=d.finale?[hero.x,streetY(hero)]:[gx,gy];
-  if(Math.hypot(Math.abs(x-u)-gap,y-v)<=r+25){
-   d.contact=now;
-   if(d.finale)hurtUntil=now+1050;
-
+ if(b.auraStart!=null){
+  const {x,y,r,gap,t}=mazeAuraGeometry(now),{gx,gy}=spots();
+  const reached=(u,v)=>t>=1||Math.hypot(Math.abs(x-u)-gap,y-v)<=r+25;
+  if(!d.contact&&reached(gx,gy))d.contact=now;
+  if(d.lost&&d.explodeAt==null&&reached(hero.x,streetY(hero))){
+   d.explodeAt=now+1050;
+   hurtUntil=d.explodeAt;
   }
  }
  updateMazeAura(now);
- if(d.lost&&d.contact&&!playerDead&&now-d.contact>=(d.finale?1050:540))killPlayer(now,'duel');
+ if(d.lost&&d.explodeAt!=null&&!playerDead&&now>=d.explodeAt)killPlayer(now,'duel');
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
@@ -352,10 +352,19 @@ drawBomCast=function(now){
  }
  if(bcbProtected()||d.phase==='done')return;
  if(d.guard!=null&&!d.finale){
-  ctx.save();ctx.translate(mazeDot.x,streetY(mazeDot));ctx.rotate(d.guard);
-  ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,76,-Math.PI/3,Math.PI/3);
-  ctx.strokeStyle='#20122eef';ctx.lineWidth=12;ctx.stroke();
-  ctx.strokeStyle=now<d.deflect?'white':'#ffad45';ctx.lineWidth=7;ctx.stroke();
+  const kick=Math.max(0,((d.deflect||0)-now)/240);
+  ctx.save();ctx.translate(mazeDot.x,streetY(mazeDot));
+  ctx.shadowColor=kick?'white':'#baff19';ctx.shadowBlur=5+kick*8;
+  for(let i=0;i<15;i++){
+   const phase=now*.003+i*2.4;
+   const a=d.guard+(i/7-1)*Math.PI/3+Math.sin(phase)*.045;
+   const radius=76+Math.cos(phase)*9+kick*13;
+   const h=27+4*Math.sin(phase+.8)+kick*6;
+   ctx.save();ctx.translate(radius*Math.cos(a),radius*Math.sin(a));
+   ctx.rotate(.28*Math.sin(phase));
+   ctx.drawImage(finale,1152,512,384,512,-h*.375,-h/2,h*.75,h);
+   ctx.restore();
+  }
   ctx.restore();
  }
  for(const n of d.shots){
@@ -374,7 +383,7 @@ drawBomCast=function(now){
  }
  if(d.finale)return;
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
- const action=guarded(d,shotBearing())?'Flank the shield or block Barbie’s red note':d.guard!=null?'Open angle • Fire a whole note':now<d.openUntil?'Shield broken!':quiet?'The Diddler paused!':'Land whole notes on Barbie • Block red notes';
+ const action=guarded(d,shotBearing())?'Flank the swarm or block Barbie’s red note':d.guard!=null?'Open angle • Fire a whole note':now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':'Land whole notes on Barbie • Block red notes';
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
  label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
  ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
