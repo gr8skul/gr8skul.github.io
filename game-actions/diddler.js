@@ -97,7 +97,7 @@ resizeWalkingTarget=function(ratio){
 updateBarbieWalk=()=>{mazeDot.walking=false};
 progressMazeWave=resolveBcbPayoutHit=()=>{};
 const normalMove=move;
-move=dt=>{if(!duel?.lost&&!duel?.finale)normalMove(dt)};
+move=dt=>{if(!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
 // Only held repeats use the half-note interval. Taps retain their timing.
 const manualTier=allowedNoteIndex,repeatFire=updateFireStick,normalFire=fire;
 let repeating=false;
@@ -197,6 +197,13 @@ function pull(side,now){
  stopBarbieWalk();
  Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now+(side<0?strikeMs:0),walkStep:0,rings:[]});
  d.lost=side>0;
+ if(!d.lost){
+  clearInputs();hero.phase=0;strumUntil=0;
+  const hx=Math.max(.14,Math.min(.6,hero.x/W));
+  const feet=Math.min(H-168,streetFeet(hero));
+  d.win={hx,feet,from:hero.x/W,fromFeet:streetFeet(hero),bx:b.x/W,by:streetFeet(b),
+   side:b.x>=hx*W?1:-1,duration:Math.max(2350,Math.abs(b.x-hx*W)*3+1600)};
+ }
  if(d.lost){clearInputs();hero.phase=0;strumUntil=0;d.followAt=now+900}
  d.shots=[];d.queue=[];d.contact=0;
 
@@ -226,9 +233,39 @@ function chaseBarbie(d,dt,now,t){
  hero.phase=0;setFacing(1,0);
  return true;
 }
+function circleWinner(d,now){
+ const b=mazeDot,w=d.win;
+ const t=Math.max(0,Math.min(1,(now-b.walkAt)/w.duration));
+ const step=Math.min(1,(now-d.impactAt)/1100);
+ const hx=w.hx*W,side=w.side;
+ const oldX=hero.x,oldY=hero.y;
+ hero.x=W*(w.from+(w.hx-w.from)*step);
+ hero.y=w.fromFeet+(w.feet-w.fromFeet)*step-streetOffset(hero);
+ const moved=Math.hypot(hero.x-oldX,hero.y-oldY);
+ hero.phase=moved>.01?hero.phase+moved*15/215:0;
+ const span=Math.min(136,W*.21);
+ const endY=Math.min(H-30,w.feet+158);
+ const angle=Math.max(0,(t-.48)/.52)*Math.PI/2;
+ const approach=Math.min(1,t/.48);
+ const x=t<.48?w.bx*W+(hx+side*span-w.bx*W)*approach:hx+side*span*Math.cos(angle);
+ const feet=t<.48?w.by+(w.feet-w.by)*approach:w.feet+(endY-w.feet)*Math.sin(angle);
+ const dx=x-b.x,dy=feet-streetFeet(b);
+ b.x=b.worldX=x;b.y=feet-streetOffset(b);
+ setFacing(x-hero.x,feet-streetFeet(hero));
+ const distance=Math.hypot(dx,dy);
+ w.travel=(w.travel||0)+distance;
+ b.stride=w.travel*5%1040;b.walkStep=Math.floor(w.travel/29)%20;
+ w.profile=Math.abs(dx)>Math.abs(dy)*.95;
+ if(w.profile)b.facing=Math.sign(dx);
+ if(t===1){
+  delete b.crossing;b.revealAt=now;d.turn=0;
+  hero.phase=0;setFacing(0,1);
+ }
+}
 function sequence(dt,now){
  const d=duel,b=mazeDot;
- if(d.lost&&b.crossing){
+ if(d.win&&b.crossing)circleWinner(d,now);
+ else if(d.lost&&b.crossing){
   if(now-b.walkAt<strikeMs)return;
   const t=Math.min(1,(now-b.walkAt-strikeMs)/BCB_CROSS_MS);
   b.x=b.worldX=W*(.36+.45*Math.min(1,t/.9));
@@ -240,11 +277,11 @@ function sequence(dt,now){
    d.turn=0;
    if(ready){delete b.crossing;b.revealAt=now}
   }
- }else if(d.lost&&b.revealAt!=null){
-  setFacing(1,0);
+ }else if((d.win||d.lost)&&b.revealAt!=null){
+  if(d.win)setFacing(0,1);else setFacing(1,0);
   const elapsed=now-b.revealAt;
   d.turn=elapsed<310?Math.floor(elapsed/155):Math.min(5,2+Math.floor(Math.max(0,elapsed-610)/155));
-  if(d.turn===5&&!d.burst){d.burst=true;startMazeAura(now)}
+  if(d.turn===5&&!d.burst){d.burst=true;if(d.win)awardMazeBonus(now,b.bonusHitAt);else startMazeAura(now)}
  }else updateBcbCycle(dt,now);
  b.walking=false;
  if(b.auraStart!=null){
@@ -426,7 +463,9 @@ drawBomCast=function(now){
    const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
    if(actor===hero)drawHero();else if(drawStrike(d,now)){ctx.restore();return}
    else if(d.lost&&now-mazeDot.walkAt>=strikeMs&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
+   else if(d.win&&mazeDot.crossing&&d.win.profile&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
    else if(d.turn!=null){
+    if(d.win&&d.win.side>0){ctx.translate(actor.x*2,0);ctx.scale(-1,1)}
     ctx.drawImage(finale,d.turn%4*384,Math.floor(d.turn/4)*512,384,512,actor.x-72,feet-(d.turn<4?175:182),144,192)
    }else drawMazeGirl(now);ctx.restore()
   }]);
