@@ -5,6 +5,8 @@ const rules={hits:3,camera:3,prize:4,window:5000,interval:1550,speed:375};
 const title='Boss 01 · The Diddler';
 const hint=document.getElementById('bossHint');
 let finale;
+const flames=new Image();
+flames.src='assets/diddler/fire.png';
 let elf,crew,duel;
 function loadArt(url,rows){
  return new Promise((resolve,reject)=>{
@@ -98,8 +100,16 @@ function pull(side,now){
 }
 function sequence(dt,now){
  const d=duel,b=mazeDot;
- if(d.lost&&b.revealAt!=null){
-  d.turn=Math.min(5,Math.floor((now-b.revealAt)/155));
+ if(d.lost&&b.crossing){
+  const t=Math.min(1,(now-b.walkAt)/BCB_CROSS_MS);
+  b.x=b.worldX=W*(.36+.45*Math.min(1,t/.9));
+  b.y=bcbWalkY()+(H-115-bcbWalkY())*t;
+  b.facing=1;b.stride=(now-b.walkAt)%1040;
+  b.walkStep=Math.floor(t*20);
+  if(t===1){delete b.crossing;b.revealAt=now;d.turn=0}
+ }else if(d.lost&&b.revealAt!=null){
+  const elapsed=now-b.revealAt;
+  d.turn=elapsed<310?Math.floor(elapsed/155):Math.min(5,2+Math.floor(Math.max(0,elapsed-610)/155));
   if(d.turn===5&&!d.burst){d.burst=true;startMazeAura(now)}
  }else updateBcbCycle(dt,now);
  b.walking=false;
@@ -130,20 +140,42 @@ updateMazeDot=function(dt,now){
  if(d.phase==='quiet'&&age>=rules.window)setPhase('live',now);
  if(d.phase==='live'&&now>=d.next){
   const {gx,gy}=spots(),aim=Math.atan2(streetY(mazeDot)-gy,gx-mazeDot.x);
-  for(const angle of [aim,-.68,.32,.64,1.04]){
+  for(const [lane,angle] of [aim,-.68,.32,.64,1.04].entries()){
    const a=angle===aim?aim:angle+.18*Math.sin(now/530);
-   d.shots.push({x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200});
+   d.shots.push({lane,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200});
   }
   d.next=now+rules.interval;
  }
 };
+function steer(n,dt,now,claimed){
+ if(!n.lane||now-n.born<180)return;
+ let x=hero.x,y=streetY(hero),target,nearest=480;
+ if(n.lane%2){
+  for(const p of notes){
+   if(claimed.has(p))continue;
+   const dist=Math.hypot(p.x-n.x,p.y-n.y);
+   if(dist<nearest){nearest=dist;target=p}
+  }
+  if(target){
+   claimed.add(target);
+   const lead=Math.min(90,nearest*.45);
+   x=target.x+(target.dx||0)*lead;y=target.y+(target.dy||0)*lead;
+  }else y+=n.lane===1?-78:78;
+ }
+ const angle=Math.atan2(n.vy,n.vx),delta=Math.atan2(y-n.y,x-n.x)-angle;
+ const limit=dt*(target?5.2:2.45),turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+ const heading=angle+Math.max(-limit,Math.min(limit,turn));
+ const speed=target?350:275;
+ n.vx=Math.cos(heading)*speed;n.vy=Math.sin(heading)*speed;
+}
 checkEnemyContact=function(now){
  if(!duel||duel.phase!=='live'||playerDead||!gameActive||bcbProtected())return;
- const d=duel,dt=d.dt||0;
+ const d=duel,dt=d.dt||0,claimed=new Set();
  for(let i=d.shots.length-1;i>=0;i--){
-  const n=d.shots[i],x=n.x+n.vx*dt,y=n.y+n.vy*dt;
-  if(now>n.until||x<-18){d.shots.splice(i,1);continue}
-  if(arenaShotHits(n.x,n.y,x,y,9)){
+  const n=d.shots[i];steer(n,dt,now,claimed);
+  const x=n.x+n.vx*dt,y=n.y+n.vy*dt;
+  if(now>n.until||x<-28||x>W+28){d.shots.splice(i,1);continue}
+  if(arenaShotHits(n.x,n.y,x,y,17)){
    d.shots.splice(i,1);
    if(now>=nextDamageAt){
     loseJoy();updateLifeDisplay();hurtUntil=now+650;nextDamageAt=now+900;
@@ -164,7 +196,7 @@ mazeSegmentHitsDot=()=>false;
 noteHitsPair=function(n,x,y,now){
  const d=duel,{gx,gy,cx,cy}=spots();
  if(!d||d.phase==='done'||bcbProtected())return false;
- const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<22);
+ const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<30);
  if(block>=0){d.shots.splice(block,1);return true}
  if(n.type===0&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){pull(-1,now);return true}
  const hit=(u,v,w,h)=>pointSegmentDistance(0,0,(x-u)/w,(y-v)/h,(n.x-u)/w,(n.y-v)/h)<=1;
@@ -207,7 +239,8 @@ drawBomCast=function(now){
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
    ctx.save();ctx.translate(actor.x,feet);const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
-   if(actor===hero)drawHero();else if(d.turn!=null){
+   if(actor===hero)drawHero();else if(d.lost&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
+   else if(d.turn!=null){
     ctx.drawImage(finale,d.turn%4*384,Math.floor(d.turn/4)*512,384,512,actor.x-72,feet-(d.turn<4?175:182),144,192)
    }else drawMazeGirl(now);ctx.restore()
   }]);
@@ -215,7 +248,15 @@ drawBomCast=function(now){
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
  drawMazeAura(now);
  if(bcbProtected()||d.phase==='done')return;
- for(const n of d.shots)ctx.drawImage(finale,1152,512,384,512,n.x-16,n.y-21,32,43);
+ for(const n of d.shots){
+  const f=(Math.floor((now-n.born)/85)+n.lane)%4;
+  ctx.save();ctx.translate(n.x,n.y);
+  const glow=ctx.createRadialGradient(0,0,5,0,0,49);
+  glow.addColorStop(0,'#eeff64ee');glow.addColorStop(1,'#abff0000');
+  ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
+  if(flames.naturalWidth)ctx.drawImage(flames,f%2*160,Math.floor(f/2)*160,160,160,-46,-49,92,88);
+  ctx.drawImage(finale,1152,512,384,512,-27,-36,54,72);ctx.restore();
+ }
  if(live)mark(cx,cy,84);else if(quiet)mark(gx,gy,48);
  if(shock)label(age<425?'?!':'−1 HP',bossX,110,27,'#ffbe62');
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
