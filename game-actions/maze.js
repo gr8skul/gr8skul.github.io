@@ -751,9 +751,18 @@ function resizeWalkingTarget(ratio){
  b.scroll=playerWorldX-hero.x;
  b.x=b.worldX-b.scroll;
 }
+// Opaque bounds in each 512px pose, measured from crown to sole.
+function revealBox(sheet,frame){
+ if(mazeMode!==WALK_SELECTION)return {width:92*1.90125,height:92*1.90125,dy:0};
+ const [top,sole]=(sheet===liftSteps?
+  [[10,503],[10,503],[10,502],[10,502],[9,502],[9,502]]:
+  [[10,503],[10,503],[9,501],[10,501],[8,503],[8,502]])[frame];
+ const height=512*CROSS_HEIGHT/(sole-top);
+ return {width:height*1.07,height,dy:streetOffset(mazeDot)-(sole-256)*height/512};
+}
 function drawMazeGirl(now){
  if(mazeMode===WALK_SELECTION&&mazeDot.crossing&&depthSheet.naturalWidth){
-  drawDepthStep(ctx,mazeDot.crossing==='back',mazeDot.walkStep||0,mazeDot.x,streetFeet(mazeDot),168);
+  drawDepthStep(ctx,mazeDot.crossing==='back',mazeDot.walkStep||0,mazeDot.x,streetFeet(mazeDot),CROSS_HEIGHT);
   return;
  }
  if(mazeMode===WALK_SELECTION&&mazeDot.walking&&barbieWalkSheet.naturalWidth){drawBarbieWalk();return}
@@ -767,12 +776,16 @@ function drawMazeGirl(now){
   const fw=sheet.naturalWidth/2,fh=sheet.naturalHeight/3;
   const sx=(frame%2)*fw,sy=Math.floor(frame/2)*fh;
   ctx.save();ctx.translate(mazeDot.x,mazeDot.y);
-  const scale=1.90125;
-  ctx.scale(scale,scale);
-  ctx.drawImage(sheet,sx,sy,fw,fh,-46,-46,92,92);
+  const box=revealBox(sheet,frame);
+  if(mazeMode===WALK_SELECTION){
+   ctx.save();ctx.translate(0,streetOffset(mazeDot));drawDepthShadow(ctx,CROSS_HEIGHT);ctx.restore();
+  }
+  ctx.translate(0,box.dy);
+  ctx.drawImage(sheet,sx,sy,fw,fh,-box.width/2,-box.height/2,box.width,box.height);
   if(win){
    // Anchor the burst to the chest in the original 512px victory frame.
-   ctx.translate((262/512-.5)*92,(144/512-.5)*92);
+   ctx.translate((262/512-.5)*box.width,(144/512-.5)*box.height);
+   ctx.scale(box.height/92,box.height/92);
    // Midpoint of the two zero centers is 54.6% across the artwork.
    if(bomHundred.naturalWidth){
     ctx.drawImage(bomHundred,-.546*32,-8.2,32,16);
@@ -1212,8 +1225,8 @@ function mazeAuraGeometry(now,pulse){
  }
  const t=Math.min(1,Math.max(0,(now-mazeDot.auraStart)/MAZE_AURA_MS));
  // Use the same victory-frame coordinates as the BOOM badge.
- const scale=92*1.90125;
- const x=mazeDot.x+(262/512-.5)*scale*streetDepth(mazeDot),y=streetY(mazeDot,mazeDot.y+(144/512-.5)*scale);
+ const box=revealBox(mazeGirlSprite,5);
+ const x=mazeDot.x+(262/512-.5)*box.width*streetDepth(mazeDot),y=streetY(mazeDot,mazeDot.y+box.dy+(144/512-.5)*box.height);
  const reach=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+55;
  const r=15+reach*t**1.35;
  return {x,y,t,r,gap:10*streetDepth(mazeDot)+.31*r};
