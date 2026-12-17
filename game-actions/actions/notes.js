@@ -83,7 +83,7 @@ function advanceGameNote(n,dt){
 }
 // Resolve the winning note before enemy collisions on the same frame.
 function resolveBcbPayoutHit(dt,now){
- if(mazeDot.hitCount!==BCB_PAYOUT_HITS-1||playerDead||bcbProtected())return;
+ if(life!==1||playerDead||bcbProtected())return;
  for(let i=notes.length-1;i>=0;i--){
   const n=notes[i];
   if(n.type!==0)continue;
@@ -92,7 +92,7 @@ function resolveBcbPayoutHit(dt,now){
   if(!mazeTraceClear(n.x,n.y,end.x,end.y)||!mazeSegmentHitsDot(n.x,n.y,end.x,end.y))continue;
   notes.splice(i,1);
   liftMazeGirl(now);
-  return;
+  if(bcbProtected())return;
  }
 }
 function updateAndDrawNotes(dt,now){

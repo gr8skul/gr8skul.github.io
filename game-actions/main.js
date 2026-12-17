@@ -47,6 +47,7 @@ function frame(realNow){
  drawRoundClearEffects(now);
  if(mazeActive&&!bom)drawRockstarBonus(now);
  drawPointAwards(now);drawHudBolts(now);drawTrophyFlights(now);
+ if(bom)drawBoobnessBanner(now);
  if(realNow>=nextRunSaveAt){
   nextRunSaveAt=realNow+1000;saveRunProgress();
  }
