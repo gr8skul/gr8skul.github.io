@@ -4,7 +4,18 @@
 const rules={hits:3,camera:3,prize:4,window:5000,interval:1550,speed:375};
 const title='Boss 01 · The Diddler';
 const hint=document.getElementById('bossHint');
-let finale;
+let finale,redNote;
+function redSprite(sheet){
+ const tile=document.createElement('canvas');tile.width=96;tile.height=128;
+ const g=tile.getContext('2d');
+ g.drawImage(sheet,1152,512,384,512,0,0,96,128);
+ const pixels=g.getImageData(0,0,96,128),p=pixels.data;
+ for(let i=0;i<p.length;i+=4){
+  const light=Math.max(p[i],p[i+1]);
+  p[i]=light*1.3;p[i+1]=light*.11;p[i+2]=light*.17;
+ }
+ g.putImageData(pixels,0,0);return tile;
+}
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
 let elf,crew,duel;
@@ -41,7 +52,7 @@ showGameMenu=function(message,level,finished=false){
  gameMessage.textContent=finished?message:'The Diddler';
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
- hint.textContent=finished?'Camera first. Then one whole note to the guitar.':'Whole notes pull Barbie toward GS. Block green notes. Take down the camera, then hit the guitar with a whole note.';
+ hint.textContent=finished?'Camera first. Then one whole note to the guitar.':'Whole notes pull Barbie toward GS. Shoot down red notes to protect her. Take down the camera, then hit the guitar with a whole note.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
@@ -59,15 +70,15 @@ startMazeWave=function(number,now){
  mazeWave={number:1,doors:[],arrivals:[]};
  bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
  hero.x=W*.19;hero.y=438-streetOffset(hero);
- mazeDot.walking=false;duel={cam:rules.camera,hp:rules.hits,prize:0,phase:'live',since:now,next:now+1200,shots:[],hint:'',until:0,flash:0,width:W};
+ mazeDot.walking=false;duel={cam:rules.camera,hp:rules.hits,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],hint:'',until:0,flash:0,width:W};
 };
 function setPhase(name,now){
  if(name==='live')duel.cam=rules.camera;
- duel.phase=name;duel.since=now;duel.next=now+620;duel.shots=[];duel.until=0;
+ duel.phase=name;duel.since=now;duel.next=now+620;duel.shots=[];duel.queue=[];duel.until=0;
 }
 function say(text,now){duel.hint=text;duel.until=now+850}
 function end(message){
- duel.phase='done';notes.length=0;duel.shots=[];
+ duel.phase='done';notes.length=0;duel.shots=[];duel.queue=[];
  showGameMenu(message,WALK_SELECTION,true);
 }
 function spots(){
@@ -94,7 +105,7 @@ function pull(side,now){
  if(Math.abs(d.prize)<rules.prize)return;
  stopBarbieWalk();
  Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now,walkStep:0,rings:[]});
- d.lost=side>0;d.shots=[];d.contact=0;
+ d.lost=side>0;d.shots=[];d.queue=[];d.contact=0;
  if(!d.lost)d.prize=0;
  hurtUntil=whiteFlashUntil=0;
 }
@@ -129,7 +140,7 @@ updateMazeDot=function(dt,now){
  const d=duel;d.dt=dt;
  sequence(dt,now);
  if(bcbProtected()||playerDead){
-  d.shots=[];d.since+=dt*1000;d.next=now+900;
+  d.shots=[];d.queue=[];d.since+=dt*1000;d.next=now+900;
   return;
  }
  const age=now-d.since;
@@ -138,17 +149,35 @@ updateMazeDot=function(dt,now){
   setPhase('live',now);
  }
  if(d.phase==='quiet'&&age>=rules.window)setPhase('live',now);
- if(d.phase==='live'&&now>=d.next){
-  const {gx,gy}=spots(),aim=Math.atan2(streetY(mazeDot)-gy,gx-mazeDot.x);
-  for(const [lane,angle] of [aim,-.68,.32,.64,1.04].entries()){
-   const a=angle===aim?aim:angle+.18*Math.sin(now/530);
-   d.shots.push({lane,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200});
-  }
+ if(d.phase==='live')launch(d,now);
+};
+function launch(d,now){
+ if(now>=d.next&&!d.queue.length){
+  // Choose one slot per volley, avoiding adjacent reds across the break.
+  const choices=[0,1,2,3,4].filter(i=>now+i*210-(d.lastRed??-Infinity)>=1150);
+  const slot=choices[Math.floor(Math.random()*choices.length)]??4;
+  const lanes=[1,2,3,4];
+  lanes.splice(slot,0,0);
+  d.queue=lanes.map((lane,i)=>({lane,at:now+i*210}));
   d.next=now+rules.interval;
  }
-};
+ if(!d.queue.length||now<d.queue[0].at)return;
+ const {lane}=d.queue.shift(),{gx,gy}=spots();
+ const a=lane?[0,-.68,.32,.64,1.04][lane]+.18*Math.sin(now/530):Math.atan2(streetY(mazeDot)-gy,gx-mazeDot.x);
+ if(!lane)d.lastRed=now;
+ d.shots.push({lane,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200});
+}
+function shotScale(y){
+ const depth=Math.max(0,Math.min(1,(y-135)/(H-151)));
+ return .72+.58*depth+.27*depth*depth;
+}
 function steer(n,dt,now,claimed){
- if(!n.lane||now-n.born<180)return;
+ if(!n.lane){
+  const dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y;
+  const speed=rules.speed/Math.max(1,Math.hypot(dx,dy));
+  n.vx=dx*speed;n.vy=dy*speed;return;
+ }
+ if(now-n.born<180)return;
  let x=hero.x,y=streetY(hero),target,nearest=480;
  if(n.lane%2){
   for(const p of notes){
@@ -175,13 +204,13 @@ checkEnemyContact=function(now){
   const n=d.shots[i];steer(n,dt,now,claimed);
   const x=n.x+n.vx*dt,y=n.y+n.vy*dt;
   if(now>n.until||x<-28||x>W+28){d.shots.splice(i,1);continue}
-  if(arenaShotHits(n.x,n.y,x,y,17)){
+  if(arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
    d.shots.splice(i,1);
    if(now>=nextDamageAt){
     loseJoy();updateLifeDisplay();hurtUntil=now+650;nextDamageAt=now+900;
     if(!life){end('Out of Joy');return}
    }
-  }else if(hitsBarbie(n.x,n.y,x,y)){
+  }else if(!n.lane&&hitsBarbie(n.x,n.y,x,y)){
    d.shots.splice(i,1);pull(1,now);if(d.lost)return;
   }else{
    n.px=n.x;n.py=n.y;n.x=x;n.y=y;
@@ -196,7 +225,7 @@ mazeSegmentHitsDot=()=>false;
 noteHitsPair=function(n,x,y,now){
  const d=duel,{gx,gy,cx,cy}=spots();
  if(!d||d.phase==='done'||bcbProtected())return false;
- const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<30);
+ const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<10+20*shotScale(s.y));
  if(block>=0){d.shots.splice(block,1);return true}
  if(n.type===0&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){pull(-1,now);return true}
  const hit=(u,v,w,h)=>pointSegmentDistance(0,0,(x-u)/w,(y-v)/h,(n.x-u)/w,(n.y-v)/h)<=1;
@@ -250,17 +279,19 @@ drawBomCast=function(now){
  if(bcbProtected()||d.phase==='done')return;
  for(const n of d.shots){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
-  ctx.save();ctx.translate(n.x,n.y);
+  ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
   const glow=ctx.createRadialGradient(0,0,5,0,0,49);
-  glow.addColorStop(0,'#eeff64ee');glow.addColorStop(1,'#abff0000');
+  glow.addColorStop(0,n.lane?'#eeff64ee':'#ffb097ff');glow.addColorStop(1,n.lane?'#abff0000':'#ff002200');
   ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
   if(flames.naturalWidth)ctx.drawImage(flames,f%2*160,Math.floor(f/2)*160,160,160,-46,-49,92,88);
-  ctx.drawImage(finale,1152,512,384,512,-27,-36,54,72);ctx.restore();
+  if(!n.lane)ctx.drawImage(redNote,-27,-36,54,72);
+  else ctx.drawImage(finale,1152,512,384,512,-27,-36,54,72);
+  ctx.restore();
  }
  if(live)mark(cx,cy,84);else if(quiet)mark(gx,gy,48);
  if(shock)label(age<425?'?!':'−1 HP',bossX,110,27,'#ffbe62');
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
- const action=now<d.until?d.hint:live?'Hit the cameraman':quiet?'Whole note → white guitar':'Raging confusion!';
+ const action=now<d.until?d.hint:live?'Block red notes • Hit the cameraman':quiet?'Whole note → white guitar':'Raging confusion!';
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
  label('GS        CAMERA '+d.cam+'/3     •     BOSS '+d.hp+'/3       DIDDLER',W/2,80,19,'#ffe6aa');
  ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
@@ -272,6 +303,6 @@ drawBomCast=function(now){
 showGameMenu(title,WALK_SELECTION);
 startButton.disabled=true;
 Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/crew.webp',1),loadArt('assets/diddler/finale.webp',2)]).then(images=>{
- [elf,crew,finale]=images;startButton.disabled=false;
+ [elf,crew,finale]=images;redNote=redSprite(finale);startButton.disabled=false;
 }).catch(()=>{hint.textContent='Boss artwork failed to load. Refresh to retry.'});
 })();
