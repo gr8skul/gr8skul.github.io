@@ -1197,16 +1197,32 @@ beginLevel=function(selection,keepRun=false){
 function drawBoobnessBanner(now){
  const left=mazeDot.boomUntil-now;
  if(!(left>0))return;
- const rect=canvas.getBoundingClientRect(),g=hudFxCtx;
- const size=Math.min(rect.width/13,Math.max(22,rect.height*32/H));
+ const field=canvas.getBoundingClientRect(),hud=hudFx.getBoundingClientRect();
+ if(!hud.width||!hud.height||!field.width)return;
+ const v=window.visualViewport;
+ const vx=v?.offsetLeft??0,vy=v?.offsetTop??0,vw=v?.width??innerWidth;
+ const css=getComputedStyle(hudFx);
+ const inset=side=>parseFloat(css.getPropertyValue('--cut-'+side))||0;
+ // Equal side margins keep the text centered even with a one-sided notch.
+ const margin=12+Math.max(inset('left'),inset('right'));
+ const x=vx+vw/2;
+ const room=2*Math.min(x-hud.left,hud.right-x,vw/2-margin);
+ if(room<=0)return;
+ const g=hudFxCtx,label='100 POINT BOOBNESS';
  g.save();
- g.translate(rect.left+rect.width/2,rect.top+Math.max(size*.85,rect.height*30/H));
+ // Account for the HUD backing store and CSS size changing at different times on rotation.
+ g.setTransform(hudFx.width/hud.width,0,0,hudFx.height/hud.height,0,0);
+ g.font='900 100px system-ui';g.textAlign='center';g.textBaseline='middle';
+ const metrics=g.measureText(label);
+ const extent=Math.max(metrics.width/2,metrics.actualBoundingBoxLeft||0,metrics.actualBoundingBoxRight||0);
+ const size=Math.min(Math.max(22,field.height*32/H),room*100/(2*extent+26));
+ const y=Math.max(field.top+field.height*30/H,field.top+size*.8,vy+inset('top')+size*.8);
+ g.translate(x-hud.left,y-hud.top);
+ g.scale(size/100,size/100);
  g.globalAlpha=Math.min(1,left/250);
- g.font='900 '+size+'px system-ui';g.textAlign='center';g.textBaseline='middle';
- g.lineJoin='round';g.strokeStyle='#421435';g.lineWidth=size*.22;
+ g.lineJoin='round';g.strokeStyle='#421435';g.lineWidth=22;
  g.fillStyle=Math.floor(left/300)%2?'#ff90c8':'#fff8db';
- const label='100 POINT BOOBNESS';
- g.strokeText(label,0,0,rect.width*.94);g.fillText(label,0,0,rect.width*.94);g.restore();
+ g.strokeText(label,0,0);g.fillText(label,0,0);g.restore();
 }
 function drawRockstarBonus(now){
  const boobness=mazeMode===WALK_SELECTION&&now<mazeDot.boomUntil;

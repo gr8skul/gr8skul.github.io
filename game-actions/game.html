@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-touch15">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-banner16">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -107,7 +107,7 @@ button .title-letter,button .title-letter.title-digit,#hiScores button .title-le
 #hiScores .title-punctuation,#hiScoreEntry .title-punctuation{color:#fff1d1}
 button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry button .title-punctuation{color:#5e7a86}
 
-#hudFx{position:fixed;inset:0;width:100vw;height:100vh;z-index:1000;pointer-events:none;background:transparent;border:0}
+#hudFx{--cut-left:env(safe-area-inset-left,0px);--cut-right:env(safe-area-inset-right,0px);--cut-top:env(safe-area-inset-top,0px);position:fixed;inset:0;width:100vw;height:100vh;z-index:1000;pointer-events:none;background:transparent;border:0}
 @keyframes barPulse{0%,100%{filter:brightness(1)}50%{filter:brightness(2.4) drop-shadow(0 0 8px currentColor)}}.hud-pulse{animation:barPulse .42s ease-out}
 @media(any-pointer:coarse){
  .controls{display:flex}
@@ -314,23 +314,23 @@ window.addEventListener('error',event=>{
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
 <script src="state.js?v=clearfield4"></script>
-<script src="levels.js?v=gr8-touch15"></script>
+<script src="levels.js?v=gr8-banner16"></script>
 <script src="view.js?v=joyonly1"></script>
 <script src="actions/player.js?v=joyguard3"></script>
 <script src="actions/spider.js?v=bcb-safe6"></script>
-<script src="actions/robot.js?v=gr8-touch15"></script>
+<script src="actions/robot.js?v=gr8-banner16"></script>
 <script src="actions/goblin.js?v=freecloud1"></script>
-<script src="actions/notes.js?v=gr8-touch15"></script>
+<script src="actions/notes.js?v=gr8-banner16"></script>
 <script src="notation.js?v=3f35213f0b44"></script>
 <script src="actions/staff.js?v=46c6d6b5747c"></script>
 <script src="actions/rounds.js?v=freecloud1"></script>
 <script src="actions/trophies.js?v=d94831b9545f"></script>
-<script src="actions/input.js?v=gr8-touch15"></script>
+<script src="actions/input.js?v=gr8-banner16"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=freecloud1"></script>
-<script src="main.js?v=gr8-touch15"></script>
-<script src="title-text.js?v=gr8-touch15"></script>
-<script src="depth-walk.js?v=gr8-touch15"></script>
-<script src="maze.js?v=gr8-touch15"></script>
+<script src="main.js?v=gr8-banner16"></script>
+<script src="title-text.js?v=gr8-banner16"></script>
+<script src="depth-walk.js?v=gr8-banner16"></script>
+<script src="maze.js?v=gr8-banner16"></script>
 </body>
 </html>
