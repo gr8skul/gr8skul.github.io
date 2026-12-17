@@ -33,7 +33,7 @@ function syncFireCadence(){if(mazeActive||!fireHeld)return;clearInterval(fireTim
 function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stickTier=null){
  if(mazeActive&&automatic&&!continuousFireEnabled())return false;
  if(stickTier===null&&fireStickState.id!==null&&!(mazeActive&&direction))return false;
- if(playerDead||roundWon||now<nextAllowedShotAt)return false;
+ if(playerDead||roundWon||bcbProtected()||now<nextAllowedShotAt)return false;
  let aimed;
  if(targetPoint)aimed=facePoint(targetPoint);
  else if(direction){setFacing(direction.x,direction.y);aimed={origin:muzzlePoint(),dx:hero.dx,dy:hero.dy}}
@@ -96,12 +96,14 @@ function resolveBcbPayoutHit(dt,now){
  }
 }
 function updateAndDrawNotes(dt,now){
+ if(bcbProtected()){notes.length=0;return}
  for(let i=notes.length-1;i>=0;i--){
    const n=notes[i],startX=n.x,startY=n.y;n.age+=dt;
    advanceGameNote(n,dt);
    if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){notes.splice(i,1);continue}
    if(mazeActive&&n.type===0&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
     liftMazeGirl(now);
+    if(bcbProtected()){notes.length=0;return}
     notes.splice(i,1);continue
    }
    if(!mazeActive&&freePlay)shrinkFartCloud(n,startX,startY,now);

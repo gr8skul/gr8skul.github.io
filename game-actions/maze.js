@@ -510,6 +510,7 @@ function scrollBom(oldX){
   if(mazeWave.runDir&&dir!==mazeWave.runDir)mazeWave.turned=true;
   mazeWave.runDir=dir;
  }
+ if(bcbProtected())return;
  const d=dx>0?Math.min(dx,Math.max(0,hero.x-.60*W)):
   Math.max(dx,-b.scroll,Math.min(0,hero.x-.34*W));
  if(!d)return;
@@ -751,6 +752,10 @@ function resizeWalkingTarget(ratio){
  b.x=b.worldX-b.scroll;
 }
 function drawMazeGirl(now){
+ if(mazeMode===WALK_SELECTION&&mazeDot.crossing&&depthSheet.naturalWidth){
+  drawDepthStep(ctx,mazeDot.crossing==='back',mazeDot.walkStep||0,mazeDot.x,streetFeet(mazeDot),168);
+  return;
+ }
  if(mazeMode===WALK_SELECTION&&mazeDot.walking&&barbieWalkSheet.naturalWidth){drawBarbieWalk();return}
  const win=now<mazeDot.boomUntil;
  let [sheet,frame]=mazeLiftPoses[win?8:Math.min(7,mazeDot.stage)];
@@ -1142,9 +1147,9 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Tap for whole, half or quarter notes. In continuous play, hold Fire for automatic quarter notes.',
  'Robots and spiders take three hits. Goblins take four.',
  'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
- mazeMode===WALK_SELECTION?'Land eight whole notes to stop Barbie and trigger the reveal. Progress drops one hit after three seconds, then every two seconds.':'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
+ mazeMode===WALK_SELECTION?'Land eight whole notes to bring Barbie across the street for the reveal. Progress drops one hit after three seconds, then every two seconds.':'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
  'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
- 'Reach eight steps for 100 points and full Joy. After three seconds she resets and you can score again.',
+ 'Reach eight steps for 100 points and full Joy. After the bonus she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin can drop spiders until three are on the field.'
 ]};
@@ -1277,17 +1282,21 @@ function awardMazeBonus(now,hitAt){
    mazeDot.rockstarUntil=mazeDot.boomUntil;
   }
   updateScore();
+  if(mazeMode===WALK_SELECTION&&mazeDot.bonusHitAt!=null)return;
+  restoreBonusJoy();
+}
+function restoreBonusJoy(){
   life=MAX_LIFE;
   updateLifeDisplay();syncFireCadence();
   pulseHud('lifeBar');
 }
 function bcbProtected(){
  return mazeActive&&mazeMode===WALK_SELECTION&&
-  (mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
+  (!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
 function liftMazeGirl(now){
  const b=mazeDot;
- if(playerDead||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
+ if(playerDead||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){
   if(++b.hitCount<BCB_PAYOUT_HITS){
    b.rings.push({start:now,duration:820,worldX:b.worldX});
@@ -1295,7 +1304,9 @@ function liftMazeGirl(now){
    b.lowerAt=now+3000;
   }else{
    stopBarbieWalk();
-   b.revealAt=now;b.stage=0;b.lowerAt=0;
+   b.bonusHitAt=now;b.stage=0;b.lowerAt=0;
+   b.crossing='out';b.walkAt=now;b.walkStep=0;
+   b.rings=[];
    hurtUntil=whiteFlashUntil=0;
   }
   return;
@@ -1306,12 +1317,30 @@ function liftMazeGirl(now){
  if(b.stage===8)awardMazeBonus(now,now);
  else b.lowerAt=now+3000;
 }
+const BCB_CROSS_MS=2600;
 function updateBcbCycle(dt,now){
  const b=mazeDot;
+ if(b.crossing){
+  const back=b.crossing==='back';
+  const t=Math.min(1,Math.max(0,(now-b.walkAt)/BCB_CROSS_MS));
+  const progress=back?1-t:t;
+  // Equal strides in street space project farther apart near the camera.
+  const near=H-30-85,far=bcbWalkY();
+  b.y=far+(near-far)*progress*(.86+.14*progress);
+  b.walkStep=Math.min(19,Math.floor(t*20));
+  if(t<1)return;
+  delete b.crossing;delete b.walkAt;delete b.walkStep;
+  if(!back){b.revealAt=now;return}
+  b.y=far;b.stage=0;b.hitCount=0;b.sequenceStart=now;b.lowerAt=0;
+  delete b.bonusHitAt;
+  restoreBonusJoy();
+  b.walking=true;b.stride=0;
+  return;
+ }
  if(b.revealAt!=null){
   b.stage=Math.min(8,Math.floor((now-b.revealAt)/BCB_FRAME_MS));
   if(b.stage===8){
-   const hitAt=b.revealAt;
+   const hitAt=b.bonusHitAt??b.revealAt;
    delete b.revealAt;
    b.rings=[];
    awardMazeBonus(now,hitAt);
@@ -1326,6 +1355,10 @@ function updateBcbCycle(dt,now){
   const frame=Math.floor((now-b.reverseAt)/BCB_FRAME_MS);
   if(frame<8){b.stage=7-frame;return}
   delete b.reverseAt;
+  if(b.bonusHitAt!=null){
+   b.crossing='back';b.walkAt=now;b.walkStep=0;b.stage=0;
+   return;
+  }
   b.stage=0;b.hitCount=0;b.sequenceStart=now;b.lowerAt=0;
  }
  while(b.hitCount>0&&now>=b.lowerAt){
@@ -1394,7 +1427,7 @@ restoreRunProgress=function(saved){
  }
  if(saved.mazeDot){
   Object.assign(mazeDot,saved.mazeDot);
-  if(mazeMode===WALK_SELECTION)mazeDot.y=bcbWalkY();
+  if(mazeMode===WALK_SELECTION&&mazeDot.bonusHitAt==null)mazeDot.y=bcbWalkY();
   if(mazeMode===WALK_SELECTION){
    // Older saves stored only the last screen position and camera offset.
    mazeDot.worldX=saved.mazeDot.worldX??(mazeDot.scroll+mazeDot.x);
