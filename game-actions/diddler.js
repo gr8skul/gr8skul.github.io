@@ -189,7 +189,7 @@ function whiteWave(now){
 }
 function pull(side,now){
  const d=duel,b=mazeDot;
- if(side>0)d.impact={at:now,x:b.x,y:streetY(b)};
+ if(side>0)d.impactAt=now;
  d.prize+=side;d.flash=now+230;d.side=side;
  if(d.prize>-rules.gsGoal&&d.prize<rules.bossGoal)return;
  stopBarbieWalk();
@@ -343,6 +343,21 @@ function label(text,x,y,size,color){
  ctx.save();ctx.textAlign='center';ctx.font='900 '+size+'px system-ui';ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle='#211021';ctx.fillStyle=color;
  ctx.strokeText(text,x,y,W*.94);ctx.fillText(text,x,y,W*.94);ctx.restore();
 }
+// Preview only the opening poses without advancing the actual reveal.
+function drawStrike(d,now){
+ const age=now-d.impactAt;
+ if(!(age>=0&&age<360)||(!d.lost&&bcbProtected()))return false;
+ const b=mazeDot,{stage,crossing}=b;
+ try{
+  b.crossing=null;
+  b.stage=age<80?1:age<210?2:age<300?1:0;
+  drawMazeGirl(now);
+ }finally{
+  b.stage=stage;
+  if(crossing==null)delete b.crossing;else b.crossing=crossing;
+ }
+ return true;
+}
 drawBomCast=function(now){
  if(!duel||!elf||!finale)return;
  const d=duel,shock=!d.lost&&!!d.contact,quiet=now<d.pauseUntil,live=!quiet&&!shock;
@@ -356,13 +371,10 @@ drawBomCast=function(now){
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
    ctx.save();ctx.translate(actor.x,feet);
-   if(actor===mazeDot&&d.impact){
-    const t=Math.min(1,(now-d.impact.at)/360);
-    ctx.rotate(-.19*Math.sin(t*2*Math.PI)*(1-t));
-    ctx.translate(0,-12*Math.sin(t*Math.PI));
-   }
+
    const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
-   if(actor===hero)drawHero();else if(d.lost&&now-mazeDot.walkAt>=360&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
+   if(actor===hero)drawHero();else if(drawStrike(d,now)){ctx.restore();return}
+   else if(d.lost&&now-mazeDot.walkAt>=360&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
    else if(d.turn!=null){
     ctx.drawImage(finale,d.turn%4*384,Math.floor(d.turn/4)*512,384,512,actor.x-72,feet-(d.turn<4?175:182),144,192)
    }else drawMazeGirl(now);ctx.restore()
@@ -370,22 +382,6 @@ drawBomCast=function(now){
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
  if(d.finale)whiteWave(now);else drawMazeAura(now);
- if(d.impact){
-  const {at,x,y}=d.impact,t=(now-at)/580;
-  if(t>=1)d.impact=null;
-  else{
-   ctx.save();ctx.translate(x,y);ctx.globalAlpha=1-t*t;
-   const r=18+66*Math.sqrt(t);
-   ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
-   for(let i=0;i<10;i++){
-    const a=i*Math.PI/5,c=Math.cos(a),s=Math.sin(a);
-    ctx.moveTo(c*(r+9),s*(r+9));ctx.lineTo(c*(r+23),s*(r+23));
-   }
-   ctx.strokeStyle='#b30027';ctx.lineWidth=7;ctx.stroke();
-   ctx.strokeStyle='#fff6de';ctx.lineWidth=3;ctx.stroke();
-   label('!',49,-49-22*t,42,'#ff4141');ctx.restore();
-  }
- }
  if(bcbProtected()||d.phase==='done')return;
  if(d.guard!=null&&!d.finale)drawGuard(d,now);
  for(const n of d.shots){
