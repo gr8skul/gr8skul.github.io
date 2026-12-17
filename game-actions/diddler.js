@@ -52,7 +52,7 @@ showGameMenu=function(message,level,finished=false){
  gameMessage.textContent=finished?message:'The Diddler';
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
- hint.textContent='Gain an eight-note lead on Barbie. Red notes hunt you and Barbie. Green notes block shots. Hit The Diddler to interrupt him.';
+ hint.textContent='Land whole notes on Barbie. After two hits, flank the shield or shoot down the red note headed for her. Hit The Diddler to pause his playing.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
@@ -106,7 +106,18 @@ updateFireStick=now=>{
  repeating=true;
  try{repeatFire(now)}finally{repeating=false}
 };
-fire=(...args)=>duel?.finale?false:normalFire(...args);
+function shotBearing(){
+ return Math.atan2(streetY(hero)-streetY(mazeDot),hero.x-mazeDot.x);
+}
+function guarded(d,bearing){
+ return d.guard!=null&&Math.cos(bearing-d.guard)>=Math.cos(Math.PI/3);
+}
+fire=(...args)=>{
+ if(duel?.finale)return false;
+ const fired=normalFire(...args);
+ if(fired)notes[notes.length-1].bearing=shotBearing();
+ return fired;
+};
 function finishVolley(d,now){
  clearInputs();hurtUntil=whiteFlashUntil=strumUntil=0;
  notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;
@@ -270,8 +281,18 @@ noteHitsPair=function(n,x,y,now){
  const d=duel,{gx,gy}=spots();
  if(!d||d.phase==='done'||bcbProtected())return false;
  const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<10+20*shotScale(s.y));
- if(block>=0){d.shots.splice(block,1);return true}
- if(n.type===0&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){pull(-1,now);return true}
+ if(block>=0){
+  const [blocked]=d.shots.splice(block,1);
+  if(blocked.lane===0&&d.guard!=null){d.guard=null;d.openUntil=now+750}
+  return true
+ }
+ if(n.type===0&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
+  const bearing=n.bearing??shotBearing();
+  if(guarded(d,bearing)){d.deflect=now+240;return true}
+  d.chain=(d.chain||0)+1;
+  if(d.chain===2){d.guard=bearing;d.chain=0}
+  pull(-1,now);return true
+ }
  const hit=(u,v,w,h)=>pointSegmentDistance(0,0,(x-u)/w,(y-v)/h,(n.x-u)/w,(n.y-v)/h)<=1;
  if(!hit(gx,gy,86,65)&&!hit(gx+13,gy-67,54,67)&&!hit(gx+13,gy+95,48,93))return false;
  interrupt(d,now);
@@ -291,9 +312,9 @@ drawBomCast=function(now){
  const d=duel,shock=!d.lost&&!!d.contact,quiet=now<d.pauseUntil,live=!quiet&&!shock;
  const age=shock?now-d.contact:quiet?now-d.pauseUntil+rules.pause:now-d.since;
  const {bossX}=spots();
- const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/150)%6]:shock?(age<425?6:7):age<400?4:5;
+ const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/420)%6]:shock?(age<425?6:7):5;
  const cast=[
-  [449,()=>d.lost&&d.contact?drawSprite(finale,6,bossX,449,328,0):drawSprite(elf,pose,bossX,449,328,live?.012*Math.sin(now/150):shock?.05*Math.sin(age/40)*Math.exp(-age/430):0)],
+  [449,()=>d.lost&&d.contact?drawSprite(finale,6,bossX,449,328,0):drawSprite(elf,pose,bossX,449,328,shock?.025*Math.sin(age/115)*Math.exp(-age/430):0)],
  ];
  for(const actor of [hero,mazeDot]){
   const feet=streetFeet(actor);
@@ -330,6 +351,13 @@ drawBomCast=function(now){
   }
  }
  if(bcbProtected()||d.phase==='done')return;
+ if(d.guard!=null&&!d.finale){
+  ctx.save();ctx.translate(mazeDot.x,streetY(mazeDot));ctx.rotate(d.guard);
+  ctx.lineCap='round';ctx.beginPath();ctx.arc(0,0,76,-Math.PI/3,Math.PI/3);
+  ctx.strokeStyle='#20122eef';ctx.lineWidth=12;ctx.stroke();
+  ctx.strokeStyle=now<d.deflect?'white':'#ffad45';ctx.lineWidth=7;ctx.stroke();
+  ctx.restore();
+ }
  for(const n of d.shots){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
   ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
@@ -346,7 +374,7 @@ drawBomCast=function(now){
  }
  if(d.finale)return;
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
- const action=quiet?'The Diddler paused!':'Land whole notes on Barbie • Block red notes';
+ const action=guarded(d,shotBearing())?'Flank the shield or block Barbie’s red note':d.guard!=null?'Open angle • Fire a whole note':now<d.openUntil?'Shield broken!':quiet?'The Diddler paused!':'Land whole notes on Barbie • Block red notes';
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
  label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
  ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
