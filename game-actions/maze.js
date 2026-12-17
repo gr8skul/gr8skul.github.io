@@ -8,7 +8,7 @@ const liftSteps=new Image();
 liftSteps.src='assets/characters/girl/lift-steps.png';
 const mazeGirlSprite=new Image();
 mazeGirlSprite.src='assets/characters/girl/blonde-lift.png?v=20261214-girl-target';
-const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=14, MAZE_BODY_RADIUS=19.5, MAZE_BODY_HALF=frameHeight*SPRITE_SCALE*MAZE_HERO_SCALE/2;
+const MAZE_PLAYER_SPEED=190, MAZE_PLAYER_RADIUS=14;
 let nextSmokeDamageAt=0;
 let mazeGoblinSmokeShots=[],mazeNextSmokeAt=0;
 const mazeGoblinSmokeSprite=new Image();
@@ -274,13 +274,13 @@ function updateBcbExtras(dt,now){
 }
 
 function mazeEnemySpacing(actor,other){
- const size=a=>a.hits!=null?49.5:41.25;
+ const size=a=>mazeMode===WALK_SELECTION&&a.nextShot!=null?arenaRobotRadius():a.hits!=null?49.5:41.25;
  return size(actor)+size(other)+5;
 }
 function mazeCanEnemyOccupy(actor,x,y){
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION){
-  if(x+mazeDot.scroll<radius||y<BCB_SHOP_HEIGHT-14||y>H-radius)return false;
+  if(x+mazeDot.scroll<radius||y<BCB_SHOP_HEIGHT-14||y>H-(actor.nextShot!=null?arenaRobotRadius():radius))return false;
  }else if(!mazeCanOccupy(x,y,radius))return false;
  for(const other of mazeEnemyActors()){
   if(other===actor)continue;
@@ -350,7 +350,7 @@ function pursueBcb(actor,dt,speed){
 }
 function mazeMoveActorTo(actor,destination,dt,speed){
  if(!actor||playerDead||!destination)return;
- if(mazeMode===WALK_SELECTION)actor.y=Math.max(BCB_SHOP_HEIGHT-14,actor.y);
+ if(mazeMode===WALK_SELECTION)actor.y=Math.max(BCB_SHOP_HEIGHT-14,actor.nextShot!=null?Math.min(actor.y,H-arenaRobotRadius()):actor.y);
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION&&(actor.x<radius||actor.x>W-radius)){
   pursueBcb(actor,dt,speed);return;
@@ -435,7 +435,7 @@ function mazeBodyDistance(x,y,half,ax,ay,bx,by){
   pointSegmentDistance(ax,ay,x,top,x,bottom),pointSegmentDistance(bx,by,x,top,x,bottom));
 }
 function mazeHeroDistance(ax,ay,bx=ax,by=ay){
- return mazeBodyDistance(hero.x,hero.y,MAZE_BODY_HALF-MAZE_BODY_RADIUS,ax,ay,bx,by);
+ return mazeBodyDistance(hero.x,hero.y,arenaHalfHeight()-arenaBodyRadius(),ax,ay,bx,by);
 }
 function mazeSegmentHitsDot(x1,y1,x2,y2){
  return mazeBodyDistance(mazeDot.x,mazeDot.y,56.25,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS+8;
@@ -456,7 +456,7 @@ const barbieWalkSheet=new Image();
 barbieWalkSheet.src='assets/characters/girl/walk-right.webp?v=1';
 const barbieFrameEnds=[160,260,420,520,680,780,940,1040];
 function bomScene(now){
- Object.assign(mazeDot,{x:W*.16+320,worldX:W*.16+320,y:H*.56,walking:true,facing:1,stride:0,stage:0,
+ Object.assign(mazeDot,{x:W*.16+320,worldX:W*.16+320,y:bcbWalkY(),walking:true,facing:1,stride:0,stage:0,
   lowerAt:0,hitCount:0,sequenceStart:now,rings:[],path:null});
 }
 function updateBarbieWalk(dt,now){
@@ -501,6 +501,14 @@ function scrollBom(oldX){
 // The sidewalk meets the shop thresholds here. Each facade is a separate
 // 5:2 asset. Append a slug to expand the street without changing the renderer.
 const BCB_SHOP_HEIGHT=180,BCB_SHOP_WIDTH=450;
+// Sidewalk occupies the first 12% of the street. Walking shoes sit 85px below center.
+function bcbWalkY(){return BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.06-85}
+// Match 234 visible rows in a 256px walking frame to 342 in a 362px guitar frame.
+function arenaHeroScale(){return mazeMode===WALK_SELECTION?1.145:MAZE_HERO_SCALE}
+function arenaHalfHeight(){return frameHeight*SPRITE_SCALE*arenaHeroScale()/2}
+function arenaBodyRadius(){return 19.5*arenaHeroScale()/MAZE_HERO_SCALE}
+function arenaRobotScale(){return MAZE_ROBOT_SCALE*(mazeMode===WALK_SELECTION?2.5:1)}
+function arenaRobotRadius(){return 45*arenaRobotScale()/MAZE_ROBOT_SCALE}
 const bcbShopNames=['dive','arcade','films','burgers','music','records','chins'];
 const bcbShopArt=new Map();
 function bcbShopOrder(seed,block){
@@ -531,7 +539,7 @@ function drawBcbShops(){
   const name=bcbShopAt(seed,i);
   let art=bcbShopArt.get(name);
   if(!art){
-   art=new Image();art.src='assets/scenery/shops/'+name+'.webp';
+   art=new Image();art.src='assets/scenery/shops/'+name+'.webp'+(name==='burgers'?'?v=soda2':'');
    bcbShopArt.set(name,art);
   }
   const x=i*BCB_SHOP_WIDTH-scroll;
@@ -693,7 +701,7 @@ drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBa
 muzzlePoint=function(){
  const p=mazeOriginal.muzzlePoint();
  if(!mazeActive)return p;
- const x=hero.x+(p.x-hero.x)*MAZE_HERO_SCALE,y=hero.y+MAZE_BODY_HALF-2+(p.y-hero.y)*MAZE_HERO_SCALE;
+ const x=hero.x+(p.x-hero.x)*arenaHeroScale(),y=hero.y+arenaHalfHeight()-2+(p.y-hero.y)*arenaHeroScale();
  return mazeTraceClear(hero.x,hero.y,x,y)?{x,y}:{x:hero.x,y:hero.y};
 };
 move=function(dt){
@@ -708,7 +716,7 @@ move=function(dt){
  const diff=Math.atan2(Math.sin(target-hero.yaw),Math.cos(target-hero.yaw));
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
- const oldX=hero.x,oldY=hero.y,nx=Math.max(27,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-MAZE_BODY_HALF:MAZE_BODY_HALF,Math.min(H-MAZE_BODY_HALF,hero.y+hero.dy*step));
+ const oldX=hero.x,oldY=hero.y,nx=Math.max(27,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));
  if(mazeCanOccupy(nx,ny,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=ny}
  else{
   if(mazeCanOccupy(nx,hero.y,MAZE_PLAYER_RADIUS))hero.x=nx;
@@ -763,7 +771,7 @@ function updateMazeGoblinSmoke(dt,now){
   const nx=x+shot.dx*step,ny=y+shot.dy*step;
   shot.age+=dt;
   if(!mazeTraceClear(x,y,nx,ny,shot.radius)){mazeGoblinSmokeShots.splice(i,1);continue}
-  if(mazeHeroDistance(x,y,nx,ny)<=shot.radius+MAZE_BODY_RADIUS){
+  if(mazeHeroDistance(x,y,nx,ny)<=shot.radius+arenaBodyRadius()){
    mazeGoblinSmokeShots.splice(i,1);
    if(bcbProtected()||now<nextSmokeDamageAt)return;
    nextSmokeDamageAt=now+850;
@@ -795,7 +803,7 @@ function drawGoblinSmokeShots(shots){
   }
  }
 }
-drawHero=function(){if(!mazeActive)return mazeOriginal.drawHero();ctx.save();ctx.translate(hero.x,hero.y+MAZE_BODY_HALF-2);ctx.scale(MAZE_HERO_SCALE,MAZE_HERO_SCALE);ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
+drawHero=function(){if(!mazeActive)return mazeOriginal.drawHero();ctx.save();ctx.translate(hero.x,hero.y+arenaHalfHeight()-2);ctx.scale(arenaHeroScale(),arenaHeroScale());ctx.translate(-hero.x,-hero.y);mazeOriginal.drawHero();ctx.restore()};
 function drawArenaSpider(s){
  ctx.save();ctx.translate(s.x,s.y);ctx.scale(MAZE_SPIDER_SCALE,MAZE_SPIDER_SCALE);
  ctx.translate(-s.x,-s.y);mazeOriginal.drawSpider([s]);ctx.restore();
@@ -806,7 +814,7 @@ drawSpider=function(){
 };
 function drawBcbEnemy(a,draw){
  // Fade across the edge, but keep close threats visible near the player.
- const edge=Math.min(a.x,W-a.x);
+ const edge=Math.min(a.x,W-a.x)/(a.nextShot!=null?2.5:1);
  if(edge<=-70)return;
  const opacity=Math.min(1,Math.max(0,(edge+38)/110));
  const close=Math.max(0,Math.min(1,(180-Math.hypot(a.x-hero.x,a.y-hero.y))/90));
@@ -816,12 +824,12 @@ function drawBcbEnemy(a,draw){
 }
 function drawBomCast(now){
  // Use stable floor contacts, not bobbing, recoil or raised arms.
- const cast=[{feet:hero.y+MAZE_BODY_HALF-2+MAZE_HERO_SCALE,draw:drawHero}];
+ const cast=[{feet:hero.y+arenaHalfHeight()-2+arenaHeroScale(),draw:drawHero}];
  for(const s of spiders)cast.push({feet:s.y+20*MAZE_SPIDER_SCALE,draw:()=>drawBcbEnemy(s,()=>drawArenaSpider(s))});
- if(robot)cast.push({feet:robot.y+40*MAZE_ROBOT_SCALE,draw:()=>drawBcbEnemy(robot,drawRobot)});
+ if(robot)cast.push({feet:robot.y+40*arenaRobotScale(),draw:()=>drawBcbEnemy(robot,drawRobot)});
  if(goblin)cast.push({feet:goblin.y+49*MAZE_GOBLIN_SCALE,draw:()=>drawBcbEnemy(goblin,drawGoblin)});
  const e=bcbExtras();
- if(e?.robot)cast.push({feet:e.robot.y+40*MAZE_ROBOT_SCALE,draw:()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot))});
+ if(e?.robot)cast.push({feet:e.robot.y+40*arenaRobotScale(),draw:()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot))});
  if(e?.goblin)cast.push({feet:e.goblin.y+49*MAZE_GOBLIN_SCALE,draw:()=>withBcbExtras(()=>drawBcbEnemy(goblin,drawGoblin))});
  if(mazeDot.x>=-90&&mazeDot.x<=W+90)
   cast.push({feet:mazeDot.y+46*1.90125,draw:()=>drawMazeGirl(now)});
@@ -829,15 +837,15 @@ function drawBomCast(now){
  for(const actor of cast)actor.draw();
  drawMazeAura(now);
 }
-drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(MAZE_ROBOT_SCALE,MAZE_ROBOT_SCALE);ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
+drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(),arenaRobotScale());ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
 drawGoblin=function(){if(!mazeActive)return mazeOriginal.drawGoblin();if(!goblin)return;ctx.save();ctx.translate(goblin.x,goblin.y);ctx.scale(MAZE_GOBLIN_SCALE,MAZE_GOBLIN_SCALE);ctx.translate(-goblin.x,-goblin.y);mazeOriginal.drawGoblin();ctx.restore()};
 
 checkEnemyContact=function(now){
  if(!mazeActive)return mazeOriginal.checkEnemyContact(now);
  if(playerDead||bcbProtected()||now<nextDamageAt)return;
  const heroCenterY=hero.y;
- const spiderTouch=spiders.find(s=>mazeHeroDistance(s.x,s.y)<=s.radius+MAZE_BODY_RADIUS);
- const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&mazeHeroDistance(a.x,a.y)<=45+MAZE_BODY_RADIUS);
+ const spiderTouch=spiders.find(s=>mazeHeroDistance(s.x,s.y)<=s.radius+arenaBodyRadius());
+ const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&mazeHeroDistance(a.x,a.y)<=arenaRobotRadius()+arenaBodyRadius());
  const attacker=robotTouch||spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
@@ -962,7 +970,7 @@ function progressMazeWave(now){
 }
 function mazeStartRound(now=gameNow()){
  mazeActive=true;roundStartedAt=now;overtimeSteps=0;roundNumber=1;freePlay=true;roundWon=false;
- buildMaze();const spawn=mazeCellCenter(1,1);hero.x=spawn.x;hero.y=Math.max(spawn.y,MAZE_BODY_HALF);hero.dx=1;hero.dy=0;hero.phase=0;
+ buildMaze();const spawn=mazeCellCenter(1,1);hero.x=spawn.x;hero.y=Math.max(spawn.y,arenaHalfHeight());hero.dx=1;hero.dy=0;hero.phase=0;
  notes.length=0;sheetNotes=[];sheetNoteCount=0;notesPlacedThisRound=2;roundChords=[];currentSheetPage=0;sheetFlipStartedAt=0;
  spiders=[];spiderBursts=[];robot=null;robotRespawnAt=0;robotBurst=null;robotBolts.length=0;roundClearEffects=[];roundClearConfetti=[];collectionStartedAt=0;pointAwards.length=0;
  goblin=null;goblinRespawnAt=0;goblinBurst=null;goblinEatCount=0;goblinEatenNotes=[];mazeGoblinSmokeShots=[];mazeNextSmokeAt=now+1800;nextSmokeDamageAt=0;
@@ -1223,6 +1231,7 @@ restoreRunProgress=function(saved){
  }
  if(saved.mazeDot){
   Object.assign(mazeDot,saved.mazeDot);
+  if(mazeMode===WALK_SELECTION)mazeDot.y=bcbWalkY();
   if(mazeMode===WALK_SELECTION){
    // Older saves stored only the last screen position and camera offset.
    mazeDot.worldX=saved.mazeDot.worldX??(mazeDot.scroll+mazeDot.x);
@@ -1256,10 +1265,10 @@ restoreRunProgress=function(saved){
  notes.length=0;notes.push(...(saved.notes??[]));
  scaleMazePositions(W/(saved.arenaWidth||960));
  if(mazeMode===WALK_SELECTION&&saved.mazeDot?.scroll==null){
-  hero.x=W*.16;hero.y=mazeDot.y=H*.56;mazeDot.x=mazeDot.worldX=hero.x+320;mazeDot.facing=1;
+  hero.x=W*.16;hero.y=mazeDot.y=bcbWalkY();mazeDot.x=mazeDot.worldX=hero.x+320;mazeDot.facing=1;
   mazeDot.walking=!mazeDot.stage&&!mazeDot.boomUntil;
  }
- if(mazeMode===WALK_SELECTION)hero.y=Math.max(hero.y,BCB_SHOP_HEIGHT+6-MAZE_BODY_HALF);
+ if(mazeMode===WALK_SELECTION)hero.y=Math.max(Math.min(hero.y,H-arenaHalfHeight()),BCB_SHOP_HEIGHT+6-arenaHalfHeight());
  if(!mazeCanOccupy(hero.x,hero.y)){
   const cell=mazeNearestOpenCell(hero.x,hero.y);
   Object.assign(hero,mazeCellCenter(cell.x,cell.y));

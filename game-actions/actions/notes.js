@@ -134,7 +134,7 @@ function updateAndDrawNotes(dt,now){
 }
 
 function noteHitsPair(n,startX,startY,now){
-   if(robot&&noteHitsActor(n,robot,mazeActive?45:60,startX,startY)){robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);return true}
+   if(robot&&noteHitsActor(n,robot,mazeActive?arenaRobotRadius():60,startX,startY)){robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);return true}
    if(goblin&&noteHitsActor(n,goblin,mazeActive?43.5:58,startX,startY)){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);return true}
  return false;
 }

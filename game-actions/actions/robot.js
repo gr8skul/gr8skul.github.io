@@ -20,7 +20,7 @@ function robotFacing(){
  return robotBolts[0]?.side??(hero.x<robot.x?-1:1);
 }
 function robotLaserArm(side){
- const scale=mazeActive?MAZE_ROBOT_SCALE:1;
+ const scale=mazeActive?arenaRobotScale():1;
  return {x:robot.x+side*50*scale,y:robot.y+(Math.sin(robot.phase)*2.5-12)*scale};
 }
 
@@ -83,7 +83,7 @@ function updateRobot(dt,now){
     for(let j=0;j<steps;j++){
      const x=beam.x+Math.cos(beam.angle)*step,y=beam.y+Math.sin(beam.angle)*step;
      if(!mazeCanOccupy(x,y,5)){robotBolts.splice(i,1);break}
-     if(!playerDead&&mazeHeroDistance(beam.x,beam.y,x,y)<=MAZE_BODY_RADIUS+5&&mazeTraceClear(x,y,hero.x,hero.y,1)){
+     if(!playerDead&&mazeHeroDistance(beam.x,beam.y,x,y)<=arenaBodyRadius()+5&&mazeTraceClear(x,y,hero.x,hero.y,1)){
       robotBolts.splice(i,1);applyRobotBoltHit(now);break;
      }
      beam.x=x;beam.y=y;beam.travel+=step;
