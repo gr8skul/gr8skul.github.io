@@ -16,6 +16,7 @@ function frame(realNow){
  if(mazeActive&&fireStickState.id!==null)hero.phase=0;
  else move(dt);
  updateFireStick(now);
+ if(mazeActive&&mazeMode===WALK_SELECTION)resolveBcbPayoutHit(dt,now);
  updateSpider(dt,now);
  updateRobot(dt,now);
  updateGoblin(dt,now);

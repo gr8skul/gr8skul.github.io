@@ -715,7 +715,7 @@ function updateMazeGoblinSmoke(dt,now){
   if(!mazeTraceClear(x,y,nx,ny,shot.radius)){mazeGoblinSmokeShots.splice(i,1);continue}
   if(mazeHeroDistance(x,y,nx,ny)<=shot.radius+MAZE_BODY_RADIUS){
    mazeGoblinSmokeShots.splice(i,1);
-   if(now<nextSmokeDamageAt)return;
+   if(bcbProtected()||now<nextSmokeDamageAt)return;
    nextSmokeDamageAt=now+850;
    loseJoy();
    hurtUntil=now+850;nextDamageAt=now+1050;
@@ -784,7 +784,7 @@ drawGoblin=function(){if(!mazeActive)return mazeOriginal.drawGoblin();if(!goblin
 
 checkEnemyContact=function(now){
  if(!mazeActive)return mazeOriginal.checkEnemyContact(now);
- if(playerDead||now<nextDamageAt)return;
+ if(playerDead||bcbProtected()||now<nextDamageAt)return;
  const heroCenterY=hero.y;
  const spiderTouch=spiders.find(s=>mazeHeroDistance(s.x,s.y)<=s.radius+MAZE_BODY_RADIUS);
  const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&mazeHeroDistance(a.x,a.y)<=45+MAZE_BODY_RADIUS);
@@ -1063,6 +1063,10 @@ function awardMazeBonus(now,hitAt){
   updateLifeDisplay();syncFireCadence();
   pulseHud('lifeBar');
 }
+function bcbProtected(){
+ return mazeActive&&mazeMode===WALK_SELECTION&&
+  (mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
+}
 function liftMazeGirl(now){
  const b=mazeDot;
  if(playerDead||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
@@ -1074,6 +1078,7 @@ function liftMazeGirl(now){
   }else{
    stopBarbieWalk();
    b.revealAt=now;b.stage=0;b.lowerAt=0;
+   hurtUntil=whiteFlashUntil=0;
   }
   return;
  }

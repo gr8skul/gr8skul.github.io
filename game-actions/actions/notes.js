@@ -71,14 +71,31 @@ function noteHitsActor(n,actor,radius,startX,startY){
  return pointSegmentDistance(actor.x,actor.y,startX,startY,n.x,n.y)<=radius+n.contactRadius&&
   mazeTraceClear(n.x,n.y,actor.x,actor.y,1);
 }
-function updateAndDrawNotes(dt,now){
- for(let i=notes.length-1;i>=0;i--){
-   const n=notes[i],startX=n.x,startY=n.y;n.age+=dt;
+function advanceGameNote(n,dt){
    if(n.targetX!==undefined){
      const dx=n.targetX-n.x,dy=n.targetY-n.y,distance=Math.hypot(dx,dy),step=420*dt;
      if(distance<=step){n.x=n.targetX;n.y=n.targetY;n.reached=true}
      else if(distance>0){n.x+=dx/distance*step;n.y+=dy/distance*step}
    }else{n.x+=n.dx*420*dt;n.y+=n.dy*420*dt}
+}
+// Resolve the winning note before enemy collisions on the same frame.
+function resolveBcbPayoutHit(dt,now){
+ if(mazeDot.hitCount!==BCB_PAYOUT_HITS-1||playerDead||bcbProtected())return;
+ for(let i=notes.length-1;i>=0;i--){
+  const n=notes[i];
+  if(n.type!==0)continue;
+  const end={...n};
+  advanceGameNote(end,dt);
+  if(!mazeTraceClear(n.x,n.y,end.x,end.y)||!mazeSegmentHitsDot(n.x,n.y,end.x,end.y))continue;
+  notes.splice(i,1);
+  liftMazeGirl(now);
+  return;
+ }
+}
+function updateAndDrawNotes(dt,now){
+ for(let i=notes.length-1;i>=0;i--){
+   const n=notes[i],startX=n.x,startY=n.y;n.age+=dt;
+   advanceGameNote(n,dt);
    if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){notes.splice(i,1);continue}
    if(mazeActive&&n.type===0&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
     liftMazeGirl(now);
