@@ -1,7 +1,7 @@
 'use strict';
 // This adapter loads only on diddler.html, after the normal BCB scripts.
 (()=>{
-const rules={hits:3,camera:3,prize:4,window:5000,interval:2350,spacing:330,speed:310};
+const rules={pause:950,prize:4,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
 const hint=document.getElementById('bossHint');
 let finale,redNote;
@@ -18,7 +18,7 @@ function redSprite(sheet){
 }
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
-let elf,crew,duel;
+let elf,duel;
 function loadArt(url,rows){
  return new Promise((resolve,reject)=>{
   const art=new Image();
@@ -52,7 +52,7 @@ showGameMenu=function(message,level,finished=false){
  gameMessage.textContent=finished?message:'The Diddler';
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
- hint.textContent=finished?'Camera first. Then one whole note to the guitar.':'Whole notes pull Barbie toward GS. Shoot down red notes to protect her. Take down the camera, then hit the guitar with a whole note.';
+ hint.textContent='Land whole notes on Barbie and block red notes. Any note that hits The Diddler briefly stops his playing.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
@@ -70,20 +70,21 @@ startMazeWave=function(number,now){
  mazeWave={number:1,doors:[],arrivals:[]};
  bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
  hero.x=W*.19;hero.y=438-streetOffset(hero);
- mazeDot.walking=false;duel={cam:rules.camera,hp:rules.hits,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],hint:'',until:0,flash:0,width:W};
+ mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W};
 };
-function setPhase(name,now){
- if(name==='live')duel.cam=rules.camera;
- duel.phase=name;duel.since=now;duel.next=now+620;duel.shots=[];duel.queue=[];duel.until=0;
+function interrupt(d,now){
+ const delay=now+rules.pause-Math.max(now,d.pauseUntil);
+ d.pauseUntil=now+rules.pause;
+ d.next+=delay;
+ for(const shot of d.queue)shot.at+=delay;
 }
-function say(text,now){duel.hint=text;duel.until=now+850}
 function end(message){
  duel.phase='done';notes.length=0;duel.shots=[];duel.queue=[];
  showGameMenu(message,WALK_SELECTION,true);
 }
 function spots(){
- const bossX=W*.81,camX=W*.46;
- return {bossX,camX,gx:bossX-13,gy:257,cx:camX+8,cy:418};
+ const bossX=W*.81;
+ return {bossX,gx:bossX-13,gy:257};
 }
 // Fixed arena with the normal street movement, including thumb clearance.
 scrollBom=function(){hero.x=Math.max(hero.x,stickClearance())};
@@ -96,9 +97,6 @@ updateBarbieWalk=()=>{mazeDot.walking=false};
 progressMazeWave=resolveBcbPayoutHit=()=>{};
 const normalMove=move;
 move=dt=>{if(!duel?.lost)normalMove(dt)};
-function cameraHit(now){
- if(duel.phase==='live'&&!--duel.cam)setPhase('quiet',now);
-}
 function pull(side,now){
  const d=duel,b=mazeDot;
  if(side>0)d.impact={at:now,x:b.x,y:streetY(b)};
@@ -107,7 +105,7 @@ function pull(side,now){
  stopBarbieWalk();
  Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now,walkStep:0,rings:[]});
  d.lost=side>0;d.shots=[];d.queue=[];d.contact=0;
- if(!d.lost)d.prize=0;
+
  hurtUntil=whiteFlashUntil=0;
 }
 function sequence(dt,now){
@@ -127,11 +125,11 @@ function sequence(dt,now){
  }else updateBcbCycle(dt,now);
  b.walking=false;
  if(b.auraStart!=null&&!d.contact){
-  const {x,y,r,gap}=mazeAuraGeometry(now),{gx,gy,cx,cy}=spots();
-  const [u,v]=d.lost?[gx,gy]:[cx,cy];
+  const {x,y,r,gap}=mazeAuraGeometry(now),{gx,gy}=spots();
+  const [u,v]=[gx,gy];
   if(Math.hypot(Math.abs(x-u)-gap,y-v)<=r+25){
    d.contact=now;
-   if(!d.lost)cameraHit(now);
+
   }
  }
  updateMazeAura(now);
@@ -141,17 +139,12 @@ updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
  const d=duel;d.dt=dt;
  sequence(dt,now);
+ if(!d.lost&&d.contact&&now-d.contact>=1800){end('Gr8skul wins!');return}
  if(bcbProtected()||playerDead){
   d.shots=[];d.queue=[];d.since+=dt*1000;d.next=now+900;
   return;
  }
- const age=now-d.since;
- if(d.phase==='shock'&&age>=1550){
-  if(!d.hp){end('Gr8skul wins!');return}
-  setPhase('live',now);
- }
- if(d.phase==='quiet'&&age>=rules.window)setPhase('live',now);
- if(d.phase==='live')launch(d,now);
+ if(now>=d.pauseUntil)launch(d,now);
 };
 function launch(d,now){
  if(now>=d.next&&!d.queue.length){
@@ -171,7 +164,7 @@ function launch(d,now){
 }
 function shotScale(y){
  const depth=Math.max(0,Math.min(1,(y-135)/(H-151)));
- return .86+.44*depth+.27*depth*depth;
+ return .53+.88*depth+.57*depth*depth;
 }
 function steer(n,dt,now,claimed){
  if(!n.lane){
@@ -225,26 +218,18 @@ updateGoblin=updateRobot=updateGoblinEffects=updateBcbExtras=()=>{};
 const hitsBarbie=mazeSegmentHitsDot;
 mazeSegmentHitsDot=()=>false;
 noteHitsPair=function(n,x,y,now){
- const d=duel,{gx,gy,cx,cy}=spots();
+ const d=duel,{gx,gy}=spots();
  if(!d||d.phase==='done'||bcbProtected())return false;
  const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<10+20*shotScale(s.y));
  if(block>=0){d.shots.splice(block,1);return true}
  if(n.type===0&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){pull(-1,now);return true}
  const hit=(u,v,w,h)=>pointSegmentDistance(0,0,(x-u)/w,(y-v)/h,(n.x-u)/w,(n.y-v)/h)<=1;
- if(d.phase==='live'&&hit(cx,cy,72,92)){
-  cameraHit(now);return true;
- }
- if(!hit(gx,gy,40,46))return false;
- if(d.phase==='live')say('Cut the camera first',now);
- else if(d.phase==='quiet'){
-  if(n.type!==0)say('Wait a beat • whole notes only',now);
-  else{d.hp--;setPhase('shock',now);}
- }
+ if(!hit(gx,gy,86,65)&&!hit(gx+13,gy-67,54,67)&&!hit(gx+13,gy+95,48,93))return false;
+ interrupt(d,now);
  return true;
 };
 function drawSprite(sheet,index,x,y,height,turn){
  ctx.save();ctx.translate(x,y);
- ctx.fillStyle='#190c2288';ctx.beginPath();ctx.ellipse(0,0,height*.21,10,0,0,Math.PI*2);ctx.fill();
  ctx.rotate(turn);
  ctx.drawImage(sheet,index%4*384,Math.floor(index/4)*512,384,512,-height*.375,-height,height*.75,height);ctx.restore();
 }
@@ -252,19 +237,14 @@ function label(text,x,y,size,color){
  ctx.save();ctx.textAlign='center';ctx.font='900 '+size+'px system-ui';ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle='#211021';ctx.fillStyle=color;
  ctx.strokeText(text,x,y,W*.94);ctx.fillText(text,x,y,W*.94);ctx.restore();
 }
-function mark(x,y,r){
- ctx.save();ctx.strokeStyle='#ffee89';ctx.lineWidth=3;
- for(let i=0;i<4;i++){ctx.beginPath();let a=i*Math.PI/2+.4;ctx.arc(x,y,r,a,a+.72);ctx.stroke()}
- ctx.restore();
-}
 drawBomCast=function(now){
- if(!duel||!elf||!crew)return;
- const d=duel,age=now-d.since,live=d.phase==='live',quiet=d.phase==='quiet',shock=d.phase==='shock';
- const {gx,gy,cx,cy,bossX,camX}=spots();
- const pose=live?[0,1,2,3,2,1][Math.floor(age/150)%6]:shock?(age<425?6:7):age<400?4:5;
+ if(!duel||!elf||!finale)return;
+ const d=duel,shock=!d.lost&&!!d.contact,quiet=now<d.pauseUntil,live=!quiet&&!shock;
+ const age=shock?now-d.contact:quiet?now-d.pauseUntil+rules.pause:now-d.since;
+ const {bossX}=spots();
+ const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/150)%6]:shock?(age<425?6:7):age<400?4:5;
  const cast=[
   [449,()=>d.lost&&d.contact?drawSprite(finale,6,bossX,449,328,0):drawSprite(elf,pose,bossX,449,328,live?.012*Math.sin(now/150):shock?.05*Math.sin(age/40)*Math.exp(-age/430):0)],
-  [514,()=>drawSprite(crew,live?(Math.sin(now/520)>.55?1:0):quiet&&age<430?2:3,camX,514,220,0)]
  ];
  for(const actor of [hero,mazeDot]){
   const feet=streetFeet(actor);
@@ -308,32 +288,26 @@ drawBomCast=function(now){
   glow.addColorStop(0,n.lane?'#eeff64ee':'#ffb097ff');glow.addColorStop(1,n.lane?'#abff0000':'#ff002200');
   ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
   if(flames.naturalWidth)ctx.drawImage(flames,f%2*160,Math.floor(f/2)*160,160,160,-46,-49,92,88);
-  // A dark center separates the glyph from bright storefronts and flames.
-  ctx.beginPath();ctx.ellipse(0,0,23,30,0,0,Math.PI*2);
-  ctx.fillStyle=n.lane?'#101022dd':'#210315';ctx.fill();
   if(!n.lane){
-   ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();
    ctx.shadowColor='#ff142e';ctx.shadowBlur=7;
    ctx.drawImage(redNote,-27,-36,54,72);
   }
   else ctx.drawImage(finale,1152,512,384,512,-27,-36,54,72);
   ctx.restore();
  }
- if(live)mark(cx,cy,84);else if(quiet)mark(gx,gy,48);
- if(shock)label(age<425?'?!':'−1 HP',bossX,110,27,'#ffbe62');
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
- const action=now<d.until?d.hint:live?'Block red notes • Hit the cameraman':quiet?'Whole note → white guitar':'Raging confusion!';
+ const action=quiet?'The Diddler paused!':'Land whole notes on Barbie • Block red notes';
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
- label('GS        CAMERA '+d.cam+'/3     •     BOSS '+d.hp+'/3       DIDDLER',W/2,80,19,'#ffe6aa');
+ label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
  ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
  ctx.fillStyle='#b0d01d';ctx.fillRect(W/2,87,235,5);
  ctx.fillStyle='white';ctx.fillRect(W/2+235*d.prize/rules.prize-4,84,8,11);
  label(action,W/2,113,18,quiet?'#7fffc5':'#fff6e1');
- if(quiet){ctx.fillStyle='#79ffc8';ctx.fillRect(W/2-254,117,508*Math.max(0,1-age/rules.window),3)}
+ if(quiet){ctx.fillStyle='#79ffc8';ctx.fillRect(W/2-254,117,508*Math.max(0,1-age/rules.pause),3)}
 };
 showGameMenu(title,WALK_SELECTION);
 startButton.disabled=true;
-Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/crew.webp',1),loadArt('assets/diddler/finale.webp',2)]).then(images=>{
- [elf,crew,finale]=images;redNote=redSprite(finale);startButton.disabled=false;
+Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2)]).then(images=>{
+ [elf,finale]=images;redNote=redSprite(finale);startButton.disabled=false;
 }).catch(()=>{hint.textContent='Boss artwork failed to load. Refresh to retry.'});
 })();
