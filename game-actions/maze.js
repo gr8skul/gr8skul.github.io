@@ -495,6 +495,11 @@ function scrollBom(oldX){
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
  const dx=hero.x-oldX;
+ if(dx){
+  const dir=Math.sign(dx);
+  if(mazeWave.runDir&&dir!==mazeWave.runDir)mazeWave.turned=true;
+  mazeWave.runDir=dir;
+ }
  const d=dx>0?Math.min(dx,Math.max(0,hero.x-.60*W)):
   Math.max(dx,-b.scroll,Math.min(0,hero.x-.34*W));
  if(!d)return;
@@ -520,7 +525,7 @@ function bcbWalkY(){return BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.06-85}
 function arenaHeroScale(){return mazeMode===WALK_SELECTION?1.145:MAZE_HERO_SCALE}
 function arenaHalfHeight(){return frameHeight*SPRITE_SCALE*arenaHeroScale()/2}
 function arenaBodyRadius(){return 19.5*arenaHeroScale()/MAZE_HERO_SCALE}
-function arenaRobotScale(){return MAZE_ROBOT_SCALE*(mazeMode===WALK_SELECTION?2.5:1)}
+function arenaRobotScale(){return MAZE_ROBOT_SCALE*(mazeMode===WALK_SELECTION?1.25:1)}
 function arenaRobotRadius(){return 45*arenaRobotScale()/MAZE_ROBOT_SCALE}
 const bcbShopNames=['dive','arcade','films','burgers','music','records','chins'];
 const bcbShopArt=new Map();
@@ -745,11 +750,51 @@ updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt
  mazeOriginal.updateSpider(dt,now);
  for(const s of spiders){const p=old.get(s);if(p){s.x=p.x;s.y=p.y}else{const c=mazeNearestOpenCell(s.x,s.y),q=mazeCellCenter(c.x,c.y);s.x=q.x;s.y=q.y}mazeMoveActor(s,dt,86);s.radius=39.375}
 };
+// Keep the assignment while running so the retreating Goblin cannot
+// resume pursuit just because the camera moved past him.
+function bcbHoldBack(){
+ const other=bcbExtras()?.goblin;
+ if(!other||!goblin){
+  if(other)other.retreat=false;
+  if(goblin)goblin.retreat=false;
+  mazeWave.turned=false;
+  return;
+ }
+ const dist=a=>Math.hypot(a.x-hero.x,a.y-hero.y);
+ const visible=a=>a.x>=0&&a.x<=W;
+ let reserve=goblin.retreat?goblin:other.retreat?other:null;
+ if(!reserve||mazeWave.turned){
+  const toward=reserve&&mazeWave.turned&&(reserve.x-hero.x)*mazeWave.runDir>0;
+  if(toward)reserve=reserve===other?goblin:other;
+  else if(visible(goblin)!==visible(other))reserve=visible(goblin)?other:goblin;
+  else reserve=dist(goblin)>dist(other)?goblin:other;
+ }
+ mazeWave.turned=false;
+ for(const a of [goblin,other])a.retreat=a===reserve;
+}
+function retreatGoblin(dt,now){
+ mazeNextSmokeAt=now+1400;
+ mazePlans.delete(goblin);
+ const {x,y}=goblin;
+ goblin.walking=false;
+ if(playerDead||x<-85||x>W+85)return;
+ const step=115*dt,dir=x<hero.x?-1:1;
+ for(const slope of [0,1,-1]){
+  const dx=dir*step/Math.hypot(1,slope),nx=x+dx,ny=y+slope*Math.abs(dx);
+  if(!mazeCanEnemyOccupy(goblin,nx,ny))continue;
+  goblin.x=nx;goblin.y=ny;goblin.walking=true;
+  advanceEnemyWalk(goblin,x,y);break;
+ }
+}
 updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt,now);
  if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){
   const point=mazeRespawnPoint();
   if(!point){goblinRespawnAt=now+250;return}
   spawnGoblin(now);Object.assign(goblin,point);goblinRespawnAt=0;
+ }
+ if(mazeMode===WALK_SELECTION){
+  if(!bcbOriginals)bcbHoldBack();
+  if(goblin?.retreat){retreatGoblin(dt,now);return}
  }
  const old=goblin?{x:goblin.x,y:goblin.y}:null,spiderStart=spiders.length;
  mazeOriginal.updateGoblin(dt,now);
@@ -771,7 +816,7 @@ function mazeGoblinMouth(){
 }
 function updateMazeGoblinSmoke(dt,now){
  if(!mazeActive||playerDead)return;
- if(goblin&&now>=mazeNextSmokeAt){
+ if(goblin&&!goblin.retreat&&now>=mazeNextSmokeAt){
   const origin=mazeGoblinMouth(),targetX=hero.x,targetY=hero.y;
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
@@ -826,8 +871,9 @@ drawSpider=function(){
  for(const s of spiders)drawArenaSpider(s);
 };
 function drawBcbEnemy(a,draw){
- // Fade across the edge, but keep close threats visible near the player.
- const edge=Math.min(a.x,W-a.x)/(a.nextShot!=null?2.5:1);
+ // Canvas clipping keeps the left exit opaque. Retain the right entrance fade.
+ const edge=(W-a.x)/(a.nextShot!=null?1.25:1);
+ if(edge>=72){draw();return}
  if(edge<=-70)return;
  const opacity=Math.min(1,Math.max(0,(edge+38)/110));
  const close=Math.max(0,Math.min(1,(180-Math.hypot(a.x-hero.x,a.y-hero.y))/90));
