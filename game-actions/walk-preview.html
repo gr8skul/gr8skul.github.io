@@ -1,0 +1,35 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Barbie Come Back · Walk cycles</title>
+<style>body{margin:0;background:#1b1422;color:#ffe8bc;font:600 16px system-ui;text-align:center}main{max-width:760px;margin:4vh auto}canvas{width:100%;display:block}h1{font-size:clamp(20px,5vw,32px)}button{background:#ffe8bc;border:none;border-radius:7px;padding:10px 20px;margin:10px 4px;font:inherit;color:#331d2a;cursor:pointer}span{display:inline-block;width:48%}</style>
+<main><h1>Barbie Come Back</h1><span>Toward you</span><span>Away from you</span>
+<canvas width="960" height="550" aria-label="Front and rear walk cycles"></canvas>
+<button id="toggle">Pause</button><button id="next">Next frame</button><button id="speed">Half speed</button></main>
+<script>
+const ctx=document.querySelector('canvas').getContext('2d'),sheet=new Image(),road=new Image();
+sheet.src='assets/characters/girl/walk-depth.webp';
+road.src='assets/scenery/bcb-street.webp';
+let time=0,last=0,playing=true,rate=1;
+const toggle=document.querySelector('#toggle'),next=document.querySelector('#next'),speed=document.querySelector('#speed');
+function play(v){playing=v;toggle.textContent=v?'Pause':'Play'}
+toggle.onclick=()=>play(!playing);
+next.onclick=()=>{play(false);time=(Math.floor(time/130)+1)*130};
+speed.onclick=()=>{rate=rate===1 ? .5 : 1;speed.textContent=rate===1?'Half speed':'Normal speed'};
+function frame(now){
+ if(playing)time+=Math.min(60,now-last)*rate;
+ last=now;
+ ctx.clearRect(0,0,960,550);
+ if(road.naturalWidth)ctx.drawImage(road,-340,0,1650,550);
+ const step=Math.floor(time/130)%8,col=step%4;
+ for(let row=0;row<2;row++){
+  const flip=(step>=4)!==(row===1&&col===3);
+  const center=row?[101,99,100,98][col]:[100,99,99,99][col];
+  const k=410/(row?244:238);
+  ctx.save();ctx.translate(240+480*row,484);
+  ctx.fillStyle='#23132066';ctx.beginPath();ctx.ellipse(0,0,82,13,0,0,2*Math.PI);ctx.fill();
+  ctx.scale(flip?-k:k,k);
+  if(sheet.naturalWidth)ctx.drawImage(sheet,col*192,row*256,192,256,-center,row?-248:col?-244:-246,192,256);
+  ctx.restore();
+ }
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></html>

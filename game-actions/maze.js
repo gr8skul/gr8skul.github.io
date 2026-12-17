@@ -131,6 +131,9 @@ function mazePlanMove(actor,destination,plan,now){
   const y=hero.y+Math.max(-85,Math.min(85,(hero.y-plan.sample.y)*scale));
   if(mazeTraceClear(hero.x,hero.y,x,y,radius))goal={x,y};
  }
+ if(mazeMode===WALK_SELECTION&&destination===hero&&spiders.includes(actor)){
+  goal={x:goal.x,y:Math.min(H-streetOffset(actor),goal.y+streetOffset(hero)-streetOffset(actor))};
+ }
  plan.sample={x:hero.x,y:hero.y,time:now};
  // Circle the predicted position from opposite directions and seek a clear firing lane.
  if(destination===hero&&(actor===robot||actor===goblin)){
@@ -265,7 +268,7 @@ function mazeEnemySpacing(actor,other){
 function mazeCanEnemyOccupy(actor,x,y){
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION){
-  if(x+mazeDot.scroll<radius||y<bcbMinY(actor)||y>H-(actor.nextShot!=null?40*arenaRobotScale():radius))return false;
+  if(x+mazeDot.scroll<radius||y<bcbMinY(actor)||y>H-streetOffset(actor))return false;
  }else if(!mazeCanOccupy(x,y,radius))return false;
  for(const other of mazeEnemyActors()){
   if(other===actor)continue;
@@ -335,7 +338,7 @@ function pursueBcb(actor,dt,speed){
 }
 function mazeMoveActorTo(actor,destination,dt,speed){
  if(!actor||playerDead||!destination)return;
- if(mazeMode===WALK_SELECTION)actor.y=Math.max(bcbMinY(actor),actor.nextShot!=null?Math.min(actor.y,H-40*arenaRobotScale()):actor.y);
+ if(mazeMode===WALK_SELECTION)actor.y=Math.max(bcbMinY(actor),Math.min(actor.y,H-streetOffset(actor)));
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION&&(actor.x<radius||actor.x>W-radius)){
   pursueBcb(actor,dt,speed);return;
@@ -420,20 +423,44 @@ function mazeBodyDistance(x,y,half,ax,ay,bx,by){
   pointSegmentDistance(ax,ay,x,top,x,bottom),pointSegmentDistance(bx,by,x,top,x,bottom));
 }
 // A projectile must cross the player's lane, even when the sprites overlap vertically.
+// Actor coordinates are stable physics anchors. Scale artwork around its ground contact.
+function streetOffset(a){
+ if(a===hero)return arenaHalfHeight()-2+arenaHeroScale();
+ if(a===mazeDot)return 85;
+ if(a.nextShot!=null)return 40*arenaRobotScale();
+ return a.id!=null?20*MAZE_SPIDER_SCALE:49*MAZE_GOBLIN_SCALE;
+}
+function streetFeet(a){return a.y+streetOffset(a)}
+function streetDepth(a){
+ if(!mazeActive||mazeMode!==WALK_SELECTION)return 1;
+ return .86+.32*Math.max(0,Math.min(1,(streetFeet(a)-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT)));
+}
+function streetY(a,y=a.y){return y+(1-streetDepth(a))*(streetFeet(a)-y)}
+function streetPoint(a,x,y){
+ if(!mazeActive||mazeMode!==WALK_SELECTION)return {x,y};
+ return {x:a.x+(x-a.x)*streetDepth(a),y:streetY(a,y)};
+}
+function spiderContact(s){
+ if(mazeMode!==WALK_SELECTION)return mazeHeroDistance(s.x,s.y)<=s.radius+arenaBodyRadius();
+ const dx=(s.x-hero.x)/(s.radius*.85*streetDepth(s)+arenaBodyRadius()*.82*streetDepth(hero));
+ const dy=(streetFeet(s)-streetFeet(hero))/(16*streetDepth(s));
+ return dx*dx+dy*dy<=1;
+}
 function arenaShotHits(x,y,nx,ny,r){
  if(mazeMode!==WALK_SELECTION)return mazeHeroDistance(x,y,nx,ny)<=r+arenaBodyRadius();
- return pointSegmentDistance(hero.x,hero.y,x,y,nx,ny)<=24+r;
+ return pointSegmentDistance(hero.x,streetY(hero),x,y,nx,ny)<=24*streetDepth(hero)+r;
 }
 function robotContact(a){
  if(mazeMode!==WALK_SELECTION)return mazeHeroDistance(a.x,a.y)<=arenaRobotRadius()+arenaBodyRadius();
  const feet=hero.y+arenaHalfHeight()-2+arenaHeroScale();
- return Math.abs(a.y+40*arenaRobotScale()-feet)<=24&&Math.abs(a.x-hero.x)<=arenaRobotRadius()+arenaBodyRadius();
+ return Math.abs(a.y+40*arenaRobotScale()-feet)<=21*streetDepth(a)&&Math.abs(a.x-hero.x)<=arenaRobotRadius()*streetDepth(a)+arenaBodyRadius()*streetDepth(hero);
 }
 function mazeHeroDistance(ax,ay,bx=ax,by=ay){
  return mazeBodyDistance(hero.x,hero.y,arenaHalfHeight()-arenaBodyRadius(),ax,ay,bx,by);
 }
 function mazeSegmentHitsDot(x1,y1,x2,y2){
- return mazeBodyDistance(mazeDot.x,mazeDot.y,56.25,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS+8;
+ const k=streetDepth(mazeDot);
+ return mazeBodyDistance(mazeDot.x,streetY(mazeDot),56.25*k,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS*k+8;
 }
 // Order by hand and hem height across both sheets. Skip the two-hand
 // waistband pose, which would undo the one-handed lift.
@@ -783,7 +810,7 @@ muzzlePoint=function(){
  const p=mazeOriginal.muzzlePoint();
  if(!mazeActive)return p;
  const x=hero.x+(p.x-hero.x)*arenaHeroScale(),y=hero.y+arenaHalfHeight()-2+(p.y-hero.y)*arenaHeroScale();
- return mazeTraceClear(hero.x,hero.y,x,y)?{x,y}:{x:hero.x,y:hero.y};
+ return mazeTraceClear(hero.x,hero.y,x,y)?streetPoint(hero,x,y):{x:hero.x,y:streetY(hero)};
 };
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
@@ -875,12 +902,12 @@ updateGoblinEffects=function(dt,now){if(!mazeActive)return mazeOriginal.updateGo
 };
 function mazeGoblinMouth(){
  const mouth=goblinMouth(),scale=MAZE_GOBLIN_SCALE;
- return{x:goblin.x+(mouth.x-goblin.x)*scale,y:goblin.y+(mouth.y-goblin.y)*scale};
+ return streetPoint(goblin,goblin.x+(mouth.x-goblin.x)*scale,goblin.y+(mouth.y-goblin.y)*scale);
 }
 function updateMazeGoblinSmoke(dt,now){
  if(!mazeActive||playerDead)return;
  if(goblin&&!goblin.retreat&&now>=mazeNextSmokeAt){
-  const origin=mazeGoblinMouth(),targetX=hero.x,targetY=hero.y;
+  const origin=mazeGoblinMouth(),targetX=hero.x,targetY=streetY(hero);
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
   mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:275,radius:13.5,age:0});
@@ -946,17 +973,22 @@ function drawBcbEnemy(a,draw){
 }
 function drawBomCast(now){
  // Use stable floor contacts, not bobbing, recoil or raised arms.
- const cast=[{feet:hero.y+arenaHalfHeight()-2+arenaHeroScale(),draw:drawHero}];
- for(const s of spiders)cast.push({feet:s.y+20*MAZE_SPIDER_SCALE,draw:()=>drawBcbEnemy(s,()=>drawArenaSpider(s))});
- if(robot)cast.push({feet:robot.y+40*arenaRobotScale(),draw:()=>drawBcbEnemy(robot,drawRobot)});
- if(goblin)cast.push({feet:goblin.y+49*MAZE_GOBLIN_SCALE,draw:()=>drawBcbEnemy(goblin,drawGoblin)});
+ const cast=[];
+ const add=(a,draw)=>{if(a)cast.push({a,feet:streetFeet(a),draw})};
+ add(hero,drawHero);
+ for(const s of spiders)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
+ add(robot,()=>drawBcbEnemy(robot,drawRobot));
+ add(goblin,()=>drawBcbEnemy(goblin,drawGoblin));
  const e=bcbExtras();
- if(e?.robot)cast.push({feet:e.robot.y+40*arenaRobotScale(),draw:()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot))});
- if(e?.goblin)cast.push({feet:e.goblin.y+49*MAZE_GOBLIN_SCALE,draw:()=>withBcbExtras(()=>drawBcbEnemy(goblin,drawGoblin))});
- if(mazeDot.x>=-90&&mazeDot.x<=W+90)
-  cast.push({feet:mazeDot.y+46*1.90125,draw:()=>drawMazeGirl(now)});
+ add(e?.robot,()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot)));
+ add(e?.goblin,()=>withBcbExtras(()=>drawBcbEnemy(goblin,drawGoblin)));
+ if(mazeDot.x>=-100&&mazeDot.x<=W+100)add(mazeDot,()=>drawMazeGirl(now));
  cast.sort((a,b)=>a.feet-b.feet);
- for(const actor of cast)actor.draw();
+ for(const {a,feet,draw} of cast){
+  const k=streetDepth(a);
+  ctx.save();ctx.translate(a.x,feet);ctx.scale(k,k);ctx.translate(-a.x,-feet);
+  draw();ctx.restore();
+ }
  drawMazeAura(now);
 }
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(),arenaRobotScale());ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
@@ -966,7 +998,7 @@ checkEnemyContact=function(now){
  if(!mazeActive)return mazeOriginal.checkEnemyContact(now);
  if(playerDead||bcbProtected()||now<nextDamageAt)return;
  const heroCenterY=hero.y;
- const spiderTouch=spiders.find(s=>mazeHeroDistance(s.x,s.y)<=s.radius+arenaBodyRadius());
+ const spiderTouch=spiders.find(spiderContact);
  const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&robotContact(a));
  const attacker=robotTouch||spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
@@ -1169,14 +1201,14 @@ function startMazeAura(now){
 function mazeAuraGeometry(now,pulse){
  if(mazeMode===WALK_SELECTION&&pulse){
   const t=Math.max(0,Math.min(1,(now-(pulse?.start??mazeDot.auraStart))/(pulse?.duration??MAZE_AURA_MS)));
-  const x=(pulse.worldX==null?mazeDot.x:pulse.worldX-mazeDot.scroll)+2,y=mazeDot.y-38;
+  const x=(pulse.worldX==null?mazeDot.x:pulse.worldX-mazeDot.scroll)+2,y=streetY(mazeDot,mazeDot.y-38);
   const r=16+Math.hypot(Math.max(x,W-x),Math.max(y,H-y))*t**1.45;
   return {x,y,t,r,gap:10+r*.28};
  }
  const t=Math.min(1,Math.max(0,(now-mazeDot.auraStart)/MAZE_AURA_MS));
  // Use the same victory-frame coordinates as the BOOM badge.
  const scale=92*1.90125;
- const x=mazeDot.x+(262/512-.5)*scale,y=mazeDot.y+(144/512-.5)*scale;
+ const x=mazeDot.x+(262/512-.5)*scale,y=streetY(mazeDot,mazeDot.y+(144/512-.5)*scale);
  const reach=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+55;
  const r=15+reach*t**1.35;
  return {x,y,t,r,gap:10+.31*r};

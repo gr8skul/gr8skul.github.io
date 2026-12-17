@@ -71,7 +71,7 @@ function stopFire(){fireHeld=false;fireLocked=false;autoStrumThrough=0;clearInte
 // Advance shots, apply hit checks in their original order, and draw flying notes.
 function noteHitsActor(n,actor,radius,startX,startY){
  if(!mazeActive)return Math.hypot(n.x-actor.x,n.y-actor.y)<=radius+n.contactRadius;
- return pointSegmentDistance(actor.x,actor.y,startX,startY,n.x,n.y)<=radius+n.contactRadius&&
+ return pointSegmentDistance(actor.x,streetY(actor),startX,startY,n.x,n.y)<=radius*streetDepth(actor)+n.contactRadius&&
   mazeTraceClear(n.x,n.y,actor.x,actor.y,1);
 }
 function advanceGameNote(n,dt){

@@ -21,7 +21,7 @@ function robotFacing(){
 }
 function robotLaserArm(side){
  const scale=mazeActive?arenaRobotScale():1;
- return {x:robot.x+side*50*scale,y:robot.y+(Math.sin(robot.phase)*2.5-12)*scale};
+ return streetPoint(robot,robot.x+side*50*scale,robot.y+(Math.sin(robot.phase)*2.5-12)*scale);
 }
 
 
@@ -62,8 +62,8 @@ function updateRobot(dt,now){
    if(!robotBolts.length&&robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon){
     const side=robotFacing(),arm=robotLaserArm(side);
     if(mazeActive){
-     const angle=Math.atan2(hero.y-arm.y,hero.x-arm.x);
-     if(mazeTraceClear(robot.x,robot.y,arm.x,arm.y,5)&&mazeTraceClear(arm.x,arm.y,hero.x,hero.y,5))
+     const angle=Math.atan2(streetY(hero)-arm.y,hero.x-arm.x);
+     if(mazeTraceClear(robot.x,robot.y,arm.x,arm.y,5)&&mazeTraceClear(arm.x,arm.y,hero.x,streetY(hero),5))
       robotBolts.push({x:arm.x,y:arm.y,angle,side,travel:0});
     }else robotBolts.push({x:arm.x,y:arm.y,startX:arm.x,startY:arm.y,side,
      targetX:hero.x,targetY:robotTargetY()});
