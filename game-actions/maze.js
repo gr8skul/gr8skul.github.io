@@ -433,7 +433,7 @@ function streetOffset(a){
 function streetFeet(a){return a.y+streetOffset(a)}
 function streetDepth(a){
  if(!mazeActive||mazeMode!==WALK_SELECTION)return 1;
- return .86+.32*Math.max(0,Math.min(1,(streetFeet(a)-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT)));
+ return streetScaleAt((streetFeet(a)-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT),a===mazeDot);
 }
 function streetY(a,y=a.y){return y+(1-streetDepth(a))*(streetFeet(a)-y)}
 function streetPoint(a,x,y){
@@ -1213,10 +1213,10 @@ function mazeAuraGeometry(now,pulse){
  const t=Math.min(1,Math.max(0,(now-mazeDot.auraStart)/MAZE_AURA_MS));
  // Use the same victory-frame coordinates as the BOOM badge.
  const scale=92*1.90125;
- const x=mazeDot.x+(262/512-.5)*scale,y=streetY(mazeDot,mazeDot.y+(144/512-.5)*scale);
+ const x=mazeDot.x+(262/512-.5)*scale*streetDepth(mazeDot),y=streetY(mazeDot,mazeDot.y+(144/512-.5)*scale);
  const reach=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+55;
  const r=15+reach*t**1.35;
- return {x,y,t,r,gap:10+.31*r};
+ return {x,y,t,r,gap:10*streetDepth(mazeDot)+.31*r};
 }
 function updateMazeAura(now){
  if(mazeDot.auraStart==null)return;

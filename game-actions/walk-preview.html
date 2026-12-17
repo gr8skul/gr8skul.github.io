@@ -3,7 +3,7 @@
 <main><h1>Barbie Come Back</h1><span>Toward you</span><span>Away from you</span>
 <canvas width="960" height="550" aria-label="Front and rear walk cycles"></canvas>
 <button id="toggle">Pause</button><button id="next">Next frame</button><button id="speed">Half speed</button></main>
-<script src="depth-walk.js?v=bcb-cross10"></script>
+<script src="depth-walk.js?v=bcb-curve11"></script>
 <script>
 const ctx=document.querySelector('canvas').getContext('2d'),road=new Image();
 road.src='assets/scenery/bcb-street.webp';
@@ -21,7 +21,9 @@ function frame(now){
  const t=time%2600/2600,step=Math.floor(t*20);
  for(let row=0;row<2;row++){
   const progress=row?1-t:t;
-  if(depthSheet.naturalWidth)drawDepthStep(ctx,!!row,step,240+480*row,274+230*progress,202+70*progress);
+  const travel=progress*(.86+.14*progress);
+  const scale=streetScaleAt(.06+(240/270-.06)*travel,true);
+  if(depthSheet.naturalWidth)drawDepthStep(ctx,!!row,step,240+480*row,274+230*travel,220*scale);
  }
  requestAnimationFrame(frame);
 }

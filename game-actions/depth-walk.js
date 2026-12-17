@@ -15,3 +15,10 @@ function drawDepthStep(context,away,step,x,feet,height){
  context.drawImage(depthSheet,col*192,row*256,192,256,-center,away?-248:col?-244:-246,192,256);
  context.restore();
 }
+
+// Depth runs from the storefront wall to the bottom of the street.
+function streetScaleAt(depth,barbie){
+ const d=Math.max(0,Math.min(1,depth));
+ const crossing=barbie?Math.max(0,d-.06):0;
+ return .84+.25*d+.21*d*d+.32*crossing*crossing;
+}
