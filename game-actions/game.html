@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-home14">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-touch15">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -236,6 +236,9 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  #gameShell.intro #gameMessage{font-size:min(17vw,10vh)}
  #gameShell.intro #gameMenu:has(details[open]){top:0;padding-top:46px}
 }
+#fireStick[hidden]{display:none!important}
+#gameShell.game-fullscreen .controls{pointer-events:none}
+#gameShell.game-fullscreen #joystick{pointer-events:auto}
 </style>
 <body>
 <main id="gameShell" class="aa-hud intro">
@@ -299,7 +302,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <div class="controls">
 <div id="joystick" role="group" aria-label="Movement joystick"><span class="joystick-knob" aria-hidden="true"></span></div>
 <p class="touch-instructions"><span>Left moves</span><span>Right fires</span><span>Push farther for faster notes</span></p>
-<div id="fireStick" role="group" aria-label="Aim and fire in eight directions. Push farther for faster notes."><span class="joystick-knob" aria-hidden="true">Fire</span></div>
+<div id="fireStick" hidden role="group" aria-label="Aim and fire in eight directions. Push farther for faster notes."><span class="joystick-knob" aria-hidden="true">Fire</span></div>
 </div>
 </main>
 <script>
@@ -311,23 +314,23 @@ window.addEventListener('error',event=>{
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
 <script src="state.js?v=clearfield4"></script>
-<script src="levels.js?v=gr8-home14"></script>
+<script src="levels.js?v=gr8-touch15"></script>
 <script src="view.js?v=joyonly1"></script>
 <script src="actions/player.js?v=joyguard3"></script>
 <script src="actions/spider.js?v=bcb-safe6"></script>
-<script src="actions/robot.js?v=gr8-home14"></script>
+<script src="actions/robot.js?v=gr8-touch15"></script>
 <script src="actions/goblin.js?v=freecloud1"></script>
-<script src="actions/notes.js?v=gr8-home14"></script>
+<script src="actions/notes.js?v=gr8-touch15"></script>
 <script src="notation.js?v=3f35213f0b44"></script>
 <script src="actions/staff.js?v=46c6d6b5747c"></script>
 <script src="actions/rounds.js?v=freecloud1"></script>
 <script src="actions/trophies.js?v=d94831b9545f"></script>
-<script src="actions/input.js?v=bcb-stick2"></script>
+<script src="actions/input.js?v=gr8-touch15"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=freecloud1"></script>
-<script src="main.js?v=gr8-home14"></script>
-<script src="title-text.js?v=gr8-home14"></script>
-<script src="depth-walk.js?v=gr8-home14"></script>
-<script src="maze.js?v=gr8-home14"></script>
+<script src="main.js?v=gr8-touch15"></script>
+<script src="title-text.js?v=gr8-touch15"></script>
+<script src="depth-walk.js?v=gr8-touch15"></script>
+<script src="maze.js?v=gr8-touch15"></script>
 </body>
 </html>

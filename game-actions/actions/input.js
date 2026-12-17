@@ -25,6 +25,13 @@ function continuousFireEnabled(){
  return mazeActive&&(mazeMode===WALK_SELECTION||mazeWave?.number===7);
 }
 function configureFireControl(){
+ const tapOnly=mazeActive&&mazeMode===WALK_SELECTION;
+ fireStick.hidden=tapOnly;
+ if(tapOnly){
+  resetFireStick();
+  touchHelp.innerHTML='<span>Stick to move</span><span>Tap to shoot · Hold for auto</span>';
+  return;
+ }
  fireStick.classList.toggle('fire-button',mazeActive);
  fireStick.setAttribute('role',mazeActive?'button':'group');
  fireStick.setAttribute('aria-label',continuousFireEnabled()?'Fire. Hold for automatic fire and aim with the left stick.':mazeActive?'Fire. Hold to stand still and aim with the left stick.':freeLabel);
@@ -152,9 +159,8 @@ function moveJoystick(e){
  const rect=joystick.getBoundingClientRect(),radius=rect.width*.35,deadZone=radius*.15;
  const x=e.clientX-rect.left-rect.width/2,y=e.clientY-rect.top-rect.height/2;
  const distance=Math.hypot(x,y);
- // Allow a little overshoot for full speed. Outside that range, neutralize
- // movement but keep tracking this thumb so it can slide straight back in.
- if(!radius||distance>rect.width*.8)return centerJoystick();
+ // Keep tracking the captured thumb. The knob and speed clamp at the rim.
+ if(!radius)return centerJoystick();
  const offset=distance?Math.min(distance,radius)/distance:0;
  const strength=distance>deadZone?(Math.min(distance,radius)-deadZone)/(radius-deadZone)/distance:0;
  joystickMove.x=x*strength;joystickMove.y=y*strength;

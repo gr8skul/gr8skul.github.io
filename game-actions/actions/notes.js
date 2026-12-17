@@ -45,8 +45,8 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
  if(mazeActive)currentNote=automatic?allowedNoteIndex():Math.min(currentNote,allowedNoteIndex());
  lastFireInput=now;lastShot=now;
  const shot={x:aimed.origin.x,y:aimed.origin.y,dx:aimed.dx,dy:aimed.dy,age:0,type:currentNote,contactRadius:12,damage:noteDamageForEnemy(ROBOT_MAX_HITS,creativity),spiderDamage:noteDamageForEnemy(SPIDER_MAX_HITS,creativity),goblinDamage:noteDamageForEnemy(GOBLIN_MAX_HITS,creativity)};
- if(targetPoint&&mazeActive&&mazeMode===WALK_SELECTION&&!targetPoint.touch){
-  // facePoint already supplies the unit vector through the cursor.
+ if(targetPoint&&mazeActive&&mazeMode===WALK_SELECTION){
+  // facePoint already supplies the unit vector through the tap or cursor.
   shot.life=Math.hypot(W+200,H+200)/(420-MAZE_PLAYER_SPEED)+1;
  }else if(targetPoint){
   shot.targetX=targetPoint.x;shot.targetY=targetPoint.y;

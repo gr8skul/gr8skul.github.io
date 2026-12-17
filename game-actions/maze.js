@@ -501,6 +501,18 @@ function shiftBcbEnemies(dx){
   }
  }
 }
+// Reserve space only when the joystick actually overlaps the street.
+function stickClearance(){
+ if(!joystick.offsetWidth)return 0;
+ const pad=joystick.getBoundingClientRect(),field=canvas.getBoundingClientRect();
+ if(!pad.width||!field.width||!field.height||pad.right<=field.left||
+    pad.left>=field.left+field.width/2||pad.top>=field.bottom||pad.bottom<=field.top)return 0;
+ const top=(pad.top-field.top)*H/field.height;
+ const right=(pad.right-field.left)*W/field.width;
+ // Ease the camera over before the player's feet reach the top of the pad.
+ const t=Math.min(1,Math.max(0,(streetFeet(hero)-top+108)/100));
+ return Math.min(W*.48,right+64*streetDepth(hero))*t*t*(3-2*t);
+}
 function scrollBom(oldX){
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
@@ -510,15 +522,17 @@ function scrollBom(oldX){
   if(mazeWave.runDir&&dir!==mazeWave.runDir)mazeWave.turned=true;
   mazeWave.runDir=dir;
  }
- if(bcbProtected())return;
- const d=dx>0?Math.min(dx,Math.max(0,hero.x-.60*W)):
-  Math.max(dx,-b.scroll,Math.min(0,hero.x-.34*W));
+ const safe=stickClearance();
+ const follow=bcbProtected()?0:dx>0?Math.min(dx,Math.max(0,hero.x-.60*W)):
+  Math.max(dx,Math.min(0,-b.scroll),Math.min(0,hero.x-.34*W));
+ // Look beyond the first storefront without moving the world's left boundary.
+ const d=Math.min(hero.x-safe,Math.max(follow,-b.scroll-Math.max(0,safe-27)));
  if(!d)return;
  hero.x-=d;
  b.scroll+=d;
  b.x=b.worldX-b.scroll;
  shiftBcbEnemies(d);
- bcbCounterattack(d,gameNow());
+ if(follow&&Math.sign(follow)===Math.sign(d))bcbCounterattack(d,gameNow());
  for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[]),...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
   if(!a)continue;
   if(Number.isFinite(a.x))a.x-=d;
@@ -554,6 +568,10 @@ function bcbShopAt(seed,index){
  const n=bcbShopNames.length,block=Math.floor(index/n),order=bcbShopOrder(seed,block);
  if(block&&n>2&&order[0]===bcbShopOrder(seed,block-1)[n-1]){
   [order[0],order[1]]=[order[1],order[0]];
+ }
+ if(index<0){
+  const first=bcbShopOrder(seed,0);
+  return first[((index%n)+n)%n];
  }
  return order[index%n];
 }
@@ -643,7 +661,7 @@ function drawBcbShops(){
  ctx.save();
  ctx.fillStyle='#392936';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
  // Prefetch a neighbor on either side for direction changes.
- for(let i=Math.max(0,first-1);i<=Math.ceil((scroll+W)/BCB_SHOP_WIDTH);i++){
+ for(let i=Math.max(-1,first-1);i<=Math.ceil((scroll+W)/BCB_SHOP_WIDTH);i++){
   const name=bcbShopAt(seed,i);
   let art=bcbShopArt.get(name);
   if(!art){
@@ -835,6 +853,7 @@ move=function(dt){
  if(playerDead){hero.phase=0;return}
  const target=aim();
  if(target===null){
+  if(mazeMode===WALK_SELECTION)scrollBom(hero.x);
   hero.phase=0;
   if(touchAimPointer!==null&&mouseFirePoint)facePoint(mouseFirePoint);
   return;
@@ -842,7 +861,8 @@ move=function(dt){
  const diff=Math.atan2(Math.sin(target-hero.yaw),Math.cos(target-hero.yaw));
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
- const oldX=hero.x,oldY=hero.y,nx=Math.max(27,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));
+ const leftEdge=mazeMode===WALK_SELECTION?27-Math.min(0,mazeDot.scroll):27;
+ const oldX=hero.x,oldY=hero.y,nx=Math.max(leftEdge,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));
  if(mazeCanOccupy(nx,ny,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=ny}
  else{
   if(mazeCanOccupy(nx,hero.y,MAZE_PLAYER_RADIUS))hero.x=nx;
