@@ -4,7 +4,8 @@
 const rules={pause:950,gsGoal:8,bossGoal:4,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
 const hint=document.getElementById('bossHint');
-let finale,redNote;
+let finale,redNote,defeat;
+const strikeMs=680;
 function redSprite(sheet){
  const tile=document.createElement('canvas');tile.width=96;tile.height=128;
  const g=tile.getContext('2d');
@@ -19,15 +20,15 @@ function redSprite(sheet){
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
 let elf,duel;
-function loadArt(url,rows){
+function loadArt(url,rows,pair=false){
  return new Promise((resolve,reject)=>{
   const art=new Image();
   art.onerror=reject;
   art.onload=()=>{
    try{
-    const tile=document.createElement('canvas');tile.width=1536;tile.height=512*rows;
+    const tile=document.createElement('canvas');tile.width=pair?768:1536;tile.height=512*rows;
     const g=tile.getContext('2d');
-    g.drawImage(art,0,art.height*(1-rows/2),art.width,art.height*rows/2,0,0,tile.width,tile.height);
+    g.drawImage(art,0,pair?0:art.height*(1-rows/2),art.width,pair?art.height:art.height*rows/2,0,0,tile.width,tile.height);
     const image=g.getImageData(0,0,tile.width,tile.height),p=image.data;
     for(let i=0;i<p.length;i+=4){
      const key=Math.min(p[i+1],p[i+2])-p[i];
@@ -126,7 +127,7 @@ function launchGuard(d,bearing,now){
 function drawGuard(d,now){
  const {gx,gy}=spots(),cx=mazeDot.x,cy=streetY(mazeDot);
  const kick=Math.max(0,((d.deflect||0)-now)/240);
- ctx.save();ctx.shadowColor=kick?'white':'#baff19';ctx.shadowBlur=5+kick*8;
+ ctx.save();ctx.shadowColor=kick?'#ffffff80':'#baff1980';ctx.shadowBlur=5+kick*8;
  for(const p of d.swarm){
   const age=now-p.start;
   if(age<0)continue;
@@ -136,7 +137,7 @@ function drawGuard(d,now){
   const r=p.radius+10*Math.cos(phase*.83)+kick*13;
   const x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
   const arc=4*u*(1-u);
-  const h=(p.size+3*Math.sin(phase)+kick*6)*(.62+.38*u);
+  const h=(p.size+3*Math.sin(phase)+kick*6)*(2-u);
   ctx.save();
   ctx.translate(gx+(x-gx)*u+arc*20*Math.sin(p.drift),gy+(y-gy)*u+arc*p.bend);
   ctx.rotate(.33*Math.sin(phase)+arc*.5*Math.cos(p.drift));
@@ -189,11 +190,12 @@ function whiteWave(now){
 }
 function pull(side,now){
  const d=duel,b=mazeDot;
+ d.startLift=strikeLift(d,now);
  d.impactAt=now;
  d.prize+=side;d.flash=now+230;d.side=side;
  if(d.prize>-rules.gsGoal&&d.prize<rules.bossGoal)return;
  stopBarbieWalk();
- Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now+(side<0?360:0),walkStep:0,rings:[]});
+ Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now+(side<0?strikeMs:0),walkStep:0,rings:[]});
  d.lost=side>0;d.shots=[];d.queue=[];d.contact=0;
 
  hurtUntil=whiteFlashUntil=0;
@@ -201,8 +203,8 @@ function pull(side,now){
 function sequence(dt,now){
  const d=duel,b=mazeDot;
  if(d.lost&&b.crossing){
-  if(now-b.walkAt<360)return;
-  const t=Math.min(1,(now-b.walkAt-360)/BCB_CROSS_MS);
+  if(now-b.walkAt<strikeMs)return;
+  const t=Math.min(1,(now-b.walkAt-strikeMs)/BCB_CROSS_MS);
   b.x=b.worldX=W*(.36+.45*Math.min(1,t/.9));
   b.y=bcbWalkY()+(H-115-bcbWalkY())*t;
   b.facing=1;b.stride=(now-b.walkAt)%1040;
@@ -344,14 +346,32 @@ function label(text,x,y,size,color){
  ctx.strokeText(text,x,y,W*.94);ctx.fillText(text,x,y,W*.94);ctx.restore();
 }
 // Preview only the opening poses without advancing the actual reveal.
+function strikeLift(d,now){
+ const t=(now-d.impactAt)/strikeMs;
+ if(!(t>=0&&t<1))return 0;
+ const u=t<.44?t/.44:(1-t)/.56;
+ const start=t<.44?d.startLift||0:0;
+ return start+(2-start)*u*u*(3-2*u);
+}
 function drawStrike(d,now){
  const age=now-d.impactAt;
- if(!(age>=0&&age<360))return false;
+ if(!(age>=0&&age<strikeMs))return false;
  const b=mazeDot,{stage,crossing}=b;
  try{
   b.crossing=null;
-  b.stage=age<80?1:age<210?2:age<300?1:0;
+  const lift=strikeLift(d,now),lo=Math.floor(lift);
+  if(d.side>0){
+   const t=age/strikeMs,feet=streetFeet(b);
+   ctx.translate(b.x,feet);
+   ctx.rotate(-.075*Math.sin(t*4*Math.PI)*(1-t)**2);
+   ctx.translate(-b.x,-feet-4*Math.sin(t*Math.PI));
+  }
+  b.stage=lo;
   drawMazeGirl(now);
+  if(lift>lo){
+   ctx.save();ctx.globalAlpha*=lift-lo;
+   b.stage=lo+1;drawMazeGirl(now);ctx.restore();
+  }
  }finally{
   b.stage=stage;
   if(crossing==null)delete b.crossing;else b.crossing=crossing;
@@ -363,9 +383,9 @@ drawBomCast=function(now){
  const d=duel,shock=!d.lost&&!!d.contact,quiet=now<d.pauseUntil,live=!quiet&&!shock;
  const age=shock?now-d.contact:quiet?now-d.pauseUntil+rules.pause:now-d.since;
  const {bossX}=spots();
- const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/420)%6]:shock?(age<425?6:7):5;
+ const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/420)%6]:shock?(age<800?6:7):5;
  const cast=[
-  [449,()=>d.lost&&d.contact?drawSprite(finale,6,bossX,449,328,0):drawSprite(elf,pose,bossX,449,328,shock?.025*Math.sin(age/115)*Math.exp(-age/430):0)],
+  [449,()=>d.lost&&d.contact?drawSprite(finale,6,bossX,449,328,0):drawSprite(shock?defeat:elf,shock?pose-6:pose,bossX,449,328,shock?.025*Math.sin(age/115)*Math.exp(-age/430):0)],
  ];
  for(const actor of [hero,mazeDot]){
   const feet=streetFeet(actor);
@@ -374,7 +394,7 @@ drawBomCast=function(now){
 
    const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
    if(actor===hero)drawHero();else if(drawStrike(d,now)){ctx.restore();return}
-   else if(d.lost&&now-mazeDot.walkAt>=360&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
+   else if(d.lost&&now-mazeDot.walkAt>=strikeMs&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
    else if(d.turn!=null){
     ctx.drawImage(finale,d.turn%4*384,Math.floor(d.turn/4)*512,384,512,actor.x-72,feet-(d.turn<4?175:182),144,192)
    }else drawMazeGirl(now);ctx.restore()
@@ -389,10 +409,11 @@ drawBomCast=function(now){
   ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
   const glow=ctx.createRadialGradient(0,0,5,0,0,49);
   glow.addColorStop(0,!n.red?'#eeff64ee':'#ffb097ff');glow.addColorStop(1,!n.red?'#abff0000':'#ff002200');
-  ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
-  if(flames.naturalWidth)ctx.drawImage(flames,f%2*160,Math.floor(f/2)*160,160,160,-46,-49,92,88);
+  ctx.save();ctx.globalAlpha*=.5;ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
+  ctx.restore();ctx.save();ctx.globalAlpha*=.3;
+  if(flames.naturalWidth)ctx.drawImage(flames,f%2*160,Math.floor(f/2)*160,160,160,-46,-49,92,88);ctx.restore();
   if(n.red){
-   ctx.shadowColor='#ff142e';ctx.shadowBlur=7;
+   ctx.shadowColor='#ff142e80';ctx.shadowBlur=7;
    ctx.drawImage(redNote,-27,-36,54,72);
   }
   else ctx.drawImage(finale,1152,512,384,512,-27,-36,54,72);
@@ -411,7 +432,7 @@ drawBomCast=function(now){
 };
 showGameMenu(title,WALK_SELECTION);
 startButton.disabled=true;
-Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2)]).then(images=>{
- [elf,finale]=images;redNote=redSprite(finale);startButton.disabled=false;
+Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2),loadArt('assets/diddler/defeat.webp',1,true)]).then(images=>{
+ [elf,finale,defeat]=images;redNote=redSprite(finale);startButton.disabled=false;
 }).catch(()=>{hint.textContent='Boss artwork failed to load. Refresh to retry.'});
 })();
