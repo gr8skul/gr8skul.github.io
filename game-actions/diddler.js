@@ -1,7 +1,7 @@
 'use strict';
 // This adapter loads only on diddler.html, after the normal BCB scripts.
 (()=>{
-const rules={hits:3,camera:3,prize:4,window:5000,interval:1550,speed:375};
+const rules={hits:3,camera:3,prize:4,window:5000,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
 const hint=document.getElementById('bossHint');
 let finale,redNote;
@@ -101,6 +101,7 @@ function cameraHit(now){
 }
 function pull(side,now){
  const d=duel,b=mazeDot;
+ if(side>0)d.impact={at:now,x:b.x,y:streetY(b)};
  d.prize+=side;d.flash=now+230;d.side=side;
  if(Math.abs(d.prize)<rules.prize)return;
  stopBarbieWalk();
@@ -112,7 +113,8 @@ function pull(side,now){
 function sequence(dt,now){
  const d=duel,b=mazeDot;
  if(d.lost&&b.crossing){
-  const t=Math.min(1,(now-b.walkAt)/BCB_CROSS_MS);
+  if(now-b.walkAt<360)return;
+  const t=Math.min(1,(now-b.walkAt-360)/BCB_CROSS_MS);
   b.x=b.worldX=W*(.36+.45*Math.min(1,t/.9));
   b.y=bcbWalkY()+(H-115-bcbWalkY())*t;
   b.facing=1;b.stride=(now-b.walkAt)%1040;
@@ -154,11 +156,11 @@ updateMazeDot=function(dt,now){
 function launch(d,now){
  if(now>=d.next&&!d.queue.length){
   // Choose one slot per volley, avoiding adjacent reds across the break.
-  const choices=[0,1,2,3,4].filter(i=>now+i*210-(d.lastRed??-Infinity)>=1150);
+  const choices=[0,1,2,3,4].filter(i=>now+i*rules.spacing-(d.lastRed??-Infinity)>=1700);
   const slot=choices[Math.floor(Math.random()*choices.length)]??4;
   const lanes=[1,2,3,4];
   lanes.splice(slot,0,0);
-  d.queue=lanes.map((lane,i)=>({lane,at:now+i*210}));
+  d.queue=lanes.map((lane,i)=>({lane,at:now+i*rules.spacing}));
   d.next=now+rules.interval;
  }
  if(!d.queue.length||now<d.queue[0].at)return;
@@ -169,7 +171,7 @@ function launch(d,now){
 }
 function shotScale(y){
  const depth=Math.max(0,Math.min(1,(y-135)/(H-151)));
- return .72+.58*depth+.27*depth*depth;
+ return .86+.44*depth+.27*depth*depth;
 }
 function steer(n,dt,now,claimed){
  if(!n.lane){
@@ -194,7 +196,7 @@ function steer(n,dt,now,claimed){
  const angle=Math.atan2(n.vy,n.vx),delta=Math.atan2(y-n.y,x-n.x)-angle;
  const limit=dt*(target?5.2:2.45),turn=Math.atan2(Math.sin(delta),Math.cos(delta));
  const heading=angle+Math.max(-limit,Math.min(limit,turn));
- const speed=target?350:275;
+ const speed=target?290:230;
  n.vx=Math.cos(heading)*speed;n.vy=Math.sin(heading)*speed;
 }
 checkEnemyContact=function(now){
@@ -267,8 +269,14 @@ drawBomCast=function(now){
  for(const actor of [hero,mazeDot]){
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
-   ctx.save();ctx.translate(actor.x,feet);const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
-   if(actor===hero)drawHero();else if(d.lost&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
+   ctx.save();ctx.translate(actor.x,feet);
+   if(actor===mazeDot&&d.impact){
+    const t=Math.min(1,(now-d.impact.at)/360);
+    ctx.rotate(-.19*Math.sin(t*2*Math.PI)*(1-t));
+    ctx.translate(0,-12*Math.sin(t*Math.PI));
+   }
+   const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
+   if(actor===hero)drawHero();else if(d.lost&&now-mazeDot.walkAt>=360&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
    else if(d.turn!=null){
     ctx.drawImage(finale,d.turn%4*384,Math.floor(d.turn/4)*512,384,512,actor.x-72,feet-(d.turn<4?175:182),144,192)
    }else drawMazeGirl(now);ctx.restore()
@@ -276,6 +284,22 @@ drawBomCast=function(now){
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
  drawMazeAura(now);
+ if(d.impact){
+  const {at,x,y}=d.impact,t=(now-at)/580;
+  if(t>=1)d.impact=null;
+  else{
+   ctx.save();ctx.translate(x,y);ctx.globalAlpha=1-t*t;
+   const r=18+66*Math.sqrt(t);
+   ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
+   for(let i=0;i<10;i++){
+    const a=i*Math.PI/5,c=Math.cos(a),s=Math.sin(a);
+    ctx.moveTo(c*(r+9),s*(r+9));ctx.lineTo(c*(r+23),s*(r+23));
+   }
+   ctx.strokeStyle='#b30027';ctx.lineWidth=7;ctx.stroke();
+   ctx.strokeStyle='#fff6de';ctx.lineWidth=3;ctx.stroke();
+   label('!',49,-49-22*t,42,'#ff4141');ctx.restore();
+  }
+ }
  if(bcbProtected()||d.phase==='done')return;
  for(const n of d.shots){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
@@ -284,7 +308,14 @@ drawBomCast=function(now){
   glow.addColorStop(0,n.lane?'#eeff64ee':'#ffb097ff');glow.addColorStop(1,n.lane?'#abff0000':'#ff002200');
   ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
   if(flames.naturalWidth)ctx.drawImage(flames,f%2*160,Math.floor(f/2)*160,160,160,-46,-49,92,88);
-  if(!n.lane)ctx.drawImage(redNote,-27,-36,54,72);
+  // A dark center separates the glyph from bright storefronts and flames.
+  ctx.beginPath();ctx.ellipse(0,0,23,30,0,0,Math.PI*2);
+  ctx.fillStyle=n.lane?'#101022dd':'#210315';ctx.fill();
+  if(!n.lane){
+   ctx.lineWidth=3;ctx.strokeStyle='#fff';ctx.stroke();
+   ctx.shadowColor='#ff142e';ctx.shadowBlur=7;
+   ctx.drawImage(redNote,-27,-36,54,72);
+  }
   else ctx.drawImage(finale,1152,512,384,512,-27,-36,54,72);
   ctx.restore();
  }
