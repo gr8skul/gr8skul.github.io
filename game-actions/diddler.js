@@ -202,31 +202,40 @@ function pull(side,now){
 
  hurtUntil=whiteFlashUntil=0;
 }
-function walkToWitness(d,dt,now){
- if(now<d.followAt)return false;
- const {bossX}=spots();
- const x=bossX-Math.min(205,W*.32),y=H-68-streetOffset(hero);
- const dx=x-hero.x,dy=y-hero.y,dist=Math.hypot(dx,dy);
- const step=dt*Math.max(185,W*.235);
- if(dist>step){
-  setFacing(dx,dy);
-  hero.x+=dx*step/dist;hero.y+=dy*step/dist;
-  hero.phase+=step*15/215;
+function chaseBarbie(d,dt,now,t){
+ const b=mazeDot;
+ if(now<d.followAt){
+  setFacing(b.x-hero.x,streetFeet(b)-streetFeet(hero));
   return false;
  }
- hero.x=x;hero.y=y;hero.phase=0;setFacing(1,0);
+ // Pursue her trailing shoulder, then peel off to the original viewing spot.
+ const finishX=spots().bossX-Math.min(205,W*.32);
+ const x=Math.min(finishX,b.x-Math.min(110,W*.13));
+ const trail=streetFeet(b)-42;
+ const feet=trail+(H-68-trail)*Math.max(0,(t-.85)/.15);
+ const dx=x-hero.x,dy=feet-streetFeet(hero),dist=Math.hypot(dx,dy);
+ const step=Math.min(dist,dt*Math.max(260,W*.39));
+ if(dist>.001){
+  setFacing(dx,dy);
+  hero.x+=dx*step/dist;
+  hero.y+=dy*step/dist;
+  hero.phase+=step*19/215;
+ }
+ if(t<1||dist>step+.001)return false;
+ hero.x=finishX;hero.y=H-68-streetOffset(hero);
+ hero.phase=0;setFacing(1,0);
  return true;
 }
 function sequence(dt,now){
  const d=duel,b=mazeDot;
  if(d.lost&&b.crossing){
-  const ready=walkToWitness(d,dt,now);
   if(now-b.walkAt<strikeMs)return;
   const t=Math.min(1,(now-b.walkAt-strikeMs)/BCB_CROSS_MS);
   b.x=b.worldX=W*(.36+.45*Math.min(1,t/.9));
   b.y=bcbWalkY()+(H-115-bcbWalkY())*t;
   b.facing=1;b.stride=(now-b.walkAt)%1040;
   b.walkStep=Math.floor(t*20);
+  const ready=chaseBarbie(d,dt,now,t);
   if(t===1){
    d.turn=0;
    if(ready){delete b.crossing;b.revealAt=now}
