@@ -20,6 +20,7 @@ function frame(realNow){
  updateRobot(dt,now);
  updateGoblin(dt,now);
  updateGoblinEffects(dt,now);
+ if(mazeActive&&mazeMode===WALK_SELECTION)updateBcbExtras(dt,now);
  updateSheetPage(now);
  checkEnemyContact(now);
 
@@ -33,11 +34,13 @@ function frame(realNow){
  else if(freePlay){drawGoblinFarts(now);drawChasingFartClouds();drawGoblinSmokeShots(freeSmokeShots)}
  drawGoblinEatenNotes(now);
  drawRobotBolts(now);
+ if(bom)withBcbExtras(()=>{drawRobotBolts(now);drawGoblinSmokeShots(mazeGoblinSmokeShots)});
  if(!bom)drawHero();
  updateAndDrawNotes(dt,now);
  drawSpiderBurst();
  drawRobotBurst();
  drawGoblinBurst();
+ if(bom)withBcbExtras(()=>{drawRobotBurst();drawGoblinBurst()});
  drawPlayerDeath(now);
  checkRoundProgress(now);
  drawRoundClearEffects(now);
