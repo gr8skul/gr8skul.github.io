@@ -109,6 +109,42 @@ updateFireStick=now=>{
 function shotBearing(){
  return Math.atan2(streetY(hero)-streetY(mazeDot),hero.x-mazeDot.x);
 }
+function launchGuard(d,bearing,now){
+ d.guard=bearing;d.chain=0;d.deflect=0;
+ // Scatter the launch order across the arc so the notes fill in as a flock.
+ d.swarm=Array.from({length:15},(_,i)=>({
+  start:now+i*19+Math.random()*10*(i?1:0),
+  flight:380+Math.random()*125,
+  offset:((i*8+7)%15-7)*Math.PI/21,
+  bend:(Math.random()-.5)*155,
+  drift:Math.random()*Math.PI*2,
+  speed:.002+Math.random()*.002,
+  size:23+Math.random()*10,
+  radius:66+Math.random()*21
+ }));
+}
+function drawGuard(d,now){
+ const {gx,gy}=spots(),cx=mazeDot.x,cy=streetY(mazeDot);
+ const kick=Math.max(0,((d.deflect||0)-now)/240);
+ ctx.save();ctx.shadowColor=kick?'white':'#baff19';ctx.shadowBlur=5+kick*8;
+ for(const p of d.swarm){
+  const age=now-p.start;
+  if(age<0)continue;
+  const t=Math.min(1,age/p.flight),u=t*(2-t);
+  const phase=age*p.speed+p.drift;
+  const a=d.guard+p.offset+.078*Math.sin(phase)+.032*Math.sin(phase*1.63);
+  const r=p.radius+10*Math.cos(phase*.83)+kick*13;
+  const x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
+  const arc=4*u*(1-u);
+  const h=(p.size+3*Math.sin(phase)+kick*6)*(.62+.38*u);
+  ctx.save();
+  ctx.translate(gx+(x-gx)*u+arc*20*Math.sin(p.drift),gy+(y-gy)*u+arc*p.bend);
+  ctx.rotate(.33*Math.sin(phase)+arc*.5*Math.cos(p.drift));
+  ctx.drawImage(finale,1152,512,384,512,-h*.375,-h/2,h*.75,h);
+  ctx.restore();
+ }
+ ctx.restore();
+}
 function guarded(d,bearing){
  return d.guard!=null&&Math.cos(bearing-d.guard)>=Math.cos(Math.PI/3);
 }
@@ -283,14 +319,14 @@ noteHitsPair=function(n,x,y,now){
  const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<10+20*shotScale(s.y));
  if(block>=0){
   const [blocked]=d.shots.splice(block,1);
-  if(blocked.lane===0&&d.guard!=null){d.guard=null;d.openUntil=now+750}
+  if(blocked.lane===0&&d.guard!=null){d.guard=null;d.swarm=null;d.openUntil=now+750}
   return true
  }
  if(n.type===0&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
   const bearing=n.bearing??shotBearing();
   if(guarded(d,bearing)){d.deflect=now+240;return true}
   d.chain=(d.chain||0)+1;
-  if(d.chain===2){d.guard=bearing;d.chain=0}
+  if(d.chain===2)launchGuard(d,bearing,now);
   pull(-1,now);return true
  }
  const hit=(u,v,w,h)=>pointSegmentDistance(0,0,(x-u)/w,(y-v)/h,(n.x-u)/w,(n.y-v)/h)<=1;
@@ -351,22 +387,7 @@ drawBomCast=function(now){
   }
  }
  if(bcbProtected()||d.phase==='done')return;
- if(d.guard!=null&&!d.finale){
-  const kick=Math.max(0,((d.deflect||0)-now)/240);
-  ctx.save();ctx.translate(mazeDot.x,streetY(mazeDot));
-  ctx.shadowColor=kick?'white':'#baff19';ctx.shadowBlur=5+kick*8;
-  for(let i=0;i<15;i++){
-   const phase=now*.003+i*2.4;
-   const a=d.guard+(i/7-1)*Math.PI/3+Math.sin(phase)*.045;
-   const radius=76+Math.cos(phase)*9+kick*13;
-   const h=27+4*Math.sin(phase+.8)+kick*6;
-   ctx.save();ctx.translate(radius*Math.cos(a),radius*Math.sin(a));
-   ctx.rotate(.28*Math.sin(phase));
-   ctx.drawImage(finale,1152,512,384,512,-h*.375,-h/2,h*.75,h);
-   ctx.restore();
-  }
-  ctx.restore();
- }
+ if(d.guard!=null&&!d.finale)drawGuard(d,now);
  for(const n of d.shots){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
   ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
