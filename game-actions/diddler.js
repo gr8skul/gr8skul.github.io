@@ -96,7 +96,50 @@ resizeWalkingTarget=function(ratio){
 updateBarbieWalk=()=>{mazeDot.walking=false};
 progressMazeWave=resolveBcbPayoutHit=()=>{};
 const normalMove=move;
-move=dt=>{if(!duel?.lost)normalMove(dt)};
+move=dt=>{if(!duel?.lost&&!duel?.finale)normalMove(dt)};
+// Only held repeats use the half-note interval. Taps retain their timing.
+const manualTier=allowedNoteIndex,repeatFire=updateFireStick,normalFire=fire;
+let repeating=false;
+allowedNoteIndex=()=>repeating?1:manualTier();
+updateFireStick=now=>{
+ if(duel?.finale)return;
+ repeating=true;
+ try{repeatFire(now)}finally{repeating=false}
+};
+fire=(...args)=>duel?.finale?false:normalFire(...args);
+function finishVolley(d,now){
+ clearInputs();hurtUntil=whiteFlashUntil=strumUntil=0;
+ notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;
+ d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+250;
+}
+function rapidFire(d,dt,now){
+ if(d.remaining>0&&now>=d.next){
+  const {gx,gy}=spots();
+  d.shots.push({x:gx,y:gy,born:now,lane:0,red:true});
+  d.remaining--;d.next=now+155;
+ }
+ for(let i=d.shots.length-1;i>=0;i--){
+  const n=d.shots[i],dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y;
+  const dist=Math.hypot(dx,dy),step=dt*950;
+  if(dist<=step+18){
+   d.shots.splice(i,1);pull(1,now);
+   if(d.lost)return;
+  }else{n.x+=step*dx/dist;n.y+=step*dy/dist}
+ }
+}
+function whiteWave(now){
+ if(mazeDot.auraStart==null)return;
+ const {x,y,gap,r,t}=mazeAuraGeometry(now);
+ ctx.save();ctx.globalAlpha=Math.min(1,(1-t)*7);
+ ctx.strokeStyle='#fff';ctx.shadowColor='#fff';ctx.shadowBlur=16;
+ for(const cx of [x-gap,x+gap]){
+  ctx.beginPath();ctx.arc(cx,y,r,0,Math.PI*2);
+  ctx.lineWidth=9;ctx.stroke();
+  ctx.beginPath();ctx.arc(cx,y,Math.max(0,r-15),0,Math.PI*2);
+  ctx.lineWidth=3;ctx.stroke();
+ }
+ ctx.restore();
+}
 function pull(side,now){
  const d=duel,b=mazeDot;
  if(side>0)d.impact={at:now,x:b.x,y:streetY(b)};
@@ -126,18 +169,20 @@ function sequence(dt,now){
  b.walking=false;
  if(b.auraStart!=null&&!d.contact){
   const {x,y,r,gap}=mazeAuraGeometry(now),{gx,gy}=spots();
-  const [u,v]=[gx,gy];
+  const [u,v]=d.finale?[hero.x,streetY(hero)]:[gx,gy];
   if(Math.hypot(Math.abs(x-u)-gap,y-v)<=r+25){
    d.contact=now;
+   if(d.finale)hurtUntil=now+1050;
 
   }
  }
  updateMazeAura(now);
- if(d.lost&&d.contact&&!playerDead&&now-d.contact>=540)killPlayer(now,'duel');
+ if(d.lost&&d.contact&&!playerDead&&now-d.contact>=(d.finale?1050:540))killPlayer(now,'duel');
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
  const d=duel;d.dt=dt;
+ if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
  sequence(dt,now);
  if(!d.lost&&d.contact&&now-d.contact>=1800){end('Gr8skul wins!');return}
  if(bcbProtected()||playerDead){
@@ -196,7 +241,7 @@ function steer(n,dt,now,claimed){
  n.vx=Math.cos(heading)*speed;n.vy=Math.sin(heading)*speed;
 }
 checkEnemyContact=function(now){
- if(!duel||duel.phase!=='live'||playerDead||!gameActive||bcbProtected())return;
+ if(!duel||duel.finale||duel.phase!=='live'||playerDead||!gameActive||bcbProtected())return;
  const d=duel,dt=d.dt||0,claimed=new Set();
  for(let i=d.shots.length-1;i>=0;i--){
   const n=d.shots[i];steer(n,dt,now,claimed);
@@ -205,8 +250,9 @@ checkEnemyContact=function(now){
   if(n.lane===2&&arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
    d.shots.splice(i,1);
    if(now>=nextDamageAt){
-    loseJoy();updateLifeDisplay();hurtUntil=now+650;nextDamageAt=now+900;
-    if(!life){end('Out of Joy');return}
+    loseJoy();updateLifeDisplay();
+    if(!life){finishVolley(d,now);return}
+    hurtUntil=now+650;nextDamageAt=now+900;
    }
   }else if(!n.lane&&hitsBarbie(n.x,n.y,x,y)){
    d.shots.splice(i,1);pull(1,now);if(d.lost)return;
@@ -266,7 +312,7 @@ drawBomCast=function(now){
   }]);
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
- drawMazeAura(now);
+ if(d.finale)whiteWave(now);else drawMazeAura(now);
  if(d.impact){
   const {at,x,y}=d.impact,t=(now-at)/580;
   if(t>=1)d.impact=null;
@@ -298,6 +344,7 @@ drawBomCast=function(now){
   else ctx.drawImage(finale,1152,512,384,512,-27,-36,54,72);
   ctx.restore();
  }
+ if(d.finale)return;
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
  const action=quiet?'The Diddler paused!':'Land whole notes on Barbie • Block red notes';
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
