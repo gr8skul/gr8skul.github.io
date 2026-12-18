@@ -554,7 +554,7 @@ function arenaRobotScale(){return MAZE_ROBOT_SCALE*(mazeMode===WALK_SELECTION?1.
 function arenaRobotRadius(){return 45*arenaRobotScale()/MAZE_ROBOT_SCALE}
 const bcbShopNames=['dive','arcade','films','burgers','music','records','chins'];
 // The main scrolling game opts into the expanded shop pool; the boss arena keeps its original title pool.
-if(document.getElementById('gameShell')?.hasAttribute('data-electronics-shop'))bcbShopNames.push('electronics','snacks');
+if(document.getElementById('gameShell')?.hasAttribute('data-electronics-shop'))bcbShopNames.push('electronics','snacks','church');
 const bcbShopArt=new Map();
 function bcbShopOrder(seed,block){
  let state=(seed+Math.imul(block,0x9e3779b9))>>>0;
@@ -578,7 +578,7 @@ function bcbShopAt(seed,index){
  return order[index%n];
 }
 // Door rectangles in each 420 x 168 storefront. The first seven use the original atlas.
-const bcbJambs=[[183,76,55,91],[186,76,49,91],[206,79,82,88],[189,82,39,85],[182,55,55,112],[285,79,42,88],[186,82,49,85],[184,55,51,113],[183,57,53,111]];
+const bcbJambs=[[183,76,55,91],[186,76,49,91],[206,79,82,88],[189,82,39,85],[182,55,55,112],[285,79,42,88],[186,82,49,85],[184,55,51,113],[183,57,53,111],[177,54,55,114]];
 const bcbInteriors=new Image();
 bcbInteriors.src='assets/scenery/shops/doors.webp';
 const bcbExtraInteriors=new Map();
