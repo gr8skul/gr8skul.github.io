@@ -239,6 +239,22 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #fireStick[hidden]{display:none!important}
 #gameShell.game-fullscreen .controls{pointer-events:none}
 #gameShell.game-fullscreen #joystick{pointer-events:auto}
+/* Intro-only image subheading; keep the existing game title and menu behavior. */
+#gameSubtitle{display:none}
+#gameShell.intro #gameSubtitle{
+ display:block;width:min(430px,88%);height:auto;max-height:min(13vh,135px);
+ object-fit:contain;object-position:right center;justify-self:end;
+ margin-top:calc(-1 * clamp(3px,1vh,10px));pointer-events:none
+}
+#gameShell.intro #gameMenu:has(details[open]) #gameSubtitle{display:none}
+@media(orientation:portrait){
+ #gameShell.intro #gameMenu{gap:clamp(4px,1vh,10px)}
+ #gameShell.intro #gameSubtitle{width:min(66vw,290px);max-height:10vh;justify-self:center;object-position:center}
+}
+@media(orientation:portrait) and (max-height:650px){
+ #gameShell.intro #gameMessage{font-size:min(15vw,8.7vh)}
+ #gameShell.intro #gameSubtitle{max-height:8.3vh}
+}
 </style>
 <body>
 <main id="gameShell" class="aa-hud intro" data-electronics-shop>
@@ -254,6 +270,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <canvas id="titleStreet" hidden aria-hidden="true"></canvas>
 <section id="gameMenu" aria-labelledby="gameMessage">
 <h1 id="gameMessage">gr8skul</h1>
+<img id="gameSubtitle" src="assets/title-text/my-girlfriend-barbie.png" alt="my girlfriend Barbie" width="960" height="343" decoding="async">
 <div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button></div>
 <details id="hiScores">
 <summary>Hi-Score</summary>
