@@ -113,7 +113,7 @@ function visibleStreetMusicians(now){
  const scroll=mazeDot.scroll,layout=typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled();
  const slot=world=>layout?badAppleMusicianIndex(world):Math.floor(world/STREET_MUSICIAN_SPACING);
  const first=Math.max(0,slot(scroll-190)-1),last=Math.max(first,slot(scroll+W+190)+1),actors=[];
- const locked=layout&&badAppleArenaLocked(),indexes=new Set();
+ const locked=layout&&badAppleArenaLocked()&&!badAppleArenaPanning(),indexes=new Set();
  if(locked){
   for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)indexes.add(i);
  }else{
@@ -169,6 +169,14 @@ function drawStreetMusician(a,now){
  const frame=streetMusicianFrame(a,now);
  const fw=art.naturalWidth/3,fh=art.naturalHeight/2;
  ctx.save();ctx.translate(a.x,a.feet);ctx.scale(a.facing,1);
+ // Light the existing PNG silhouette only during the Apple encounter.
+ const glow=a.phone&&typeof badAppleZombieGlow==='function'&&badAppleZombieGlow(a.index);
+ if(glow){
+  ctx.shadowColor='#aaff54';
+  ctx.shadowBlur=(19+4*Math.sin(now/250+a.index))*a.depth;
+  ctx.drawImage(art,frame*fw,fh,fw,fh,-a.size/2,-a.size*.97,a.size,a.size);
+  ctx.shadowBlur=9*a.depth;
+ }
  // Both appearances are actual PNG atlas rows, not alternate drawings.
  ctx.drawImage(art,frame*fw,a.phone?fh:0,fw,fh,-a.size/2,-a.size*.97,a.size,a.size);
  ctx.restore();
@@ -282,6 +290,7 @@ function setStreetMusicianPhone(a,phone,now){
   musicianRewardClouds.set(key,{seed:a.seed,start:now,random:musicianMix(a.seed,a.index^Math.floor(now))});
   const p=musicianBodyCenter(a);recordScore('MusicianRestore',p.x,p.y,now);
   if(typeof badAppleIntroComplete==='function')badAppleIntroComplete();
+  if(typeof badAppleOnRescue==='function')badAppleOnRescue(now);
  }
  return true;
 }

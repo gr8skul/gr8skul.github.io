@@ -649,7 +649,7 @@ function drawShopDoor(i,art,shopX,now){
  const event=mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
  if(!event)return;
  const t=now-event.start;
- const a=Math.max(0,Math.min(1,t/390,(1100-t)/350));
+ const a=event.openness??Math.max(0,Math.min(1,t/390,(1100-t)/350));
  if(!a)return;
  const {tile,y,w,h}=shopDoor(i),[left,top,width,height]=bcbJambs[tile];
  const separate=bcbExtraInteriors.get(bcbShopNames[tile]),interior=separate||bcbInteriors;
@@ -917,7 +917,7 @@ muzzlePoint=function(){
 };
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
- if(playerDead){hero.phase=0;return}
+ if(playerDead||typeof badAppleArenaPanning==='function'&&badAppleArenaPanning()){hero.phase=0;return}
  const target=aim();
  if(target===null){
   if(mazeMode===WALK_SELECTION)scrollBom(hero.x);
