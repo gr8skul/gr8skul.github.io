@@ -8,6 +8,7 @@ const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,redNote,defeat;
 const strikeMs=680;
+const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs;
 function redSprite(sheet){
  const tile=document.createElement('canvas');tile.width=96;tile.height=128;
  const g=tile.getContext('2d');
@@ -190,14 +191,28 @@ function rapidFire(d,dt,now){
   }else{n.x+=step*dx/dist;n.y+=step*dy/dist}
  }
 }
+function finisherTarget(){
+ const height=2*arenaHalfHeight()*1.05*streetDepth(hero);
+ return {height,x:hero.x,y:streetFeet(hero)-height/2};
+}
+function impactTremor(age,duration,amplitude){
+ if(age<0||age>=duration)return {x:0,y:0,angle:0};
+ const strength=Math.min(1,age/26,(duration-age)/26);
+ return {x:amplitude*strength*Math.sin(age*.107),
+  y:amplitude*.48*strength*Math.sin(age*.151),
+  angle:.06*strength*Math.sin(age*.125)};
+}
 function drawFinisher(d,now){
  if(d.launchAt==null||now<d.launchAt)return;
  const {gx,gy}=spots();
- const height=2*arenaHalfHeight()*1.05*streetDepth(hero);
- const tx=hero.x,ty=streetFeet(hero)-height/2;
+ const {height,x:tx,y:ty}=finisherTarget();
  let x,y,size,angle;
- if(d.impactTime==null){
-  const t=Math.min(1,(now-d.launchAt)/850);
+ if(d.hitAt!=null&&d.impactTime==null){
+  // The note freezes at GS's size, then jitters in place before he reacts.
+  const jitter=impactTremor(now-d.hitAt,noteShakeMs,13);
+  x=tx+jitter.x;y=ty+jitter.y;size=height;angle=jitter.angle;
+ }else if(d.impactTime==null){
+  const t=Math.min(1,(now-d.launchAt)/redFlightMs);
   x=gx+(tx-gx)*t;
   y=gy+(ty-gy)*t-152*Math.sin(Math.PI*t);
   size=38+(height-38)*t*t;
@@ -213,8 +228,23 @@ function drawFinisher(d,now){
  // The visible glyph fills about three quarters of its source tile.
  const h=size/.74;
  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+ // Keep the shaking hit pose visible behind the stationary red note.
+ if(d.hitAt!=null&&d.impactTime==null&&now-d.hitAt>=noteShakeMs)ctx.globalAlpha*=.76;
  ctx.drawImage(redNote,-h*.375,-h*.47,h*.75,h);
  ctx.restore();
+}
+function explodeDuelPlayer(now){
+ const {x,y}=finisherTarget();
+ killPlayer(now,'duel');
+ // Use the standard loss/death renderer, with a bigger, centered confetti burst.
+ playerFragments.length=0;
+ const colors=['#ffda73','#ff526d','#ff91d4','#fff8e7','#79c6bd','#72b9ff','#b7ef69'];
+ for(let i=0;i<56;i++){
+  const a=i*2.39996+(Math.random()-.5)*.24,speed=90+Math.random()*295;
+  playerFragments.push({kind:'debris',x:x+(Math.random()-.5)*18,y:y+(Math.random()-.5)*18,
+   vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-65,size:5+Math.random()*9,
+   life:.82+Math.random()*.55,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*18});
+ }
 }
 function pull(side,now){
  const d=duel,b=mazeDot;
@@ -331,7 +361,7 @@ function sequence(dt,now){
   if(d.turn===5&&!d.burst){d.burst=true;if(d.win)awardMazeBonus(now,b.bonusHitAt);
    else{
     d.contact=now;d.launchAt=now+480;
-    hurtUntil=d.launchAt+900;
+    hurtUntil=d.launchAt+redFlightMs+impactHoldMs+100;
    }}
  }else updateBcbCycle(dt,now);
  b.walking=false;
@@ -342,9 +372,16 @@ function sequence(dt,now){
 
  }
  updateMazeAura(now);
- if(d.lost&&d.launchAt!=null&&!playerDead&&now>=d.launchAt+850){
-  d.impactTime=now;
-  killPlayer(now,'duel');
+ if(d.lost&&d.launchAt!=null&&!playerDead&&now>=d.launchAt+redFlightMs){
+  if(d.hitAt==null){
+   d.hitAt=now;clearInputs();notes.length=0;d.shots=[];d.queue=[];
+   hero.phase=0;hurtUntil=now+impactHoldMs+100;
+  }
+  // Hold the action for the note's vibration, then GS's hit-pose vibration.
+  if(now>=d.hitAt+impactHoldMs){
+   d.impactTime=now;
+   explodeDuelPlayer(now);
+  }
  }
 }
 updateMazeDot=function(dt,now){
@@ -518,8 +555,11 @@ drawBomCast=function(now){
  for(const actor of [hero,mazeDot]){
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
-   ctx.save();ctx.translate(actor.x,feet);
-
+   ctx.save();
+   const jolt=actor===hero&&d.hitAt!=null&&d.impactTime==null?
+    impactTremor(now-d.hitAt-noteShakeMs,heroShakeMs,12):null;
+   ctx.translate(actor.x+(jolt?.x||0),feet+(jolt?.y||0));
+   if(jolt)ctx.rotate(jolt.angle);
    const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
    if(actor===hero)drawHero();else if(drawStrike(d,now)){ctx.restore();return}
    else if(d.lost&&now-mazeDot.walkAt>=strikeMs&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
