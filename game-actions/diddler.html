@@ -240,7 +240,8 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #gameShell.game-fullscreen .controls{pointer-events:none}
 #gameShell.game-fullscreen #joystick{pointer-events:auto}
 #gameShell.intro #gameMessage{font-size:min(6.1vw,12vh);letter-spacing:-.06em}
-#gameShell #hiScores,#gameShell #hiScoreEntry,#gameShell #suggestions,#pauseMenu #hiScores,#pauseMenu #suggestions,#totalScore{display:none!important}
+#gameShell #hiScoreEntry,#gameShell #suggestions,#pauseMenu #hiScores,#pauseMenu #suggestions,#totalScore{display:none!important}
+#gameMessage[hidden],#bossHint[hidden]{display:none!important}
 #bossHint{margin:0;max-width:32em;color:#fff4d8;font:600 clamp(14px,2.3vh,21px)/1.4 system-ui;text-shadow:0 2px 5px #000}
 #gameShell:not(.intro) #gameMenu:not([hidden]){background:#120820bf}
 @media(orientation:portrait){#gameShell.intro #gameMessage{font-size:11vw}}
@@ -257,8 +258,8 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <div id="arenaSlot"><div id="arena">
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
 <canvas id="titleStreet" hidden aria-hidden="true"></canvas>
-<section id="gameMenu" aria-labelledby="gameMessage">
-<h1 id="gameMessage">The Diddler</h1><p id="bossHint"></p>
+<section id="gameMenu" aria-label="Game menu">
+<h1 id="gameMessage" hidden></h1><p id="bossHint" hidden></p>
 <div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button></div>
 <details id="hiScores">
 <summary>Hi-Score</summary>
@@ -337,6 +338,6 @@ window.addEventListener('error',event=>{
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
 <script src="maze.js?v=gr8-banner16"></script>
-<script src="diddler.js?v=duel26"></script>
+<script src="diddler.js?v=duel27"></script>
 </body>
 </html>

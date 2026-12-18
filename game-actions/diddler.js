@@ -6,7 +6,7 @@ const title='Boss 01 · The Diddler';
 // Desktop-only tuning remains limited to curved projectiles and grouped quarter-note scoring.
 const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
-let finale,redNote,defeat,heartNote;
+let finale,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed;
 const strikeMs=680;
 const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs,redExitMs=1050;
 const lastJoyGrowMs=220,lastJoyBurstMs=1050,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+lastJoyBurstMs;
@@ -26,10 +26,10 @@ function redSprite(sheet){
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
 let elf,duel;
-function loadHeartNote(){
+function loadPng(url){
  return new Promise((resolve,reject)=>{
   const art=new Image();art.onload=()=>resolve(art);art.onerror=reject;
-  art.src='assets/diddler/pink-heart-note.png?v=duel25';
+  art.src=url;
  });
 }
 function loadArt(url,rows,pair=false){
@@ -59,17 +59,16 @@ showHiScoreEntry=()=>{};
 gameTitle=()=>title;
 const normalMenu=showGameMenu;
 showGameMenu=function(message,level,finished=false){
- if(finished&&duel?.lost)message='Game over · The Diddler wins!';
- normalMenu(message,WALK_SELECTION,finished);
+ normalMenu('',WALK_SELECTION,finished);
  document.title=title;
- gameMessage.textContent=finished?message:'The Diddler';
- startButton.textContent=finished?'Replay':'Start';
- hint.hidden=false;
- hint.textContent=(duel?.desktop??desktopRules())?
-  'Land whole or half notes, or group quarter notes within one half-note interval, to score on Barbie. After two hits a swarm surrounds her. Only The Diddler’s pink heart notes can hit Barbie through it. Hit him three times within three seconds to disperse it.':
-  'Land whole or half notes on Barbie. After two hits a swarm surrounds her. Only The Diddler’s pink heart notes can hit her through it. Hit him three times within three seconds to recall the swarm.';
+ gameMessage.textContent='';
+ gameMessage.hidden=true;
+ startButton.textContent='Start';
+ hint.textContent='';
+ hint.hidden=true;
 };
-startButton.addEventListener('click',()=>{hint.hidden=true});
+startButton.addEventListener('click',()=>{hint.hidden=true;gameMessage.hidden=false});
+document.getElementById('quit').addEventListener('click',()=>{if(!quitControls.hidden)gameMessage.hidden=false});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
 const musicShop=new Image();
 musicShop.src='assets/scenery/shops/music.webp';
@@ -679,9 +678,35 @@ function drawSprite(sheet,index,x,y,height,turn){
  ctx.rotate(turn);
  ctx.drawImage(sheet,index%4*384,Math.floor(index/4)*512,384,512,-height*.375,-height,height*.75,height);ctx.restore();
 }
-function label(text,x,y,size,color){
- ctx.save();ctx.textAlign='center';ctx.font='900 '+size+'px system-ui';ctx.lineJoin='round';ctx.lineWidth=5;ctx.strokeStyle='#211021';ctx.fillStyle=color;
- ctx.strokeText(text,x,y,W*.94);ctx.fillText(text,x,y,W*.94);ctx.restore();
+// Each pair represents one point on the existing tug-of-war. The Diddler
+// begins four points ahead; the underlying score and win thresholds stay intact.
+function tallyCounts(prize){
+ const balance=Math.max(-rules.gsGoal,Math.min(rules.bossGoal,prize))+rules.bossGoal;
+ return {red:Math.max(0,balance),gold:Math.max(0,-balance)};
+}
+function drawTally(d,now){
+ const width=Math.min(W*.94,710),height=width*tallyBoard.height/tallyBoard.width;
+ const x=(W-width)/2,y=120-height;
+ ctx.save();
+ ctx.drawImage(tallyBoard,x,y,width,height);
+ const {red,gold}=tallyCounts(d.prize);
+ const maxPairs=Math.max(rules.bossGoal*2,rules.gsGoal-rules.bossGoal);
+ const slot=width*.277/maxPairs,pairWidth=slot*.97,centerY=y+height*.51;
+ for(const [count,art,side] of [[gold,tallyGold,-1],[red,tallyRed,1]]){
+  const pairHeight=pairWidth*art.height/art.width;
+  for(let i=0;i<count;i++){
+   const cx=x+width/2+side*(width*.014+(i+.5)*slot);
+   ctx.drawImage(art,cx-pairWidth/2,centerY-pairHeight/2,pairWidth,pairHeight);
+  }
+ }
+ // Preserve the existing time-window feedback without instruction text.
+ const quiet=now<d.pauseUntil;
+ if(quiet||d.bossHits){
+  const remaining=quiet?(d.pauseUntil-now)/rules.pause:(d.bossHitDeadline-now)/bossHitWindow;
+  ctx.fillStyle=quiet?'#79ffc8':'#ffbc70';
+  ctx.fillRect(x,y+height+1,width*Math.max(0,Math.min(1,remaining)),3);
+ }
+ ctx.restore();
 }
 // Preview only the opening poses without advancing the actual reveal.
 function strikeLift(d,now){
@@ -780,25 +805,14 @@ drawBomCast=function(now){
   ctx.restore();
  }
  if(d.finale)return;
- if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
- else if(d.desktop&&d.quarterGroup)label('¼ ×'+d.quarterGroup.count,mazeDot.x,mazeDot.y-82,25,'#ffb7db');
- const remaining=Math.max(0,d.bossHitDeadline-now);
- const hitStatus='Diddler hits '+d.bossHits+'/3'+(d.bossHits?' • '+(remaining/1000).toFixed(1)+'s':'');
- const action=now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':
-  d.guard!=null?'Swarm sealed • '+hitStatus:
-  (d.desktop?'Whole/half/grouped ¼ • ':'Whole or half notes • ')+hitStatus;
- ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
- label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
- ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
- ctx.fillStyle='#b0d01d';ctx.fillRect(W/2,87,235,5);
- ctx.fillStyle='white';ctx.fillRect(W/2+235*d.prize/(d.prize<0?rules.gsGoal:rules.bossGoal)-4,84,8,11);
- label(action,W/2,113,18,quiet?'#7fffc5':'#fff6e1');
- if(quiet){ctx.fillStyle='#79ffc8';ctx.fillRect(W/2-254,117,508*Math.max(0,1-age/rules.pause),3)}
- else if(d.bossHits){ctx.fillStyle='#ffbc70';ctx.fillRect(W/2-254,117,508*Math.min(1,remaining/bossHitWindow),3)}
+ drawTally(d,now);
 };
 showGameMenu(title,WALK_SELECTION);
 startButton.disabled=true;
-Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2),loadArt('assets/diddler/defeat.webp',1,true),loadHeartNote()]).then(images=>{
- [elf,finale,defeat,heartNote]=images;redNote=redSprite(finale);startButton.disabled=false;
-}).catch(()=>{hint.textContent='Boss artwork failed to load. Refresh to retry.'});
+Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2),loadArt('assets/diddler/defeat.webp',1,true),loadPng('assets/diddler/pink-heart-note.png?v=duel25'),
+ loadPng('assets/diddler/tally-board.png?v=duel27'),
+ loadPng('assets/diddler/tally-pair-gold.png?v=duel27'),
+ loadPng('assets/diddler/tally-pair-red.png?v=duel27')]).then(images=>{
+ [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed]=images;redNote=redSprite(finale);startButton.disabled=false;
+}).catch(()=>{hint.hidden=false;hint.textContent='Boss artwork failed to load. Refresh to retry.'});
 })();
