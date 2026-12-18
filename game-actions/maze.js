@@ -496,7 +496,9 @@ function robotContact(a){
 function mazeHeroDistance(ax,ay,bx=ax,by=ay){
  return mazeBodyDistance(hero.x,hero.y,arenaHalfHeight()-arenaBodyRadius(),ax,ay,bx,by);
 }
+function barbieStreetPresent(){return !(typeof badAppleOpening==='function'&&badAppleOpening())}
 function mazeSegmentHitsDot(x1,y1,x2,y2){
+ if(!barbieStreetPresent())return false;
  const k=streetDepth(mazeDot);
  return mazeBodyDistance(mazeDot.x,streetY(mazeDot),56.25*k,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS*k+8;
 }
@@ -561,10 +563,11 @@ function scrollBom(oldX){
   mazeWave.runDir=dir;
  }
  const safe=stickClearance();
+ const leftBoundary=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
  const follow=bcbProtected()?0:dx>0?Math.min(dx,Math.max(0,hero.x-.60*W)):
   Math.max(dx,Math.min(0,-b.scroll),Math.min(0,hero.x-.34*W));
  // Look beyond the first storefront without moving the world's left boundary.
- const d=Math.min(hero.x-safe,Math.max(follow,-b.scroll-Math.max(0,safe-27)));
+ const d=Math.min(hero.x-safe,Math.max(follow,-b.scroll-Math.max(0,safe-leftBoundary)));
  if(!d){
   if(dx)bcbCounterattack(dx,gameNow());
   return;
@@ -610,6 +613,12 @@ function bcbShopOrder(seed,block){
 }
 function bcbShopAt(seed,index){
  const n=bcbShopNames.length,block=Math.floor(index/n),order=bcbShopOrder(seed,block);
+ // The first electronics shop is a fixed story landmark. The other
+ // storefronts still use their original randomized order.
+ if(block===0&&typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled()){
+  const electronics=order.indexOf('electronics');
+  if(electronics>=0)[order[electronics],order[BAD_APPLE_SHOP_INDEX]]=[order[BAD_APPLE_SHOP_INDEX],order[electronics]];
+ }
  if(block&&n>2&&order[0]===bcbShopOrder(seed,block-1)[n-1]){
   [order[0],order[1]]=[order[1],order[0]];
  }
@@ -635,7 +644,7 @@ function shopDoor(index){
  return {index,tile,x:index*BCB_SHOP_WIDTH+(left+width/2)*k-mazeDot.scroll,y:top*k,w:width*k,h:height*k};
 }
 function drawShopDoor(i,art,shopX,now){
- const event=mazeWave?.doors?.find(d=>d.index===i);
+ const event=mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
  if(!event)return;
  const t=now-event.start;
  const a=Math.max(0,Math.min(1,t/390,(1100-t)/350));
@@ -917,7 +926,8 @@ move=function(dt){
  const diff=Math.atan2(Math.sin(target-hero.yaw),Math.cos(target-hero.yaw));
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
- const leftEdge=mazeMode===WALK_SELECTION?27-Math.min(0,mazeDot.scroll):27;
+ const startEdge=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
+ const leftEdge=mazeMode===WALK_SELECTION?startEdge-Math.min(0,mazeDot.scroll):27;
  const oldX=hero.x,oldY=hero.y,nx=Math.max(leftEdge,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));
  if(mazeCanOccupy(nx,ny,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=ny}
  else{
@@ -1074,6 +1084,10 @@ function drawBomCast(now){
   drawStreetMusicianShadows(performers);
   for(const a of performers)cast.push({feet:a.feet,draw:()=>drawStreetMusician(a,now)});
  }
+ const apple=typeof badAppleView==='function'?badAppleView(now):null;
+ if(apple&&apple.x>=-apple.size&&apple.x<=W+apple.size){
+  drawBadAppleShadow(apple);cast.push({feet:apple.feet,draw:()=>drawBadApple(apple,now)});
+ }
  const add=(a,draw)=>{if(a)cast.push({a,feet:streetFeet(a),draw})};
  add(hero,drawHero);
  for(const s of spiders)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
@@ -1082,7 +1096,7 @@ function drawBomCast(now){
  const e=bcbExtras();
  add(e?.robot,()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot)));
  add(e?.goblin,()=>withBcbExtras(()=>drawBcbEnemy(goblin,drawGoblin)));
- if(!bcbForegroundBarbie()&&mazeDot.x>=-100&&mazeDot.x<=W+100)add(mazeDot,()=>drawMazeGirl(now));
+ if(barbieStreetPresent()&&!bcbForegroundBarbie()&&mazeDot.x>=-100&&mazeDot.x<=W+100)add(mazeDot,()=>drawMazeGirl(now));
  cast.sort((a,b)=>a.feet-b.feet);
  for(const {a,feet,draw} of cast){
   if(!a){draw();continue}
@@ -1090,6 +1104,7 @@ function drawBomCast(now){
   ctx.save();ctx.translate(a.x,feet);ctx.scale(k,k);ctx.translate(-a.x,-feet);
   draw();ctx.restore();
  }
+ if(typeof drawBadAppleShots==='function')drawBadAppleShots(now);
  drawMazeAura(now);
 }
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(),arenaRobotScale());ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
@@ -1314,6 +1329,7 @@ function startMazeWave(number,now){
  mazeNextSmokeAt=now+1800;
  if(mazeMode===WALK_SELECTION){
   bomScene(now);hero.x=W*.16;hero.y=mazeDot.y;
+  if(typeof badAppleOpening==='function'&&badAppleOpening())beginBadAppleOpening(now);
  }
  mazeDot.stage=0;mazeDot.lowerAt=0;mazeDot.sequenceStart=now;
  if(mazeMode===WALK_SELECTION){
@@ -1378,7 +1394,7 @@ function mazeStartRound(now=gameNow()){
 startRound=function(now){return mazeActive?mazeStartRound(now):mazeOriginal.startRound(now)};
 checkRoundProgress=function(...args){return mazeActive?progressMazeWave(args[0]):mazeOriginal.checkRoundProgress(...args)};
 continueRound=function(...args){return mazeActive?undefined:mazeOriginal.continueRound(...args)};
-roundGoal=function(){return mazeActive?'Land whole notes and dodge Goblin smoke':mazeOriginal.roundGoal()};
+roundGoal=function(){return typeof badAppleOpening==='function'&&badAppleOpening()?'Restore musicians with music notes':mazeActive?'Land whole notes and dodge Goblin smoke':mazeOriginal.roundGoal()};
 roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Tap for whole, half or quarter notes. In continuous play, hold Fire for automatic quarter notes.',
  'Robots and spiders take three hits. Goblins take four.',
@@ -1493,6 +1509,7 @@ function updateMazeAura(now){
  }
 }
 function drawMazeAura(now){
+ if(!barbieStreetPresent())return;
  if(mazeMode===WALK_SELECTION&&mazeDot.auraStart==null)return drawBomRings(now);
  if(mazeDot.auraStart==null)return;
  const {x,y,gap,t,r}=mazeAuraGeometry(now);
@@ -1541,10 +1558,11 @@ function restoreBonusJoy(){
   pulseHud('lifeBar');
 }
 function bcbProtected(){
- return mazeActive&&mazeMode===WALK_SELECTION&&
+ return barbieStreetPresent()&&mazeActive&&mazeMode===WALK_SELECTION&&
   (!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
 function liftMazeGirl(now){
+ if(!barbieStreetPresent())return;
  const b=mazeDot;
  if(playerDead||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){
@@ -1623,6 +1641,9 @@ function updateBcbCycle(dt,now){
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
+ if(typeof badAppleOpening==='function'&&badAppleOpening()){
+  clearPausedBcbEnemies();updateBadAppleOpening(dt,now);return;
+ }
  if(bcbEnemySpawnsPaused()){
   clearPausedBcbEnemies();updateMazeAura(now);return updateBcbCycle(dt,now);
  }

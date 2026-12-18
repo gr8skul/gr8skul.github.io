@@ -112,14 +112,17 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
  if(stickTier!==null)shot.touchAim=true;
  if(currentNote===0&&!automatic&&!fireLocked&&stickTier===null&&targetPoint){
   const musician=typeof selectStreetMusician==='function'?selectStreetMusician(targetPoint,now):null;
-  if(musician){
+  if(musician&&!musician.phone){
    const center=musicianRewardCenter(musician);
    shot.musicianReward={seed:musician.seed,index:musician.index,
     startDepth:streetDepth(hero),distance:Math.max(1,Math.hypot(center.x-shot.x,center.y-shot.y))};
   }
-  else if(targetPoint.mouse){
-   const enemy=selectBcbHomingEnemy(targetPoint);
-   if(enemy){shot.homing=true;bcbHomingTargets.set(shot,enemy)}
+  else if(!musician&&targetPoint.mouse){
+   if(typeof selectBadAppleTarget==='function'&&selectBadAppleTarget(targetPoint,now))shot.appleLock=true;
+   else{
+    const enemy=selectBcbHomingEnemy(targetPoint);
+    if(enemy){shot.homing=true;bcbHomingTargets.set(shot,enemy)}
+   }
   }
  }
  notes.push(shot);
@@ -154,7 +157,7 @@ function resolveBcbPayoutHit(dt,now){
  if(life!==1||playerDead||bcbProtected())return;
  for(let i=notes.length-1;i>=0;i--){
   const n=notes[i];
-  if(n.type!==0||n.homing||n.musicianReward)continue;
+  if(n.type!==0||n.homing||n.musicianReward||n.appleLock)continue;
   const end={...n};
   advanceGameNote(end,dt);
   if(!mazeTraceClear(n.x,n.y,end.x,end.y)||!mazeSegmentHitsDot(n.x,n.y,end.x,end.y))continue;
@@ -172,11 +175,14 @@ function updateAndDrawNotes(dt,now){
     else drawMusicianRewardShot(n,now);
     continue;
    }
-   if(n.homing){
+   if(n.appleLock){
+    if(typeof advanceBadAppleLock!=='function'||advanceBadAppleLock(n,dt,now)){notes.splice(i,1);continue}
+   }else if(n.homing){
     if(advanceBcbHomingNote(n,dt,now)){notes.splice(i,1);continue}
    }else{
     advanceGameNote(n,dt);
     if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){notes.splice(i,1);continue}
+    if(typeof resolveOpeningNoteHit==='function'&&resolveOpeningNoteHit(n,startX,startY,now)){notes.splice(i,1);continue}
     if(mazeActive&&n.type===0&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
      liftMazeGirl(now);
      if(bcbProtected()){notes.length=0;return}

@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-dollar1">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-apple1">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -316,7 +316,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 }
 </style>
 <body>
-<main id="gameShell" class="aa-hud intro" data-electronics-shop data-sweep-rewards data-musician-street data-enemy-population="0">
+<main id="gameShell" class="aa-hud intro" data-electronics-shop data-sweep-rewards data-musician-street data-bad-apple-intro data-enemy-population="0">
 <header id="gameHeader"><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
 <div class="life-panel">
 <span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span class="creativity-part" aria-hidden="true">·</span><span class="meter-label creativity-part">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button>
@@ -333,7 +333,9 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <details id="gamePlay">
 <summary>Game Play</summary>
 <div class="gameplay-copy">
-<h2>The Breast Defense</h2>
+<h2>Bad Apple</h2>
+<p>Explore the street and meet the musicians. Aim a whole note directly at a musician to give them a dollar (500 points). Restore phone-absorbed musicians by hitting them with music notes.</p>
+<h2>The Breast Defense (later)</h2>
 <p>Tap or click Barbie to hit her with a whole note. Wait about one second between shots; don't hold to fire.</p>
 <ul>
 <li><strong>7–8 Joy:</strong> Not available.</li>
@@ -404,13 +406,13 @@ window.addEventListener('error',event=>{
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
 <script src="state.js?v=clearfield4"></script>
-<script src="levels.js?v=gr8-musicians1"></script>
+<script src="levels.js?v=gr8-apple1"></script>
 <script src="view.js?v=joyonly1"></script>
 <script src="actions/player.js?v=joyguard3"></script>
 <script src="actions/spider.js?v=bcb-safe6"></script>
 <script src="actions/robot.js?v=gr8-banner16"></script>
 <script src="actions/goblin.js?v=gr8-note1"></script>
-<script src="actions/notes.js?v=gr8-dollar1"></script>
+<script src="actions/notes.js?v=gr8-apple1"></script>
 <script src="notation.js?v=3f35213f0b44"></script>
 <script src="actions/staff.js?v=46c6d6b5747c"></script>
 <script src="actions/rounds.js?v=freecloud1"></script>
@@ -422,8 +424,9 @@ window.addEventListener('error',event=>{
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
 <script src="ring-assets.js?v=gr8-ring1"></script>
-<script src="musicians.js?v=gr8-dollar1"></script>
-<script src="maze.js?v=gr8-musicians1"></script>
+<script src="musicians.js?v=gr8-apple1"></script>
+<script src="bad-apple.js?v=gr8-apple1"></script>
+<script src="maze.js?v=gr8-apple1"></script>
 <script src="targeting.js?v=gr8-reticle1"></script>
 </body>
 </html>
