@@ -151,17 +151,6 @@ function badAppleIntroGateX(){
  // GS must be able to reach every child in the locked opening field.
  return Infinity;
 }
-function drawBadAppleIntroHint(){
- if(!badAppleOpening()||mazeWave?.appleIntro?.introComplete)return;
- const remaining=badAppleUnrestoredCount();
- if(!remaining)return;
- ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
- ctx.font='bold 17px system-ui';ctx.lineJoin='round';ctx.lineWidth=4;
- ctx.strokeStyle='#30221e';ctx.fillStyle='#fff0b9';
- const message='Restore '+remaining+' musician'+(remaining===1?'':'s')+' with whole notes';
- ctx.strokeText(message,W/2,BCB_SHOP_HEIGHT-16);
- ctx.fillText(message,W/2,BCB_SHOP_HEIGHT-16);ctx.restore();
-}
 function beginBadAppleOpening(now){
  // Start in the locked scene with all seven children already zombified.
  // The electronics shop stays closed until the complete crew is rescued.
@@ -366,6 +355,7 @@ function completeBadAppleVictory(s,v,now){
  Object.assign(mazeDot,{worldX:v.worldX,x:v.worldX-mazeDot.scroll,y:bcbWalkY(),walking:true,facing:1,stride:0,
   stage:0,lowerAt:0,hitCount:0,sequenceStart:now,rings:[],path:null,boomUntil:0});
  s.barbieUnlocked=true;s.victoryDone=true;delete s.victory;
+ if(typeof syncGameplayPanel==='function')syncGameplayPanel();
  hero.phase=0;notes.length=0;
  if(typeof clearInputs==='function')clearInputs();
 }
@@ -612,17 +602,8 @@ function drawBadApple(a,now){
  if(now<(a.blockedUntil||0)){ctx.shadowColor='#c0ff4b';ctx.shadowBlur=18*a.depth}
  ctx.drawImage(badAppleArt,a.frame%3*fw,Math.floor(a.frame/3)*fh,fw,fh,-a.size/2,-a.size*.93,a.size,a.size);
  ctx.restore();
- if(now<(a.blockedLabelUntil||0)){
-  const remaining=badAppleUnrestoredCount();
-  if(remaining){
-   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 15px system-ui';
-   ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='#251c27';ctx.fillStyle='#e1ffa5';
-   const label='Restore '+remaining+' musician'+(remaining===1?'':'s');
-   const x=Math.max(92,Math.min(W-92,a.x)),y=Math.max(18,a.feet-a.size-12);
-   ctx.strokeText(label,x,y);ctx.fillText(label,x,y);ctx.restore();
-  }
- }
 }
+
 function drawBadAppleShots(now){
  if(!badAppleOpening()||!badAppleBeamArt.complete||!badAppleBeamArt.naturalWidth)return;
  const fw=badAppleBeamArt.naturalWidth/3,fh=badAppleBeamArt.naturalHeight;
@@ -718,7 +699,7 @@ function showBadAppleHit(now){
  // infection between launch and impact immediately makes him invulnerable.
  if(!a.entranceDone)return false;
  if(badAppleUnrestoredCount()>0){
-  a.blockedUntil=now+220;a.blockedLabelUntil=now+1800;
+  a.blockedUntil=now+220;
   const view=badAppleView(now),p=badAppleCenter(view);
   addAppleZap(a.worldX,p.y,view.depth,view.size*.52,now);
   return false;
@@ -730,7 +711,7 @@ function showBadAppleHit(now){
   // Replace the explosion with an injured walk back into the same shop.
   s.retreat={start:now,doorStart:null,enterAt:null,insideAt:null};
   a.hitUntil=now+300;a.attackUntil=0;a.walkClock=0;a.walking=false;
-  delete a.fireAt;delete a.evade;delete a.blockedUntil;delete a.blockedLabelUntil;
+  delete a.fireAt;delete a.evade;delete a.blockedUntil;
   s.shots.length=0;
  }else badAppleResetCrew(s,a,now);
  return true;

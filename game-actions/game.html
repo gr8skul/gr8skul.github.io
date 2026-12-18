@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-seven-rescues1">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-stage-help1">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -268,6 +268,10 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  }
 }
 
+/* All gameplay guidance lives in the opt-in menu, not over the field.
+   Keep the touch-help node for the shared input script, but never show it. */
+#gameShell :is(.keyboard,.touch-instructions){display:none!important}
+#gamePlay [hidden]{display:none!important}
 /* The same native, keyboard-accessible instructions on the title and pause menus. */
 #gamePlay{max-width:100%;width:fit-content;text-align:center}
 #gamePlay>summary{
@@ -333,9 +337,12 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <details id="gamePlay">
 <summary>Game Play</summary>
 <div class="gameplay-copy">
+<section id="gameplayApple">
 <h2>Bad Apple</h2>
-<p>Restore all seven phone zombies with whole notes (50 points each) to bring Bad Apple out of his shop. Aim a whole note directly at a zombie to lock on. After each nonfinal hit on the Apple, he zaps all seven back into zombies. Restore them again before your next hit. Land seven valid hits to meet Barbie. Dodge his spiraling bolts: each hit costs one Joy.</p>
-<h2>The Breast Defense (later)</h2>
+<p>Restore all seven children with whole notes to bring Bad Apple out of his shop. After each nonfinal hit, he turns them back into zombies. Restore them all before hitting him again. Seven hits defeat the Apple. Dodge his wand attacks.</p>
+</section>
+<section id="gameplayBreastDefense" hidden>
+<h2>The Breast Defense</h2>
 <p>Tap or click Barbie to hit her with a whole note. Wait about one second between shots; don't hold to fire.</p>
 <ul>
 <li><strong>7–8 Joy:</strong> Not available.</li>
@@ -345,6 +352,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <li><strong>1 Joy:</strong> Land two whole notes within 3 seconds for a clean sweep, 100 points and full Joy.</li>
 </ul>
 <p>Collect the trophies after a clean sweep.</p>
+</section>
 </div>
 </details>
 <details id="hiScores">
@@ -420,12 +428,12 @@ window.addEventListener('error',event=>{
 <script src="actions/input.js?v=gr8-homing1"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=freecloud1"></script>
-<script src="main.js?v=gr8-defense1"></script>
+<script src="main.js?v=gr8-stage-help1"></script>
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
 <script src="ring-assets.js?v=gr8-ring1"></script>
 <script src="musicians.js?v=gr8-seven-rescues1"></script>
-<script src="bad-apple.js?v=gr8-seven-rescues1"></script>
+<script src="bad-apple.js?v=gr8-stage-help1"></script>
 <script src="maze.js?v=gr8-seven-rescues1"></script>
 <script src="targeting.js?v=gr8-reticle1"></script>
 </body>

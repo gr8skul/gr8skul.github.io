@@ -63,6 +63,17 @@ const quitResume=document.getElementById('quitResume');
 const pauseMenu=document.getElementById('pauseMenu');
 const suggestionPanel=document.getElementById('suggestions');
 const gameplayPanel=document.getElementById('gamePlay');
+// Only the main story game supplies these two stage-specific sections.
+// The archived Assault and the separate boss keep their own help content.
+function syncGameplayPanel(wave){
+ const apple=document.getElementById('gameplayApple');
+ const breast=document.getElementById('gameplayBreastDefense');
+ if(!apple||!breast)return;
+ const stage=wave===undefined?mazeWave:wave;
+ const withBarbie=!!stage?.appleIntro?.barbieUnlocked;
+ apple.hidden=withBarbie;
+ breast.hidden=!withBarbie;
+}
 const suggestionForm=document.getElementById('suggestionForm');
 const suggestionText=document.getElementById('suggestionText');
 const suggestionStatus=document.getElementById('suggestionStatus');
@@ -133,13 +144,16 @@ function showGameMenu(message,level,finished=false){
  gameMessage.textContent=finished?message:startMessage;
  document.title=finished?gameTitle(WALK_SELECTION):startMessage;
  gameShell.classList.add('aa-hud');
- startButton.textContent=!finished&&readMazeRun(WALK_SELECTION)?'Resume':'Start';
+ const saved=!finished?readMazeRun(WALK_SELECTION):null;
+ startButton.textContent=saved?'Resume':'Start';
+ syncGameplayPanel(saved?.mazeWave??null);
  if(!finished)chooseTitleStreet();
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
  showHiScoreEntry(finished);
  pauseButton.disabled=true;quitButton.disabled=true;
 }
 function enterPlay(){
+ syncGameplayPanel();
  gameShell.classList.remove('intro');titleStreet.hidden=true;
  document.title=gameTitle(levelSelection(freePlay,roundNumber));
  gameMessage.textContent='';
@@ -159,6 +173,7 @@ function beginLevel(selection,keepRun=false){
 
 function openPauseMenu(){
  setPaused(true);
+ syncGameplayPanel();
  syncLevelSelect();
  hiScores.open=false;
  suggestionPanel.hidden=false;suggestionPanel.open=false;
