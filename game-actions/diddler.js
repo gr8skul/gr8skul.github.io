@@ -9,6 +9,7 @@ const hint=document.getElementById('bossHint');
 let finale,redNote,defeat;
 const strikeMs=680;
 const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs;
+const bossHitWindow=3000,bossFlinchMs=240;
 function redSprite(sheet){
  const tile=document.createElement('canvas');tile.width=96;tile.height=128;
  const g=tile.getContext('2d');
@@ -57,7 +58,7 @@ showGameMenu=function(message,level,finished=false){
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
  hint.textContent=(duel?.desktop??desktopRules())?
-  'Land whole or half notes on Barbie. After two hits, a swarm surrounds her. Only The Diddler’s red note can pass through. Hit The Diddler three times to interrupt him and disperse it.':
+  'Land whole or half notes on Barbie. After two hits, a swarm surrounds her. Only The Diddler’s red notes can pass through. Hit him three times within three seconds to interrupt him and disperse it.':
   'Land whole or half notes on Barbie. After two hits, flank the swarm or shoot down the red note headed for her. Hit The Diddler to pause his playing.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
@@ -76,13 +77,21 @@ startMazeWave=function(number,now){
  mazeWave={number:1,doors:[],arrivals:[]};
  bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
  hero.x=W*.19;hero.y=438-streetOffset(hero);
- mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0};
+ mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0,bossHitDeadline:0};
 };
+function expireBossHits(d,now){
+ if(d.desktop&&d.bossHits&&now>d.bossHitDeadline){
+  d.bossHits=0;d.bossHitDeadline=0;
+ }
+}
 function interrupt(d,now){
  if(d.desktop){
+  expireBossHits(d,now);
+  d.bossFlinchAt=now;
+  if(!d.bossHits)d.bossHitDeadline=now+bossHitWindow;
   d.bossHits=(d.bossHits||0)+1;
   if(d.bossHits<3)return;
-  d.bossHits=0;
+  d.bossHits=0;d.bossHitDeadline=0;
   if(d.guard!=null){
    d.guard=null;d.swarm=null;d.deflect=0;d.openUntil=now+750;
   }
@@ -105,7 +114,7 @@ scrollBom=function(){hero.x=Math.max(hero.x,stickClearance())};
 resizeWalkingTarget=function(ratio){
  hero.x=Math.max(27,Math.min(W-27,hero.x*ratio));
  mazeDot.x=mazeDot.worldX=mazeDot.x*ratio;
- if(duel){for(const n of duel.shots)n.x*=ratio;duel.width=W}
+ if(duel){for(const n of duel.shots){n.x*=ratio;if(duel.desktop&&n.route){if(Number.isFinite(n.px))n.px*=ratio;n.vx*=ratio}}duel.width=W}
 };
 updateBarbieWalk=()=>{mazeDot.walking=false};
 progressMazeWave=resolveBcbPayoutHit=()=>{};
@@ -386,7 +395,7 @@ function sequence(dt,now){
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
- const d=duel;d.dt=dt;
+ const d=duel;d.dt=dt;expireBossHits(d,now);
  if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
  sequence(dt,now);
  if(!d.lost&&d.contact&&now-d.contact>=1800){end('Gr8skul wins!');return}
@@ -396,8 +405,48 @@ updateMazeDot=function(dt,now){
  }
  if(now>=d.pauseUntil)launch(d,now);
 };
+function redRoutePoint(route,t){
+ const u=1-t,w0=u*u*u,w1=3*u*u*t,w2=3*u*t*t,w3=t*t*t;
+ const [a,b,c,e]=route.points;
+ return {x:W*(w0*a.x+w1*b.x+w2*c.x+w3*e.x),y:w0*a.y+w1*b.y+w2*c.y+w3*e.y};
+}
+function makeRedRoute(n,target,side){
+ // Opposing high/low bows are recalculated per volley, not straight lines
+ // to the recipients. The final leg can still home in on a moving GS.
+ const endX=Math.max(20,Math.min(W-20,target.x)),endY=Math.max(135,Math.min(H-16,streetY(target)));
+ const dx=endX-n.x,clamp=x=>Math.max(20,Math.min(W-20,x))/W;
+ const upper=side<0;
+ const y1=upper?138+Math.random()*25:H-24-Math.random()*26;
+ const y2=upper?142+Math.random()*41:H-28-Math.random()*45;
+ const route={t:0,side,points:[
+  {x:n.x/W,y:n.y},
+  {x:clamp(n.x+dx*.20+(Math.random()-.5)*55),y:y1},
+  {x:clamp(n.x+dx*.76+(Math.random()-.5)*85),y:y2},
+  {x:endX/W,y:endY}
+ ]};
+ let length=0,last=redRoutePoint(route,0);
+ for(let i=1;i<=24;i++){
+  const p=redRoutePoint(route,i/24);
+  length+=Math.hypot(p.x-last.x,p.y-last.y);last=p;
+ }
+ route.duration=Math.max(.6,length/rules.speed);
+ n.route=route;
+ n.until=Math.max(n.until,n.born+route.duration*1000+2700);
+}
+function advanceRedRoute(n,dt){
+ const route=n.route;
+ if(!route)return false;
+ if(dt<=0)return true;
+ route.t=Math.min(1,route.t+dt/route.duration);
+ const p=redRoutePoint(route,route.t);
+ n.vx=(p.x-n.x)/dt;n.vy=(p.y-n.y)/dt;
+ if(route.t>=1)n.route=null;
+ return true;
+}
 function launch(d,now){
  if(now>=d.next&&!d.queue.length){
+  // Alternate which recipient takes the high route every volley.
+  if(d.desktop)d.routeSide=d.routeSide==null?(Math.random()<.5?-1:1):-d.routeSide;
   // Keep the two seekers separated by at least one blocker.
   const choices=[0,1,2,3,4].filter(i=>now+i*rules.spacing-(d.lastRed??-Infinity)>=1700);
   const slot=choices[Math.floor(Math.random()*choices.length)]??4;
@@ -413,13 +462,16 @@ function launch(d,now){
  const target=lane===0?mazeDot:lane===2?hero:null;
  const a=target?Math.atan2(streetY(target)-gy,gx-target.x):[0,-.68,0,.64,1.04][lane]+.18*Math.sin(now/530);
  if(!lane)d.lastRed=now;
- d.shots.push({lane,red:!!target,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200});
+ const shot={lane,red:!!target,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200};
+ if(d.desktop&&target)makeRedRoute(shot,target,lane===0?d.routeSide:-d.routeSide);
+ d.shots.push(shot);
 }
 function shotScale(y){
  const depth=Math.max(0,Math.min(1,(y-135)/(H-151)));
  return .32+1.12*depth+1.26*depth*depth;
 }
 function steer(n,dt,now,claimed){
+ if(advanceRedRoute(n,dt))return;
  if(!n.lane){
   const dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y;
   const speed=rules.speed/Math.max(1,Math.hypot(dx,dy));
@@ -549,8 +601,16 @@ drawBomCast=function(now){
  const age=shock?now-d.contact:quiet?now-d.pauseUntil+rules.pause:now-d.since;
  const {bossX}=spots();
  const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/420)%6]:shock?(age<800?6:7):5;
+ const hitAge=now-(d.bossFlinchAt??-Infinity);
+ const reacting=d.desktop&&!d.contact&&hitAge>=0&&hitAge<bossFlinchMs;
  const cast=[
-  [449,()=>d.lost&&d.contact?drawSprite(finale,6,bossX,449,328,0):drawSprite(shock?defeat:elf,shock?pose-6:pose,bossX,449,328,shock?.025*Math.sin(age/115)*Math.exp(-age/430):0)],
+  [449,()=>{
+   if(d.lost&&d.contact)drawSprite(finale,6,bossX,449,328,0);
+   else if(reacting){
+    const kick=1-hitAge/bossFlinchMs;
+    drawSprite(elf,hitAge<120?6:4,bossX+8*kick*Math.sin(hitAge*.08),449,328,-.055*kick);
+   }else drawSprite(shock?defeat:elf,shock?pose-6:pose,bossX,449,328,shock?.025*Math.sin(age/115)*Math.exp(-age/430):0);
+  }],
  ];
  for(const actor of [hero,mazeDot]){
   const feet=streetFeet(actor);
@@ -591,8 +651,10 @@ drawBomCast=function(now){
  }
  if(d.finale)return;
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
+ const remaining=Math.max(0,d.bossHitDeadline-now);
+ const hitStatus='Diddler hits '+d.bossHits+'/3'+(d.bossHits?' • '+(remaining/1000).toFixed(1)+'s':'');
  const action=d.desktop?
-  (now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':d.guard!=null?'Swarm sealed • Diddler hits '+d.bossHits+'/3':'Whole or half notes • Diddler hits '+d.bossHits+'/3'):
+  (now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':d.guard!=null?'Swarm sealed • '+hitStatus:'Whole or half notes • '+hitStatus):
   (guarded(d,shotBearing())?'Flank the swarm or block Barbie’s red note':d.guard!=null?'Open angle • Fire a whole or half note':now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':'Whole or half notes • Block red notes');
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
  label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
@@ -601,6 +663,7 @@ drawBomCast=function(now){
  ctx.fillStyle='white';ctx.fillRect(W/2+235*d.prize/(d.prize<0?rules.gsGoal:rules.bossGoal)-4,84,8,11);
  label(action,W/2,113,18,quiet?'#7fffc5':'#fff6e1');
  if(quiet){ctx.fillStyle='#79ffc8';ctx.fillRect(W/2-254,117,508*Math.max(0,1-age/rules.pause),3)}
+ else if(d.desktop&&d.bossHits){ctx.fillStyle='#ffbc70';ctx.fillRect(W/2-254,117,508*Math.min(1,remaining/bossHitWindow),3)}
 };
 showGameMenu(title,WALK_SELECTION);
 startButton.disabled=true;
