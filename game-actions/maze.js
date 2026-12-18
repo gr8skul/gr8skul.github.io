@@ -1122,6 +1122,7 @@ function drawBomCast(now){
  if(typeof drawBadAppleZaps==='function')drawBadAppleZaps(now);
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
+ if(typeof drawBadAppleHealth==='function')drawBadAppleHealth();
 }
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(),arenaRobotScale());ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
 drawGoblin=function(){if(!mazeActive)return mazeOriginal.drawGoblin();if(!goblin)return;ctx.save();ctx.translate(goblin.x,goblin.y);ctx.scale(MAZE_GOBLIN_SCALE,MAZE_GOBLIN_SCALE);ctx.translate(-goblin.x,-goblin.y);mazeOriginal.drawGoblin();ctx.restore()};

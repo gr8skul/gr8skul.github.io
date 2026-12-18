@@ -6,6 +6,12 @@ const BAD_APPLE_SHOP_INDEX=0,BAD_APPLE_LEFT_EDGE=55,INTRO_MUSICIAN_COUNT=7,APPLE
 const BAD_APPLE_SPRITE_SIZE=138,BAD_APPLE_MAX_HITS=7,BAD_APPLE_BURST_MS=1450;
 const badAppleArt=new Image();
 badAppleArt.src='assets/characters/rotten-apple/rotten-apple-sprites.png?v=gr8-apple1';
+const badApplePunchArt=new Image(),badAppleHealthArt=new Image(),badAppleHealthFrameArt=new Image();
+badApplePunchArt.src='assets/characters/rotten-apple/rotten-apple-punch.png?v=gr8-apple-punch1';
+badAppleHealthArt.src='assets/ui/bad-apple-health.png?v=gr8-apple-punch1';
+badAppleHealthFrameArt.src='assets/ui/bad-apple-health-frame.png?v=gr8-apple-punch1';
+// The fist is telegraphed, lands once, and retracts before he can swing again.
+const APPLE_PUNCH_WINDUP=240,APPLE_PUNCH_STRIKE=150,APPLE_PUNCH_RECOVERY=310,APPLE_PUNCH_INTERVAL=1450;
 const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Image();
 badAppleBeamArt.src='assets/effects/apple-spiral-bolt.png?v=gr8-apple2';
 badAppleZapArt.src='assets/effects/apple-zap.png?v=gr8-apple2';
@@ -192,7 +198,9 @@ function badAppleView(now){
  const size=BAD_APPLE_SPRITE_SIZE*depth*(1-.37*inside);
  const frame=r?(now<(a.hitUntil||0)?5:limp[Math.floor(a.walkClock/155)%limp.length]):
   now<(a.hitUntil||0)?5:now<(a.attackUntil||0)?4:a.walking?Math.floor(a.walkClock/150)%4:1;
- return {...a,x:a.worldX-mazeDot.scroll,depth,size,frame,retreatAlpha:1-Math.max(0,(inside-.30)/.70)};
+ const punch=!s.defeated&&a.punch&&now<a.punch.endAt?a.punch:null;
+ const punchFrame=punch?(now<punch.strikeAt?0:now<punch.strikeAt+APPLE_PUNCH_STRIKE?1:2):null;
+ return {...a,x:a.worldX-mazeDot.scroll,depth,size,frame,punchFrame,retreatAlpha:1-Math.max(0,(inside-.30)/.70)};
 }
 function badAppleCenter(a){return {x:a.x-a.facing*.05*a.size,y:a.feet-.48*a.size}}
 function badAppleWandPoint(a){return {worldX:a.worldX+a.facing*.35*a.size,y:a.feet-.59*a.size}}
@@ -246,12 +254,49 @@ function dodgeBadApple(a,dt,now){
  if(!badAppleStep(a,evade.dx,evade.dy,260,dt,a.fireAt==null)){delete a.evade;return false}
  return true;
 }
+function badApplePunchRange(a,facing,reach){
+ const depth=(badAppleDepth(a.feet)+streetDepth(hero))/2;
+ const dx=(hero.x+mazeDot.scroll-a.worldX)*facing,dy=streetFeet(hero)-a.feet;
+ // Gunless, close-range hit test uses both horizontal distance and the
+ // actual street lane, not overlapping drawn silhouettes.
+ return dx>=-12*depth&&Math.hypot(Math.max(0,dx)/(reach*depth),dy/(40*depth))<=1;
+}
+function updateBadApplePunch(a,now){
+ if(a.punch){
+  const p=a.punch;
+  if(now>=p.endAt){delete a.punch;return false}
+  a.walking=false;a.facing=p.facing;
+  if(now>=p.strikeAt&&!p.resolved){
+   p.resolved=true;
+   if(badApplePunchRange(a,p.facing,94))damageGsWithApple(now,'punch');
+  }
+  return true;
+ }
+ if(playerDead||a.fireAt!=null||now<(a.attackUntil||0)||now<(a.hitUntil||0)||now<(a.nextPunchAt||0))return false;
+ const dx=hero.x+mazeDot.scroll-a.worldX,facing=Math.abs(dx)>1?Math.sign(dx):a.facing||1;
+ if(!badApplePunchRange(a,facing,78))return false;
+ const strikeAt=now+APPLE_PUNCH_WINDUP,endAt=strikeAt+APPLE_PUNCH_STRIKE+APPLE_PUNCH_RECOVERY;
+ a.punch={start:now,strikeAt,endAt,facing,resolved:false};
+ a.facing=facing;a.walking=false;a.nextPunchAt=now+APPLE_PUNCH_INTERVAL;
+ a.attackUntil=endAt;a.nextAttackAt=Math.max(a.nextAttackAt||0,endAt+200);
+ delete a.evade;delete a.stalkUntil;
+ return true;
+}
 function steerBadApple(a,dt,now){
  a.walking=false;
  // He plants his feet to telegraph a bolt, making aim and dodge readable.
  if(a.fireAt!=null||now<(a.hitUntil||0))return;
  if(dodgeBadApple(a,dt,now))return;
  const dx=hero.x+mazeDot.scroll-a.worldX,dy=streetFeet(hero)-a.feet,d=Math.hypot(dx,dy)||1;
+ // Occasionally replace the middle-distance orbit with a deliberate,
+ // slower pursuit. Original long-range chase/dodge speeds stay intact.
+ const depth=(badAppleDepth(a.feet)+streetDepth(hero))/2;
+ if(d>=76*depth&&d<=235*depth&&now>=(a.nextStalkAt||0)&&now>=(a.attackUntil||0)){
+  a.stalkUntil=now+1350;a.nextStalkAt=now+3500+Math.random()*900;
+ }
+ if(now<(a.stalkUntil||0)&&d<=270*depth&&now>=(a.attackUntil||0)){
+  badAppleStep(a,dx/d,dy/d,144,dt);return;
+ }
  if(!a.flank||now>=(a.flankUntil||0)){
   a.flank=a.flank?-a.flank:(Math.random()<.5?-1:1);a.flankUntil=now+1000+Math.random()*650;
  }
@@ -471,7 +516,9 @@ function updateBadAppleOpening(dt,now){
  }
  // Keep roaming between attacks, with a readable tell before firing.
  if(!s.firstRescueComplete&&badAppleUnrestoredCount()===0)badAppleOnRescue(now);
- steerBadApple(a,dt,now);
+ const punching=updateBadApplePunch(a,now);
+ if(playerDead)return;
+ if(!punching)steerBadApple(a,dt,now);
  const view=badAppleView(now),center=badAppleCenter(view),depth=view.depth;
  const healthy=visibleStreetMusicians(now).filter(p=>!p.phone);
  healthy.sort((p,q)=>Math.hypot(p.x-center.x,p.feet-p.size*.48-center.y)-Math.hypot(q.x-center.x,q.feet-q.size*.48-center.y));
@@ -500,7 +547,7 @@ function updateBadAppleOpening(dt,now){
   }
   delete a.fireAt;
  }
- if(now>=(a.attackUntil||0)&&a.fireAt==null&&now>=a.nextAttackAt&&(canShootMusician||canShootHero)){
+ if(!punching&&now>=(a.attackUntil||0)&&a.fireAt==null&&now>=a.nextAttackAt&&(canShootMusician||canShootHero)){
   // Split the pressure between GS and the restored musicians.
   const atHero=canShootHero&&(!canShootMusician||a.nextTargetHero===true);
   a.targetKind=atHero?'hero':'musician';a.nextTargetHero=!atHero;
@@ -548,10 +595,10 @@ function updateBadAppleOpening(dt,now){
 function addAppleZap(worldX,y,depth,size,now){
  const s=mazeWave.appleIntro;(s.zaps??=[]).push({worldX,y,depth,size,start:now});
 }
-function damageGsWithApple(now){
+function damageGsWithApple(now,kind='beam'){
  if(playerDead||now<nextDamageAt)return false;
  const s=mazeWave.appleIntro,depth=streetDepth(hero),feet=streetFeet(hero);
- addAppleZap(hero.x+mazeDot.scroll,streetY(hero),depth,frameHeight*SPRITE_SCALE*arenaHeroScale()*depth*.95,now);
+ if(kind!=='punch'||life===1)addAppleZap(hero.x+mazeDot.scroll,streetY(hero),depth,frameHeight*SPRITE_SCALE*arenaHeroScale()*depth*.95,now);
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
  if(life>0)return true;
  const apple=s.apple;
@@ -596,23 +643,53 @@ function drawBadAppleShadow(a){
 }
 function drawBadApple(a,now){
  if(!badAppleArt.complete||!badAppleArt.naturalWidth)return;
- const fw=badAppleArt.naturalWidth/3,fh=badAppleArt.naturalHeight/2;
+ let art=badAppleArt;
+ const fw=art.naturalWidth/3,fh=art.naturalHeight/2;
+ let sprite=[a.frame%3*fw,Math.floor(a.frame/3)*fh,fw,fh,-a.size/2,-a.size*.93,a.size,a.size];
+ if(a.punchFrame!=null&&badApplePunchArt.complete&&badApplePunchArt.naturalWidth){
+  art=badApplePunchArt;
+  const cellW=art.naturalWidth/3,cellH=art.naturalHeight;
+  // Register the actual PNG poses against the existing character's body
+  // center and sole contact. Extra room at the strike allows full reach.
+  const anchor=[371,351,428][a.punchFrame]*cellW/724;
+  const k=a.size*.854/(649*cellH/724);
+  sprite=[a.punchFrame*cellW,0,cellW,cellH,-anchor*k,-689*cellH/724*k-a.size*.025,cellW*k,cellH*k];
+ }else if(a.punchFrame!=null){
+  // Cached/slow asset load: still leave the original character visible.
+  const f=a.punchFrame===1?4:1;
+  sprite=[f%3*fw,Math.floor(f/3)*fh,fw,fh,-a.size/2,-a.size*.93,a.size,a.size];
+ }
  ctx.save();ctx.translate(a.x,a.feet);ctx.scale(a.facing,1);
  ctx.globalAlpha=Math.min(1,Math.max(0,(now-a.enterAt)/180))*(a.retreatAlpha??1);
- // The same neon-green silhouette glow as the zombie children, with
- // a much more pronounced pulse. He lights up on emergence because all
- // seven musicians have been rescued, and loses it the instant any one
- // is corrupted again. The defeated/retreating Apple never glows.
  const vulnerable=!mazeWave?.appleIntro?.defeated&&badAppleUnrestoredCount()===0;
- const sprite=[a.frame%3*fw,Math.floor(a.frame/3)*fh,fw,fh,-a.size/2,-a.size*.93,a.size,a.size];
  if(vulnerable){
   const pulse=.5+.5*Math.cos((now-a.enterAt)*Math.PI*2/900);
-  ctx.shadowColor='#aaff54';
-  ctx.shadowBlur=(10+24*pulse)*a.depth;
-  ctx.drawImage(badAppleArt,...sprite);
+  ctx.shadowColor='#aaff54';ctx.shadowBlur=(10+24*pulse)*a.depth;
+  ctx.drawImage(art,...sprite);
   ctx.shadowBlur=(4+10*pulse)*a.depth;
  }
- ctx.drawImage(badAppleArt,...sprite);
+ ctx.drawImage(art,...sprite);ctx.restore();
+}
+function drawBadAppleHealth(){
+ const s=mazeWave?.appleIntro;
+ if(!badAppleOpening()||!s?.apple)return;
+ const remaining=Math.max(0,BAD_APPLE_MAX_HITS-(s.hits||0));
+ // Artwork and its seven measured recess centers are fixed. Hits empty
+ // slots from right to left. The empty tray remains through the retreat.
+ const frameWidth=330,frameLeft=(W-frameWidth)/2,frameTop=46;
+ const sourceX=8,sourceY=150,sourceW=2152,sourceH=402,k=frameWidth/sourceW;
+ const centers=[228,515,800,1086,1372,1656,1941];
+ const y=frameTop+(350-sourceY)*k,iconWidth=31,iconHeight=36;
+ ctx.save();
+ if(badAppleHealthFrameArt.complete&&badAppleHealthFrameArt.naturalWidth){
+  ctx.drawImage(badAppleHealthFrameArt,sourceX,sourceY,sourceW,sourceH,frameLeft,frameTop,frameWidth,sourceH*k);
+ }
+ if(badAppleHealthArt.complete&&badAppleHealthArt.naturalWidth){
+  for(let i=0;i<remaining;i++){
+   const x=frameLeft+(centers[i]-sourceX)*k;
+   ctx.drawImage(badAppleHealthArt,166,48,919,1065,x-iconWidth/2,y-iconHeight/2,iconWidth,iconHeight);
+  }
+ }
  ctx.restore();
 }
 
@@ -717,6 +794,8 @@ function showBadAppleHit(now){
   return false;
  }
  a.hitUntil=now+160;
+ if(a.punch){delete a.punch;a.attackUntil=now}
+ delete a.stalkUntil;
  s.hits=(s.hits||0)+1;
  if(s.hits>=BAD_APPLE_MAX_HITS){
   s.hits=BAD_APPLE_MAX_HITS;s.defeated=true;
