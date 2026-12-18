@@ -55,10 +55,12 @@ function streetMusicianAt(seed,index,now,scroll){
  const type=musicianTypeForSlot(seed,index);
  const layout=typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled();
  const center=layout?badAppleMusicianCenter(index):index*STREET_MUSICIAN_SPACING+STREET_MUSICIAN_SPACING/2;
- const cellHalf=layout?120:STREET_MUSICIAN_SPACING/2;
+ const arenaSlot=layout?badAppleArenaSlot(index):null;
+ const cellHalf=arenaSlot?.cellHalf??(layout?120:STREET_MUSICIAN_SPACING/2);
  const jitter=r()-.5;
- const anchorX=center+(layout?(index===7?0:70*jitter):STREET_MUSICIAN_SPACING*.58*jitter);
- const lane=r(),depthFraction=lane<.43?.10+.14*r():.29+.62*r();
+ const anchorX=center+(arenaSlot?12*jitter:layout?70*jitter:STREET_MUSICIAN_SPACING*.58*jitter);
+ const lane=r(),normalDepth=lane<.43?.10+.14*r():.29+.62*r();
+ const depthFraction=arenaSlot?.depth??normalDepth;
  const feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*depthFraction;
  const depth=streetScaleAt(depthFraction,false),size=type.size*depth;
  let frameMs=140+100*r(),phase=r()*4000;
@@ -79,9 +81,12 @@ function streetMusicianAt(seed,index,now,scroll){
   // The switch preserves the child's precise world position. Phone
   // figures all shuffle (even the formerly seated cellist); when rescued
   // the cello player sits exactly where the restoration occurred.
-  worldX=state.x;facing=state.facing;
+  const stateLimit=arenaSlot?cellHalf-14:Infinity;
+  const stateX=Math.max(anchorX-stateLimit,Math.min(anchorX+stateLimit,state.x));
+  worldX=stateX;facing=state.facing;
   if(stride>0){
-   const left=Math.min(state.x,anchorX-54),right=Math.max(state.x,anchorX+54),length=right-left;
+   const range=arenaSlot?cellHalf-14:54;
+   const left=Math.min(stateX,anchorX-range),right=Math.max(stateX,anchorX+range),length=right-left;
    const elapsed=Math.max(0,now-state.changedAt),travel=elapsed*stride/(4*frameMs);
    const offset=facing>0?worldX-left:length+right-worldX;
    const phaseDistance=((offset+travel)%(2*length)+2*length)%(2*length);
@@ -108,11 +113,19 @@ function visibleStreetMusicians(now){
  const scroll=mazeDot.scroll,layout=typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled();
  const slot=world=>layout?badAppleMusicianIndex(world):Math.floor(world/STREET_MUSICIAN_SPACING);
  const first=Math.max(0,slot(scroll-190)-1),last=Math.max(first,slot(scroll+W+190)+1),actors=[];
+ const locked=layout&&badAppleArenaLocked(),indexes=new Set();
+ if(locked){
+  for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)indexes.add(i);
+ }else{
+  // The dense electronics group already exists ahead of the camera.
+  if(layout)for(let i=0;i<APPLE_ARENA_LAST;i++)indexes.add(i);
+  for(let i=first;i<=last;i++)indexes.add(i);
+ }
  // Every performer exists in a stable world slot from the beginning.
  // Only the viewport reveals or clips them; no proximity pop-in.
- for(let index=first;index<=last;index++){
+ for(const index of indexes){
   const a=streetMusicianAt(mazeWave.musicianSeed,index,now,scroll);
-  if(a.x+a.size/2>=-24&&a.x-a.size/2<=W+24)actors.push(a);
+  if(locked||(a.x+a.size/2>=-24&&a.x-a.size/2<=W+24))actors.push(a);
  }
  return actors;
 }
@@ -256,6 +269,7 @@ function musicianBodyCenter(a){
 }
 function setStreetMusicianPhone(a,phone,now){
  if(!musicianStreetActive()||a.seed!==mazeWave.musicianSeed)return false;
+ if(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked()&&(a.index<APPLE_ARENA_FIRST||a.index>=APPLE_ARENA_LAST))return false;
  // Re-read the slot's current state so two hits in one frame never
  // double-award the same conversion.
  a=streetMusicianAt(a.seed,a.index,now,mazeDot.scroll);

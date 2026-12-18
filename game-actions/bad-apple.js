@@ -2,7 +2,7 @@
 // Opening encounter only. Ordinary assault enemies and the separate boss
 // remain unchanged. All persistent encounter data live in mazeWave.
 const BAD_APPLE_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
-const BAD_APPLE_SHOP_INDEX=3,BAD_APPLE_LEFT_EDGE=55,INTRO_MUSICIAN_COUNT=7;
+const BAD_APPLE_SHOP_INDEX=3,BAD_APPLE_LEFT_EDGE=55,INTRO_MUSICIAN_COUNT=7,APPLE_ARENA_FIRST=7,APPLE_ARENA_LAST=14;
 const BAD_APPLE_SPRITE_SIZE=138,BAD_APPLE_MAX_HITS=5,BAD_APPLE_BURST_MS=1450;
 const badAppleArt=new Image();
 badAppleArt.src='assets/characters/rotten-apple/rotten-apple-sprites.png?v=gr8-apple1';
@@ -10,7 +10,7 @@ const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Imag
 badAppleBeamArt.src='assets/effects/apple-spiral-bolt.png?v=gr8-apple2';
 badAppleZapArt.src='assets/effects/apple-zap.png?v=gr8-apple2';
 gsPhoneArt.src='assets/characters/player/guitarist-phone.png?v=gr8-apple2';
-const APPLE_ZAP_MS=390,APPLE_PHONE_DEATH_MS=3100,APPLE_BEAM_SPEED=300;
+const APPLE_ZAP_MS=390,APPLE_PHONE_DEATH_MS=3100,APPLE_BEAM_SPEED=390;
 const APPLE_PHONE_FRAMES=[0,1,2,1];
 function badAppleStreetEnabled(){return BAD_APPLE_ENABLED&&mazeActive&&mazeMode===WALK_SELECTION}
 function badAppleOpening(){return badAppleStreetEnabled()&&!mazeWave?.appleIntro?.barbieUnlocked}
@@ -18,13 +18,71 @@ function badAppleShopX(){
  const [left,,width]=bcbJambs[bcbShopNames.indexOf('electronics')];
  return BAD_APPLE_SHOP_INDEX*BCB_SHOP_WIDTH+(left+width/2)*BCB_SHOP_WIDTH/420;
 }
+function badAppleArenaPlan(width=W){
+ return {width,scroll:badAppleShopX()-Math.max(200,Math.min(310,width*.34))};
+}
+function badAppleArenaLocked(){
+ const s=mazeWave?.appleIntro;
+ return badAppleOpening()&&!!s?.arena&&(!s.defeated||!!s.burst);
+}
+function badAppleArenaSlot(index){
+ if(index<APPLE_ARENA_FIRST||index>=APPLE_ARENA_LAST)return null;
+ const {width,scroll}=mazeWave?.appleIntro?.arena||badAppleArenaPlan();
+ const i=index-APPLE_ARENA_FIRST,back=i%2===0;
+ const margin=Math.min(width*.22,120);
+ const x=back?margin+(width-2*margin)*(i/2)/3:width*(.25+(i-1)/2*.25);
+ return {center:scroll+x,depth:back?.16+(i%3)*.023:.66+(i%3)*.035,cellHalf:Math.min(52,Math.max(30,width*.045))};
+}
 function badAppleMusicianCenter(index){
- // Seven introductions end before the electronics storefront boundary; the
- // new randomized group begins precisely at the electronics shop door.
- return index<INTRO_MUSICIAN_COUNT?225+275*index:badAppleShopX()+275*(index-INTRO_MUSICIAN_COUNT);
+ if(index<INTRO_MUSICIAN_COUNT)return 225+275*index;
+ const slot=badAppleArenaSlot(index);
+ if(slot)return slot.center;
+ const arena=mazeWave?.appleIntro?.arena||badAppleArenaPlan();
+ return arena.scroll+arena.width+210+275*(index-APPLE_ARENA_LAST);
 }
 function badAppleMusicianIndex(worldX){
- return worldX<badAppleShopX()?Math.max(0,Math.min(INTRO_MUSICIAN_COUNT-1,Math.floor((worldX-225)/275))):INTRO_MUSICIAN_COUNT+Math.floor((worldX-badAppleShopX())/275);
+ const arena=mazeWave?.appleIntro?.arena||badAppleArenaPlan();
+ if(worldX<arena.scroll)return Math.max(0,Math.min(INTRO_MUSICIAN_COUNT-1,Math.floor((worldX-225)/275)));
+ if(worldX<arena.scroll+arena.width+210)return APPLE_ARENA_FIRST;
+ return APPLE_ARENA_LAST+Math.max(0,Math.floor((worldX-arena.scroll-arena.width-210)/275));
+}
+function startBadAppleArena(s,now){
+ // Frame the pre-existing group in front of the electronics shop in one
+ // camera move; neither GS nor the musicians teleport in world space.
+ const oldScroll=mazeDot.scroll,arena=badAppleArenaPlan();
+ s.arena=arena;s.doorStart=now;s.massZapDone=false;
+ mazeDot.scroll=arena.scroll;mazeDot.x=mazeDot.worldX-mazeDot.scroll;
+ hero.x=Math.max(55,Math.min(W-27,hero.x+oldScroll-arena.scroll));
+ // Cut the old street's in-flight shots. Nothing can affect the opening zap.
+ notes.length=0;
+ if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x+=oldScroll-arena.scroll;
+}
+function resizeBadAppleArena(){
+ if(!badAppleArenaLocked())return false;
+ const s=mazeWave.appleIntro,old=s.arena,next=badAppleArenaPlan(),ratio=next.width/old.width;
+ const project=x=>next.scroll+(x-old.scroll)*ratio;
+ // A rotated phone or resized desktop still contains the whole same cast.
+ hero.x=Math.max(55,Math.min(W-27,hero.x*ratio));
+ for(const note of notes){
+  for(const key of ['x','startX','targetX'])if(Number.isFinite(note[key]))note[key]*=ratio;
+ }
+ for(const a of [s.apple,s.burst,s.gsPhone,...(s.shots||[]),...(s.zaps||[])]){
+  if(a&&Number.isFinite(a.worldX))a.worldX=project(a.worldX);
+ }
+ s.arena=next;mazeDot.scroll=next.scroll;mazeDot.x=mazeDot.worldX-next.scroll;
+ for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++){
+  const state=mazeWave.musicianStates?.[i];
+  if(state){
+   const slot=badAppleArenaSlot(i),range=slot.cellHalf-14;
+   state.x=Math.max(slot.center-range,Math.min(slot.center+range,project(state.x)));
+  }
+ }
+ if(s.apple){
+  const bounds=badAppleBounds(s.apple.feet);
+  s.apple.worldX=Math.max(mazeDot.scroll+bounds.left,Math.min(mazeDot.scroll+bounds.right,s.apple.worldX));
+ }
+ if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x*=ratio;
+ return true;
 }
 function badAppleIntroRemaining(){
  let remaining=0;
@@ -32,12 +90,11 @@ function badAppleIntroRemaining(){
  return remaining;
 }
 function badAppleUnrestoredCount(){
- // The infinite street starts the first seven in phone mode; all later
- // slots are musicians by default. Every infection is saved by world slot,
- // so retreating or scrolling an infected child offscreen cannot unlock him.
- let remaining=badAppleIntroRemaining();
- for(const [index,state] of Object.entries(mazeWave?.musicianStates||{})){
-  if(Number(index)>=INTRO_MUSICIAN_COUNT&&state?.phone===true)remaining++;
+ if(!mazeWave?.appleIntro?.arena)return badAppleIntroRemaining();
+ // Only the seven children physically present in this encounter count.
+ let remaining=0;
+ for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++){
+  if(mazeWave.musicianStates?.[i]?.phone===true)remaining++;
  }
  return remaining;
 }
@@ -88,6 +145,76 @@ function badAppleView(now){
 }
 function badAppleCenter(a){return {x:a.x-a.facing*.05*a.size,y:a.feet-.48*a.size}}
 function badAppleWandPoint(a){return {worldX:a.worldX+a.facing*.35*a.size,y:a.feet-.59*a.size}}
+function badAppleBounds(feet){
+ const margin=BAD_APPLE_SPRITE_SIZE*badAppleDepth(feet)*.47;
+ return {left:margin,right:W-margin,top:BCB_SHOP_HEIGHT+24,bottom:H-12};
+}
+function badAppleStep(a,dx,dy,speed,dt,face=true){
+ const b=badAppleBounds(a.feet),x=a.worldX-mazeDot.scroll,y=a.feet;
+ const nx=Math.max(b.left,Math.min(b.right,x+dx*speed*dt));
+ const ny=Math.max(b.top,Math.min(b.bottom,y+dy*speed*dt));
+ const distance=Math.hypot(nx-x,ny-y);
+ if(distance<.001)return false;
+ a.worldX=mazeDot.scroll+nx;a.feet=ny;a.walking=true;
+ a.walkClock+=distance/Math.max(.85,badAppleDepth(a.feet))*1000/145;
+ if(face&&Math.abs(nx-x)>.25)a.facing=nx>x?1:-1;
+ return true;
+}
+function dodgeBadApple(a,dt,now){
+ // Same incoming-line prediction / perpendicular sidestep strategy as
+ // mazeDodge, but with tighter cooldowns and the Apple arena's foot bounds.
+ // A precise homing whole note must still be impossible to dodge.
+ if(now>=(a.evadeAgain||0)){
+  const view=badAppleView(now),p=badAppleCenter(view),threats=[];
+  for(const note of notes){
+   if(note.appleLock||note.homing||note.musicianRestore)continue;
+   const dx=p.x-note.x,dy=p.y-note.y,ahead=dx*note.dx+dy*note.dy,side=dy*note.dx-dx*note.dy;
+   if(ahead<20||ahead>290||Math.abs(side)>view.size*.57+(note.contactRadius||0))continue;
+   threats.push({note,ahead,side});
+  }
+  threats.sort((a,b)=>a.ahead-b.ahead);
+  if(threats.length){
+   const n=threats[0].note,heading=Math.atan2(n.dy,n.dx),b=badAppleBounds(a.feet),x=a.worldX-mazeDot.scroll;
+   let best=0,choice=null;
+   for(const turn of [2,-2,1,-1,3,-3]){
+    const angle=heading+turn*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),tx=x+dx*72,ty=a.feet+dy*72;
+    if(tx<b.left||tx>b.right||ty<b.top||ty>b.bottom)continue;
+    let score=0;
+    for(const {note,ahead,side} of threats){
+     const shift=Math.min(72,ahead*330/420)*(dy*note.dx-dx*note.dy);
+     score+=(Math.min(110,Math.abs(side+shift))-Math.abs(side))/ahead;
+    }
+    if(score>best){best=score;choice={dx,dy,until:now+245}}
+   }
+   if(choice){a.evade=choice;a.evadeAgain=now+630+Math.random()*280}
+  }
+ }
+ const evade=a.evade;
+ if(!evade||now>=evade.until)return false;
+ if(!badAppleStep(a,evade.dx,evade.dy,330,dt,a.fireAt==null)){delete a.evade;return false}
+ return true;
+}
+function steerBadApple(a,dt,now){
+ a.walking=false;
+ if(dodgeBadApple(a,dt,now))return;
+ const dx=hero.x+mazeDot.scroll-a.worldX,dy=streetFeet(hero)-a.feet,d=Math.hypot(dx,dy)||1;
+ if(!a.flank||now>=(a.flankUntil||0)){
+  a.flank=a.flank?-a.flank:(Math.random()<.5?-1:1);a.flankUntil=now+1000+Math.random()*650;
+ }
+ // Farther away, run faster than GS; up close, circle and flank instead
+ // of standing still or simply running directly into him.
+ const ux=dx/d,uy=dy/d,radial=d>235?1:d<100?-.65:(d-165)/100;
+ const tangent=(d>340?.13:.82)*a.flank;
+ let vx=ux*radial-uy*tangent,vy=uy*radial+ux*tangent;
+ const b=badAppleBounds(a.feet),x=a.worldX-mazeDot.scroll;
+ if((x<b.left+28&&vx<0)||(x>b.right-28&&vx>0)||(a.feet<b.top+22&&vy<0)||(a.feet>b.bottom-22&&vy>0)){
+  a.flank*=-1;a.flankUntil=now+650;
+  vx=ux*radial+uy*tangent;vy=uy*radial-ux*tangent;
+  vx+=(W*.5-x)/Math.max(1,W)*.65;vy+=((b.top+b.bottom)/2-a.feet)/Math.max(1,b.bottom-b.top)*.65;
+ }
+ const speed=d>330?315:d>235?280:205,k=Math.hypot(vx,vy)||1;
+ badAppleStep(a,vx/k,vy/k,speed,dt,a.fireAt==null);
+}
 function updateBadAppleOpening(dt,now){
  if(!badAppleOpening())return;
  const s=mazeWave.appleIntro??={start:now,doorStart:null,apple:null,shots:[],barbieUnlocked:false};
@@ -102,68 +229,63 @@ function updateBadAppleOpening(dt,now){
  delete s.revealThrough;delete s.revealedThrough;delete s.revealAt;
  // Both conditions must be met: restore all seven of the first crew,
  // and reach the electronics doorway. Seeing the shop is not enough.
- if(s.doorStart==null&&badAppleIntroComplete()&&heroWorld>=doorX-150)s.doorStart=now;
+ if(s.doorStart==null&&badAppleIntroComplete()&&heroWorld>=doorX-150)startBadAppleArena(s,now);
  if(s.doorStart==null)return;
  if(!s.apple&&now-s.doorStart>=390)s.apple={worldX:doorX,feet:BCB_SHOP_HEIGHT,facing:heroWorld<doorX?-1:1,
   enterAt:now,walkClock:0,walking:true,nextAttackAt:now+950,hitUntil:0};
  const a=s.apple;
  if(!a)return;
- const depth=badAppleDepth(a.feet);
- const performers=visibleStreetMusicians(now);
- if(now-a.enterAt<650){
-  a.feet=BCB_SHOP_HEIGHT+34*Math.min(1,(now-a.enterAt)/650);
-  a.walkClock+=dt*1000;a.walking=true;
- }else{
-  a.walking=false;
-  const center=badAppleCenter(badAppleView(now));
-  const heroDistance=Math.abs(a.worldX-heroWorld);
-  const healthy=performers.filter(p=>!p.phone);
-  healthy.sort((p,q)=>Math.hypot(p.x-center.x,p.feet-p.size*.48-center.y)-Math.hypot(q.x-center.x,q.feet-q.size*.48-center.y));
-  const nearest=healthy[0];
-  const nearestCenter=nearest?musicianBodyCenter(nearest):null;
-  const range=nearestCenter?Math.hypot(nearestCenter.x-center.x,nearestCenter.y-center.y):Infinity;
-  const gsRange=Math.hypot(hero.x-center.x,streetY(hero)-center.y);
-  const canShootMusician=!!nearest&&range<=360&&heroDistance<=W*.9;
-  const canShootHero=gsRange<=410&&!playerDead;
-  if(a.fireAt!=null&&now>=a.fireAt){
-   const atHero=a.targetKind==='hero';
-   const target=atHero?null:streetMusicianAt(mazeWave.musicianSeed,a.targetIndex,now,mazeDot.scroll);
-   if(atHero||!target.phone){
-    const end=atHero?{x:hero.x,y:streetY(hero)}:musicianBodyCenter(target);
-    a.facing=end.x+mazeDot.scroll<a.worldX?-1:1;
-    const origin=badAppleWandPoint(badAppleView(now));
-    const dx=end.x+mazeDot.scroll-origin.worldX,dy=end.y-origin.y,distance=Math.max(1,Math.hypot(dx,dy));
-    s.shots.push({kind:atHero?'hero':'musician',worldX:origin.worldX,y:origin.y,startDepth:depth,depth,
-     angle:Math.atan2(dy,dx),dx:dx/distance,dy:dy/distance,travel:0,targetDepth:atHero?streetDepth(hero):target.depth,
-     index:target?.index,seed:mazeWave.musicianSeed,distance,start:now});
-    a.attackUntil=Math.max(a.attackUntil,now+170);
-   }
-   delete a.fireAt;
-  }
-  if(now>=(a.attackUntil||0)&&a.fireAt==null){
-   if((canShootMusician||canShootHero)&&now>=a.nextAttackAt){
-    // Alternate targets when both are in range. GS gets a straight,
-    // dodgeable shot; musicians keep their established guided shots.
-    const atHero=canShootHero&&(!canShootMusician||a.nextTargetHero===true);
-    a.targetKind=atHero?'hero':'musician';a.nextTargetHero=!atHero;
-    a.facing=(atHero?heroWorld:nearest.worldX)<a.worldX?-1:1;
-    a.targetIndex=atHero?null:nearest.index;a.fireAt=now+240;a.attackUntil=now+520;a.nextAttackAt=now+1550;
-   }else if(!canShootMusician&&!canShootHero){
-    // The Apple roams toward musicians and follows the scrolling scene
-    // on foot rather than teleporting when GS advances or doubles back.
-    const pursue=nearest&&heroDistance<=W*.9;
-    const goal=pursue?nearest.worldX:heroWorld+Math.min(150,W*.2);
-    const offset=goal-a.worldX;
-    const dy=(pursue?Math.max(BCB_SHOP_HEIGHT+34,Math.min(H-18,nearest.feet)):BCB_SHOP_HEIGHT+40)-a.feet;
-    const d=Math.hypot(offset,dy),speed=(heroDistance>W*.9?240:92)*depth;
-    if(d>12){
-     const step=Math.min(d,dt*speed);
-     a.worldX=Math.max(BAD_APPLE_LEFT_EDGE,a.worldX+offset/d*step);a.feet+=dy/d*step;
-     if(Math.abs(offset)>2)a.facing=offset>0?1:-1;
-     a.walkClock+=step/Math.max(1,depth)*1000/92;a.walking=true;
+ // Give the entrance and synchronized first attack a full animation.
+ if(!s.massZapDone){
+  if(now-a.enterAt<500){
+   a.feet=BCB_SHOP_HEIGHT+48*Math.min(1,(now-a.enterAt)/500);
+   a.walkClock+=dt*1000;a.walking=true;
+  }else{
+   a.walking=false;a.attackUntil=a.enterAt+990;
+   if(now-a.enterAt>=750){
+    for(const child of visibleStreetMusicians(now)){
+     const p=musicianBodyCenter(child);
+     setStreetMusicianPhone(child,true,now);
+     addAppleZap(child.worldX,p.y,child.depth,child.size*1.2,now);
     }
+    const wand=badAppleWandPoint(badAppleView(now));
+    addAppleZap(wand.worldX,wand.y,badAppleDepth(a.feet),BAD_APPLE_SPRITE_SIZE*1.35,now);
+    s.massZapDone=true;a.nextAttackAt=now+600;
    }
   }
+  return;
+ }
+ // Even during a wind-up and hit reaction, he keeps moving.
+ steerBadApple(a,dt,now);
+ const view=badAppleView(now),center=badAppleCenter(view),depth=view.depth;
+ const healthy=visibleStreetMusicians(now).filter(p=>!p.phone);
+ healthy.sort((p,q)=>Math.hypot(p.x-center.x,p.feet-p.size*.48-center.y)-Math.hypot(q.x-center.x,q.feet-q.size*.48-center.y));
+ const nearest=healthy[0],nearestCenter=nearest?musicianBodyCenter(nearest):null;
+ const range=nearestCenter?Math.hypot(nearestCenter.x-center.x,nearestCenter.y-center.y):Infinity;
+ const gsRange=Math.hypot(hero.x-center.x,streetY(hero)-center.y);
+ const canShootMusician=!!nearest&&range<=550,canShootHero=gsRange<=560&&!playerDead;
+ if(a.fireAt!=null&&now>=a.fireAt){
+  const atHero=a.targetKind==='hero';
+  const target=atHero?null:streetMusicianAt(mazeWave.musicianSeed,a.targetIndex,now,mazeDot.scroll);
+  // A restored target may have been infected by another in-flight shot.
+  if(atHero||!target.phone){
+   const end=atHero?{x:hero.x,y:streetY(hero)}:musicianBodyCenter(target);
+   a.facing=end.x+mazeDot.scroll<a.worldX?-1:1;
+   const origin=badAppleWandPoint(badAppleView(now));
+   const dx=end.x+mazeDot.scroll-origin.worldX,dy=end.y-origin.y,distance=Math.max(1,Math.hypot(dx,dy));
+   s.shots.push({kind:atHero?'hero':'musician',worldX:origin.worldX,y:origin.y,startDepth:depth,depth,
+    angle:Math.atan2(dy,dx),dx:dx/distance,dy:dy/distance,travel:0,targetDepth:atHero?streetDepth(hero):target.depth,
+    index:target?.index,seed:mazeWave.musicianSeed,distance,start:now});
+   a.attackUntil=Math.max(a.attackUntil,now+150);
+  }
+  delete a.fireAt;
+ }
+ if(now>=(a.attackUntil||0)&&a.fireAt==null&&now>=a.nextAttackAt&&(canShootMusician||canShootHero)){
+  // Split the pressure between GS and the restored musicians.
+  const atHero=canShootHero&&(!canShootMusician||a.nextTargetHero===true);
+  a.targetKind=atHero?'hero':'musician';a.nextTargetHero=!atHero;
+  a.facing=(atHero?hero.x+mazeDot.scroll:nearest.worldX)<a.worldX?-1:1;
+  a.targetIndex=atHero?null:nearest.index;a.fireAt=now+165;a.attackUntil=now+340;a.nextAttackAt=now+960+Math.random()*170;
  }
  // Both shots are stored in world coordinates. Hero shots are aimed
  // once and can miss. Guided musician shots retain their earlier behavior.
@@ -349,7 +471,7 @@ function showBadAppleHit(now){
  if(!badAppleOpening()||!a||s.defeated)return false;
  // Check at the actual impact, including guided whole notes. A new
  // infection between launch and impact immediately makes him invulnerable.
- if(badAppleUnrestoredCount()>0){
+ if(!s.massZapDone||badAppleUnrestoredCount()>0){
   a.blockedUntil=now+220;a.blockedLabelUntil=now+1800;
   const view=badAppleView(now),p=badAppleCenter(view);
   addAppleZap(a.worldX,p.y,view.depth,view.size*.52,now);

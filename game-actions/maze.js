@@ -44,6 +44,7 @@ function resizeMaze(){
  if(mazeMode===WALK_SELECTION){drawBomCast(now);drawBcbForegroundBarbie(now)}else drawHero();
 }
 function scaleMazePositions(ratio){
+ if(typeof resizeBadAppleArena==='function'&&resizeBadAppleArena())return;
  resizeWalkingTarget(ratio);
  for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[])]){
   if(!obj||(mazeMode===WALK_SELECTION&&(obj===hero||obj===robot||obj===goblin||spiders.includes(obj))))continue;
@@ -554,6 +555,7 @@ function stickClearance(){
  return Math.min(W*.48,right+64*streetDepth(hero))*t*t*(3-2*t);
 }
 function scrollBom(oldX){
+ if(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())return;
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
  const dx=hero.x-oldX;
@@ -927,7 +929,8 @@ move=function(dt){
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
  const startEdge=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
- const leftEdge=mazeMode===WALK_SELECTION?startEdge-Math.min(0,mazeDot.scroll):27;
+ const locked=typeof badAppleArenaLocked==='function'&&badAppleArenaLocked();
+ const leftEdge=mazeMode===WALK_SELECTION&&!locked?startEdge-Math.min(0,mazeDot.scroll):27;
  const gate=typeof badAppleIntroGateX==='function'?badAppleIntroGateX():Infinity;
  const rightEdge=mazeMode===WALK_SELECTION?Math.max(leftEdge,Math.min(W-27,gate-mazeDot.scroll)):W-27;
  const oldX=hero.x,oldY=hero.y,nx=Math.max(leftEdge,Math.min(rightEdge,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));
