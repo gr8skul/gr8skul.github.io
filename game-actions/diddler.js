@@ -3,7 +3,7 @@
 (()=>{
 const rules={pause:950,gsGoal:8,bossGoal:4,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
-// Use the desktop encounter rules for fine-pointer mouse/trackpad play.
+// Desktop-only tuning remains limited to curved projectiles and grouped quarter-note scoring.
 const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,redNote,defeat,heartNote;
@@ -67,7 +67,7 @@ showGameMenu=function(message,level,finished=false){
  hint.hidden=false;
  hint.textContent=(duel?.desktop??desktopRules())?
   'Land whole or half notes, or group quarter notes within one half-note interval, to score on Barbie. After two hits a swarm surrounds her. Only The Diddler’s pink heart notes can hit Barbie through it. Hit him three times within three seconds to disperse it.':
-  'Land whole or half notes on Barbie. After two hits, flank the swarm or shoot down the pink heart note headed for her. Hit The Diddler to pause his playing.';
+  'Land whole or half notes on Barbie. After two hits a swarm surrounds her. Only The Diddler’s pink heart notes can hit her through it. Hit him three times within three seconds to recall the swarm.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
@@ -89,21 +89,20 @@ startMazeWave=function(number,now){
  initFlock(duel,now);
 };
 function expireBossHits(d,now){
- if(d.desktop&&d.bossHits&&now>d.bossHitDeadline){
+ if(d.bossHits&&now>d.bossHitDeadline){
   d.bossHits=0;d.bossHitDeadline=0;
  }
 }
 function interrupt(d,now){
- if(d.desktop){
-  expireBossHits(d,now);
-  d.bossFlinchAt=now;
-  if(!d.bossHits)d.bossHitDeadline=now+bossHitWindow;
-  d.bossHits=(d.bossHits||0)+1;
-  if(d.bossHits<3)return;
-  d.bossHits=0;d.bossHitDeadline=0;
-  if(d.guard!=null){
-   recallFlock(d,now);
-  }
+ // Both input modes use the same three-hit interruption and flock recall.
+ expireBossHits(d,now);
+ d.bossFlinchAt=now;
+ if(!d.bossHits)d.bossHitDeadline=now+bossHitWindow;
+ d.bossHits=(d.bossHits||0)+1;
+ if(d.bossHits<3)return;
+ d.bossHits=0;d.bossHitDeadline=0;
+ if(d.guard!=null){
+  recallFlock(d,now);
  }
  const delay=now+rules.pause-Math.max(now,d.pauseUntil);
  d.pauseUntil=now+rules.pause;
@@ -142,12 +141,12 @@ function shotBearing(){
  return Math.atan2(streetY(hero)-streetY(mazeDot),hero.x-mazeDot.x);
 }
 function initFlock(d,now){
- const count=d.desktop?24:15;
+ const count=24;
  d.flockBorn=now;d.flockTarget='boss';
  // One persistent flock with individual motion phases and note sizes.
  d.flock=Array.from({length:count},(_,i)=>({
-  offset:d.desktop?((i*7+11)%24)*Math.PI/12:((i*8+7)%15-7)*Math.PI/21,
-  bossOffset:((i*(d.desktop?7:8)+7)%count)*2*Math.PI/count,
+  offset:((i*7+11)%24)*Math.PI/12,
+  bossOffset:((i*7+7)%count)*2*Math.PI/count,
   drift:Math.random()*Math.PI*2,speed:.002+Math.random()*.002,
   size:23+Math.random()*10,radius:66+Math.random()*21,
   bend:(Math.random()-.5)*155
@@ -163,7 +162,7 @@ function flockOrbit(d,p,now){
   return {x:bossX+rx*Math.cos(a),y:283+ry*Math.sin(a),h:h*.93,angle};
  }
  const kick=Math.max(0,((d.deflect||0)-now)/240);
- const a=(d.flockBearing||0)+p.offset+(d.desktop?age*.00085:0)+ruffle;
+ const a=(d.flockBearing||0)+p.offset+age*.00085+ruffle;
  const r=p.radius+9*Math.cos(phase*.83)+kick*13;
  return {x:mazeDot.x+r*Math.cos(a),y:streetY(mazeDot)+r*Math.sin(a),h:h+kick*6,angle};
 }
@@ -225,7 +224,7 @@ function drawFlock(d,now){
  ctx.restore();
 }
 function guarded(d,bearing){
- return d.guard!=null&&(d.desktop||Math.cos(bearing-d.guard)>=Math.cos(Math.PI/3));
+ return d.guard!=null;
 }
 function registerBarbieHit(d,bearing,now){
  d.chain=(d.chain||0)+1;
@@ -248,8 +247,8 @@ function collectQuarterHit(d,bearing,now){
  d.quarterGroup.count++;
  d.quarterGroup.bearing=bearing;
 }
-function desktopShieldBlocks(d,x,y,nx,ny){
- return d.desktop&&d.guard!=null&&pointSegmentDistance(mazeDot.x,streetY(mazeDot),x,y,nx,ny)<=77;
+function swarmBlocks(d,x,y,nx,ny){
+ return d.guard!=null&&pointSegmentDistance(mazeDot.x,streetY(mazeDot),x,y,nx,ny)<=77;
 }
 fire=(...args)=>{
  if(duel?.finale)return false;
@@ -622,7 +621,7 @@ checkEnemyContact=function(now){
   const x=n.x+n.vx*dt,y=n.y+n.vy*dt;
   if(now>n.until||x<-28||x>W+28){d.shots.splice(i,1);continue}
   // The ring also screens non-red boss notes; his red seekers alone pass it.
-  if(!n.red&&desktopShieldBlocks(d,n.x,n.y,x,y)){
+  if(!n.red&&swarmBlocks(d,n.x,n.y,x,y)){
    d.shots.splice(i,1);d.deflect=now+240;continue;
   }
   if(n.lane===2&&arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
@@ -647,15 +646,15 @@ mazeSegmentHitsDot=()=>false;
 noteHitsPair=function(n,x,y,now){
  const d=duel,{gx,gy}=spots();
  if(!d||d.phase==='done'||bcbProtected())return false;
- // A desktop swarm is a solid ring for GS notes at every angle, regardless
+ // The swarm is a solid ring for GS notes at every angle, regardless
  // of note duration. The boss's separate red-seeker collision remains unchanged.
- if(desktopShieldBlocks(d,x,y,n.x,n.y)){
+ if(swarmBlocks(d,x,y,n.x,n.y)){
   d.deflect=now+240;return true;
  }
  const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<10+20*shotScale(s.y));
  if(block>=0){
-  const [blocked]=d.shots.splice(block,1);
-  if(!d.desktop&&blocked.lane===0&&d.guard!=null)recallFlock(d,now);
+  d.shots.splice(block,1);
+  // Intercepting a pink note protects Barbie but never recalls the flock.
   return true
  }
  if((n.type===0||n.type===1||(d.desktop&&n.type===2))&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
@@ -724,7 +723,7 @@ drawBomCast=function(now){
  const {bossX}=spots();
  const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/420)%6]:shock?(age<800?6:7):5;
  const hitAge=(d.lastJoy?.at??now)-(d.bossFlinchAt??-Infinity);
- const reacting=d.desktop&&!d.contact&&hitAge>=0&&hitAge<bossFlinchMs;
+ const reacting=!d.contact&&hitAge>=0&&hitAge<bossFlinchMs;
  const cast=[
   [449,()=>{
    if(d.lost&&d.contact)drawSprite(finale,6,bossX,449,328,0);
@@ -785,9 +784,9 @@ drawBomCast=function(now){
  else if(d.desktop&&d.quarterGroup)label('¼ ×'+d.quarterGroup.count,mazeDot.x,mazeDot.y-82,25,'#ffb7db');
  const remaining=Math.max(0,d.bossHitDeadline-now);
  const hitStatus='Diddler hits '+d.bossHits+'/3'+(d.bossHits?' • '+(remaining/1000).toFixed(1)+'s':'');
- const action=d.desktop?
-  (now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':d.guard!=null?'Swarm sealed • '+hitStatus:'Whole/half/grouped ¼ • '+hitStatus):
-  (guarded(d,shotBearing())?'Flank the swarm or block Barbie’s pink note':d.guard!=null?'Open angle • Fire a whole or half note':now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':'Whole or half notes • Block pink/red notes');
+ const action=now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':
+  d.guard!=null?'Swarm sealed • '+hitStatus:
+  (d.desktop?'Whole/half/grouped ¼ • ':'Whole or half notes • ')+hitStatus;
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
  label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
  ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
@@ -795,7 +794,7 @@ drawBomCast=function(now){
  ctx.fillStyle='white';ctx.fillRect(W/2+235*d.prize/(d.prize<0?rules.gsGoal:rules.bossGoal)-4,84,8,11);
  label(action,W/2,113,18,quiet?'#7fffc5':'#fff6e1');
  if(quiet){ctx.fillStyle='#79ffc8';ctx.fillRect(W/2-254,117,508*Math.max(0,1-age/rules.pause),3)}
- else if(d.desktop&&d.bossHits){ctx.fillStyle='#ffbc70';ctx.fillRect(W/2-254,117,508*Math.min(1,remaining/bossHitWindow),3)}
+ else if(d.bossHits){ctx.fillStyle='#ffbc70';ctx.fillRect(W/2-254,117,508*Math.min(1,remaining/bossHitWindow),3)}
 };
 showGameMenu(title,WALK_SELECTION);
 startButton.disabled=true;
