@@ -25,7 +25,7 @@ function isArenaMode(value){return value===MAZE_SELECTION||value===WALK_SELECTIO
 function arenaSaveKey(mode=mazeMode){
  if(mode!==WALK_SELECTION)return 'gr8skul.maze-run';
  // Keep the archived assault run available under its original key.
- if(gameShell.hasAttribute('data-bad-apple-intro'))return 'gr8skul.bad-apple-arena-run';
+ if(gameShell.hasAttribute('data-bad-apple-intro'))return 'gr8skul.bad-apple-barbie-opening-run';
  return gameShell.hasAttribute('data-musician-street')?'gr8skul.musician-walk-run':'gr8skul.barbie-walk-run';
 }
 let mazeActive=false;

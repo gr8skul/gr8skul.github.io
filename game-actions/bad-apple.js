@@ -2,7 +2,7 @@
 // Opening encounter only. Ordinary assault enemies and the separate boss
 // remain unchanged. All persistent encounter data live in mazeWave.
 const BAD_APPLE_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
-const BAD_APPLE_SHOP_INDEX=3,BAD_APPLE_LEFT_EDGE=55,INTRO_MUSICIAN_COUNT=7,APPLE_ARENA_FIRST=7,APPLE_ARENA_LAST=14;
+const BAD_APPLE_SHOP_INDEX=0,BAD_APPLE_LEFT_EDGE=55,INTRO_MUSICIAN_COUNT=7,APPLE_ARENA_FIRST=7,APPLE_ARENA_LAST=14;
 const BAD_APPLE_SPRITE_SIZE=138,BAD_APPLE_MAX_HITS=5,BAD_APPLE_BURST_MS=1450;
 const badAppleArt=new Image();
 badAppleArt.src='assets/characters/rotten-apple/rotten-apple-sprites.png?v=gr8-apple1';
@@ -10,6 +10,12 @@ const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Imag
 badAppleBeamArt.src='assets/effects/apple-spiral-bolt.png?v=gr8-apple2';
 badAppleZapArt.src='assets/effects/apple-zap.png?v=gr8-apple2';
 gsPhoneArt.src='assets/characters/player/guitarist-phone.png?v=gr8-apple2';
+const victoryEntranceArt=new Image(),victoryKissArt=new Image();
+victoryEntranceArt.src='assets/characters/girl/barbie-victory-entrance.png?v=gr8-barbie1';
+victoryKissArt.src='assets/characters/girl/barbie-gs-cheek-kiss.png?v=gr8-barbie1';
+const VICTORY_GS_HEIGHT=168,VICTORY_PAIR_ANCHOR_X=323,VICTORY_PAIR_ANCHOR_Y=494;
+const VICTORY_PAIR_HEIGHT=484,VICTORY_BARBIE_OFFSET=166;
+const VICTORY_KISS_ENDS=[190,380,590,1380,1600,1980];
 const APPLE_ZAP_MS=390,APPLE_PHONE_DEATH_MS=3100,APPLE_BEAM_SPEED=325;
 const APPLE_PHONE_FRAMES=[0,1,2,1];
 function badAppleStreetEnabled(){return BAD_APPLE_ENABLED&&mazeActive&&mazeMode===WALK_SELECTION}
@@ -18,15 +24,29 @@ function badAppleShopX(){
  const [left,,width]=bcbJambs[bcbShopNames.indexOf('electronics')];
  return BAD_APPLE_SHOP_INDEX*BCB_SHOP_WIDTH+(left+width/2)*BCB_SHOP_WIDTH/420;
 }
+function badAppleNextShopX(){
+ // The next store is still selected by the standard seeded shop shuffle.
+ const door=shopDoor(BAD_APPLE_SHOP_INDEX+1);
+ return door.x+mazeDot.scroll;
+}
 function badAppleArenaPlan(width=W){
- return {width,scroll:badAppleShopX()-Math.max(200,Math.min(310,width*.34))};
+ // Center the two real doorways, even when the randomly chosen second
+ // store has an unusually off-center door (e.g. the record shop).
+ const mid=(badAppleShopX()+badAppleNextShopX())/2;
+ return {width,scroll:Math.max(0,mid-width/2)};
 }
 function badAppleArenaLocked(){
  const s=mazeWave?.appleIntro;
- return badAppleOpening()&&!!s?.arena&&(!s.defeated||!!s.retreat||!!s.burst);
+ return badAppleOpening()&&!!s?.arena;
 }
 function badAppleArenaPanning(){
  return badAppleArenaLocked()&&!!mazeWave.appleIntro.pan;
+}
+function badAppleVictoryActive(){
+ return badAppleArenaLocked()&&!!mazeWave.appleIntro.victory;
+}
+function badAppleControlsLocked(){
+ return badAppleArenaPanning()||badAppleVictoryActive();
 }
 function badAppleZombieGlow(index){
  const s=mazeWave?.appleIntro;
@@ -41,7 +61,7 @@ function badAppleArenaSlot(index){
  return {center:scroll+x,depth:back?.16+(i%3)*.023:.66+(i%3)*.035,cellHalf:Math.min(52,Math.max(30,width*.045))};
 }
 function badAppleMusicianCenter(index){
- if(index<INTRO_MUSICIAN_COUNT)return 225+275*index;
+ if(index<INTRO_MUSICIAN_COUNT)return -2000+275*index;
  const slot=badAppleArenaSlot(index);
  if(slot)return slot.center;
  const arena=mazeWave?.appleIntro?.arena||badAppleArenaPlan();
@@ -98,6 +118,15 @@ function resizeBadAppleArena(){
   if(a&&Number.isFinite(a.worldX))a.worldX=project(a.worldX);
  }
  s.arena=next;mazeDot.scroll=next.scroll;mazeDot.x=mazeDot.worldX-next.scroll;
+ if(s.victory){
+  const v=s.victory;
+  v.heroGoalX=project(v.heroGoalX);
+  v.barbieGoalX=v.heroGoalX-victoryBarbieGap(v.heroGoalFeet);
+  v.endX=Math.min(next.scroll+W-75,v.heroGoalX+85);
+  v.worldX=v.phase==='entry'?badAppleNextShopX():project(v.worldX);
+  if(v.phase==='entry')v.facing=v.barbieGoalX>=v.worldX?1:-1;
+  if(v.phase==='kiss'){hero.x=v.heroGoalX-next.scroll;v.worldX=v.barbieGoalX}
+ }
  for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++){
   const state=mazeWave.musicianStates?.[i];
   if(state){
@@ -150,18 +179,26 @@ function drawBadAppleIntroHint(){
  ctx.fillText(message,W/2,BCB_SHOP_HEIGHT-16);ctx.restore();
 }
 function beginBadAppleOpening(now){
- mazeWave.appleIntro={start:now,doorStart:null,apple:null,shots:[],zaps:[],barbieUnlocked:false,introComplete:false,hits:0,defeated:false};
+ // A new run opens directly on the locked two-store scene. The seven
+ // musicians begin healthy and the first mass zap starts the challenge.
+ mazeWave.appleIntro={start:now,doorStart:now+480,apple:null,shots:[],zaps:[],barbieUnlocked:false,introComplete:true,directStart:true,hits:0,defeated:false,massZapDone:false};
  mazeWave.musicianSeed=Math.floor(Math.random()*4294967296);
  mazeWave.musicianStates={};
  musicianRewardClouds.clear();
- // The camera still uses mazeDot; the absent character has no rendering,
- // collision, walking, rescue, or bonus behavior.
- mazeDot.walking=false;
- hero.x=BAD_APPLE_LEFT_EDGE;hero.y=bcbWalkY();setFacing(1,0);
+ const s=mazeWave.appleIntro;
+ s.arena=badAppleArenaPlan();
+ mazeDot.scroll=s.arena.scroll;mazeDot.walking=false;
+ mazeDot.x=mazeDot.worldX-mazeDot.scroll;
+ hero.x=W*.48;hero.y=bcbWalkY()+92;hero.phase=0;setFacing(-1,0);
 }
 function badAppleDoorEvent(index,now){
  const s=mazeWave?.appleIntro;
- if(!badAppleOpening()||index!==BAD_APPLE_SHOP_INDEX||!s)return null;
+ if(!badAppleOpening()||!s)return null;
+ if(index===BAD_APPLE_SHOP_INDEX+1&&s.victory){
+  const start=s.victory.start,t=now-start;
+  return {index,start,openness:Math.max(0,Math.min(1,t/390,(1440-t)/390))};
+ }
+ if(index!==BAD_APPLE_SHOP_INDEX)return null;
  const r=s.retreat;
  if(r?.doorStart!=null){
   const opening=Math.min(1,(now-r.doorStart)/390);
@@ -302,6 +339,123 @@ function updateBadAppleRetreat(s,dt,now){
   if(now-r.doorStart>=390)r.enterAt=now;
  }
 }
+function victoryBarbieGap(feet){
+ return VICTORY_BARBIE_OFFSET*VICTORY_GS_HEIGHT*badAppleDepth(feet)/VICTORY_PAIR_HEIGHT;
+}
+function startBadAppleVictory(s,now){
+ if(s.victory||s.barbieUnlocked)return;
+ // Use a nearby clear central mark. GS reaches it by walking, never by a
+ // teleport; this keeps the single paired sprite correctly registered.
+ const goalX=mazeDot.scroll+Math.max(W*.34,Math.min(W*.66,hero.x));
+ const goalFeet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.55;
+ const doorX=badAppleNextShopX(),barbieGoalX=goalX-victoryBarbieGap(goalFeet);
+ s.victory={start:now,phase:'entry',worldX:doorX,feet:BCB_SHOP_HEIGHT,walkClock:0,
+  facing:barbieGoalX>=doorX?1:-1,heroGoalX:goalX,heroGoalFeet:goalFeet,
+  barbieGoalX,endX:Math.min(mazeDot.scroll+W-75,goalX+85)};
+ notes.length=0;s.shots.length=0;
+ hurtUntil=whiteFlashUntil=0;
+ if(typeof clearInputs==='function')clearInputs();
+}
+function moveVictoryHero(v,dt){
+ const dx=v.heroGoalX-(hero.x+mazeDot.scroll),dy=v.heroGoalFeet-streetFeet(hero),d=Math.hypot(dx,dy);
+ if(d<=.5){
+  hero.x=v.heroGoalX-mazeDot.scroll;hero.y+=dy;hero.phase=0;setFacing(0,1);
+  return true;
+ }
+ const step=Math.min(d,dt*178);
+ hero.x+=dx/d*step;hero.y+=dy/d*step;
+ setFacing(dx,dy);hero.phase=(hero.phase||0)+step*15/215;
+ return false;
+}
+function moveVictoryBarbie(v,targetX,targetFeet,dt,speed){
+ const dx=targetX-v.worldX,dy=targetFeet-v.feet,d=Math.hypot(dx,dy);
+ if(d<=.5){v.worldX=targetX;v.feet=targetFeet;return true}
+ const step=Math.min(d,dt*speed);
+ v.worldX+=dx/d*step;v.feet+=dy/d*step;v.walkClock+=step*8;
+ if(Math.abs(dx)>1)v.facing=dx>0?1:-1;
+ return false;
+}
+function completeBadAppleVictory(s,v,now){
+ // Hand off to the existing Barbie walking actor at the exact last
+ // animation position. No respawn, score reset, or Joy award.
+ Object.assign(mazeDot,{worldX:v.worldX,x:v.worldX-mazeDot.scroll,y:bcbWalkY(),walking:true,facing:1,stride:0,
+  stage:0,lowerAt:0,hitCount:0,sequenceStart:now,rings:[],path:null,boomUntil:0});
+ s.barbieUnlocked=true;s.victoryDone=true;delete s.victory;
+ hero.phase=0;notes.length=0;
+ if(typeof clearInputs==='function')clearInputs();
+}
+function updateBadAppleVictory(s,dt,now){
+ const v=s.victory;
+ if(!v)return;
+ const heroReady=moveVictoryHero(v,dt);
+ if(v.phase==='entry'){
+  const elapsed=now-v.start,t=Math.max(0,Math.min(1,(elapsed-320)/740));
+  v.worldX=badAppleNextShopX();v.feet=BCB_SHOP_HEIGHT-5+40*t;
+  if(t>=1){v.phase='approach';v.walkClock=0}
+  return;
+ }
+ if(v.phase==='approach'){
+  const ready=moveVictoryBarbie(v,v.barbieGoalX,v.heroGoalFeet,dt,166);
+  if(ready&&heroReady){v.phase='kiss';v.kissAt=now;setFacing(0,1)}
+  return;
+ }
+ if(v.phase==='kiss'){
+  if(now-v.kissAt>=VICTORY_KISS_ENDS[VICTORY_KISS_ENDS.length-1]){
+   v.phase='departure';v.worldX=v.barbieGoalX;v.feet=v.heroGoalFeet;v.walkClock=0;v.facing=1;
+  }
+  return;
+ }
+ if(v.phase==='departure'){
+  if(moveVictoryBarbie(v,v.endX,bcbWalkY()+85,dt,142))completeBadAppleVictory(s,v,now);
+ }
+}
+function badAppleVictoryView(now){
+ const v=mazeWave?.appleIntro?.victory;
+ if(!badAppleVictoryActive()||!v)return null;
+ const feet=v.feet,x=v.worldX-mazeDot.scroll;
+ const depth=badAppleDepth(feet);
+ return {...v,x,feet,depth,size:VICTORY_GS_HEIGHT*depth,
+  pair:v.phase==='kiss'&&victoryKissArt.complete&&victoryKissArt.naturalWidth>0,visible:v.phase!=='entry'||now-v.start>=320};
+}
+function drawVictoryShadow(x,feet,size,alpha=1){
+ ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='rgba(22,13,25,.32)';ctx.beginPath();
+ ctx.ellipse(x,feet,size*.16,size*.027,0,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function drawBadAppleVictory(v,now){
+ if(!v?.visible)return;
+ if(v.pair){
+  if(!victoryKissArt.complete||!victoryKissArt.naturalWidth)return;
+  const slot=VICTORY_KISS_ENDS.findIndex(end=>now-v.kissAt<end),frame=slot<0?5:slot;
+  const k=v.size/VICTORY_PAIR_HEIGHT,x=hero.x,feet=streetFeet(hero);
+  const fw=victoryKissArt.naturalWidth/3,fh=victoryKissArt.naturalHeight/2;
+  drawVictoryShadow(x,feet,v.size);drawVictoryShadow(v.x,feet,v.size*.98);
+  // One registered pair guarantees contact and keeps GS right-handed.
+  ctx.drawImage(victoryKissArt,frame%3*fw,Math.floor(frame/3)*fh,fw,fh,
+   x-VICTORY_PAIR_ANCHOR_X*k,feet-VICTORY_PAIR_ANCHOR_Y*k,fw*k,fh*k);
+  return;
+ }
+ if(v.phase==='entry'&&victoryEntranceArt.complete&&victoryEntranceArt.naturalWidth){
+  const elapsed=now-v.start-320,frame=Math.max(0,Math.min(3,Math.floor(elapsed/185)));
+  const col=frame%2,row=Math.floor(frame/2),sx=Math.floor(col*victoryEntranceArt.naturalWidth/2),
+   ex=Math.floor((col+1)*victoryEntranceArt.naturalWidth/2),sy=row*victoryEntranceArt.naturalHeight/2,fh=victoryEntranceArt.naturalHeight/2,fw=ex-sx;
+  // Measured sole anchors compensate for the slight offsets in the generated cells.
+  const anchors=[313,269,343,281],soles=[619,612,625,622],heights=[588,581,595,590];
+  const t=Math.max(0,Math.min(1,elapsed/740)),alpha=Math.min(1,t*4),k=v.size*(.72+.28*t)/heights[frame];
+  drawVictoryShadow(v.x,v.feet,v.size,alpha);
+  ctx.save();ctx.translate(v.x,v.feet);if(frame>=2&&v.facing<0)ctx.scale(-1,1);
+  ctx.globalAlpha=alpha;ctx.drawImage(victoryEntranceArt,sx,sy,fw,fh,
+   -anchors[frame]*k,-soles[frame]*k,fw*k,fh*k);ctx.restore();return;
+ }
+ if(v.phase==='departure'&&typeof drawDepthStep==='function'&&typeof depthSheet!=='undefined'&&depthSheet.naturalWidth){
+  drawDepthStep(ctx,true,Math.floor(v.walkClock/125),v.x,v.feet,v.size);return;
+ }
+ if(typeof barbieWalkSheet!=='undefined'&&barbieWalkSheet.complete&&barbieWalkSheet.naturalWidth){
+  const frame=Math.floor(v.walkClock/125)%8,fw=barbieWalkSheet.naturalWidth/4,fh=barbieWalkSheet.naturalHeight/2,k=v.size/234;
+  drawVictoryShadow(v.x,v.feet,v.size);
+  ctx.save();ctx.translate(v.x,v.feet);ctx.scale(v.facing,1);
+  ctx.drawImage(barbieWalkSheet,frame%4*fw,Math.floor(frame/4)*fh,fw,fh,-fw*k/2,-242*k,fw*k,fh*k);ctx.restore();
+ }
+}
 function updateBadAppleOpening(dt,now){
  if(!badAppleOpening())return;
  const s=mazeWave.appleIntro??={start:now,doorStart:null,apple:null,shots:[],barbieUnlocked:false};
@@ -309,14 +463,17 @@ function updateBadAppleOpening(dt,now){
  s.zaps=s.zaps.filter(z=>now-z.start<APPLE_ZAP_MS);
  if(s.burst&&now-s.burst.start>=BAD_APPLE_BURST_MS)delete s.burst;
  // Defeat is permanent for this run, including after saving/resuming.
- if(s.defeated){updateBadAppleRetreat(s,dt,now);return}
+ if(s.defeated){
+  if(s.retreat){updateBadAppleRetreat(s,dt,now);return}
+  if(s.burst)return;
+  if(!s.victory)startBadAppleVictory(s,now);
+  updateBadAppleVictory(s,dt,now);return;
+ }
  const doorX=badAppleShopX(),heroWorld=hero.x+mazeDot.scroll;
  // Old saves may contain proximity-reveal data. The camera now reveals
  // the existing cast on its own, including when walking backwards.
  delete s.revealThrough;delete s.revealedThrough;delete s.revealAt;
- // Both conditions must be met: restore all seven of the first crew,
- // and reach the electronics doorway. Seeing the shop is not enough.
- if(!s.arena&&s.doorStart==null&&badAppleIntroComplete()&&heroWorld>=doorX-150)startBadAppleArena(s,now);
+ // Direct-start runs already have the arena and scheduled door opening.
  if(advanceBadApplePan(s,dt,now))return;
  if(s.doorStart==null)return;
  if(!s.apple&&now-s.doorStart>=390)s.apple={worldX:doorX,feet:BCB_SHOP_HEIGHT,facing:heroWorld<doorX?-1:1,

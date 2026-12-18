@@ -70,10 +70,9 @@ function streetMusicianAt(seed,index,now,scroll){
  // Reverse only on the same cycle boundary, without jumping or skating.
  const changed=mazeWave?.musicianSeed===seed?mazeWave.musicianStates?.[index]:null;
  const state=changed&&now>=changed.changedAt?changed:null;
- // The first seven begin in the phone row. At the electronics shop the
- // next set starts playing, so Bad Apple has musicians to infect as
- // soon as he emerges. Recorded states always override the default.
- const phone=state?!!state.phone:layout&&index<INTRO_MUSICIAN_COUNT;
+ // The opening group starts playing; Bad Apple's synchronized attack
+ // infects them when he emerges. Recorded states override the default.
+ const phone=state?!!state.phone:false;
  if(phone)frameMs=260+frameMs*.25;
  if(state)phase=-state.changedAt;
  const stride=(phone ? .17 : type.stride)*size;
@@ -118,8 +117,8 @@ function visibleStreetMusicians(now){
   for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)indexes.add(i);
  }else{
   // The dense electronics group already exists ahead of the camera.
-  if(layout)for(let i=0;i<APPLE_ARENA_LAST;i++)indexes.add(i);
-  for(let i=first;i<=last;i++)indexes.add(i);
+  if(layout)for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)indexes.add(i);
+  for(let i=layout?Math.max(APPLE_ARENA_FIRST,first):first;i<=last;i++)indexes.add(i);
  }
  // Every performer exists in a stable world slot from the beginning.
  // Only the viewport reveals or clips them; no proximity pop-in.

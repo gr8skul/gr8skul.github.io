@@ -89,7 +89,7 @@ function advanceBcbHomingNote(n,dt,now){
 function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stickTier=null){
  if(mazeActive&&automatic&&!continuousFireEnabled())return false;
  if(stickTier===null&&fireStickState.id!==null&&!(mazeActive&&direction))return false;
- if(playerDead||roundWon||bcbProtected()||(typeof badAppleArenaPanning==='function'&&badAppleArenaPanning())||now<nextAllowedShotAt)return false;
+ if(playerDead||roundWon||bcbProtected()||(typeof badAppleControlsLocked==='function'&&badAppleControlsLocked())||now<nextAllowedShotAt)return false;
  let aimed;
  if(targetPoint)aimed=facePoint(targetPoint);
  else if(direction){setFacing(direction.x,direction.y);aimed={origin:muzzlePoint(),dx:hero.dx,dy:hero.dy}}

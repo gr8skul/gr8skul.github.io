@@ -24,7 +24,9 @@ function fitArena(){
  const wide=mazeActive&&wideTouch.matches;
  const desktop=mazeActive&&mazeMode===WALK_SELECTION&&matchMedia('(pointer:fine) and (orientation:landscape)').matches;
  gameShell.classList.toggle('city-desktop',desktop);
- const width=desktop?2*Math.round(innerWidth*H/innerHeight/2):wide?Math.max(960,Math.min(1440,2*Math.round(innerWidth*H/innerHeight/2))):960;
+ const nativeWidth=desktop?2*Math.round(innerWidth*H/innerHeight/2):wide?Math.max(960,Math.min(1440,2*Math.round(innerWidth*H/innerHeight/2))):960;
+ // Two neighboring story doors must be visible even in a narrow desktop.
+ const width=typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled()?Math.max(960,nativeWidth):nativeWidth;
  gameShell.classList.toggle('wide-maze',wide);
  gameShell.style.setProperty('--arena-ratio',String(width/H));
  if(width===W)return;
@@ -917,7 +919,8 @@ muzzlePoint=function(){
 };
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
- if(playerDead||typeof badAppleArenaPanning==='function'&&badAppleArenaPanning()){hero.phase=0;return}
+ if(playerDead){hero.phase=0;return}
+ if(typeof badAppleControlsLocked==='function'&&badAppleControlsLocked())return;
  const target=aim();
  if(target===null){
   if(mazeMode===WALK_SELECTION)scrollBom(hero.x);
@@ -1094,9 +1097,11 @@ function drawBomCast(now){
   drawBadAppleShadow(apple);cast.push({feet:apple.feet,draw:()=>drawBadApple(apple,now)});
  }
  const add=(a,draw)=>{if(a)cast.push({a,feet:streetFeet(a),draw})};
+ const victory=typeof badAppleVictoryView==='function'?badAppleVictoryView(now):null;
+ if(victory?.visible&&!victory.pair)cast.push({feet:victory.feet,draw:()=>drawBadAppleVictory(victory,now)});
  const gsPhone=typeof badAppleZombieView==='function'?badAppleZombieView(now):null;
  if(gsPhone)cast.push({feet:gsPhone.feet,draw:()=>drawBadAppleZombie(gsPhone)});
- else add(hero,drawHero);
+ else if(!victory?.pair)add(hero,drawHero);
  for(const s of spiders)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
  add(robot,()=>drawBcbEnemy(robot,drawRobot));
  add(goblin,()=>drawBcbEnemy(goblin,drawGoblin));
@@ -1111,6 +1116,8 @@ function drawBomCast(now){
   ctx.save();ctx.translate(a.x,feet);ctx.scale(k,k);ctx.translate(-a.x,-feet);
   draw();ctx.restore();
  }
+ // The kiss is foregrounded among the playing musicians so another sprite cannot obscure it.
+ if(victory?.pair)drawBadAppleVictory(victory,now);
  if(typeof drawBadAppleShots==='function')drawBadAppleShots(now);
  if(typeof drawBadAppleZaps==='function')drawBadAppleZaps(now);
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
