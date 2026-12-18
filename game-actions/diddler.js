@@ -3,6 +3,8 @@
 (()=>{
 const rules={pause:950,gsGoal:8,bossGoal:4,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
+// Use the desktop encounter rules for fine-pointer mouse/trackpad play.
+const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,redNote,defeat;
 const strikeMs=680;
@@ -53,7 +55,9 @@ showGameMenu=function(message,level,finished=false){
  gameMessage.textContent=finished?message:'The Diddler';
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
- hint.textContent='Land whole or half notes on Barbie. After two hits, flank the swarm or shoot down the red note headed for her. Hit The Diddler to pause his playing.';
+ hint.textContent=(duel?.desktop??desktopRules())?
+  'Land whole or half notes on Barbie. After two hits, a swarm surrounds her. Only The Diddler’s red note can pass through. Hit The Diddler three times to interrupt him and disperse it.':
+  'Land whole or half notes on Barbie. After two hits, flank the swarm or shoot down the red note headed for her. Hit The Diddler to pause his playing.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
@@ -71,9 +75,17 @@ startMazeWave=function(number,now){
  mazeWave={number:1,doors:[],arrivals:[]};
  bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
  hero.x=W*.19;hero.y=438-streetOffset(hero);
- mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W};
+ mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0};
 };
 function interrupt(d,now){
+ if(d.desktop){
+  d.bossHits=(d.bossHits||0)+1;
+  if(d.bossHits<3)return;
+  d.bossHits=0;
+  if(d.guard!=null){
+   d.guard=null;d.swarm=null;d.deflect=0;d.openUntil=now+750;
+  }
+ }
  const delay=now+rules.pause-Math.max(now,d.pauseUntil);
  d.pauseUntil=now+rules.pause;
  d.next+=delay;
@@ -112,11 +124,11 @@ function shotBearing(){
 }
 function launchGuard(d,bearing,now){
  d.guard=bearing;d.chain=0;d.deflect=0;
- // Scatter the launch order across the arc so the notes fill in as a flock.
- d.swarm=Array.from({length:15},(_,i)=>({
+ // Desktop swarms close the entire circle; touch keeps the original arc.
+ d.swarm=Array.from({length:d.desktop?24:15},(_,i)=>({
   start:now+i*19+Math.random()*10*(i?1:0),
   flight:380+Math.random()*125,
-  offset:((i*8+7)%15-7)*Math.PI/21,
+  offset:d.desktop?((i*7+11)%24)*Math.PI/12:((i*8+7)%15-7)*Math.PI/21,
   bend:(Math.random()-.5)*155,
   drift:Math.random()*Math.PI*2,
   speed:.002+Math.random()*.002,
@@ -147,7 +159,10 @@ function drawGuard(d,now){
  ctx.restore();
 }
 function guarded(d,bearing){
- return d.guard!=null&&Math.cos(bearing-d.guard)>=Math.cos(Math.PI/3);
+ return d.guard!=null&&(d.desktop||Math.cos(bearing-d.guard)>=Math.cos(Math.PI/3));
+}
+function desktopShieldBlocks(d,x,y,nx,ny){
+ return d.desktop&&d.guard!=null&&pointSegmentDistance(mazeDot.x,streetY(mazeDot),x,y,nx,ny)<=77;
 }
 fire=(...args)=>{
  if(duel?.finale)return false;
@@ -400,6 +415,10 @@ checkEnemyContact=function(now){
   const n=d.shots[i];steer(n,dt,now,claimed);
   const x=n.x+n.vx*dt,y=n.y+n.vy*dt;
   if(now>n.until||x<-28||x>W+28){d.shots.splice(i,1);continue}
+  // The ring also screens non-red boss notes; his red seekers alone pass it.
+  if(!n.red&&desktopShieldBlocks(d,n.x,n.y,x,y)){
+   d.shots.splice(i,1);d.deflect=now+240;continue;
+  }
   if(n.lane===2&&arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
    d.shots.splice(i,1);
    if(now>=nextDamageAt){
@@ -422,10 +441,15 @@ mazeSegmentHitsDot=()=>false;
 noteHitsPair=function(n,x,y,now){
  const d=duel,{gx,gy}=spots();
  if(!d||d.phase==='done'||bcbProtected())return false;
+ // A desktop swarm is a solid ring for GS notes at every angle, regardless
+ // of note duration. The boss's separate red-seeker collision remains unchanged.
+ if(desktopShieldBlocks(d,x,y,n.x,n.y)){
+  d.deflect=now+240;return true;
+ }
  const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<10+20*shotScale(s.y));
  if(block>=0){
   const [blocked]=d.shots.splice(block,1);
-  if(blocked.lane===0&&d.guard!=null){d.guard=null;d.swarm=null;d.openUntil=now+750}
+  if(!d.desktop&&blocked.lane===0&&d.guard!=null){d.guard=null;d.swarm=null;d.openUntil=now+750}
   return true
  }
  if((n.type===0||n.type===1)&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
@@ -527,7 +551,9 @@ drawBomCast=function(now){
  }
  if(d.finale)return;
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
- const action=guarded(d,shotBearing())?'Flank the swarm or block Barbie’s red note':d.guard!=null?'Open angle • Fire a whole or half note':now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':'Whole or half notes • Block red notes';
+ const action=d.desktop?
+  (now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':d.guard!=null?'Swarm sealed • Diddler hits '+d.bossHits+'/3':'Whole or half notes • Diddler hits '+d.bossHits+'/3'):
+  (guarded(d,shotBearing())?'Flank the swarm or block Barbie’s red note':d.guard!=null?'Open angle • Fire a whole or half note':now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':'Whole or half notes • Block red notes');
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
  label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
  ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
