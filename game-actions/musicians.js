@@ -50,7 +50,88 @@ function musicianTypeForSlot(seed,index){
  }
  return bag[index%bag.length];
 }
+// The seven opening slots never repeat. Subsequent sidewalk visitors are
+// individual, transient children using the same PNG frames and rescue rules.
+function sidewalkChildView(seed,c,now,scroll){
+ const type=streetMusicianTypes.find(t=>t.id===c.typeId)||streetMusicianTypes[0];
+ const feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*c.depthFraction;
+ const depth=streetScaleAt(c.depthFraction,false),size=type.size*depth;
+ const frameMs=c.phone?300:175;
+ const stride=(c.phone?.17:type.stride)*size;
+ const worldX=c.startX+c.facing*Math.max(0,now-c.changedAt)*stride/(4*frameMs);
+ return childExitView({type,index:c.index,seed,phone:c.phone,worldX,x:worldX-scroll,feet,depth,size,
+  frameMs,phase:-c.changedAt,notePeriod:850,notePhase:c.index*179,facing:c.facing,changedAt:c.changedAt},now,scroll);
+}
+function activeStoryMusician(index){
+ return (index>=APPLE_ARENA_FIRST&&index<APPLE_ARENA_LAST&&!mazeWave?.dismissedMusicians?.[index])||
+  (bcbGentleStreet()&&mazeWave?.sidewalkChild?.index===index);
+}
+function scheduleSidewalkChild(now,first=false){
+ mazeWave.nextSidewalkChildAt=now+(first?9000+Math.random()*7000:15000+Math.random()*12000);
+}
+function updateSidewalkChild(now){
+ if(!bcbGentleStreet()||bcbSpawnsLocked())return;
+ const w=mazeWave,c=w.sidewalkChild;
+ if(c){
+  const a=sidewalkChildView(w.musicianSeed,c,now,mazeDot.scroll);
+  const visible=a.x+a.size/2>=0&&a.x-a.size/2<=W;
+  if(visible)c.seen=true;
+  if(!visible&&(c.seen||now-c.bornAt>12000||(c.facing<0?a.x<-a.size/2:a.x>W+a.size/2))){
+   delete w.sidewalkChild;scheduleSidewalkChild(now);
+  }
+  return;
+ }
+ if(w.nextSidewalkChildAt==null)scheduleSidewalkChild(now,true);
+ if(now<w.nextSidewalkChildAt)return;
+ // Start ahead of the prevailing travel direction, outside the frame.
+ // Choose the mobile performers so rescued children can naturally walk on.
+ const facing=w.runDir<0&&mazeDot.scroll>90?1:-1;
+ const index=w.nextSidewalkChildIndex??APPLE_ARENA_LAST;
+ w.nextSidewalkChildIndex=index+1;
+ const type=streetMusicianTypes[Math.floor(Math.random()*5)];
+ w.musicianSeed??=Math.floor(Math.random()*4294967296);
+ w.sidewalkChild={index,typeId:type.id,phone:true,facing,changedAt:now,bornAt:now,
+  startX:mazeDot.scroll+(facing<0?W+65:-65),depthFraction:.08+Math.random()*.08,seen:false};
+ delete w.nextSidewalkChildAt;
+}
+// A full Breast Defense activation freezes the camera and fires no new
+// shots while every visible child walks to their nearest screen edge.
+function childExitView(a,now,scroll){
+ const phase=mazeWave?.childEvacuation,exit=phase?.actors.find(e=>e.index===a.index);
+ if(!exit||now<phase.start)return a;
+ const worldX=exit.worldX+exit.facing*exit.speed*(now-phase.start)/1000;
+ return {...a,worldX,x:worldX-scroll,facing:exit.facing,frameMs:a.frameMs*.65,exiting:true};
+}
+function beginChildEvacuation(now){
+ const actors=visibleStreetMusicians(now).filter(a=>a.x+a.size/2>=0&&a.x-a.size/2<=W);
+ // An approaching, as-yet-unseen child must not enter during the reveal.
+ if(mazeWave.sidewalkChild&&!actors.some(a=>a.index===mazeWave.sidewalkChild.index)){
+  delete mazeWave.sidewalkChild;scheduleSidewalkChild(now);
+ }
+ if(!actors.length)return false;
+ mazeWave.childEvacuation={start:now,actors:actors.map(a=>({index:a.index,worldX:a.worldX,
+  facing:a.x<W/2?-1:1,speed:Math.max(145,W/7),size:a.size}))};
+ return true;
+}
+function advanceChildEvacuation(now){
+ const phase=mazeWave.childEvacuation;
+ if(!phase)return true;
+ const elapsed=(now-phase.start)/1000;
+ if(phase.actors.some(a=>{
+  const x=a.worldX+a.facing*a.speed*elapsed-mazeDot.scroll;
+  return a.facing<0?x+a.size/2>=-10:x-a.size/2<=W+10;
+ }))return false;
+ mazeWave.dismissedMusicians??={};
+ for(const a of phase.actors){
+  if(a.index<APPLE_ARENA_LAST)mazeWave.dismissedMusicians[a.index]=true;
+  else if(mazeWave.sidewalkChild?.index===a.index){delete mazeWave.sidewalkChild;scheduleSidewalkChild(now)}
+ }
+ delete mazeWave.childEvacuation;
+ return true;
+}
 function streetMusicianAt(seed,index,now,scroll){
+ const child=mazeWave?.sidewalkChild;
+ if(child?.index===index)return sidewalkChildView(seed,child,now,scroll);
  const r=musicianRandom(musicianMix(seed,index+1009));
  const type=musicianTypeForSlot(seed,index);
  const layout=typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled();
@@ -101,7 +182,7 @@ function streetMusicianAt(seed,index,now,scroll){
   facing*=leg%2===0?1:-1;
   worldX=anchorX+facing*(progress-.5)*legDistance;
  }
- return {type,index,worldX,x:worldX-scroll,feet,depth,size,frameMs,phase,notePeriod,notePhase,facing,seed,phone,changedAt:state?.changedAt};
+ return childExitView({type,index,worldX,x:worldX-scroll,feet,depth,size,frameMs,phase,notePeriod,notePhase,facing,seed,phone,changedAt:state?.changedAt},now,scroll);
 }
 function visibleStreetMusicians(now){
  if(!mazeWave||!Number.isFinite(mazeDot.scroll))return [];
@@ -115,7 +196,13 @@ function visibleStreetMusicians(now){
   // The seven personalities remain in their original world-space slots.
   // After the victory, scrolling clips them naturally instead of
   // generating repeating groups of the same children further down the road.
-  for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)indexes.add(i);
+  if(bcbGentleStreet()&&bcbProtected()&&!mazeWave.childEvacuation)return [];
+  if(mazeWave.childEvacuation){
+   for(const a of mazeWave.childEvacuation.actors)indexes.add(a.index);
+  }else{
+   for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)if(!mazeWave.dismissedMusicians?.[i])indexes.add(i);
+   if(bcbGentleStreet()&&mazeWave.sidewalkChild)indexes.add(mazeWave.sidewalkChild.index);
+  }
  }else{
   const first=Math.max(0,Math.floor((scroll-190)/STREET_MUSICIAN_SPACING)-1);
   const last=Math.max(first,Math.floor((scroll+W+190)/STREET_MUSICIAN_SPACING)+1);
@@ -223,7 +310,7 @@ function musicianRewardCenter(a){
 function advanceMusicianRestore(n,dt,now){
  const target=n.musicianRestore;
  if(n.type!==0||!musicianStreetActive()||target.seed!==mazeWave.musicianSeed||!Number.isInteger(target.index)||target.index<0)return true;
- if(typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled()&&(target.index<APPLE_ARENA_FIRST||target.index>=APPLE_ARENA_LAST))return true;
+ if(typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled()&&!activeStoryMusician(target.index))return true;
  const a=streetMusicianAt(target.seed,target.index,now,mazeDot.scroll);
  // A note belongs to the specific corruption it targeted. Don't let
  // an older guided projectile carry over into a newly corrupted round.
@@ -278,13 +365,17 @@ function musicianBodyCenter(a){
 }
 function setStreetMusicianPhone(a,phone,now){
  if(!musicianStreetActive()||a.seed!==mazeWave.musicianSeed)return false;
- if(typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled()&&(a.index<APPLE_ARENA_FIRST||a.index>=APPLE_ARENA_LAST))return false;
+ if(typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled()&&!activeStoryMusician(a.index))return false;
  // Re-read the slot's current state so two hits in one frame never
  // double-award the same conversion.
  a=streetMusicianAt(a.seed,a.index,now,mazeDot.scroll);
  if(a.phone===phone)return false;
- mazeWave.musicianStates??={};
- mazeWave.musicianStates[a.index]={phone,x:a.worldX,facing:a.facing,changedAt:now};
+ if(mazeWave.sidewalkChild?.index===a.index){
+  Object.assign(mazeWave.sidewalkChild,{phone,startX:a.worldX,facing:a.facing,changedAt:now});
+ }else{
+  mazeWave.musicianStates??={};
+  mazeWave.musicianStates[a.index]={phone,x:a.worldX,facing:a.facing,changedAt:now};
+ }
  const key=musicianRewardKey(a);
  musicianRewardClouds.delete(key);
  if(!phone){

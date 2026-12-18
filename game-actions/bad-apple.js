@@ -16,7 +16,8 @@ const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Imag
 badAppleBeamArt.src='assets/effects/apple-spiral-bolt.png?v=gr8-apple2';
 badAppleZapArt.src='assets/effects/apple-zap.png?v=gr8-apple2';
 gsPhoneArt.src='assets/characters/player/guitarist-phone.png?v=gr8-apple2';
-const victoryEntranceArt=new Image(),victoryKissArt=new Image();
+const victoryEntranceArt=new Image(),victoryKissArt=new Image(),victoryLogoArt=new Image();
+victoryLogoArt.src='assets/title-text/my-girlfriend-barbie.png';
 victoryEntranceArt.src='assets/characters/girl/barbie-victory-entrance.png?v=gr8-barbie1';
 victoryKissArt.src='assets/characters/girl/barbie-gs-cheek-kiss.png?v=gr8-barbie1';
 const VICTORY_GS_HEIGHT=168,VICTORY_PAIR_ANCHOR_X=323,VICTORY_PAIR_ANCHOR_Y=494;
@@ -413,6 +414,7 @@ function updateBadAppleVictory(s,dt,now){
  const v=s.victory;
  if(!v)return;
  const heroReady=moveVictoryHero(v,dt);
+ if(heroReady&&now-v.start>=320&&v.logoAt==null)v.logoAt=now;
  if(v.phase==='entry'){
   const elapsed=now-v.start,t=Math.max(0,Math.min(1,(elapsed-320)/740));
   v.worldX=badAppleNextShopX();v.feet=BCB_SHOP_HEIGHT-5+40*t;
@@ -432,7 +434,7 @@ function updateBadAppleVictory(s,dt,now){
    recordScore('BarbieKiss',hero.x,streetFeet(hero)-VICTORY_GS_HEIGHT*badAppleDepth(streetFeet(hero))-10,now);
   }
   if(now-v.kissAt>=VICTORY_KISS_ENDS[VICTORY_KISS_ENDS.length-1]){
-   v.phase='departure';v.worldX=v.barbieGoalX;v.feet=v.heroGoalFeet;v.walkClock=0;v.facing=1;
+   v.phase='departure';v.logoFadeAt=now;v.worldX=v.barbieGoalX;v.feet=v.heroGoalFeet;v.walkClock=0;v.facing=1;
   }
   return;
  }
@@ -447,6 +449,43 @@ function badAppleVictoryView(now){
  const depth=badAppleDepth(feet);
  return {...v,x,feet,depth,size:VICTORY_GS_HEIGHT*depth,
   pair:v.phase==='kiss'&&victoryKissArt.complete&&victoryKissArt.naturalWidth>0,visible:v.phase!=='entry'||now-v.start>=320};
+}
+// The approved subtitle PNG materializes in a wash of pink and pearl glitter.
+function drawBadAppleVictoryLogo(v,now){
+ if(v.logoAt==null||!victoryLogoArt.complete||!victoryLogoArt.naturalWidth)return;
+ const age=Math.max(0,now-v.logoAt),fade=v.logoFadeAt==null?1:Math.max(0,1-(now-v.logoFadeAt)/650);
+ if(!fade)return;
+ const depth=badAppleDepth(v.heroGoalFeet),size=VICTORY_GS_HEIGHT*depth;
+ const x=v.heroGoalX-mazeDot.scroll+size*.34+12;
+ const width=Math.min(270,Math.max(0,W-x-16),size*1.85),height=width*victoryLogoArt.naturalHeight/victoryLogoArt.naturalWidth;
+ if(width<12)return;
+ const y=Math.max(BCB_SHOP_HEIGHT-18,v.heroGoalFeet-size*.72-height/2);
+ const t=Math.min(1,age/1050),ease=t*t*(3-2*t);
+ ctx.save();
+ // Reveal from left to right; the sparkling leading edge gives way to the real image.
+ ctx.save();ctx.globalAlpha=fade*Math.min(1,age/300);
+ ctx.beginPath();ctx.rect(x,y,width*ease,height);ctx.clip();
+ ctx.drawImage(victoryLogoArt,x,y,width,height);ctx.restore();
+ const wash=Math.min(1,age/130)*Math.max(0,Math.min(1,1-(age-800)/900));
+ if(wash>0){
+  const rng=musicianRandom(musicianMix(7413,3));
+  for(let i=0;i<112;i++){
+   const u=rng(),v=rng(),seed=rng(),drift=rng()-.5;
+   const px=x+width*(u*.86+.14*ease)+drift*23*t,py=y+height*v+Math.sin(seed*15+age/420)*10;
+   const edge=Math.max(.12,1-Math.abs(u-ease)*1.55),twinkle=.23+.77*Math.sin(age/95+seed*30)**2;
+   const r=(1+seed*4.2)*(.5+.5*wash);
+   ctx.globalAlpha=fade*wash*edge*twinkle;
+   ctx.fillStyle=i%4===0?'#fff8ef':i%3===0?'#ffa5e1':'#ff48b0';
+   ctx.shadowColor='#ff70ca';ctx.shadowBlur=7;ctx.beginPath();
+   for(let j=0;j<8;j++){
+    const theta=j*Math.PI/4,rr=j%2?r*.24:r;
+    if(j===0)ctx.moveTo(px+rr*Math.cos(theta),py+rr*Math.sin(theta));
+    else ctx.lineTo(px+rr*Math.cos(theta),py+rr*Math.sin(theta));
+   }
+   ctx.closePath();ctx.fill();
+  }
+ }
+ ctx.restore();
 }
 function drawVictoryShadow(x,feet,size,alpha=1){
  ctx.save();ctx.globalAlpha=alpha;ctx.fillStyle='rgba(22,13,25,.32)';ctx.beginPath();
@@ -819,7 +858,7 @@ function showBadAppleHit(now){
  return true;
 }
 function resolveOpeningNoteHit(n,startX,startY,now){
- if(!badAppleOpening())return false;
+ if(!badAppleStreetEnabled()||(!badAppleOpening()&&!mazeWave?.appleIntro?.barbieUnlocked))return false;
  let chosen=null,best=Infinity;
  // Only whole notes can break the phone trance. Faster notes pass
  // straight through children and can still strike the Apple.
@@ -829,7 +868,7 @@ function resolveOpeningNoteHit(n,startX,startY,now){
   const t=openingSegmentHit(startX,startY,n.x,n.y,p.x,p.y,.23*a.size+r,.38*a.size+r);
   if(t<best){chosen=a;best=t}
  }
- const apple=mazeWave.appleIntro?.defeated?null:badAppleView(now);
+ const apple=!badAppleOpening()||mazeWave.appleIntro?.defeated?null:badAppleView(now);
  if(apple&&apple.entranceDone){
   const p=badAppleCenter(apple),r=(n.contactRadius||0)*.55;
   const t=openingSegmentHit(startX,startY,n.x,n.y,p.x,p.y,.29*apple.size+r,.40*apple.size+r);

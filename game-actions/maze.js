@@ -672,6 +672,10 @@ function drawShopDoor(i,art,shopX,now){
 }
 function requestDoor(kind,extra=false,direction=0){
  if(bcbEnemySpawnsPaused()||bcbSpawnsLocked())return false;
+ if(bcbGentleStreet()){
+  if(kind!=='spider'||extra||spiders.length||
+   [...(mazeWave.arrivals||[]),...(mazeWave.doors||[]).filter(d=>!d.done)].some(d=>d.kind==='spider'))return false;
+ }
  const queue=mazeWave.arrivals??=[];
  const count=[...queue,...(mazeWave.doors||[]).filter(d=>!d.done)].filter(q=>q.kind===kind&&q.extra===extra).length;
  const heavy=extra?bcbExtras()?.[kind]:kind==='robot'?robot:goblin;
@@ -920,7 +924,7 @@ muzzlePoint=function(){
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
  if(playerDead){hero.phase=0;return}
- if(typeof badAppleControlsLocked==='function'&&badAppleControlsLocked())return;
+ if((typeof badAppleControlsLocked==='function'&&badAppleControlsLocked())||mazeWave?.childEvacuation){hero.phase=0;return}
  const target=aim();
  if(target===null){
   if(mazeMode===WALK_SELECTION)scrollBom(hero.x);
@@ -1118,6 +1122,7 @@ function drawBomCast(now){
  }
  // The kiss is foregrounded among the playing musicians so another sprite cannot obscure it.
  if(victory?.pair)drawBadAppleVictory(victory,now);
+ if(victory&&typeof drawBadAppleVictoryLogo==='function')drawBadAppleVictoryLogo(victory,now);
  if(typeof drawBadAppleShots==='function')drawBadAppleShots(now);
  if(typeof drawBadAppleZaps==='function')drawBadAppleZaps(now);
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
@@ -1148,7 +1153,21 @@ const bcbZeroEnemyPopulation=gameShell.getAttribute('data-enemy-population')==='
 function bcbRewardMode(){return bcbRewardsEnabled&&mazeActive&&mazeMode===WALK_SELECTION}
 // Enemy population is temporarily zero in the main musician street. Keep
 // every combat routine and all original timing settings available to reuse.
-function bcbEnemySpawnsPaused(){return bcbZeroEnemyPopulation&&mazeActive&&mazeMode===WALK_SELECTION}
+function bcbGentleStreet(){
+ return bcbZeroEnemyPopulation&&mazeActive&&mazeMode===WALK_SELECTION&&!!mazeWave?.appleIntro?.barbieUnlocked;
+}
+function bcbEnemySpawnsPaused(){return bcbZeroEnemyPopulation&&mazeActive&&mazeMode===WALK_SELECTION&&!bcbGentleStreet()}
+function maintainGentleSpider(now){
+ const w=mazeWave;
+ // Exactly one live or arriving spider; escaped spiders still wrap around
+ // through the existing world-space counterattack rule.
+ const pending=[...(w.arrivals||[]),...(w.doors||[]).filter(d=>!d.done)].some(d=>d.kind==='spider');
+ if(spiders.length||pending){w.gentleSpiderAt=null;w.gentleSpiderStarted=true;return}
+ if(w.gentleSpiderAt==null){
+  w.gentleSpiderAt=now+(w.gentleSpiderStarted?8000+Math.random()*4000:1200+Math.random()*1100);
+ }
+ if(now>=w.gentleSpiderAt&&requestDoor('spider'))w.gentleSpiderAt=null;
+}
 function clearPausedBcbEnemies(){
  if(!bcbEnemySpawnsPaused()||!mazeWave)return;
  spiders.length=0;robot=goblin=null;
@@ -1220,6 +1239,7 @@ function updateBcbRewards(now){
  // Both conditions are mandatory, including the last reward's score flight.
  if(items.length||bcbProtected()||mazeDot.auraStart!=null||!mazeDot.walking)return;
  delete mazeWave.sweepLoot;
+ if(bcbGentleStreet())return;
  // Restore the normal roster through its usual staggered shop doors.
  for(const kind of ['spider','goblin','robot','spider','spider'])requestDoor(kind);
  stepDoors(now);
@@ -1370,6 +1390,7 @@ function startMazeWave(number,now){
  // independently of scene changes, bonus progress and the Goblin's survival.
 function maintainBomEnemies(now){
  if(bcbEnemySpawnsPaused()||bcbSpawnsLocked())return;
+ if(bcbGentleStreet())return maintainGentleSpider(now);
  const w=mazeWave;
  if(!goblin&&(!goblinRespawnAt||goblinRespawnAt>now+4000))goblinRespawnAt=now+4000;
  if(!robot&&(!robotRespawnAt||robotRespawnAt>now+6000))robotRespawnAt=now+6000;
@@ -1577,12 +1598,12 @@ function restoreBonusJoy(){
 }
 function bcbProtected(){
  return barbieStreetPresent()&&mazeActive&&mazeMode===WALK_SELECTION&&
-  (!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
+  (!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
 function liftMazeGirl(now){
  if(!barbieStreetPresent())return;
  const b=mazeDot;
- if(playerDead||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
+ if(playerDead||bcbProtected()||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){
   if(life!==1)b.rescueUntil=0;
   if(life<1||life>=7)return;
@@ -1597,7 +1618,10 @@ function liftMazeGirl(now){
    b.rescueUntil=0;
    stopBarbieWalk();
    b.bonusHitAt=now;b.stage=0;b.lowerAt=0;
-   b.crossing='out';b.walkAt=now;b.walkStep=0;
+   // Let everyone already on the sidewalk leave before the full reveal.
+   if(!(bcbGentleStreet()&&typeof beginChildEvacuation==='function'&&beginChildEvacuation(now))){
+    b.crossing='out';b.walkAt=now;b.walkStep=0;
+   }
    if(bcbRewardMode())holdBcbSpawns();
    b.rings=[];
    hurtUntil=whiteFlashUntil=0;
@@ -1613,6 +1637,10 @@ function liftMazeGirl(now){
 const BCB_CROSS_MS=2600;
 function updateBcbCycle(dt,now){
  const b=mazeDot;
+ if(mazeWave?.childEvacuation){
+  if(!advanceChildEvacuation(now))return;
+  b.crossing='out';b.walkAt=now;b.walkStep=0;
+ }
  if(b.crossing){
   const back=b.crossing==='back';
   const t=Math.min(1,Math.max(0,(now-b.walkAt)/BCB_CROSS_MS));
@@ -1671,6 +1699,7 @@ function updateMazeDot(dt,now){
  updateMazeAura(now);
  if(mazeMode===WALK_SELECTION){
   if(bcbSpawnsLocked()){holdBcbSpawns();return updateBcbCycle(dt,now)}
+  if(bcbGentleStreet()&&typeof updateSidewalkChild==='function')updateSidewalkChild(now);
   if(!robot&&robotRespawnAt&&now>=robotRespawnAt-400){robotRespawnAt=0;requestDoor('robot')}
   if(!goblin&&goblinRespawnAt&&now>=goblinRespawnAt-400){goblinRespawnAt=0;requestDoor('goblin')}
   stepDoors(now);
@@ -1743,6 +1772,7 @@ function captureBarbieCheckpoint(now=gameNow(),legacy=false){
     for(const name of ['crossing','auraStart','bonusHitAt','rockstarUntil','refillAfterSweep','nextBoostAt'])delete saved.mazeDot[name];
     saved.mazeWave.doors=[];saved.mazeWave.arrivals=[];saved.mazeWave.nextDoor=0;saved.mazeWave.nextSpiderAt=0;
     delete saved.mazeWave.sweepLoot;delete saved.mazeWave.extra;
+    for(const name of ['gentleSpiderAt','gentleSpiderStarted','sidewalkChild','nextSidewalkChildAt','nextSidewalkChildIndex','childEvacuation','dismissedMusicians'])delete saved.mazeWave[name];
     saved.spiders=[];saved.robot=null;saved.goblin=null;saved.robotBolts=[];saved.mazeGoblinSmokeShots=[];
     saved.spiderBursts=[];saved.robotBurst=null;saved.goblinBurst=null;
     saved.robotRespawnAt=0;saved.goblinRespawnAt=0;saved.goblinEatenNotes=[];
