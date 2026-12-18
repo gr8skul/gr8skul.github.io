@@ -193,7 +193,10 @@ function pointerWorld(e){
  return {
   x:Math.max(0,Math.min(W,(e.clientX-rect.left)*W/rect.width)),
   y:Math.max(0,Math.min(H,(e.clientY-rect.top)*H/rect.height)),
-  touch:e.pointerType==='touch'
+  touch:e.pointerType==='touch',
+  // A captured pointer outside the arena is not a precise desktop click.
+  mouse:e.pointerType==='mouse'&&e.clientX>=rect.left&&e.clientX<=rect.right&&
+   e.clientY>=rect.top&&e.clientY<=rect.bottom
  };
 }
 gameShell.addEventListener('contextmenu',e=>{

@@ -1066,6 +1066,7 @@ function drawBcbEnemy(a,draw){
  ctx.save();ctx.globalAlpha*=alpha;draw();ctx.restore();
 }
 function drawBomCast(now){
+ drawBcbRewardShadows();
  // Use stable floor contacts, not bobbing, recoil or raised arms.
  const cast=[];
  const add=(a,draw)=>{if(a)cast.push({a,feet:streetFeet(a),draw})};
@@ -1121,13 +1122,18 @@ function holdBcbSpawns(){
 function dropBcbReward(kind,a,now){
  if(!bcbRewardMode()||!mazeWave?.sweepLoot)return;
  const feet=Math.max(BCB_SHOP_HEIGHT+8,Math.min(H-7,streetFeet(a)));
- const scale=Math.max(.50,Math.min(.88,.68*streetDepth(a)));
  mazeWave.sweepLoot.items.push({kind,worldX:a.x+mazeDot.scroll,feet,
-  originY:streetY(a),scale,start:now,phase:Math.random()*Math.PI*2,pickedAt:null});
+  originY:streetY(a),start:now,phase:Math.random()*Math.PI*2,pickedAt:null});
 }
+// Use exactly the street perspective curve shared by the other characters.
+// Derive it from the collectible's fixed ground anchor, including older saves.
+function bcbRewardDepth(item){
+ return streetScaleAt((item.feet-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT),false);
+}
+function bcbRewardScale(item){return .68*bcbRewardDepth(item)}
 function bcbRewardPosition(item,now){
  const t=Math.max(0,Math.min(1,(now-item.start)/350)),ease=1-(1-t)**2;
- const height=trophyArtwork[item.kind].height*item.scale;
+ const height=trophyArtwork[item.kind].height*bcbRewardScale(item);
  const rest=item.feet-height/2-4;
  return {x:item.worldX-mazeDot.scroll,
   y:item.originY+(rest-item.originY)*ease-20*Math.sin(t*Math.PI)+3*Math.sin(now/175+item.phase)*t};
@@ -1145,12 +1151,15 @@ function updateBcbRewards(now){
    }
    continue;
   }
-  const {x,y}=bcbRewardPosition(item,now),half=art.width*item.scale/2;
+  const {x,y}=bcbRewardPosition(item,now),scale=bcbRewardScale(item),half=art.width*scale/2;
   // Only fully offscreen, unclaimed rewards vanish without points.
   if(x+half<0||x-half>W){items.splice(i,1);continue}
-  if(now-item.start<350)continue;
-  const dx=(hero.x-x)/(half+arenaBodyRadius()*streetDepth(hero));
-  const dy=(streetFeet(hero)-item.feet)/(25+item.scale*20);
+  // Let a player already on the shadow collect as soon as the reward pops
+  // out, with a forgiving, depth-scaled pickup region at the ground anchor.
+  if(now-item.start<100)continue;
+  const depth=streetDepth(hero);
+  const dx=(hero.x-x)/(half+arenaBodyRadius()*depth+12*bcbRewardDepth(item));
+  const dy=(streetFeet(hero)-item.feet)/(45*depth+12*scale);
   if(dx*dx+dy*dy<=1){
    item.pickedAt=now;item.pickupU=x/W;item.pickupV=y/H;
    flashPoints(trophyPoints[item.kind],x,y,now);
@@ -1163,12 +1172,29 @@ function updateBcbRewards(now){
  for(const kind of ['spider','goblin','robot','spider','spider'])requestDoor(kind);
  stepDoors(now);
 }
+function drawBcbRewardShadows(){
+ if(!bcbRewardMode()||!mazeWave?.sweepLoot)return;
+ // Paint ground contacts before the depth-sorted cast, not above characters.
+ // Shadows remain anchored as the artwork bobs and the camera scrolls.
+ ctx.save();
+ for(const item of mazeWave.sweepLoot.items){
+  if(item.pickedAt!=null)continue;
+  const x=item.worldX-mazeDot.scroll,depth=bcbRewardDepth(item);
+  const rx=trophyArtwork[item.kind].width*bcbRewardScale(item)*.44,ry=7*depth;
+  if(x+rx<0||x-rx>W)continue;
+  ctx.fillStyle='rgba(27,15,28,.30)';ctx.beginPath();
+  ctx.ellipse(x,item.feet,rx*1.14,ry*1.28,0,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='rgba(21,11,23,.43)';ctx.beginPath();
+  ctx.ellipse(x,item.feet,rx,ry,0,0,Math.PI*2);ctx.fill();
+ }
+ ctx.restore();
+}
 function drawBcbRewards(now){
  if(!bcbRewardMode()||!mazeWave?.sweepLoot)return;
  for(const item of mazeWave.sweepLoot.items){
   if(item.pickedAt!=null)continue;
   const {x,y}=bcbRewardPosition(item,now);
-  drawTrophy(ctx,item,now,x,y,item.scale);
+  drawTrophy(ctx,item,now,x,y,bcbRewardScale(item));
  }
 }
 function drawBcbRewardFlights(now){
@@ -1185,7 +1211,7 @@ function drawBcbRewardFlights(now){
    hudFxCtx.save();hudFxCtx.globalAlpha=(1-ring)*.8;
    drawGameRing(hudFxCtx,'reward',sx,sy,(18+42*ring)*field.width/W);hudFxCtx.restore();
   }
-  drawTrophy(hudFxCtx,item,now,x,y,field.width/W*item.scale*(1-.92*t));
+  drawTrophy(hudFxCtx,item,now,x,y,field.width/W*bcbRewardScale(item)*(1-.92*t));
  }
 }
 // Reuse the earlier assets and animation support without changing Free Play.
