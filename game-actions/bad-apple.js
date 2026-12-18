@@ -3,7 +3,7 @@
 // remain unchanged. All persistent encounter data live in mazeWave.
 const BAD_APPLE_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
 const BAD_APPLE_SHOP_INDEX=3,BAD_APPLE_LEFT_EDGE=55,INTRO_MUSICIAN_COUNT=7;
-const BAD_APPLE_SPRITE_SIZE=138;
+const BAD_APPLE_SPRITE_SIZE=138,BAD_APPLE_MAX_HITS=5,BAD_APPLE_BURST_MS=1450;
 const badAppleArt=new Image();
 badAppleArt.src='assets/characters/rotten-apple/rotten-apple-sprites.png?v=gr8-apple1';
 const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Image();
@@ -31,6 +31,16 @@ function badAppleIntroRemaining(){
  for(let i=0;i<INTRO_MUSICIAN_COUNT;i++)if(mazeWave?.musicianStates?.[i]?.phone!==false)remaining++;
  return remaining;
 }
+function badAppleUnrestoredCount(){
+ // The infinite street starts the first seven in phone mode; all later
+ // slots are musicians by default. Every infection is saved by world slot,
+ // so retreating or scrolling an infected child offscreen cannot unlock him.
+ let remaining=badAppleIntroRemaining();
+ for(const [index,state] of Object.entries(mazeWave?.musicianStates||{})){
+  if(Number(index)>=INTRO_MUSICIAN_COUNT&&state?.phone===true)remaining++;
+ }
+ return remaining;
+}
 function badAppleIntroComplete(){
  if(!badAppleOpening()||!mazeWave?.appleIntro)return false;
  const s=mazeWave.appleIntro;
@@ -55,7 +65,7 @@ function drawBadAppleIntroHint(){
  ctx.fillText(message,W/2,BCB_SHOP_HEIGHT-16);ctx.restore();
 }
 function beginBadAppleOpening(now){
- mazeWave.appleIntro={start:now,doorStart:null,apple:null,shots:[],zaps:[],barbieUnlocked:false,introComplete:false};
+ mazeWave.appleIntro={start:now,doorStart:null,apple:null,shots:[],zaps:[],barbieUnlocked:false,introComplete:false,hits:0,defeated:false};
  mazeWave.musicianSeed=Math.floor(Math.random()*4294967296);
  mazeWave.musicianStates={};
  musicianRewardClouds.clear();
@@ -83,6 +93,9 @@ function updateBadAppleOpening(dt,now){
  const s=mazeWave.appleIntro??={start:now,doorStart:null,apple:null,shots:[],barbieUnlocked:false};
  s.shots??=[];s.zaps??=[];
  s.zaps=s.zaps.filter(z=>now-z.start<APPLE_ZAP_MS);
+ if(s.burst&&now-s.burst.start>=BAD_APPLE_BURST_MS)delete s.burst;
+ // Defeat is permanent for this run, including after saving/resuming.
+ if(s.defeated)return;
  const doorX=badAppleShopX(),heroWorld=hero.x+mazeDot.scroll;
  // Old saves may contain proximity-reveal data. The camera now reveals
  // the existing cast on its own, including when walking backwards.
@@ -112,7 +125,7 @@ function updateBadAppleOpening(dt,now){
   const gsRange=Math.hypot(hero.x-center.x,streetY(hero)-center.y);
   const canShootMusician=!!nearest&&range<=360&&heroDistance<=W*.9;
   const canShootHero=gsRange<=410&&!playerDead;
-  if(a.fireAt!=null&&now>=a.fireAt&&now>=a.hitUntil){
+  if(a.fireAt!=null&&now>=a.fireAt){
    const atHero=a.targetKind==='hero';
    const target=atHero?null:streetMusicianAt(mazeWave.musicianSeed,a.targetIndex,now,mazeDot.scroll);
    if(atHero||!target.phone){
@@ -127,7 +140,7 @@ function updateBadAppleOpening(dt,now){
    }
    delete a.fireAt;
   }
-  if(now>=(a.attackUntil||0)&&a.fireAt==null&&now>=a.hitUntil){
+  if(now>=(a.attackUntil||0)&&a.fireAt==null){
    if((canShootMusician||canShootHero)&&now>=a.nextAttackAt){
     // Alternate targets when both are in range. GS gets a straight,
     // dodgeable shot; musicians keep their established guided shots.
@@ -243,8 +256,19 @@ function drawBadApple(a,now){
  const fw=badAppleArt.naturalWidth/3,fh=badAppleArt.naturalHeight/2;
  ctx.save();ctx.translate(a.x,a.feet);ctx.scale(a.facing,1);
  ctx.globalAlpha=Math.min(1,Math.max(0,(now-a.enterAt)/180));
+ if(now<(a.blockedUntil||0)){ctx.shadowColor='#c0ff4b';ctx.shadowBlur=18*a.depth}
  ctx.drawImage(badAppleArt,a.frame%3*fw,Math.floor(a.frame/3)*fh,fw,fh,-a.size/2,-a.size*.93,a.size,a.size);
  ctx.restore();
+ if(now<(a.blockedLabelUntil||0)){
+  const remaining=badAppleUnrestoredCount();
+  if(remaining){
+   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='bold 15px system-ui';
+   ctx.lineWidth=4;ctx.lineJoin='round';ctx.strokeStyle='#251c27';ctx.fillStyle='#e1ffa5';
+   const label='Restore '+remaining+' musician'+(remaining===1?'':'s');
+   const x=Math.max(92,Math.min(W-92,a.x)),y=Math.max(18,a.feet-a.size-12);
+   ctx.strokeText(label,x,y);ctx.fillText(label,x,y);ctx.restore();
+  }
+ }
 }
 function drawBadAppleShots(now){
  if(!badAppleOpening()||!badAppleBeamArt.complete||!badAppleBeamArt.naturalWidth)return;
@@ -260,7 +284,46 @@ function drawBadAppleShots(now){
   ctx.restore();
  }
 }
+function drawBadAppleBurst(now){
+ const b=mazeWave?.appleIntro?.burst;
+ if(!badAppleOpening()||!b)return;
+ const t=(now-b.start)/1000;if(t<0||t>=BAD_APPLE_BURST_MS/1000)return;
+ const x=b.worldX-mazeDot.scroll,y=b.y,depth=b.depth,size=b.size;
+ const fade=Math.min(1,(BAD_APPLE_BURST_MS/1000-t)/.5);
+ const random=musicianRandom(b.seed);
+ ctx.save();
+ if(t<.35){
+  const radius=(24+180*Math.sqrt(t))*depth;
+  const glow=ctx.createRadialGradient(x,y,0,x,y,radius);
+  glow.addColorStop(0,'rgba(255,255,236,1)');glow.addColorStop(.38,'rgba(255,219,95,.84)');glow.addColorStop(1,'rgba(255,194,56,0)');
+  ctx.globalAlpha=1-t/.35;ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+ }
+ // Toss the actual apple PNG into a burst of rotating sprite fragments.
+ if(badAppleArt.complete&&badAppleArt.naturalWidth){
+  const fw=badAppleArt.naturalWidth/3,fh=badAppleArt.naturalHeight/2,cols=6,rows=6;
+  for(let row=0;row<rows;row++)for(let col=0;col<cols;col++){
+   const ox=(col+.5-cols/2)*size/cols,oy=(row+.5-rows/2)*size/rows;
+   const angle=Math.atan2(oy,ox)+(random()-.5)*.6,speed=(85+random()*135)*depth,spin=(random()-.5)*10;
+   ctx.save();ctx.globalAlpha=fade;ctx.translate(x+b.facing*ox+Math.cos(angle)*speed*t,y+oy+Math.sin(angle)*speed*t+90*t*t*depth);
+   ctx.rotate(spin*t);ctx.scale(b.facing,1);
+   ctx.drawImage(badAppleArt,2*fw+col*fw/cols,fh+row*fh/rows,fw/cols,fh/rows,-size/cols/2,-size/rows/2,size/cols,size/rows);
+   ctx.restore();
+  }
+ }
+ // Golden-note confetti uses the game's existing eighth/sixteenth PNGs.
+ for(let i=0;i<84;i++){
+  const sprite=noteSprites[3+Math.floor(random()*2)],angle=random()*Math.PI*2,speed=(65+random()*210)*depth;
+  const h=(8+random()*13)*depth,spin=(random()-.5)*8;
+  if(!sprite?.complete||!sprite.naturalWidth)continue;
+  const w=h*sprite.naturalWidth/sprite.naturalHeight;
+  ctx.save();ctx.globalAlpha=fade*.92;ctx.shadowColor='#ffe394';ctx.shadowBlur=5*depth;
+  ctx.translate(x+Math.cos(angle)*speed*t,y+Math.sin(angle)*speed*t+45*t*t*depth);ctx.rotate(spin*t);
+  ctx.drawImage(sprite,-w/2,-h/2,w,h);ctx.restore();
+ }
+ ctx.restore();
+}
 function drawBadAppleZaps(now){
+ drawBadAppleBurst(now);
  if(!badAppleOpening()||!badAppleZapArt.complete||!badAppleZapArt.naturalWidth)return;
  for(const z of mazeWave.appleIntro?.zaps||[]){
   const t=(now-z.start)/APPLE_ZAP_MS;if(t<0||t>=1)continue;
@@ -282,7 +345,27 @@ function openingSegmentHit(startX,startY,endX,endY,x,y,rx,ry){
  return t>=0&&t<=1?t:Infinity;
 }
 function showBadAppleHit(now){
- const a=mazeWave.appleIntro?.apple;if(a)a.hitUntil=now+160;
+ const s=mazeWave?.appleIntro,a=s?.apple;
+ if(!badAppleOpening()||!a||s.defeated)return false;
+ // Check at the actual impact, including guided whole notes. A new
+ // infection between launch and impact immediately makes him invulnerable.
+ if(badAppleUnrestoredCount()>0){
+  a.blockedUntil=now+220;a.blockedLabelUntil=now+1800;
+  const view=badAppleView(now),p=badAppleCenter(view);
+  addAppleZap(a.worldX,p.y,view.depth,view.size*.52,now);
+  return false;
+ }
+ a.hitUntil=now+160;
+ s.hits=(s.hits||0)+1;
+ if(s.hits>=BAD_APPLE_MAX_HITS){
+  const view=badAppleView(now),p=badAppleCenter(view);
+  s.hits=BAD_APPLE_MAX_HITS;s.defeated=true;
+  s.burst={worldX:a.worldX,y:p.y,depth:view.depth,size:view.size,facing:a.facing,start:now,seed:musicianMix(mazeWave.musicianSeed,Math.floor(now))};
+  // Remove the defeated enemy and his remaining projectiles. Do not reset
+  // the street, wipe rescue progress, or launch the next story chapter yet.
+  s.apple=null;s.shots.length=0;
+ }
+ return true;
 }
 function resolveOpeningNoteHit(n,startX,startY,now){
  if(!badAppleOpening())return false;
