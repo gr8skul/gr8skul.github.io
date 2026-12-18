@@ -114,7 +114,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
   const musician=typeof selectStreetMusician==='function'?selectStreetMusician(targetPoint,now):null;
   if(musician&&musician.phone){
    const center=musicianBodyCenter(musician);
-   shot.musicianRestore={seed:musician.seed,index:musician.index,
+   shot.musicianRestore={seed:musician.seed,index:musician.index,changedAt:musician.changedAt,
     startDepth:streetDepth(hero),distance:Math.max(1,Math.hypot(center.x-shot.x,center.y-shot.y))};
   }
   else if(!musician&&targetPoint.mouse){

@@ -2,7 +2,7 @@
 // The main street's non-combat performers. The archive and boss pages do not
 // load this module. Their entire art is stored in the registered PNG sheets;
 // gold notes reuse the existing projectile PNGs. A music note restores
-// a phone-absorbed performer for 50 points; a precise whole note can home.
+// a phone-absorbed performer for 50 points only with a whole note; a precise whole note can home.
 const streetMusicianTypes=[
  {id:'violin-girl',stride:0.27,note:[.62,.33],size:122},
  {id:'accordion-boy',stride:0.31,note:[.59,.47],size:122},
@@ -70,8 +70,8 @@ function streetMusicianAt(seed,index,now,scroll){
  // Reverse only on the same cycle boundary, without jumping or skating.
  const changed=mazeWave?.musicianSeed===seed?mazeWave.musicianStates?.[index]:null;
  const state=changed&&now>=changed.changedAt?changed:null;
- // The opening group starts playing; Bad Apple's synchronized attack
- // infects them when he emerges. Recorded states override the default.
+ // Phone state is explicitly recorded for the seven opening children.
+ // Restoring or corrupting a child never creates a new performer.
  const phone=state?!!state.phone:false;
  if(phone)frameMs=260+frameMs*.25;
  if(state)phase=-state.changedAt;
@@ -110,15 +110,16 @@ function visibleStreetMusicians(now){
   if(cloud.seed!==mazeWave.musicianSeed||now-cloud.start>=MUSICIAN_REWARD_MS)musicianRewardClouds.delete(key);
  }
  const scroll=mazeDot.scroll,layout=typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled();
- const slot=world=>layout?badAppleMusicianIndex(world):Math.floor(world/STREET_MUSICIAN_SPACING);
- const first=Math.max(0,slot(scroll-190)-1),last=Math.max(first,slot(scroll+W+190)+1),actors=[];
- const locked=layout&&badAppleArenaLocked()&&!badAppleArenaPanning(),indexes=new Set();
- if(locked){
+ const actors=[],locked=layout&&badAppleArenaLocked()&&!badAppleArenaPanning(),indexes=new Set();
+ if(layout){
+  // The seven personalities remain in their original world-space slots.
+  // After the victory, scrolling clips them naturally instead of
+  // generating repeating groups of the same children further down the road.
   for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)indexes.add(i);
  }else{
-  // The dense electronics group already exists ahead of the camera.
-  if(layout)for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)indexes.add(i);
-  for(let i=layout?Math.max(APPLE_ARENA_FIRST,first):first;i<=last;i++)indexes.add(i);
+  const first=Math.max(0,Math.floor((scroll-190)/STREET_MUSICIAN_SPACING)-1);
+  const last=Math.max(first,Math.floor((scroll+W+190)/STREET_MUSICIAN_SPACING)+1);
+  for(let i=first;i<=last;i++)indexes.add(i);
  }
  // Every performer exists in a stable world slot from the beginning.
  // Only the viewport reveals or clips them; no proximity pop-in.
@@ -221,11 +222,12 @@ function musicianRewardCenter(a){
 }
 function advanceMusicianRestore(n,dt,now){
  const target=n.musicianRestore;
- if(!musicianStreetActive()||target.seed!==mazeWave.musicianSeed||!Number.isInteger(target.index)||target.index<0)return true;
+ if(n.type!==0||!musicianStreetActive()||target.seed!==mazeWave.musicianSeed||!Number.isInteger(target.index)||target.index<0)return true;
+ if(typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled()&&(target.index<APPLE_ARENA_FIRST||target.index>=APPLE_ARENA_LAST))return true;
  const a=streetMusicianAt(target.seed,target.index,now,mazeDot.scroll);
- // Another ordinary note may have restored this person first. Do not
- // retarget, award duplicate points, or change a healthy musician.
- if(!a.phone)return true;
+ // A note belongs to the specific corruption it targeted. Don't let
+ // an older guided projectile carry over into a newly corrupted round.
+ if(!a.phone||(target.changedAt!=null&&a.changedAt!==target.changedAt))return true;
  const {x,y}=musicianBodyCenter(a),dx=x-n.x,dy=y-n.y,d=Math.hypot(dx,dy),step=420*dt;
  if(d>0){n.dx=dx/d;n.dy=dy/d}
  const launch=Number.isFinite(target.startDepth)?target.startDepth:a.depth;
@@ -276,7 +278,7 @@ function musicianBodyCenter(a){
 }
 function setStreetMusicianPhone(a,phone,now){
  if(!musicianStreetActive()||a.seed!==mazeWave.musicianSeed)return false;
- if(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked()&&(a.index<APPLE_ARENA_FIRST||a.index>=APPLE_ARENA_LAST))return false;
+ if(typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled()&&(a.index<APPLE_ARENA_FIRST||a.index>=APPLE_ARENA_LAST))return false;
  // Re-read the slot's current state so two hits in one frame never
  // double-award the same conversion.
  a=streetMusicianAt(a.seed,a.index,now,mazeDot.scroll);
