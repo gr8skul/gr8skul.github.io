@@ -175,17 +175,30 @@ function rapidFire(d,dt,now){
   }else{n.x+=step*dx/dist;n.y+=step*dy/dist}
  }
 }
-function whiteWave(now){
- if(mazeDot.auraStart==null)return;
- const {x,y,gap,r,t}=mazeAuraGeometry(now);
- ctx.save();ctx.globalAlpha=Math.min(1,(1-t)*7);
- ctx.strokeStyle='#fff';ctx.shadowColor='#fff';ctx.shadowBlur=16;
- for(const cx of [x-gap,x+gap]){
-  ctx.beginPath();ctx.arc(cx,y,r,0,Math.PI*2);
-  ctx.lineWidth=9;ctx.stroke();
-  ctx.beginPath();ctx.arc(cx,y,Math.max(0,r-15),0,Math.PI*2);
-  ctx.lineWidth=3;ctx.stroke();
+function drawFinisher(d,now){
+ if(d.launchAt==null||now<d.launchAt)return;
+ const {gx,gy}=spots();
+ const height=2*arenaHalfHeight()*1.05*streetDepth(hero);
+ const tx=hero.x,ty=streetFeet(hero)-height/2;
+ let x,y,size,angle;
+ if(d.impactTime==null){
+  const t=Math.min(1,(now-d.launchAt)/850);
+  x=gx+(tx-gx)*t;
+  y=gy+(ty-gy)*t-152*Math.sin(Math.PI*t);
+  size=38+(height-38)*t*t;
+  angle=-.55*Math.sin(Math.PI*t);
+ }else{
+  const t=(now-d.impactTime)/1050;
+  if(t>=1)return;
+  size=height+(H*2.4-height)*t*t;
+  x=tx-(tx+H*2.15)*t*t;
+  y=ty+H*.76*t;
+  angle=.24*t;
  }
+ // The visible glyph fills about three quarters of its source tile.
+ const h=size/.74;
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+ ctx.drawImage(redNote,-h*.375,-h*.47,h*.75,h);
  ctx.restore();
 }
 function pull(side,now){
@@ -281,20 +294,24 @@ function sequence(dt,now){
   if(d.win)setFacing(0,1);else setFacing(1,0);
   const elapsed=now-b.revealAt;
   d.turn=elapsed<310?Math.floor(elapsed/155):Math.min(5,2+Math.floor(Math.max(0,elapsed-610)/155));
-  if(d.turn===5&&!d.burst){d.burst=true;if(d.win)awardMazeBonus(now,b.bonusHitAt);else startMazeAura(now)}
+  if(d.turn===5&&!d.burst){d.burst=true;if(d.win)awardMazeBonus(now,b.bonusHitAt);
+   else{
+    d.contact=now;d.launchAt=now+480;
+    hurtUntil=d.launchAt+900;
+   }}
  }else updateBcbCycle(dt,now);
  b.walking=false;
  if(b.auraStart!=null){
   const {x,y,r,gap,t}=mazeAuraGeometry(now),{gx,gy}=spots();
   const reached=(u,v)=>t>=1||Math.hypot(Math.abs(x-u)-gap,y-v)<=r+25;
   if(!d.contact&&reached(gx,gy))d.contact=now;
-  if(d.lost&&d.explodeAt==null&&reached(hero.x,streetY(hero))){
-   d.explodeAt=now+1050;
-   hurtUntil=d.explodeAt;
-  }
+
  }
  updateMazeAura(now);
- if(d.lost&&d.explodeAt!=null&&!playerDead&&now>=d.explodeAt)killPlayer(now,'duel');
+ if(d.lost&&d.launchAt!=null&&!playerDead&&now>=d.launchAt+850){
+  d.impactTime=now;
+  killPlayer(now,'duel');
+ }
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
@@ -471,7 +488,7 @@ drawBomCast=function(now){
   }]);
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
- if(d.finale)whiteWave(now);else drawMazeAura(now);
+ if(d.lost)drawFinisher(d,now);else drawMazeAura(now);
  if(bcbProtected()||d.phase==='done')return;
  if(d.guard!=null&&!d.finale)drawGuard(d,now);
  for(const n of d.shots){
