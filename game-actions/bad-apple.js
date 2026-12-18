@@ -22,6 +22,7 @@ victoryKissArt.src='assets/characters/girl/barbie-gs-cheek-kiss.png?v=gr8-barbie
 const VICTORY_GS_HEIGHT=168,VICTORY_PAIR_ANCHOR_X=323,VICTORY_PAIR_ANCHOR_Y=494;
 const VICTORY_PAIR_HEIGHT=484,VICTORY_BARBIE_OFFSET=166;
 const VICTORY_KISS_ENDS=[190,380,590,1380,1600,1980];
+score.BarbieKiss=0;actionPoints.BarbieKiss=1000;
 const APPLE_ZAP_MS=390,APPLE_PHONE_DEATH_MS=3100,APPLE_BEAM_SPEED=325;
 const APPLE_PHONE_FRAMES=[0,1,2,1];
 function badAppleStreetEnabled(){return BAD_APPLE_ENABLED&&mazeActive&&mazeMode===WALK_SELECTION}
@@ -403,6 +404,10 @@ function completeBadAppleVictory(s,v,now){
  if(typeof syncGameplayPanel==='function')syncGameplayPanel();
  hero.phase=0;notes.length=0;
  if(typeof clearInputs==='function')clearInputs();
+ if(typeof captureBarbieCheckpoint==='function'){
+  captureBarbieCheckpoint(now);
+  if(typeof saveRunProgress==='function')saveRunProgress(true);
+ }
 }
 function updateBadAppleVictory(s,dt,now){
  const v=s.victory;
@@ -420,6 +425,12 @@ function updateBadAppleVictory(s,dt,now){
   return;
  }
  if(v.phase==='kiss'){
+  // The reward coincides with the actual cheek-contact pose. Latch it in
+  // the persistent encounter state so pause/resume cannot pay twice.
+  if(!s.kissBonusAwarded&&now-v.kissAt>=VICTORY_KISS_ENDS[2]){
+   s.kissBonusAwarded=true;
+   recordScore('BarbieKiss',hero.x,streetFeet(hero)-VICTORY_GS_HEIGHT*badAppleDepth(streetFeet(hero))-10,now);
+  }
   if(now-v.kissAt>=VICTORY_KISS_ENDS[VICTORY_KISS_ENDS.length-1]){
    v.phase='departure';v.worldX=v.barbieGoalX;v.feet=v.heroGoalFeet;v.walkClock=0;v.facing=1;
   }

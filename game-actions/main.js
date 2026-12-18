@@ -145,8 +145,9 @@ function showGameMenu(message,level,finished=false){
  document.title=finished?gameTitle(WALK_SELECTION):startMessage;
  gameShell.classList.add('aa-hud');
  const saved=!finished?readMazeRun(WALK_SELECTION):null;
- startButton.textContent=saved?'Resume':'Start';
- syncGameplayPanel(saved?.mazeWave??null);
+ const checkpoint=!saved&&typeof readBarbieCheckpoint==='function'?readBarbieCheckpoint(WALK_SELECTION):null;
+ startButton.textContent=saved?'Resume':checkpoint?'Continue':'Start';
+ syncGameplayPanel((saved??checkpoint)?.mazeWave??null);
  if(!finished)chooseTitleStreet();
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
  showHiScoreEntry(finished);
@@ -205,15 +206,18 @@ quitResume.addEventListener('click',()=>{
  resumePlay();
 });
 document.getElementById('quitConfirm').addEventListener('click',()=>{
- if(mazeActive){try{localStorage.removeItem(arenaSaveKey())}catch{}}
+ if(mazeActive){try{localStorage.removeItem(arenaSaveKey())}catch{};if(typeof clearBarbieCheckpoint==='function')clearBarbieCheckpoint(mazeMode)}
  else clearRunSave();
  showGameMenu(startMessage,WALK_SELECTION);
 });
 
 const titleStreet=document.getElementById('titleStreet');
 startButton.addEventListener('click',()=>{
- const saved=readMazeRun(WALK_SELECTION);
+ const active=readMazeRun(WALK_SELECTION);
+ const checkpoint=!active&&typeof readBarbieCheckpoint==='function'?readBarbieCheckpoint(WALK_SELECTION):null;
+ const saved=active??checkpoint;
  if(!saved){beginLevel(WALK_SELECTION);return}
+ if(!active&&checkpoint){clearInputs();hudBolts=[];pointAwards.length=0}
  resetPlayer(false);restoreRunProgress(saved);
  if(saved.restartRound)startRound(gameNow());
  enterPlay();saveRunProgress(true);

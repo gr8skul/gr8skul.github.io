@@ -1425,6 +1425,7 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
 beginLevel=function(selection,keepRun=false){
  if(!isArenaMode(selection)){mazeActive=false;mazeMode=MAZE_SELECTION;fitArena();return mazeOriginal.beginLevel(selection,keepRun)}
  mazeMode=selection;
+ clearBarbieCheckpoint(selection);
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
  clearRunSave();try{localStorage.removeItem(arenaSaveKey())}catch{}hiScoreRunId=null;resetPlayer(false);mazeActive=true;mazeStartRound(gameNow());
  enterPlay();saveRunProgress(true);
@@ -1695,16 +1696,83 @@ function updateMazeDot(dt,now){
 function readMazeRun(mode=mazeMode){
  try{const saved=JSON.parse(localStorage.getItem(arenaSaveKey(mode)));return saved?.mazeRun===true&&saved.version===1?saved:null}catch{return null}
 }
-saveRunProgress=function(...args){
- if(!mazeActive)return mazeOriginal.saveRunProgress(...args);
- if(!gameActive||playerDead)return;
- try{localStorage.setItem(arenaSaveKey(),JSON.stringify({
-  mazeRun:true,mazeMode,mazeWave,combatRules:2,version:1,time:gameNow(),freePlay:true,roundNumber:1,
+// Keep the regular autosave and the immutable post-Apple checkpoint
+// separate. A checkpoint is only available in the main story game.
+function barbieCheckpointKey(mode=WALK_SELECTION){
+ return mode===WALK_SELECTION&&gameShell.hasAttribute('data-bad-apple-intro')?arenaSaveKey(mode)+'.barbie-checkpoint':null;
+}
+function readBarbieCheckpoint(mode=WALK_SELECTION){
+ const key=barbieCheckpointKey(mode);if(!key)return null;
+ try{
+  const saved=JSON.parse(localStorage.getItem(key));
+  return saved?.mazeRun===true&&saved.version===1&&saved.mazeWave?.appleIntro?.barbieUnlocked?saved:null;
+ }catch{return null}
+}
+function clearBarbieCheckpoint(mode=WALK_SELECTION){
+ const key=barbieCheckpointKey(mode);if(key)try{localStorage.removeItem(key)}catch{}
+}
+function mazeRunSnapshot(now=gameNow()){
+ return {
+  mazeRun:true,mazeMode,mazeWave,combatRules:2,version:1,time:now,freePlay:true,roundNumber:1,
   arenaWidth:W,coverArena:true,largeCast:true,mazeGrid,mazeDot,hero,life,score,trophyCounts,hiScoreRunId,
   roundStartedAt,spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
   goblin,goblinRespawnAt,goblinEatCount,goblinBurst,goblinEatenNotes,mazeGoblinSmokeShots,mazeNextSmokeAt,
   notes,currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
- }))}catch{}
+ };
+}
+function captureBarbieCheckpoint(now=gameNow(),legacy=false){
+ const key=barbieCheckpointKey(mazeMode);
+ if(!key||!mazeActive||!mazeWave?.appleIntro?.barbieUnlocked||readBarbieCheckpoint(mazeMode))return false;
+ try{
+  // Deep copy before preparing the retry; the original victory retains
+  // exactly the Joy and field state the player actually earned.
+  const saved=JSON.parse(JSON.stringify(mazeRunSnapshot(now)));
+  saved.life=MAX_LIFE;saved.hiScoreRunId=null;
+  saved.notes=[];saved.currentNote=0;saved.lastFireInput=0;saved.lastShot=0;saved.firePace=0;
+  saved.nextAllowedShotAt=0;saved.hurtUntil=0;saved.whiteFlashUntil=0;saved.nextDamageAt=0;
+  if(legacy){
+   // Pre-checkpoint saved games cannot recover the exact original marker.
+   // Restore the original electronic-shop arena and first sidewalk position
+   // instead, retaining that save's earned score.
+   const arena=saved.mazeWave.appleIntro.arena;
+   if(arena){
+    saved.arenaWidth=arena.width;
+    Object.assign(saved.hero,{x:arena.width*.5,y:BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.55-streetOffset(hero),phase:0,frame:0,dx:0,dy:1,yaw:0});
+    const x=Math.min(arena.width-75,saved.hero.x+85);
+    Object.assign(saved.mazeDot,{scroll:arena.scroll,x,worldX:arena.scroll+x,y:bcbWalkY(),walking:true,facing:1,stride:0,stage:0,lowerAt:0,hitCount:0,sequenceStart:now,rings:[],path:null,boomUntil:0});
+    for(const name of ['crossing','auraStart','bonusHitAt','rockstarUntil','refillAfterSweep','nextBoostAt'])delete saved.mazeDot[name];
+    saved.mazeWave.doors=[];saved.mazeWave.arrivals=[];saved.mazeWave.nextDoor=0;saved.mazeWave.nextSpiderAt=0;
+    delete saved.mazeWave.sweepLoot;delete saved.mazeWave.extra;
+    saved.spiders=[];saved.robot=null;saved.goblin=null;saved.robotBolts=[];saved.mazeGoblinSmokeShots=[];
+    saved.spiderBursts=[];saved.robotBurst=null;saved.goblinBurst=null;
+    saved.robotRespawnAt=0;saved.goblinRespawnAt=0;saved.goblinEatenNotes=[];
+   }
+  }
+  localStorage.setItem(key,JSON.stringify(saved));
+  return true;
+ }catch{return false}
+}
+function prepareBarbieCheckpointRetry(){
+ if(!barbieCheckpointKey(mazeMode)||!mazeActive||!mazeWave?.appleIntro?.barbieUnlocked)return;
+ // Remove the street autosave as soon as the death starts, not only
+ // after its animation. Reloading during a death still uses the checkpoint.
+ if(readBarbieCheckpoint(mazeMode))try{localStorage.removeItem(arenaSaveKey())}catch{}
+}
+const checkpointOriginalKillPlayer=killPlayer,checkpointOriginalConsumePlayer=consumePlayer;
+killPlayer=function(...args){
+ const alive=!playerDead,result=checkpointOriginalKillPlayer(...args);
+ if(alive&&playerDead)prepareBarbieCheckpointRetry();
+ return result;
+};
+consumePlayer=function(...args){
+ const alive=!playerDead,result=checkpointOriginalConsumePlayer(...args);
+ if(alive&&playerDead)prepareBarbieCheckpointRetry();
+ return result;
+};
+saveRunProgress=function(...args){
+ if(!mazeActive)return mazeOriginal.saveRunProgress(...args);
+ if(!gameActive||playerDead)return;
+ try{localStorage.setItem(arenaSaveKey(),JSON.stringify(mazeRunSnapshot()))}catch{}
 };
 restoreRunProgress=function(saved){
  if(!saved?.mazeRun){mazeMode=MAZE_SELECTION;mazeActive=false;fitArena();return mazeOriginal.restoreRunProgress(saved)}
@@ -1780,6 +1848,11 @@ restoreRunProgress=function(saved){
  Object.assign(score,{Clouds:0,Rockstar:0,BomBonus:0},saved.score??{});
  Object.assign(trophyCounts,saved.trophyCounts??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
  if(bcbEnemySpawnsPaused())clearPausedBcbEnemies();
+ if(barbieCheckpointKey(mazeMode)&&mazeWave.appleIntro?.barbieUnlocked){
+  // Already-finished pre-update runs receive the kiss award exactly once.
+  if(!mazeWave.appleIntro.kissBonusAwarded){mazeWave.appleIntro.kissBonusAwarded=true;score.BarbieKiss=Math.max(1,score.BarbieKiss||0)}
+  if(!readBarbieCheckpoint(mazeMode))captureBarbieCheckpoint(saved.time,true);
+ }
  updateScore();updateLifeDisplay();
 };
 const mazeOriginalShowGameMenu=showGameMenu;
