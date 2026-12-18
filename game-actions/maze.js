@@ -616,6 +616,7 @@ function drawShopDoor(i,art,shopX,now){
  }
 }
 function requestDoor(kind,extra=false,direction=0){
+ if(bcbSpawnsLocked())return false;
  const queue=mazeWave.arrivals??=[];
  const count=[...queue,...(mazeWave.doors||[]).filter(d=>!d.done)].filter(q=>q.kind===kind&&q.extra===extra).length;
  const current=kind==='spider'?spiders.filter(s=>!!s.reinforcement===extra).length:
@@ -625,6 +626,7 @@ function requestDoor(kind,extra=false,direction=0){
  return true;
 }
 function stepDoors(now){
+ if(bcbSpawnsLocked())return;
  const w=mazeWave,queue=w.arrivals??=[];
  w.doors=(w.doors||[]).filter(d=>now-d.start<1100);
  for(const d of w.doors){
@@ -1054,8 +1056,126 @@ checkEnemyContact=function(now){
  if(life===0){if(robotTouch)killPlayer(now,'youbot');else killPlayer(now,'spider')}
 };
 
-// Internal progression only. Keep the shared level selection and HUD unchanged.
+// Internal progression and the main game's collectible sweep rewards.
 let mazeWave;
+// The fixed Diddler arena and the other modes never opt into this system.
+const bcbRewardsEnabled=gameShell.hasAttribute('data-sweep-rewards');
+function bcbRewardMode(){return bcbRewardsEnabled&&mazeActive&&mazeMode===WALK_SELECTION}
+function bcbSpawnsLocked(){
+ return bcbRewardMode()&&!!(mazeWave?.sweepLoot||bcbProtected()||mazeDot.auraStart!=null);
+}
+function holdBcbSpawns(){
+ if(!bcbRewardMode()||!mazeWave)return;
+ mazeWave.sweepLoot??={items:[]};
+ // Reopen uncompleted doors only after the bonus and collection interval.
+ (mazeWave.arrivals??=[]).length=0;
+ (mazeWave.doors??=[]).length=0;
+ mazeWave.nextDoor=mazeWave.nextSpiderAt=0;
+ robotRespawnAt=goblinRespawnAt=0;
+}
+// Collectibles stay in world space, never attached to the camera.
+function dropBcbReward(kind,a,now){
+ if(!bcbRewardMode()||!mazeWave?.sweepLoot)return;
+ const feet=Math.max(BCB_SHOP_HEIGHT+8,Math.min(H-7,streetFeet(a)));
+ const scale=Math.max(.50,Math.min(.88,.68*streetDepth(a)));
+ mazeWave.sweepLoot.items.push({kind,worldX:a.x+mazeDot.scroll,feet,
+  originY:streetY(a),scale,start:now,phase:Math.random()*Math.PI*2,pickedAt:null});
+}
+function bcbRewardPosition(item,now){
+ const t=Math.max(0,Math.min(1,(now-item.start)/350)),ease=1-(1-t)**2;
+ const height=trophyArtwork[item.kind].height*item.scale;
+ const rest=item.feet-height/2-4;
+ return {x:item.worldX-mazeDot.scroll,
+  y:item.originY+(rest-item.originY)*ease-20*Math.sin(t*Math.PI)+3*Math.sin(now/175+item.phase)*t};
+}
+let bcbRewardAudio;
+function unlockBcbRewardAudio(){
+ try{
+  const Audio=window.AudioContext||window.webkitAudioContext;
+  if(!Audio)return;
+  bcbRewardAudio??=new Audio();
+  if(bcbRewardAudio.state==='suspended')bcbRewardAudio.resume().catch(()=>{});
+ }catch{}
+}
+if(bcbRewardsEnabled)startButton.addEventListener('click',unlockBcbRewardAudio);
+function ringBcbReward(kind){
+ const audio=bcbRewardAudio;
+ if(!audio||audio.state!=='running')return;
+ try{
+  const pitch={record:523.25,book:659.25,computer:783.99}[kind],at=audio.currentTime;
+  for(const [i,frequency] of [pitch,pitch*1.5].entries()){
+   const osc=audio.createOscillator(),gain=audio.createGain(),t=at+i*.065;
+   osc.type='sine';osc.frequency.value=frequency;
+   gain.gain.setValueAtTime(.001,t);
+   gain.gain.exponentialRampToValueAtTime(.035,t+.012);
+   gain.gain.exponentialRampToValueAtTime(.001,t+.16);
+   osc.connect(gain);gain.connect(audio.destination);
+   osc.start(t);osc.stop(t+.17);
+  }
+ }catch{}
+}
+function updateBcbRewards(now){
+ if(!bcbRewardMode()||playerDead||!mazeWave?.sweepLoot)return;
+ const items=mazeWave.sweepLoot.items;
+ for(let i=items.length-1;i>=0;i--){
+  const item=items[i],art=trophyArtwork[item.kind];
+  if(item.pickedAt!=null){
+   if(now-item.pickedAt>=TROPHY_FLIGHT_MS){
+    trophyCounts[item.kind]++;
+    updateScore();pulseHud('totalScore');
+    items.splice(i,1);
+   }
+   continue;
+  }
+  const {x,y}=bcbRewardPosition(item,now),half=art.width*item.scale/2;
+  // Only fully offscreen, unclaimed rewards vanish without points.
+  if(x+half<0||x-half>W){items.splice(i,1);continue}
+  if(now-item.start<350)continue;
+  const dx=(hero.x-x)/(half+arenaBodyRadius()*streetDepth(hero));
+  const dy=(streetFeet(hero)-item.feet)/(25+item.scale*20);
+  if(dx*dx+dy*dy<=1){
+   item.pickedAt=now;item.pickupU=x/W;item.pickupV=y/H;
+   flashPoints(trophyPoints[item.kind],x,y,now);
+   ringBcbReward(item.kind);
+  }
+ }
+ // Both conditions are mandatory, including the last reward's score flight.
+ if(items.length||bcbProtected()||mazeDot.auraStart!=null||!mazeDot.walking)return;
+ delete mazeWave.sweepLoot;
+ // Restore the normal roster through its usual staggered shop doors.
+ for(const kind of ['spider','goblin','robot','spider','spider'])requestDoor(kind);
+ stepDoors(now);
+}
+function drawBcbRewards(now){
+ if(!bcbRewardMode()||!mazeWave?.sweepLoot)return;
+ for(const item of mazeWave.sweepLoot.items){
+  if(item.pickedAt!=null)continue;
+  const {x,y}=bcbRewardPosition(item,now);
+  drawTrophy(ctx,item,now,x,y,item.scale);
+ }
+}
+function drawBcbRewardFlights(now){
+ if(!bcbRewardMode()||!mazeWave?.sweepLoot)return;
+ const field=canvas.getBoundingClientRect(),target=document.getElementById('totalScore').getBoundingClientRect();
+ if(!field.width||!field.height||!target.width||!target.height)return;
+ for(const item of mazeWave.sweepLoot.items){
+  if(item.pickedAt==null)continue;
+  const t=Math.max(0,Math.min(1,(now-item.pickedAt)/TROPHY_FLIGHT_MS)),travel=1-(1-t)**2;
+  const sx=field.left+item.pickupU*field.width,sy=field.top+item.pickupV*field.height;
+  const x=sx+(target.left+target.width/2-sx)*travel,y=sy+(target.top+target.height/2-sy)*travel;
+  if(t<.48){
+   const ring=t/.48;
+   hudFxCtx.save();hudFxCtx.globalAlpha=(1-ring)*.8;hudFxCtx.strokeStyle='#fff1b5';hudFxCtx.lineWidth=2.5;
+   hudFxCtx.beginPath();hudFxCtx.arc(sx,sy,(18+42*ring)*field.width/W,0,Math.PI*2);hudFxCtx.stroke();hudFxCtx.restore();
+  }
+  drawTrophy(hudFxCtx,item,now,x,y,field.width/W*item.scale*(1-.92*t));
+ }
+}
+// Reuse the earlier assets and animation support without changing Free Play.
+const bcbOriginalRewardUpdate=updateRoundClearEffects,bcbOriginalRewardDraw=drawRoundClearEffects,bcbOriginalRewardFlight=drawTrophyFlights;
+updateRoundClearEffects=function(dt,now){bcbOriginalRewardUpdate(dt,now);updateBcbRewards(now)};
+drawRoundClearEffects=function(now){bcbOriginalRewardDraw(now);drawBcbRewards(now)};
+drawTrophyFlights=function(now){bcbOriginalRewardFlight(now);drawBcbRewardFlights(now)};
 // Continuous play uses the whole arena, even when the player stays still.
 function mazeRandomEntry(){
  const actors=mazeEnemyActors(),recent=mazeWave.recentCells??=[],choices=[];
@@ -1144,6 +1264,7 @@ function startMazeWave(number,now){
 // BOM runs one continuous encounter. Refill vacancies on gameplay time,
  // independently of scene changes, bonus progress and the Goblin's survival.
 function maintainBomEnemies(now){
+ if(bcbSpawnsLocked())return;
  const w=mazeWave;
  if(!goblin&&(!goblinRespawnAt||goblinRespawnAt>now+4000))goblinRespawnAt=now+4000;
  if(!robot&&(!robotRespawnAt||robotRespawnAt>now+6000))robotRespawnAt=now+6000;
@@ -1252,6 +1373,7 @@ function startMazeAura(now){
  if(mazeMode===MAZE_SELECTION&&mazeWave.number===7)mazeDot.refillAfterSweep=true;
  // A newly arrived enemy was never part of this payout.
  if(mazeMode===WALK_SELECTION){
+  if(bcbRewardMode())holdBcbSpawns();
   mazeWave.bomRoster=true;
   for(const enemy of mazeEnemyActors())enemy.sweepAt=now;
  }
@@ -1287,10 +1409,10 @@ function updateMazeAura(now){
  const {x,y,gap,t,r}=mazeAuraGeometry(now);
  const reached=a=>(mazeMode!==WALK_SELECTION||a.sweepAt===mazeDot.auraStart)&&
   (t>=1||Math.hypot(Math.abs(a.x-x)-gap,a.y-y)<=r);
- for(const s of [...spiders])if(reached(s))burstSpider(s,now);
+ for(const s of [...spiders])if(reached(s)){dropBcbReward('record',s,now);burstSpider(s,now)}
  const sweepPair=()=>{
-  if(robot&&reached(robot))hitRobot(now);
-  if(goblin&&reached(goblin))boomGoblin(now);
+  if(robot&&reached(robot)){dropBcbReward('book',robot,now);hitRobot(now)}
+  if(goblin&&reached(goblin)){dropBcbReward('computer',goblin,now);boomGoblin(now)}
  };
  sweepPair();withBcbExtras(sweepPair);
  if(t>=1){
@@ -1376,6 +1498,7 @@ function liftMazeGirl(now){
    stopBarbieWalk();
    b.bonusHitAt=now;b.stage=0;b.lowerAt=0;
    b.crossing='out';b.walkAt=now;b.walkStep=0;
+   if(bcbRewardMode())holdBcbSpawns();
    b.rings=[];
    hurtUntil=whiteFlashUntil=0;
   }
@@ -1436,8 +1559,12 @@ function updateBcbCycle(dt,now){
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
+ // Before and after the aura: kills schedule respawn timers, which must not
+ // leak into the protected return walk or the collectible-only interval.
+ if(bcbSpawnsLocked())holdBcbSpawns();
  updateMazeAura(now);
  if(mazeMode===WALK_SELECTION){
+  if(bcbSpawnsLocked()){holdBcbSpawns();return updateBcbCycle(dt,now)}
   if(!robot&&robotRespawnAt&&now>=robotRespawnAt-400){robotRespawnAt=0;requestDoor('robot')}
   if(!goblin&&goblinRespawnAt&&now>=goblinRespawnAt-400){goblinRespawnAt=0;requestDoor('goblin')}
   stepDoors(now);
@@ -1468,7 +1595,7 @@ saveRunProgress=function(...args){
  if(!gameActive||playerDead)return;
  try{localStorage.setItem(arenaSaveKey(),JSON.stringify({
   mazeRun:true,mazeMode,mazeWave,combatRules:2,version:1,time:gameNow(),freePlay:true,roundNumber:1,
-  arenaWidth:W,coverArena:true,largeCast:true,mazeGrid,mazeDot,hero,life,score,hiScoreRunId,
+  arenaWidth:W,coverArena:true,largeCast:true,mazeGrid,mazeDot,hero,life,score,trophyCounts,hiScoreRunId,
   roundStartedAt,spiders,nextSpiderId,spiderBursts,robot,robotRespawnAt,robotBurst,robotBolts,
   goblin,goblinRespawnAt,goblinEatCount,goblinBurst,goblinEatenNotes,mazeGoblinSmokeShots,mazeNextSmokeAt,
   notes,currentNote,lastFireInput,lastShot,firePace,nextAllowedShotAt,hurtUntil,whiteFlashUntil,nextDamageAt
@@ -1483,6 +1610,7 @@ restoreRunProgress=function(saved){
   pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
   resetPlayer(false);
   Object.assign(score,saved.score??{});
+  Object.assign(trophyCounts,saved.trophyCounts??{});
   hiScoreRunId=saved.hiScoreRunId??null;
   mazeStartRound(saved.time);
   updateScore();
@@ -1544,7 +1672,8 @@ restoreRunProgress=function(saved){
  }
  currentNote=Math.min(2,saved.currentNote??0);lastFireInput=saved.lastFireInput??0;lastShot=saved.lastShot??0;firePace=saved.firePace??0;
  nextAllowedShotAt=Math.min(saved.nextAllowedShotAt??0,lastShot+noteTypes[2].interval);hurtUntil=saved.hurtUntil??0;whiteFlashUntil=saved.whiteFlashUntil??0;nextDamageAt=saved.nextDamageAt??0;
- Object.assign(score,{Clouds:0,Rockstar:0,BomBonus:0},saved.score??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
+ Object.assign(score,{Clouds:0,Rockstar:0,BomBonus:0},saved.score??{});
+ Object.assign(trophyCounts,saved.trophyCounts??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
  updateScore();updateLifeDisplay();
 };
 const mazeOriginalShowGameMenu=showGameMenu;

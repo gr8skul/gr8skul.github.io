@@ -255,9 +255,15 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  #gameShell.intro #gameMessage{font-size:min(15vw,8.7vh)}
  #gameShell.intro #gameSubtitle{max-height:8.3vh}
 }
+@media(any-pointer:coarse) and (max-width:1024px) and (orientation:landscape){
+ #gameShell[data-sweep-rewards].game-fullscreen:not(.intro) .life-panel > #totalScore{
+  display:block;position:fixed;top:max(8px,env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left));
+  padding:5px 9px;border-radius:7px;color:#fff1d1;background:#140e22c9;font-size:clamp(12px,2.8vh,18px);white-space:nowrap;text-shadow:0 1px 3px #000
+ }
+}
 </style>
 <body>
-<main id="gameShell" class="aa-hud intro" data-electronics-shop>
+<main id="gameShell" class="aa-hud intro" data-electronics-shop data-sweep-rewards>
 <header id="gameHeader"><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
 <div class="life-panel">
 <span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span class="creativity-part" aria-hidden="true">·</span><span class="meter-label creativity-part">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button>
@@ -348,6 +354,6 @@ window.addEventListener('error',event=>{
 <script src="main.js?v=gr8-banner16"></script>
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
-<script src="maze.js?v=gr8-church1"></script>
+<script src="maze.js?v=gr8-sweep1"></script>
 </body>
 </html>
