@@ -278,6 +278,50 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
   padding:5px 9px;border-radius:7px;color:#fff1d1;background:#140e22c9;font-size:clamp(12px,2.8vh,18px);white-space:nowrap;text-shadow:0 1px 3px #000
  }
 }
+
+/* The same native, keyboard-accessible instructions on the title and pause menus. */
+#gamePlay{max-width:100%;width:fit-content;text-align:center}
+#gamePlay>summary{
+ cursor:pointer;width:fit-content;margin:auto;padding:8px 10px;
+ background:linear-gradient(#fdfdfd,#eaeaea 48%,#d3d3d3);color:#304e5c;
+ border:1px solid #a0a0a0;border-radius:11px;font-weight:bold;
+ box-shadow:inset 0 1px 0 #fff,0 2px 0 #929292,0 3px 4px #0002
+}
+#gamePlay>summary:focus-visible{outline:2px solid #ff90c8;outline-offset:3px}
+#gamePlay .gameplay-copy{
+ width:min(360px,100%);margin:7px auto 0;padding:12px 14px;text-align:left;
+ background:#29353d;color:#fff1d1;border-radius:12px;
+ font:500 clamp(14px,2.5vh,17px)/1.4 system-ui;overflow-wrap:anywhere
+}
+#gamePlay .gameplay-copy h2{color:#ff9cca;font:900 1.12em/1.18 system-ui;margin:0 0 8px}
+#gamePlay .gameplay-copy p{margin:0 0 8px}
+#gamePlay .gameplay-copy p:last-child{margin:0}
+#gamePlay .gameplay-copy ul{margin:0 0 8px;padding-left:1.3em}
+#gamePlay .gameplay-copy li+li{margin-top:4px}
+#gameMenu:has(#gamePlay[open]){align-content:start}
+
+/* Keep the Start/logo row at the title-street knee line. The three closed
+   dropdowns share one compact row rather than pushing it up the screen. */
+#gameShell.intro #gameMenu:not(:has(details[open])){
+ grid-template-columns:repeat(3,minmax(0,1fr));column-gap:clamp(4px,.8vw,12px)
+}
+#gameShell.intro #gameMenu:not(:has(details[open])) :is(#gameMessage,#startControls){grid-column:1/-1}
+#gameShell.intro #gameMenu:not(:has(details[open])) :is(#gamePlay,#hiScores,#suggestions){grid-row:3;min-width:0;max-width:100%}
+#gameShell.intro #gameMenu:not(:has(details[open])) #gamePlay{grid-column:1}
+#gameShell.intro #gameMenu:not(:has(details[open])) #hiScores{grid-column:2}
+#gameShell.intro #gameMenu:not(:has(details[open])) #suggestions{grid-column:3}
+#gameShell.intro #gameMenu:not(:has(details[open])) :is(#gamePlay,#hiScores,#suggestions)>summary{
+ font-size:clamp(11px,1.45vw,14px);padding:6px 7px;white-space:nowrap
+}
+@media(orientation:landscape) and (min-height:430px){
+ #gameShell.intro #gameMenu:not(:has(details[open])){
+  grid-template-rows:minmax(0,calc(var(--start-row-center) - 48px - var(--intro-gap) - var(--start-row-height)/2)) var(--start-row-height) auto;
+  --start-row-center:min(var(--title-knee-y,73vh),calc(100dvh - 65px - var(--start-row-height)/2))
+ }
+}
+@media(orientation:landscape) and (max-height:429px){
+ #gameShell.intro #gameMenu:not(:has(details[open])){padding-inline:clamp(4px,1.5vw,14px)}
+}
 </style>
 <body>
 <main id="gameShell" class="aa-hud intro" data-electronics-shop data-sweep-rewards>
@@ -294,6 +338,21 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <section id="gameMenu" aria-labelledby="gameMessage">
 <h1 id="gameMessage">gr8skul</h1>
 <div id="startControls" class="menu-controls"><img id="gameSubtitle" src="assets/title-text/my-girlfriend-barbie.png" alt="my girlfriend Barbie" width="960" height="343" decoding="async"><button id="startGame" type="button">Start</button></div>
+<details id="gamePlay">
+<summary>Game Play</summary>
+<div class="gameplay-copy">
+<h2>The Breast Defense</h2>
+<p>Tap or click Barbie to hit her with a whole note. Wait about one second between shots; don't hold to fire.</p>
+<ul>
+<li><strong>7–8 Joy:</strong> Not available.</li>
+<li><strong>5–6 Joy:</strong> ½ damage to every enemy.</li>
+<li><strong>3–4 Joy:</strong> 1 damage to every enemy.</li>
+<li><strong>2 Joy:</strong> 2 damage to every enemy.</li>
+<li><strong>1 Joy:</strong> Land two whole notes within 3 seconds for a clean sweep, 100 points and full Joy.</li>
+</ul>
+<p>Collect the trophies after a clean sweep.</p>
+</div>
+</details>
 <details id="hiScores">
 <summary>Hi-Score</summary>
 <div id="hiScorePanel">
@@ -367,9 +426,9 @@ window.addEventListener('error',event=>{
 <script src="actions/input.js?v=gr8-banner16"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=freecloud1"></script>
-<script src="main.js?v=gr8-banner16"></script>
+<script src="main.js?v=gr8-defense1"></script>
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
-<script src="maze.js?v=gr8-front2"></script>
+<script src="maze.js?v=gr8-defense1"></script>
 </body>
 </html>

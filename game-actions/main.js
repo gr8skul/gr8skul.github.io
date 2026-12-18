@@ -62,6 +62,7 @@ const quitControls=document.getElementById('quitControls');
 const quitResume=document.getElementById('quitResume');
 const pauseMenu=document.getElementById('pauseMenu');
 const suggestionPanel=document.getElementById('suggestions');
+const gameplayPanel=document.getElementById('gamePlay');
 const suggestionForm=document.getElementById('suggestionForm');
 const suggestionText=document.getElementById('suggestionText');
 const suggestionStatus=document.getElementById('suggestionStatus');
@@ -69,9 +70,20 @@ const sendSuggestion=suggestionForm.querySelector('button');
 suggestionPanel.addEventListener('toggle',()=>{
  if(!suggestionPanel.open)return;
  hiScores.open=false;
+ if(gameplayPanel)gameplayPanel.open=false;
  suggestionPanel.scrollIntoView({block:'nearest'});
 });
-hiScores.addEventListener('toggle',()=>{if(hiScores.open)suggestionPanel.open=false});
+hiScores.addEventListener('toggle',()=>{
+ if(!hiScores.open)return;
+ suggestionPanel.open=false;
+ if(gameplayPanel)gameplayPanel.open=false;
+});
+gameplayPanel?.addEventListener('toggle',()=>{
+ if(!gameplayPanel.open)return;
+ hiScores.open=false;
+ suggestionPanel.open=false;
+ gameplayPanel.scrollIntoView({block:'nearest'});
+});
 suggestionText.addEventListener('input',()=>{suggestionStatus.textContent=''});
 suggestionForm.addEventListener('submit',async e=>{
  e.preventDefault();
@@ -98,11 +110,13 @@ suggestionForm.addEventListener('submit',async e=>{
  }
 });
 function closePauseMenu(){
+ if(gameplayPanel)gameplayPanel.open=false;
  suggestionPanel.open=false;
  if(suggestionPanel.parentElement!==gameMenu)gameMenu.insertBefore(suggestionPanel,hiScoreEntry);
  hiScores.open=false;
  pauseMenu.close();
  if(hiScores.parentElement!==gameMenu)gameMenu.insertBefore(hiScores,suggestionPanel);
+ if(gameplayPanel&&gameplayPanel.parentElement!==gameMenu)gameMenu.insertBefore(gameplayPanel,hiScores);
 }
 const startMessage='gr8skul';
 function gameTitle(mode){
@@ -148,6 +162,7 @@ function openPauseMenu(){
  syncLevelSelect();
  hiScores.open=false;
  suggestionPanel.hidden=false;suggestionPanel.open=false;
+ if(gameplayPanel){gameplayPanel.open=false;pauseMenu.append(gameplayPanel)}
  pauseMenu.append(hiScores,suggestionPanel);
  pauseMenu.showModal();
 }

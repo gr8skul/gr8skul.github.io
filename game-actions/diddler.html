@@ -245,6 +245,27 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #bossHint{margin:0;max-width:32em;color:#fff4d8;font:600 clamp(14px,2.3vh,21px)/1.4 system-ui;text-shadow:0 2px 5px #000}
 #gameShell:not(.intro) #gameMenu:not([hidden]){background:#120820bf}
 @media(orientation:portrait){#gameShell.intro #gameMessage{font-size:11vw}}
+
+/* The same native, keyboard-accessible instructions on the title and pause menus. */
+#gamePlay{max-width:100%;width:fit-content;text-align:center}
+#gamePlay>summary{
+ cursor:pointer;width:fit-content;margin:auto;padding:8px 10px;
+ background:linear-gradient(#fdfdfd,#eaeaea 48%,#d3d3d3);color:#304e5c;
+ border:1px solid #a0a0a0;border-radius:11px;font-weight:bold;
+ box-shadow:inset 0 1px 0 #fff,0 2px 0 #929292,0 3px 4px #0002
+}
+#gamePlay>summary:focus-visible{outline:2px solid #ff90c8;outline-offset:3px}
+#gamePlay .gameplay-copy{
+ width:min(360px,100%);margin:7px auto 0;padding:12px 14px;text-align:left;
+ background:#29353d;color:#fff1d1;border-radius:12px;
+ font:500 clamp(14px,2.5vh,17px)/1.4 system-ui;overflow-wrap:anywhere
+}
+#gamePlay .gameplay-copy h2{color:#ff9cca;font:900 1.12em/1.18 system-ui;margin:0 0 8px}
+#gamePlay .gameplay-copy p{margin:0 0 8px}
+#gamePlay .gameplay-copy p:last-child{margin:0}
+#gamePlay .gameplay-copy ul{margin:0 0 8px;padding-left:1.3em}
+#gamePlay .gameplay-copy li+li{margin-top:4px}
+#gameMenu:has(#gamePlay[open]){align-content:start}
 </style>
 <body>
 <main id="gameShell" class="aa-hud intro">
@@ -261,6 +282,19 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <section id="gameMenu" aria-label="Game menu">
 <h1 id="gameMessage" hidden></h1><p id="bossHint" hidden></p>
 <div id="startControls" class="menu-controls"><button id="startGame" type="button">Start</button></div>
+<details id="gamePlay">
+<summary>Game Play</summary>
+<div class="gameplay-copy">
+<h2>The Breast Defense</h2>
+<p>Available at 1–8 Joy. Get 8 hits ahead of The Diddler to win and activate Barbie's defense.</p>
+<ul>
+<li>Hit Barbie with whole or half notes. On desktop, two or more quarter notes within a half-note beat count as one hit.</li>
+<li>After two hits on Barbie, the green swarm blocks your notes. Hit The Diddler three times within 3 seconds to recall it.</li>
+<li>Dodge his red notes and intercept the pink heart notes aimed at Barbie.</li>
+</ul>
+<p>The Diddler wins if he gets 4 hits ahead or you lose all your Joy.</p>
+</div>
+</details>
 <details id="hiScores">
 <summary>Hi-Score</summary>
 <div id="hiScorePanel">
@@ -334,10 +368,10 @@ window.addEventListener('error',event=>{
 <script src="actions/input.js?v=gr8-banner16"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=freecloud1"></script>
-<script src="main.js?v=gr8-banner16"></script>
+<script src="main.js?v=gr8-defense1"></script>
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
-<script src="maze.js?v=gr8-banner16"></script>
+<script src="maze.js?v=gr8-defense1"></script>
 <script src="diddler.js?v=duel28"></script>
 </body>
 </html>

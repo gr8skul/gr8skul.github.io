@@ -1131,32 +1131,6 @@ function bcbRewardPosition(item,now){
  return {x:item.worldX-mazeDot.scroll,
   y:item.originY+(rest-item.originY)*ease-20*Math.sin(t*Math.PI)+3*Math.sin(now/175+item.phase)*t};
 }
-let bcbRewardAudio;
-function unlockBcbRewardAudio(){
- try{
-  const Audio=window.AudioContext||window.webkitAudioContext;
-  if(!Audio)return;
-  bcbRewardAudio??=new Audio();
-  if(bcbRewardAudio.state==='suspended')bcbRewardAudio.resume().catch(()=>{});
- }catch{}
-}
-if(bcbRewardsEnabled)startButton.addEventListener('click',unlockBcbRewardAudio);
-function ringBcbReward(kind){
- const audio=bcbRewardAudio;
- if(!audio||audio.state!=='running')return;
- try{
-  const pitch={record:523.25,book:659.25,computer:783.99}[kind],at=audio.currentTime;
-  for(const [i,frequency] of [pitch,pitch*1.5].entries()){
-   const osc=audio.createOscillator(),gain=audio.createGain(),t=at+i*.065;
-   osc.type='sine';osc.frequency.value=frequency;
-   gain.gain.setValueAtTime(.001,t);
-   gain.gain.exponentialRampToValueAtTime(.035,t+.012);
-   gain.gain.exponentialRampToValueAtTime(.001,t+.16);
-   osc.connect(gain);gain.connect(audio.destination);
-   osc.start(t);osc.stop(t+.17);
-  }
- }catch{}
-}
 function updateBcbRewards(now){
  if(!bcbRewardMode()||playerDead||!mazeWave?.sweepLoot)return;
  const items=mazeWave.sweepLoot.items;
@@ -1179,7 +1153,6 @@ function updateBcbRewards(now){
   if(dx*dx+dy*dy<=1){
    item.pickedAt=now;item.pickupU=x/W;item.pickupV=y/H;
    flashPoints(trophyPoints[item.kind],x,y,now);
-   ringBcbReward(item.kind);
   }
  }
  // Both conditions are mandatory, including the last reward's score flight.
@@ -1391,7 +1364,7 @@ function drawBoobnessBanner(now){
  const x=vx+vw/2;
  const room=2*Math.min(x-hud.left,hud.right-x,vw/2-margin);
  if(room<=0)return;
- const g=hudFxCtx,label='100 POINT BOOBNESS';
+ const g=hudFxCtx,label='THE BREAST DEFENSE  +100';
  g.save();
  // Account for the HUD backing store and CSS size changing at different times on rotation.
  g.setTransform(hudFx.width/hud.width,0,0,hudFx.height/hud.height,0,0);
