@@ -6,10 +6,10 @@ const title='Boss 01 · The Diddler';
 // Use the desktop encounter rules for fine-pointer mouse/trackpad play.
 const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
-let finale,redNote,defeat;
+let finale,redNote,defeat,heartNote;
 const strikeMs=680;
 const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs,redExitMs=1050;
-const lastJoyGrowMs=220,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+redExitMs;
+const lastJoyGrowMs=220,lastJoyBurstMs=1050,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+lastJoyBurstMs;
 const bossHitWindow=3000,bossFlinchMs=240;
 const quarterHitWindow=noteTypes[1].interval;
 function redSprite(sheet){
@@ -26,6 +26,12 @@ function redSprite(sheet){
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
 let elf,duel;
+function loadHeartNote(){
+ return new Promise((resolve,reject)=>{
+  const art=new Image();art.onload=()=>resolve(art);art.onerror=reject;
+  art.src='assets/diddler/pink-heart-note.png?v=duel25';
+ });
+}
 function loadArt(url,rows,pair=false){
  return new Promise((resolve,reject)=>{
   const art=new Image();
@@ -60,8 +66,8 @@ showGameMenu=function(message,level,finished=false){
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
  hint.textContent=(duel?.desktop??desktopRules())?
-  'Land whole or half notes, or group quarter notes within one half-note interval, to score on Barbie. After two hits a swarm surrounds her. Only The Diddler’s red notes pass through. Hit him three times within three seconds to disperse it.':
-  'Land whole or half notes on Barbie. After two hits, flank the swarm or shoot down the red note headed for her. Hit The Diddler to pause his playing.';
+  'Land whole or half notes, or group quarter notes within one half-note interval, to score on Barbie. After two hits a swarm surrounds her. Only The Diddler’s pink heart notes can hit Barbie through it. Hit him three times within three seconds to disperse it.':
+  'Land whole or half notes on Barbie. After two hits, flank the swarm or shoot down the pink heart note headed for her. Hit The Diddler to pause his playing.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
 document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
@@ -80,6 +86,7 @@ startMazeWave=function(number,now){
  bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
  hero.x=W*.19;hero.y=438-streetOffset(hero);
  mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0,bossHitDeadline:0};
+ initFlock(duel,now);
 };
 function expireBossHits(d,now){
  if(d.desktop&&d.bossHits&&now>d.bossHitDeadline){
@@ -95,7 +102,7 @@ function interrupt(d,now){
   if(d.bossHits<3)return;
   d.bossHits=0;d.bossHitDeadline=0;
   if(d.guard!=null){
-   d.guard=null;d.swarm=null;d.deflect=0;d.openUntil=now+750;
+   recallFlock(d,now);
   }
  }
  const delay=now+rules.pause-Math.max(now,d.pauseUntil);
@@ -134,37 +141,84 @@ updateFireStick=now=>{
 function shotBearing(){
  return Math.atan2(streetY(hero)-streetY(mazeDot),hero.x-mazeDot.x);
 }
-function launchGuard(d,bearing,now){
- d.guard=bearing;d.chain=0;d.deflect=0;
- // Desktop swarms close the entire circle; touch keeps the original arc.
- d.swarm=Array.from({length:d.desktop?24:15},(_,i)=>({
-  start:now+i*19+Math.random()*10*(i?1:0),
-  flight:380+Math.random()*125,
+function initFlock(d,now){
+ const count=d.desktop?24:15;
+ d.flockBorn=now;d.flockTarget='boss';
+ // One persistent flock with individual motion phases and note sizes.
+ d.flock=Array.from({length:count},(_,i)=>({
   offset:d.desktop?((i*7+11)%24)*Math.PI/12:((i*8+7)%15-7)*Math.PI/21,
-  bend:(Math.random()-.5)*155,
-  drift:Math.random()*Math.PI*2,
-  speed:.002+Math.random()*.002,
-  size:23+Math.random()*10,
-  radius:66+Math.random()*21
+  bossOffset:((i*(d.desktop?7:8)+7)%count)*2*Math.PI/count,
+  drift:Math.random()*Math.PI*2,speed:.002+Math.random()*.002,
+  size:23+Math.random()*10,radius:66+Math.random()*21,
+  bend:(Math.random()-.5)*155
  }));
 }
-function drawGuard(d,now){
- const {gx,gy}=spots(),cx=mazeDot.x,cy=streetY(mazeDot);
+function flockOrbit(d,p,now){
+ const age=now-d.flockBorn,phase=age*p.speed+p.drift;
+ const ruffle=.075*Math.sin(phase)+.036*Math.sin(phase*1.63);
+ const h=p.size+2.5*Math.sin(phase*1.13),angle=.27*Math.sin(phase);
+ if(d.flockTarget==='boss'){
+  const {bossX}=spots(),a=p.bossOffset+age*.00095+ruffle;
+  const rx=Math.min(112,W*.14)+5*Math.sin(phase*.86),ry=126+13*Math.cos(phase*.64);
+  return {x:bossX+rx*Math.cos(a),y:283+ry*Math.sin(a),h:h*.93,angle};
+ }
  const kick=Math.max(0,((d.deflect||0)-now)/240);
+ const a=(d.flockBearing||0)+p.offset+(d.desktop?age*.00085:0)+ruffle;
+ const r=p.radius+9*Math.cos(phase*.83)+kick*13;
+ return {x:mazeDot.x+r*Math.cos(a),y:streetY(mazeDot)+r*Math.sin(a),h:h+kick*6,angle};
+}
+function flockLeg(from,to,t,bendX,bendY){
+ const u=t*t*(3-2*t),arc=4*u*(1-u);
+ return {x:from.x+(to.x-from.x)*u+bendX*arc,
+  y:from.y+(to.y-from.y)*u+bendY*arc,
+  h:from.h+(to.h-from.h)*u,angle:from.angle+(to.angle-from.angle)*u};
+}
+function flockPose(d,p,now){
+ const end=flockOrbit(d,p,now),trip=p.trip;
+ if(!trip||now>=trip.at+trip.gather+trip.fly)return end;
+ const {gx,gy}=spots();
+ const dock={x:gx+13*Math.cos(p.drift),y:gy+11*Math.sin(p.drift),h:p.size*.72,angle:.12*Math.sin(p.drift)};
+ const elapsed=Math.max(0,now-trip.at);
+ if(elapsed<trip.gather){
+  const from={x:trip.x*W,y:trip.y,h:trip.h,angle:trip.angle};
+  return flockLeg(from,dock,elapsed/trip.gather,trip.gatherX,trip.gatherY);
+ }
+ return flockLeg(dock,end,Math.min(1,(elapsed-trip.gather)/trip.fly),trip.flyX,trip.flyY);
+}
+function moveFlock(d,target,now,bearing){
+ if(!d.flock)initFlock(d,now);
+ if(d.flockTarget===target)return;
+ // Capture every current position, even in mid-flight, for a seamless recall.
+ const poses=d.flock.map(p=>flockPose(d,p,now));
+ d.flockTarget=target;
+ if(target==='barbie')d.flockBearing=bearing;
+ const {gx}=spots(),cross=Math.abs(gx-mazeDot.x);
+ for(let i=0;i<d.flock.length;i++){
+  const p=d.flock[i],from=poses[i];
+  const outward=target==='barbie';
+  p.trip={at:now,x:from.x/W,y:from.y,h:from.h,angle:from.angle,
+   gather:outward?220+Math.random()*190:Math.max(350,cross*.9)+Math.random()*180,
+   fly:outward?Math.max(400,cross*.9)+Math.random()*230:280+Math.random()*160,
+   gatherX:Math.sin(p.drift)*25,gatherY:outward?p.bend*.46:p.bend,
+   flyX:Math.cos(p.drift)*28,flyY:outward?p.bend:p.bend*.38};
+ }
+}
+function launchGuard(d,bearing,now){
+ d.guard=bearing;d.chain=0;d.deflect=0;
+ moveFlock(d,'barbie',now,bearing);
+ d.swarm=d.flock;
+}
+function recallFlock(d,now){
+ moveFlock(d,'boss',now);
+ d.guard=null;d.swarm=null;d.deflect=0;d.openUntil=now+750;
+}
+function drawFlock(d,now){
+ if(!d.flock)return;
+ const kick=d.guard!=null?Math.max(0,((d.deflect||0)-now)/240):0;
  ctx.save();ctx.shadowColor=kick?'#ffffff80':'#baff1980';ctx.shadowBlur=5+kick*8;
- for(const p of d.swarm){
-  const age=now-p.start;
-  if(age<0)continue;
-  const t=Math.min(1,age/p.flight),u=t*(2-t);
-  const phase=age*p.speed+p.drift;
-  const a=d.guard+p.offset+.078*Math.sin(phase)+.032*Math.sin(phase*1.63);
-  const r=p.radius+10*Math.cos(phase*.83)+kick*13;
-  const x=cx+r*Math.cos(a),y=cy+r*Math.sin(a);
-  const arc=4*u*(1-u);
-  const h=(p.size+3*Math.sin(phase)+kick*6)*(2-u);
-  ctx.save();
-  ctx.translate(gx+(x-gx)*u+arc*20*Math.sin(p.drift),gy+(y-gy)*u+arc*p.bend);
-  ctx.rotate(.33*Math.sin(phase)+arc*.5*Math.cos(p.drift));
+ for(const p of d.flock){
+  const {x,y,h,angle}=flockPose(d,p,now);
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
   ctx.drawImage(finale,1152,512,384,512,-h*.375,-h/2,h*.75,h);
   ctx.restore();
  }
@@ -208,7 +262,7 @@ function finishVolley(d,now,shot,x,y){
  clearInputs();whiteFlashUntil=strumUntil=0;hero.phase=0;
  setFacing(shot.x-hero.x,shot.y-streetY(hero));
  notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;d.quarterGroup=null;
- d.lastJoy={at:now,x:x/W,y,size:72*.74*shotScale(y)};
+ d.lastJoy={at:now,x:x/W,y,size:72*.74*shotScale(y),burst:makeLastJoyBurst()};
  hurtUntil=now+lastJoyHoldMs+100;
  d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+lastJoyHoldMs+250;
 }
@@ -261,6 +315,28 @@ function drawExitingRed(target,age){
  const {height,x:tx,y:ty}=target;
  drawRedImpactGlyph(tx-(tx+H*2.15)*t*t,ty+H*.76*t,height+(H*2.4-height)*t*t,.24*t);
 }
+function makeLastJoyBurst(){
+ // Hundreds of tiny copies of the original red note, with varied size,
+ // direction and lifetime. GS himself survives this particle burst.
+ return Array.from({length:240},(_,i)=>{
+  const angle=i*2.39996+(Math.random()-.5)*.22,speed=75+Math.random()*375;
+  return {vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:620+Math.random()*430,
+   size:4+Math.random()*9,x:Math.cos(angle)*(2+Math.random()*13),y:Math.sin(angle)*(2+Math.random()*13)};
+ });
+}
+function drawLastJoyBurst(a,target,age){
+ if(age<0||age>=lastJoyBurstMs)return;
+ const t=age/1000;
+ ctx.save();
+ for(const p of a.burst){
+  if(age>=p.life)continue;
+  const alpha=Math.max(0,1-age/p.life),w=p.size*.75,h=p.size;
+  const x=target.x+p.x+p.vx*t*(1-t*.22),y=target.y+p.y+p.vy*t*(1-t*.22)+52*t*t;
+  ctx.globalAlpha=alpha;
+  ctx.drawImage(redNote,x-w/2,y-h/2,w,h);
+ }
+ ctx.restore();
+}
 function drawLastJoyNote(d,now){
  const a=d.lastJoy,age=now-a.at,target=finisherTarget();
  if(age<lastJoyGrowMs){
@@ -269,7 +345,7 @@ function drawLastJoyNote(d,now){
   drawRedImpactGlyph(a.x*W+(target.x-a.x*W)*u,a.y+(target.y-a.y)*u,
    a.size+(target.height-a.size)*u,0);
  }else if(age<lastJoyGrowMs+impactHoldMs)drawHeldRed(target,age-lastJoyGrowMs);
- else drawExitingRed(target,age-lastJoyGrowMs-impactHoldMs);
+ else drawLastJoyBurst(a,target,age-lastJoyGrowMs-impactHoldMs);
 }
 function drawFinisher(d,now){
  if(d.launchAt==null||now<d.launchAt)return;
@@ -579,7 +655,7 @@ noteHitsPair=function(n,x,y,now){
  const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<10+20*shotScale(s.y));
  if(block>=0){
   const [blocked]=d.shots.splice(block,1);
-  if(!d.desktop&&blocked.lane===0&&d.guard!=null){d.guard=null;d.swarm=null;d.openUntil=now+750}
+  if(!d.desktop&&blocked.lane===0&&d.guard!=null)recallFlock(d,now);
   return true
  }
  if((n.type===0||n.type===1||(d.desktop&&n.type===2))&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
@@ -681,10 +757,17 @@ drawBomCast=function(now){
  if(d.lastJoy)drawLastJoyNote(d,now);
  else if(d.lost)drawFinisher(d,now);else drawMazeAura(now);
  if(bcbProtected()||d.phase==='done')return;
- if(d.guard!=null&&!d.finale)drawGuard(d,now);
+ if(!d.finale)drawFlock(d,now);
  for(const n of d.shots){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
   ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
+  // The heart-shaped pink note is reserved for Barbie, in regular and
+  // forced final volleys alike. GS's seeking notes retain the red artwork.
+  if(n.lane===0){
+   const pulse=1+.06*Math.sin((now-n.born)/74),w=82*pulse,h=w*heartNote.height/heartNote.width;
+   ctx.shadowColor='#ff3da9aa';ctx.shadowBlur=7;
+   ctx.drawImage(heartNote,-w/2,-h/2,w,h);ctx.restore();continue;
+  }
   const glow=ctx.createRadialGradient(0,0,5,0,0,49);
   glow.addColorStop(0,!n.red?'#eeff64ee':'#ffb097ff');glow.addColorStop(1,!n.red?'#abff0000':'#ff002200');
   ctx.save();ctx.globalAlpha*=.5;ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
@@ -704,7 +787,7 @@ drawBomCast=function(now){
  const hitStatus='Diddler hits '+d.bossHits+'/3'+(d.bossHits?' • '+(remaining/1000).toFixed(1)+'s':'');
  const action=d.desktop?
   (now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':d.guard!=null?'Swarm sealed • '+hitStatus:'Whole/half/grouped ¼ • '+hitStatus):
-  (guarded(d,shotBearing())?'Flank the swarm or block Barbie’s red note':d.guard!=null?'Open angle • Fire a whole or half note':now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':'Whole or half notes • Block red notes');
+  (guarded(d,shotBearing())?'Flank the swarm or block Barbie’s pink note':d.guard!=null?'Open angle • Fire a whole or half note':now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':'Whole or half notes • Block pink/red notes');
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
  label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
  ctx.fillStyle='#ff79bc';ctx.fillRect(W/2-235,87,235,5);
@@ -716,7 +799,7 @@ drawBomCast=function(now){
 };
 showGameMenu(title,WALK_SELECTION);
 startButton.disabled=true;
-Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2),loadArt('assets/diddler/defeat.webp',1,true)]).then(images=>{
- [elf,finale,defeat]=images;redNote=redSprite(finale);startButton.disabled=false;
+Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2),loadArt('assets/diddler/defeat.webp',1,true),loadHeartNote()]).then(images=>{
+ [elf,finale,defeat,heartNote]=images;redNote=redSprite(finale);startButton.disabled=false;
 }).catch(()=>{hint.textContent='Boss artwork failed to load. Refresh to retry.'});
 })();
