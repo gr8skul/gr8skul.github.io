@@ -1,8 +1,8 @@
 'use strict';
 // The main street's non-combat performers. The archive and boss pages do not
 // load this module. Their entire art is stored in the registered PNG sheets;
-// gold notes reuse the existing projectile PNGs; precise dollar-note shots
-// encourage a musician for 500 points, without damage.
+// gold notes reuse the existing projectile PNGs. A music note restores
+// a phone-absorbed performer for 50 points; a precise whole note can home.
 const streetMusicianTypes=[
  {id:'violin-girl',stride:0.27,note:[.62,.33],size:122},
  {id:'accordion-boy',stride:0.31,note:[.59,.47],size:122},
@@ -17,9 +17,7 @@ const streetMusicianTypes=[
  return {...type,image};
 });
 const STREET_MUSICIAN_SPACING=205,STREET_PLAY_FRAMES=[0,1,2,1];
-const musicianDollarArt=new Image();
-musicianDollarArt.src='assets/notes/dollar.png?v=gr8-dollar1';
-score.MusicianReward=0;actionPoints.MusicianReward=500;
+score.MusicianRestore=0;actionPoints.MusicianRestore=50;
 const MUSICIAN_REWARD_MS=2600, musicianRewardClouds=new Map();
 const musicianAlphaMasks=new WeakMap();
 function musicianStreetActive(){
@@ -70,9 +68,12 @@ function streetMusicianAt(seed,index,now,scroll){
  // Reverse only on the same cycle boundary, without jumping or skating.
  const changed=mazeWave?.musicianSeed===seed?mazeWave.musicianStates?.[index]:null;
  const state=changed&&now>=changed.changedAt?changed:null;
- const phone=!!state?.phone;
- if(phone){frameMs=260+frameMs*.25;phase=-state.changedAt}
- else if(state)phase=-state.changedAt;
+ // The first seven begin in the phone row. At the electronics shop the
+ // next set starts playing, so Bad Apple has musicians to infect as
+ // soon as he emerges. Recorded states always override the default.
+ const phone=state?!!state.phone:layout&&index<INTRO_MUSICIAN_COUNT;
+ if(phone)frameMs=260+frameMs*.25;
+ if(state)phase=-state.changedAt;
  const stride=(phone ? .17 : type.stride)*size;
  if(state){
   // The switch preserves the child's precise world position. Phone
@@ -187,7 +188,7 @@ function musicianOpaqueAt(a,point,now){
  return mask.alpha[iy*mask.width+ix]>=128;
 }
 function selectStreetMusician(point,now){
- if(!musicianStreetActive()||!musicianDollarArt.complete||!musicianDollarArt.naturalWidth||!point)return null;
+ if(!musicianStreetActive()||!point)return null;
  if(!point.touch&&!(point.mouse&&matchMedia('(pointer:fine) and (hover:hover)').matches))return null;
  // Never steal a shot aimed at Barbie, even if a musician overlaps her.
  if(mazeSegmentHitsDot(point.x,point.y,point.x,point.y))return null;
@@ -198,31 +199,21 @@ function musicianRewardKey(a){return a.seed+':'+a.index}
 function musicianRewardCenter(a){
  return {x:a.x+a.facing*(a.type.note[0]-.5)*a.size,y:a.feet+(a.type.note[1]-.97)*a.size};
 }
-function advanceMusicianReward(n,dt,now){
- const target=n.musicianReward;
+function advanceMusicianRestore(n,dt,now){
+ const target=n.musicianRestore;
  if(!musicianStreetActive()||target.seed!==mazeWave.musicianSeed||!Number.isInteger(target.index)||target.index<0)return true;
  const a=streetMusicianAt(target.seed,target.index,now,mazeDot.scroll);
- if(a.phone)return true; // Money cannot cure a phone-absorbed musician.
- const {x,y}=musicianRewardCenter(a),dx=x-n.x,dy=y-n.y,d=Math.hypot(dx,dy),step=420*dt;
+ // Another ordinary note may have restored this person first. Do not
+ // retarget, award duplicate points, or change a healthy musician.
+ if(!a.phone)return true;
+ const {x,y}=musicianBodyCenter(a),dx=x-n.x,dy=y-n.y,d=Math.hypot(dx,dy),step=420*dt;
  if(d>0){n.dx=dx/d;n.dy=dy/d}
  const launch=Number.isFinite(target.startDepth)?target.startDepth:a.depth;
  const progress=1-Math.min(1,d/Math.max(1,target.distance||d));
- n.rewardDepth=launch+(a.depth-launch)*progress;
+ n.restoreDepth=launch+(a.depth-launch)*progress;
  if(d>step+10*a.depth){n.x+=n.dx*step;n.y+=n.dy*step;return false}
- // Non-combat encouragement: no damage, no Barbie hit, no additional
- // gameplay projectiles. A new successful shot refreshes the celebratory cloud.
- musicianRewardClouds.set(musicianRewardKey(a),{seed:a.seed,start:now,random:musicianMix(a.seed,a.index^Math.floor(now))});
- recordScore('MusicianReward',x,y,now);
+ setStreetMusicianPhone(a,false,now);
  return true;
-}
-function drawMusicianRewardShot(n,now){
- if(!musicianDollarArt.complete||!musicianDollarArt.naturalWidth)return;
- // Share the street's perspective curve as the dollar flies across depth.
- const depth=n.rewardDepth??n.musicianReward.startDepth??1;
- const size=57*depth;
- ctx.save();ctx.translate(n.x,n.y);ctx.rotate(Math.sin(n.age*13)*.18);
- ctx.globalAlpha=.78;ctx.shadowColor='#96ff9d';ctx.shadowBlur=7*depth;
- ctx.drawImage(musicianDollarArt,-size/2,-size/2,size,size);ctx.restore();
 }
 function drawMusicianRewardCloud(a,now){
  const cloud=musicianRewardClouds.get(musicianRewardKey(a));
@@ -264,11 +255,19 @@ function musicianBodyCenter(a){
  return {x:a.x+a.facing*(a.phone ? .04 : 0)*a.size,y:a.feet-.51*a.size};
 }
 function setStreetMusicianPhone(a,phone,now){
- if(!musicianStreetActive()||a.phone===phone)return false;
+ if(!musicianStreetActive()||a.seed!==mazeWave.musicianSeed)return false;
+ // Re-read the slot's current state so two hits in one frame never
+ // double-award the same conversion.
+ a=streetMusicianAt(a.seed,a.index,now,mazeDot.scroll);
+ if(a.phone===phone)return false;
  mazeWave.musicianStates??={};
  mazeWave.musicianStates[a.index]={phone,x:a.worldX,facing:a.facing,changedAt:now};
  const key=musicianRewardKey(a);
  musicianRewardClouds.delete(key);
- if(!phone)musicianRewardClouds.set(key,{seed:a.seed,start:now,random:musicianMix(a.seed,a.index^Math.floor(now))});
+ if(!phone){
+  musicianRewardClouds.set(key,{seed:a.seed,start:now,random:musicianMix(a.seed,a.index^Math.floor(now))});
+  const p=musicianBodyCenter(a);recordScore('MusicianRestore',p.x,p.y,now);
+  if(typeof badAppleIntroComplete==='function')badAppleIntroComplete();
+ }
  return true;
 }

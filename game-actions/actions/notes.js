@@ -112,9 +112,9 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
  if(stickTier!==null)shot.touchAim=true;
  if(currentNote===0&&!automatic&&!fireLocked&&stickTier===null&&targetPoint){
   const musician=typeof selectStreetMusician==='function'?selectStreetMusician(targetPoint,now):null;
-  if(musician&&!musician.phone){
-   const center=musicianRewardCenter(musician);
-   shot.musicianReward={seed:musician.seed,index:musician.index,
+  if(musician&&musician.phone){
+   const center=musicianBodyCenter(musician);
+   shot.musicianRestore={seed:musician.seed,index:musician.index,
     startDepth:streetDepth(hero),distance:Math.max(1,Math.hypot(center.x-shot.x,center.y-shot.y))};
   }
   else if(!musician&&targetPoint.mouse){
@@ -157,7 +157,7 @@ function resolveBcbPayoutHit(dt,now){
  if(life!==1||playerDead||bcbProtected())return;
  for(let i=notes.length-1;i>=0;i--){
   const n=notes[i];
-  if(n.type!==0||n.homing||n.musicianReward||n.appleLock)continue;
+  if(n.type!==0||n.homing||n.musicianRestore||n.appleLock)continue;
   const end={...n};
   advanceGameNote(end,dt);
   if(!mazeTraceClear(n.x,n.y,end.x,end.y)||!mazeSegmentHitsDot(n.x,n.y,end.x,end.y))continue;
@@ -170,12 +170,9 @@ function updateAndDrawNotes(dt,now){
  if(bcbProtected()){notes.length=0;return}
  for(let i=notes.length-1;i>=0;i--){
    const n=notes[i],startX=n.x,startY=n.y;n.age+=dt;
-   if(n.musicianReward){
-    if(typeof advanceMusicianReward!=='function'||advanceMusicianReward(n,dt,now))notes.splice(i,1);
-    else drawMusicianRewardShot(n,now);
-    continue;
-   }
-   if(n.appleLock){
+   if(n.musicianRestore){
+    if(typeof advanceMusicianRestore!=='function'||advanceMusicianRestore(n,dt,now)){notes.splice(i,1);continue}
+   }else if(n.appleLock){
     if(typeof advanceBadAppleLock!=='function'||advanceBadAppleLock(n,dt,now)){notes.splice(i,1);continue}
    }else if(n.homing){
     if(advanceBcbHomingNote(n,dt,now)){notes.splice(i,1);continue}
@@ -201,7 +198,8 @@ function updateAndDrawNotes(dt,now){
    const sprite=noteSprites[n.type];
    if(sprite.complete&&sprite.naturalWidth){
     // The PNGs are rasterized at three times their original display size.
-    const width=sprite.naturalWidth/3,height=sprite.naturalHeight/3;
+    const depth=n.musicianRestore?(n.restoreDepth??n.musicianRestore.startDepth??1):1;
+    const width=sprite.naturalWidth/3*depth,height=sprite.naturalHeight/3*depth;
     if(n.y<=sheetPanelHeight())ctx.filter='drop-shadow(0 0 1px #392b24)';
     ctx.drawImage(sprite,n.x-width/2,n.y-height/2,width,height);
    }

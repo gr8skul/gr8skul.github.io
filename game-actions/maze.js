@@ -928,7 +928,9 @@ move=function(dt){
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
  const startEdge=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
  const leftEdge=mazeMode===WALK_SELECTION?startEdge-Math.min(0,mazeDot.scroll):27;
- const oldX=hero.x,oldY=hero.y,nx=Math.max(leftEdge,Math.min(W-27,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));
+ const gate=typeof badAppleIntroGateX==='function'?badAppleIntroGateX():Infinity;
+ const rightEdge=mazeMode===WALK_SELECTION?Math.max(leftEdge,Math.min(W-27,gate-mazeDot.scroll)):W-27;
+ const oldX=hero.x,oldY=hero.y,nx=Math.max(leftEdge,Math.min(rightEdge,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));
  if(mazeCanOccupy(nx,ny,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=ny}
  else{
   if(mazeCanOccupy(nx,hero.y,MAZE_PLAYER_RADIUS))hero.x=nx;
@@ -1108,6 +1110,7 @@ function drawBomCast(now){
  }
  if(typeof drawBadAppleShots==='function')drawBadAppleShots(now);
  if(typeof drawBadAppleZaps==='function')drawBadAppleZaps(now);
+ if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
 }
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(),arenaRobotScale());ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};

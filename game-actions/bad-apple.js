@@ -2,7 +2,7 @@
 // Opening encounter only. Ordinary assault enemies and the separate boss
 // remain unchanged. All persistent encounter data live in mazeWave.
 const BAD_APPLE_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
-const BAD_APPLE_SHOP_INDEX=3,BAD_APPLE_LEFT_EDGE=55;
+const BAD_APPLE_SHOP_INDEX=3,BAD_APPLE_LEFT_EDGE=55,INTRO_MUSICIAN_COUNT=7;
 const BAD_APPLE_SPRITE_SIZE=138;
 const badAppleArt=new Image();
 badAppleArt.src='assets/characters/rotten-apple/rotten-apple-sprites.png?v=gr8-apple1';
@@ -21,13 +21,41 @@ function badAppleShopX(){
 function badAppleMusicianCenter(index){
  // Seven introductions end before the electronics storefront boundary; the
  // new randomized group begins precisely at the electronics shop door.
- return index<7?225+275*index:badAppleShopX()+275*(index-7);
+ return index<INTRO_MUSICIAN_COUNT?225+275*index:badAppleShopX()+275*(index-INTRO_MUSICIAN_COUNT);
 }
 function badAppleMusicianIndex(worldX){
- return worldX<badAppleShopX()?Math.max(0,Math.min(6,Math.floor((worldX-225)/275))):7+Math.floor((worldX-badAppleShopX())/275);
+ return worldX<badAppleShopX()?Math.max(0,Math.min(INTRO_MUSICIAN_COUNT-1,Math.floor((worldX-225)/275))):INTRO_MUSICIAN_COUNT+Math.floor((worldX-badAppleShopX())/275);
+}
+function badAppleIntroRemaining(){
+ let remaining=0;
+ for(let i=0;i<INTRO_MUSICIAN_COUNT;i++)if(mazeWave?.musicianStates?.[i]?.phone!==false)remaining++;
+ return remaining;
+}
+function badAppleIntroComplete(){
+ if(!badAppleOpening()||!mazeWave?.appleIntro)return false;
+ const s=mazeWave.appleIntro;
+ // Latch completion. Once Bad Apple emerges, later infections must not
+ // close the street again or reset his entrance animation.
+ if(!s.introComplete&&badAppleIntroRemaining()===0)s.introComplete=true;
+ return !!s.introComplete;
+}
+function badAppleIntroGateX(){
+ return badAppleOpening()&&!badAppleIntroComplete()?badAppleShopX()-150:Infinity;
+}
+function drawBadAppleIntroHint(){
+ const gate=badAppleIntroGateX();
+ if(!Number.isFinite(gate)||hero.x+mazeDot.scroll<gate-95)return;
+ const remaining=badAppleIntroRemaining();
+ if(!remaining)return;
+ ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+ ctx.font='bold 17px system-ui';ctx.lineJoin='round';ctx.lineWidth=4;
+ ctx.strokeStyle='#30221e';ctx.fillStyle='#fff0b9';
+ const message='Restore '+remaining+' more musician'+(remaining===1?'':'s');
+ ctx.strokeText(message,W/2,BCB_SHOP_HEIGHT-16);
+ ctx.fillText(message,W/2,BCB_SHOP_HEIGHT-16);ctx.restore();
 }
 function beginBadAppleOpening(now){
- mazeWave.appleIntro={start:now,doorStart:null,apple:null,shots:[],zaps:[],barbieUnlocked:false};
+ mazeWave.appleIntro={start:now,doorStart:null,apple:null,shots:[],zaps:[],barbieUnlocked:false,introComplete:false};
  mazeWave.musicianSeed=Math.floor(Math.random()*4294967296);
  mazeWave.musicianStates={};
  musicianRewardClouds.clear();
@@ -59,8 +87,9 @@ function updateBadAppleOpening(dt,now){
  // Old saves may contain proximity-reveal data. The camera now reveals
  // the existing cast on its own, including when walking backwards.
  delete s.revealThrough;delete s.revealedThrough;delete s.revealAt;
- // Merely seeing the shop does not trigger an attack. GS must arrive.
- if(s.doorStart==null&&heroWorld>=doorX-150)s.doorStart=now;
+ // Both conditions must be met: restore all seven of the first crew,
+ // and reach the electronics doorway. Seeing the shop is not enough.
+ if(s.doorStart==null&&badAppleIntroComplete()&&heroWorld>=doorX-150)s.doorStart=now;
  if(s.doorStart==null)return;
  if(!s.apple&&now-s.doorStart>=390)s.apple={worldX:doorX,feet:BCB_SHOP_HEIGHT,facing:heroWorld<doorX?-1:1,
   enterAt:now,walkClock:0,walking:true,nextAttackAt:now+950,hitUntil:0};
@@ -225,7 +254,7 @@ function drawBadAppleShots(now){
   if(x<-w||x>W+w)continue;
   const phase=Math.floor(Math.max(0,now-shot.start)/75)%3;
   ctx.save();ctx.translate(x,shot.y);ctx.rotate(shot.angle);
-  ctx.shadowColor='#b7f83c';ctx.shadowBlur=6*shot.depth;
+  ctx.globalAlpha=.60;ctx.shadowColor='#bfff47';ctx.shadowBlur=19*shot.depth;
   // The coil phases, not a rotated star, create the spiraling beam.
   ctx.drawImage(badAppleBeamArt,phase*fw,0,fw,fh,-w*.82,-h/2,w,h);
   ctx.restore();
