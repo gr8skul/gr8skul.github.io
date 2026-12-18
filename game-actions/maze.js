@@ -41,7 +41,7 @@ function resizeMaze(){
  mazeDot={...progress,x:mazeMode===WALK_SELECTION?progress.x:center};
  scaleMazePositions(W/old);
  const now=gameNow();drawFieldBackground(now);
- if(mazeMode===WALK_SELECTION)drawBomCast(now);else drawHero();
+ if(mazeMode===WALK_SELECTION){drawBomCast(now);drawBcbForegroundBarbie(now)}else drawHero();
 }
 function scaleMazePositions(ratio){
  resizeWalkingTarget(ratio);
@@ -239,16 +239,45 @@ function withBcbExtras(fn){
  }
 }
 function bcbCounterattack(direction,now){
- if(playerDead||mazeDot.auraStart!=null||mazeDot.boomUntil)return;
- const right=direction>0;
+ if(playerDead||mazeDot.auraStart!=null||mazeDot.boomUntil||bcbSpawnsLocked())return;
+ direction=Math.sign(direction);
+ if(!direction)return;
+ const right=direction>0,behind=a=>a&&(right?a.x<=-85:a.x>=W+85);
+ if(!right&&mazeDot.scroll<110)return;
+ const e=mazeWave.extra??={robot:null,goblin:null,robotBolts:[],robotBurst:null,goblinBurst:null,mazeGoblinSmokeShots:[],mazeNextSmokeAt:0};
+ if(bcbRewardMode()){
+  // The direction follows the actual scrolling direction, including reversals
+  // while the next storefront is opening.
+  for(const q of [...(mazeWave.arrivals||[]),...(mazeWave.doors||[])]){
+   if(q.extra&&!q.done)q.direction=direction;
+  }
+  // Keep the original enemies pursuing in world space. Once a matching
+  // reinforcement is itself completely behind the camera, rotate its slot
+  // through an oncoming doorway instead of leaving the street empty forever.
+  // Carry its remaining HP; there is no kill, payout or extra roster slot.
+  for(const [kind,a] of [['robot',e.robot],['goblin',e.goblin],...spiders.filter(s=>s.reinforcement).map(s=>['spider',s])]){
+   if(!behind(a)||!requestDoor(kind,true,direction,a))continue;
+   mazePlans.delete(a);
+   if(kind==='spider')spiders=spiders.filter(s=>s!==a);
+   else e[kind]=null;
+  }
+  // Count the missing opposition by kind instead of remembering a permanent
+  // "matched" flag. Defeating a reinforcement must not disable future pressure.
+  for(const [kind,originals,active] of [
+   ['robot',[robot],Number(!!e.robot)],['goblin',[goblin],Number(!!e.goblin)],
+   ['spider',spiders.filter(s=>!s.reinforcement),spiders.filter(s=>s.reinforcement).length]
+  ]){
+   const needed=originals.filter(behind).length;
+   const pending=[...(mazeWave.arrivals||[]),...(mazeWave.doors||[]).filter(d=>!d.done)].filter(q=>q.extra&&q.kind===kind).length;
+   for(let n=active+pending;n<needed;n++)if(!requestDoor(kind,true,direction))break;
+  }
+  return;
+ }
  for(const a of [robot,goblin,...spiders]){
   if(!a||a.reinforcement)continue;
   if(a.x>85&&a.x<W-85)a.matched=false;
-  if(a.matched||(right?a.x>-70:a.x<W+70))continue;
-  if(!right&&mazeDot.scroll<110)continue;
-  const e=mazeWave.extra??={robot:null,goblin:null,robotBolts:[],robotBurst:null,goblinBurst:null,mazeGoblinSmokeShots:[],mazeNextSmokeAt:0};
+  if(a.matched||!behind(a))continue;
   const kind=a===robot?'robot':a===goblin?'goblin':'spider';
-  if(kind==='spider'?spiders.filter(s=>s.reinforcement).length>=SPIDER_LIMIT:e[kind])continue;
   if(requestDoor(kind,true,direction))a.matched=true;
  }
 }
@@ -615,14 +644,16 @@ function drawShopDoor(i,art,shopX,now){
    right?x+w-span*part:x,y,span*part,h);
  }
 }
-function requestDoor(kind,extra=false,direction=0){
+function requestDoor(kind,extra=false,direction=0,recycled=null,health=null){
  if(bcbSpawnsLocked())return false;
  const queue=mazeWave.arrivals??=[];
  const count=[...queue,...(mazeWave.doors||[]).filter(d=>!d.done)].filter(q=>q.kind===kind&&q.extra===extra).length;
- const current=kind==='spider'?spiders.filter(s=>!!s.reinforcement===extra).length:
-  Number(!!(extra?bcbExtras()?.[kind]:kind==='robot'?robot:goblin));
+ const heavy=extra?bcbExtras()?.[kind]:kind==='robot'?robot:goblin;
+ const current=kind==='spider'?spiders.filter(s=>!!s.reinforcement===extra&&s!==recycled).length:
+  Number(!!heavy&&heavy!==recycled);
  if(current+count>=(kind==='spider'?SPIDER_LIMIT:1))return false;
- queue.push({kind,extra,direction});
+ const remaining=recycled?(kind==='spider'?recycled.hp:recycled.hits):health;
+ queue.push({kind,extra,direction,...(Number.isFinite(remaining)?{health:remaining}:{})});
  return true;
 }
 function stepDoors(now){
@@ -634,36 +665,48 @@ function stepDoors(now){
   d.done=true;
   const {x}=shopDoor(d.index),{kind,extra}=d;
   const y=BCB_SHOP_HEIGHT+10-(kind==='robot'?40*arenaRobotScale():kind==='goblin'?49*MAZE_GOBLIN_SCALE:18);
-  if(Math.hypot(hero.x-x,hero.y-y)<135||mazeEnemyActors().some(a=>Math.hypot(a.x-x,a.y-y)<90)){
-   requestDoor(kind,extra,d.direction);continue;
+  if((bcbRewardMode()&&d.direction&&d.direction*(x-hero.x)<135)||
+     Math.hypot(hero.x-x,hero.y-y)<135||mazeEnemyActors().some(a=>Math.hypot(a.x-x,a.y-y)<90)){
+   requestDoor(kind,extra,d.direction,null,d.health);continue;
   }
   const point={x,y,reinforcement:extra};
   if(kind==='spider'){
    const before=spiders.length;spawnSpider(x,y,extra);
-   if(spiders.length>before)Object.assign(spiders[before],point,{radius:39.375});
+   if(spiders.length>before)Object.assign(spiders[before],point,{radius:39.375},Number.isFinite(d.health)?{hp:d.health}:{});
   }else{
    const enter=()=>{
-    if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,point)}
-    if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,point);mazeNextSmokeAt=now+1800}
+    const health=Number.isFinite(d.health)?{hits:d.health}:{};
+    if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,point,health)}
+    if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,point,health);mazeNextSmokeAt=now+1800}
    };
    if(extra)withBcbExtras(enter);else enter();
   }
  }
  if(!queue.length||now<(w.nextDoor||0))return;
  const first=Math.max(0,Math.floor(mazeDot.scroll/BCB_SHOP_WIDTH)-1);
- const choices=[],q=queue[0];
+ const candidates=[];
  for(let i=first;i<=Math.ceil((mazeDot.scroll+W)/BCB_SHOP_WIDTH)+1;i++){
   const {x}=shopDoor(i);
   if(w.doors.some(d=>d.index===i)||Math.hypot(hero.x-x,hero.y-245)<155)continue;
   if(mazeEnemyActors().some(a=>Math.hypot(a.x-x,a.y-245)<105))continue;
-  const outside=Math.max(0,50-x,x-W+50);
-  const cost=outside*5+(q.direction&&q.direction*(x-hero.x)<0?1300:0)+Math.random()*80;
-  choices.push({index:i,cost});
+  candidates.push({index:i,x});
  }
- if(!choices.length)return;
- const {index}=choices.sort((a,b)=>a.cost-b.cost)[0];
- w.doors.push({...queue.shift(),index,start:now});
- w.nextDoor=now+1120;
+ // Near the beginning of the street, a left-bound counterattack may have
+ // no possible doorway. It must not block normal spawns queued behind it.
+ for(let j=0;j<queue.length;j++){
+  const q=queue[j],choices=[];
+  for(const {index,x} of candidates){
+   // Account for GS's travel during the opening animation.
+   if(bcbRewardMode()&&q.direction&&q.direction*(x-hero.x)<230)continue;
+   const outside=Math.max(0,50-x,x-W+50);
+   const cost=outside*5+(q.direction&&q.direction*(x-hero.x)<0?1300:0)+Math.random()*80;
+   choices.push({index,cost});
+  }
+  if(!choices.length)continue;
+  const {index}=choices.sort((a,b)=>a.cost-b.cost)[0];
+  w.doors.push({...queue.splice(j,1)[0],index,start:now});
+  w.nextDoor=now+1120;return;
+ }
 }
 
 function drawBcbShops(){
@@ -1032,7 +1075,7 @@ function drawBomCast(now){
  const e=bcbExtras();
  add(e?.robot,()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot)));
  add(e?.goblin,()=>withBcbExtras(()=>drawBcbEnemy(goblin,drawGoblin)));
- if(mazeDot.x>=-100&&mazeDot.x<=W+100)add(mazeDot,()=>drawMazeGirl(now));
+ if(!bcbForegroundBarbie()&&mazeDot.x>=-100&&mazeDot.x<=W+100)add(mazeDot,()=>drawMazeGirl(now));
  cast.sort((a,b)=>a.feet-b.feet);
  for(const {a,feet,draw} of cast){
   const k=streetDepth(a);
@@ -1174,7 +1217,16 @@ function drawBcbRewardFlights(now){
 // Reuse the earlier assets and animation support without changing Free Play.
 const bcbOriginalRewardUpdate=updateRoundClearEffects,bcbOriginalRewardDraw=drawRoundClearEffects,bcbOriginalRewardFlight=drawTrophyFlights;
 updateRoundClearEffects=function(dt,now){bcbOriginalRewardUpdate(dt,now);updateBcbRewards(now)};
-drawRoundClearEffects=function(now){bcbOriginalRewardDraw(now);drawBcbRewards(now)};
+// The celebration is a foreground performance, not a normal depth-sorted
+// pedestrian. Render her once, after all world trophies and combat effects.
+function bcbForegroundBarbie(){return bcbRewardMode()&&bcbProtected()}
+function drawBcbForegroundBarbie(now){
+ if(!bcbForegroundBarbie()||mazeDot.x < -100||mazeDot.x > W+100)return;
+ const feet=streetFeet(mazeDot),k=streetDepth(mazeDot);
+ ctx.save();ctx.translate(mazeDot.x,feet);ctx.scale(k,k);ctx.translate(-mazeDot.x,-feet);
+ drawMazeGirl(now);ctx.restore();
+}
+drawRoundClearEffects=function(now){bcbOriginalRewardDraw(now);drawBcbRewards(now);drawBcbForegroundBarbie(now)};
 drawTrophyFlights=function(now){bcbOriginalRewardFlight(now);drawBcbRewardFlights(now)};
 // Continuous play uses the whole arena, even when the player stays still.
 function mazeRandomEntry(){
@@ -1720,6 +1772,8 @@ function paintTitleStreet(){
  g.fillStyle=shade;g.fillRect(0,0,w,h);
  const center=w*(portrait ? .5:.276),feet=h*(portrait ? .535:.91);
  const size=portrait?Math.min(h*.355,w*.8):Math.min(h*.61,w*.435);
+ // Anchor the Start row to Barbie's lower leg/knee height on wider screens.
+ gameShell.style.setProperty('--title-knee-y',`${feet-size*.30}px`);
  g.shadowColor='#100715b0';g.shadowBlur=9*dpr;
  for(const x of [center-size*.265,center+size*.265]){
   g.fillStyle='#140b1a99';g.beginPath();g.ellipse(x,feet,size*.20,size*.035,0,0,2*Math.PI);g.fill();
