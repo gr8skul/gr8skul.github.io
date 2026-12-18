@@ -802,12 +802,7 @@ function drawBomRings(now){
  for(const p of b.rings){
   const {x,y,gap,r,t}=mazeAuraGeometry(now,p);
   ctx.save();ctx.globalAlpha=(1-t*t)*.78;
-  for(const sign of [-1,1]){
-   ctx.beginPath();ctx.arc(x+sign*gap,y,r,0,Math.PI*2);
-   ctx.fillStyle='rgba(255,255,255,.055)';ctx.fill();
-   ctx.strokeStyle='rgba(255,255,255,.22)';ctx.lineWidth=9;ctx.stroke();
-   ctx.strokeStyle='rgba(255,255,255,.85)';ctx.lineWidth=3;ctx.stroke();
-  }
+  for(const sign of [-1,1])drawGameRing(ctx,'white',x+sign*gap,y,r);
   ctx.restore();
  }
 }
@@ -1187,8 +1182,8 @@ function drawBcbRewardFlights(now){
   const x=sx+(target.left+target.width/2-sx)*travel,y=sy+(target.top+target.height/2-sy)*travel;
   if(t<.48){
    const ring=t/.48;
-   hudFxCtx.save();hudFxCtx.globalAlpha=(1-ring)*.8;hudFxCtx.strokeStyle='#fff1b5';hudFxCtx.lineWidth=2.5;
-   hudFxCtx.beginPath();hudFxCtx.arc(sx,sy,(18+42*ring)*field.width/W,0,Math.PI*2);hudFxCtx.stroke();hudFxCtx.restore();
+   hudFxCtx.save();hudFxCtx.globalAlpha=(1-ring)*.8;
+   drawGameRing(hudFxCtx,'reward',sx,sy,(18+42*ring)*field.width/W);hudFxCtx.restore();
   }
   drawTrophy(hudFxCtx,item,now,x,y,field.width/W*item.scale*(1-.92*t));
  }
@@ -1456,18 +1451,10 @@ function drawMazeAura(now){
  if(mazeDot.auraStart==null)return;
  const {x,y,gap,t,r}=mazeAuraGeometry(now);
  ctx.save();
- const band=Math.min(r,55),fade=Math.min(1,(1-t)*7);
+ const fade=Math.min(1,(1-t)*7);
  for(const cx of gap>0?[x-gap,x+gap]:[x]){
   ctx.globalAlpha=fade;
-  const glow=ctx.createRadialGradient(cx,y,r-band,cx,y,r+12);
-  glow.addColorStop(0,'rgba(240,42,140,0)');
-  glow.addColorStop(.55,'rgba(249,60,145,.32)');
-  glow.addColorStop(.78,'#ff158b');
-  glow.addColorStop(.86,'#ffb6e5');
-  glow.addColorStop(1,'rgba(255,87,149,0)');
-  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(cx,y,r+12,0,Math.PI*2);ctx.fill();
-  ctx.strokeStyle='#fffde5';ctx.lineWidth=2.5;
-  ctx.beginPath();ctx.arc(cx,y,r,0,Math.PI*2);ctx.stroke();
+  drawGameRing(ctx,'pink',cx,y,r);
  }
  ctx.translate(x,y);ctx.fillStyle='#fffbe3';
  for(let i=0;i<42;i++){

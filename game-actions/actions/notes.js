@@ -113,7 +113,6 @@ function updateAndDrawNotes(dt,now){
    }
    if(!(mazeActive&&mazeMode===WALK_SELECTION)&&restoreSheetNote(n,now)){notes.splice(i,1);continue}
    if(n.age>(n.life||2.4)||n.x<-100||n.y<-100||n.x>W+100||n.y>H+100){notes.splice(i,1);continue}
-   const note=noteTypes[n.type];
    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.shadowColor='#ffe39b';ctx.shadowBlur=15;ctx.fillStyle='#fff0b9';
    const sprite=noteSprites[n.type];
@@ -122,12 +121,6 @@ function updateAndDrawNotes(dt,now){
     const width=sprite.naturalWidth/3,height=sprite.naturalHeight/3;
     if(n.y<=sheetPanelHeight())ctx.filter='drop-shadow(0 0 1px #392b24)';
     ctx.drawImage(sprite,n.x-width/2,n.y-height/2,width,height);
-   }else{
-    ctx.font='bold '+Math.round(23*note.size)+'px Georgia';
-    if(n.y<=sheetPanelHeight()){
-     ctx.lineWidth=2;ctx.strokeStyle='#392b24';ctx.strokeText(note.glyph,n.x,n.y);
-    }
-    ctx.fillText(note.glyph,n.x,n.y);
    }
    ctx.restore();
    if(n.reached){

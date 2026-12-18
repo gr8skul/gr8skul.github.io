@@ -6,23 +6,12 @@ const title='Boss 01 · The Diddler';
 // Desktop-only tuning remains limited to curved projectiles and grouped quarter-note scoring.
 const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
-let finale,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed;
+let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed;
 const strikeMs=680;
 const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs,redExitMs=1050;
 const lastJoyGrowMs=220,lastJoyBurstMs=1050,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+lastJoyBurstMs;
 const bossHitWindow=3000,bossFlinchMs=240;
 const quarterHitWindow=noteTypes[1].interval;
-function redSprite(sheet){
- const tile=document.createElement('canvas');tile.width=96;tile.height=128;
- const g=tile.getContext('2d');
- g.drawImage(sheet,1152,512,384,512,0,0,96,128);
- const pixels=g.getImageData(0,0,96,128),p=pixels.data;
- for(let i=0;i<p.length;i+=4){
-  const light=Math.max(p[i],p[i+1]);
-  p[i]=light*1.3;p[i+1]=light*.11;p[i+2]=light*.17;
- }
- g.putImageData(pixels,0,0);return tile;
-}
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
 let elf,duel;
@@ -217,7 +206,7 @@ function drawFlock(d,now){
  for(const p of d.flock){
   const {x,y,h,angle}=flockPose(d,p,now);
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-  ctx.drawImage(finale,1152,512,384,512,-h*.375,-h/2,h*.75,h);
+  ctx.drawImage(greenNote,-h*.375,-h/2,h*.75,h);
   ctx.restore();
  }
  ctx.restore();
@@ -801,7 +790,7 @@ drawBomCast=function(now){
    ctx.shadowColor='#ff142e80';ctx.shadowBlur=7;
    ctx.drawImage(redNote,-27,-36,54,72);
   }
-  else ctx.drawImage(finale,1152,512,384,512,-27,-36,54,72);
+  else ctx.drawImage(greenNote,-27,-36,54,72);
   ctx.restore();
  }
  if(d.finale)return;
@@ -812,7 +801,8 @@ startButton.disabled=true;
 Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2),loadArt('assets/diddler/defeat.webp',1,true),loadPng('assets/diddler/pink-heart-note.png?v=duel25'),
  loadPng('assets/diddler/tally-board.png?v=duel27'),
  loadPng('assets/diddler/tally-pair-gold.png?v=duel27'),
- loadPng('assets/diddler/tally-pair-red.png?v=duel27')]).then(images=>{
- [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed]=images;redNote=redSprite(finale);startButton.disabled=false;
+ loadPng('assets/diddler/tally-pair-red.png?v=duel27'),
+ loadPng('assets/diddler/green-note.png?v=gr8-note1'),loadPng('assets/diddler/red-note.png?v=gr8-note1')]).then(images=>{
+ [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed,greenNote,redNote]=images;startButton.disabled=false;
 }).catch(()=>{hint.hidden=false;hint.textContent='Boss artwork failed to load. Refresh to retry.'});
 })();

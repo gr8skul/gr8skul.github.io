@@ -316,11 +316,14 @@ function drawGoblinEatenNotes(now){
   if(t<.5){
    const target=stolenNoteMouth(n);
    ctx.save();ctx.globalAlpha=1-2*t;
-   ctx.fillStyle='#fff0aa';ctx.strokeStyle='#493612';ctx.lineWidth=4;ctx.lineJoin='round';
-   ctx.shadowColor='#ffdc76';ctx.shadowBlur=12;ctx.font='bold 72px Georgia';
-   ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.shadowColor='#ffdc76';ctx.shadowBlur=12;
    const x=n.x+(target.x-n.x)*t,y=n.y+(target.y-n.y)*t;
-   ctx.strokeText('♩',x,y);ctx.fillText('♩',x,y);ctx.restore();
+   const art=noteSprites[2];
+   if(art.complete&&art.naturalWidth){
+    const h=72,w=h*art.naturalWidth/art.naturalHeight;
+    ctx.drawImage(art,x-w/2,y-h/2,w,h);
+   }
+   ctx.restore();
   }
   drawSwallowSmoke(n.smoke??[]);
  }
