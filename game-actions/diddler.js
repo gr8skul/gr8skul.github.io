@@ -8,7 +8,8 @@ const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,redNote,defeat;
 const strikeMs=680;
-const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs;
+const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs,redExitMs=1050;
+const lastJoyGrowMs=220,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+redExitMs;
 const bossHitWindow=3000,bossFlinchMs=240;
 function redSprite(sheet){
  const tile=document.createElement('canvas');tile.width=96;tile.height=128;
@@ -180,12 +181,21 @@ fire=(...args)=>{
  if(fired)notes[notes.length-1].bearing=shotBearing();
  return fired;
 };
-function finishVolley(d,now){
- clearInputs();hurtUntil=whiteFlashUntil=strumUntil=0;
+function finishVolley(d,now,shot,x,y){
+ // The last Joy point is gone, but GS stays alive to witness Barbie's reveal.
+ clearInputs();whiteFlashUntil=strumUntil=0;hero.phase=0;
+ setFacing(shot.x-hero.x,shot.y-streetY(hero));
  notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;
- d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+250;
+ d.lastJoy={at:now,x:x/W,y,size:72*.74*shotScale(y)};
+ hurtUntil=now+lastJoyHoldMs+100;
+ d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+lastJoyHoldMs+250;
 }
 function rapidFire(d,dt,now){
+ if(d.lastJoy){
+  // The whole arena holds until the nonfatal impact animation has finished.
+  if(now-d.lastJoy.at<lastJoyHoldMs)return;
+  d.lastJoy=null;hurtUntil=0;d.next=now+250;
+ }
  if(d.remaining>0&&now>=d.next){
   const {gx,gy}=spots();
   d.shots.push({x:gx,y:gy,born:now,lane:0,red:true});
@@ -211,36 +221,44 @@ function impactTremor(age,duration,amplitude){
   y:amplitude*.48*strength*Math.sin(age*.151),
   angle:.06*strength*Math.sin(age*.125)};
 }
-function drawFinisher(d,now){
- if(d.launchAt==null||now<d.launchAt)return;
- const {gx,gy}=spots();
- const {height,x:tx,y:ty}=finisherTarget();
- let x,y,size,angle;
- if(d.hitAt!=null&&d.impactTime==null){
-  // The note freezes at GS's size, then jitters in place before he reacts.
-  const jitter=impactTremor(now-d.hitAt,noteShakeMs,13);
-  x=tx+jitter.x;y=ty+jitter.y;size=height;angle=jitter.angle;
- }else if(d.impactTime==null){
-  const t=Math.min(1,(now-d.launchAt)/redFlightMs);
-  x=gx+(tx-gx)*t;
-  y=gy+(ty-gy)*t-152*Math.sin(Math.PI*t);
-  size=38+(height-38)*t*t;
-  angle=-.55*Math.sin(Math.PI*t);
- }else{
-  const t=(now-d.impactTime)/1050;
-  if(t>=1)return;
-  size=height+(H*2.4-height)*t*t;
-  x=tx-(tx+H*2.15)*t*t;
-  y=ty+H*.76*t;
-  angle=.24*t;
- }
+function drawRedImpactGlyph(x,y,size,angle,alpha=1){
  // The visible glyph fills about three quarters of its source tile.
  const h=size/.74;
- ctx.save();ctx.translate(x,y);ctx.rotate(angle);
- // Keep the shaking hit pose visible behind the stationary red note.
- if(d.hitAt!=null&&d.impactTime==null&&now-d.hitAt>=noteShakeMs)ctx.globalAlpha*=.76;
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;
  ctx.drawImage(redNote,-h*.375,-h*.47,h*.75,h);
  ctx.restore();
+}
+function drawHeldRed(target,age){
+ const jitter=impactTremor(age,noteShakeMs,13);
+ drawRedImpactGlyph(target.x+jitter.x,target.y+jitter.y,target.height,jitter.angle,
+  age>=noteShakeMs?.76:1);
+}
+function drawExitingRed(target,age){
+ const t=Math.max(0,age/redExitMs);
+ if(t>=1)return;
+ const {height,x:tx,y:ty}=target;
+ drawRedImpactGlyph(tx-(tx+H*2.15)*t*t,ty+H*.76*t,height+(H*2.4-height)*t*t,.24*t);
+}
+function drawLastJoyNote(d,now){
+ const a=d.lastJoy,age=now-a.at,target=finisherTarget();
+ if(age<lastJoyGrowMs){
+  // Grow the actual incoming note from its contact point to GS's full size.
+  const t=Math.max(0,age/lastJoyGrowMs),u=t*(2-t);
+  drawRedImpactGlyph(a.x*W+(target.x-a.x*W)*u,a.y+(target.y-a.y)*u,
+   a.size+(target.height-a.size)*u,0);
+ }else if(age<lastJoyGrowMs+impactHoldMs)drawHeldRed(target,age-lastJoyGrowMs);
+ else drawExitingRed(target,age-lastJoyGrowMs-impactHoldMs);
+}
+function drawFinisher(d,now){
+ if(d.launchAt==null||now<d.launchAt)return;
+ const {gx,gy}=spots(),target=finisherTarget();
+ const {height,x:tx,y:ty}=target;
+ if(d.hitAt!=null&&d.impactTime==null)drawHeldRed(target,now-d.hitAt);
+ else if(d.impactTime==null){
+  const t=Math.min(1,(now-d.launchAt)/redFlightMs);
+  drawRedImpactGlyph(gx+(tx-gx)*t,gy+(ty-gy)*t-152*Math.sin(Math.PI*t),
+   38+(height-38)*t*t,-.55*Math.sin(Math.PI*t));
+ }else drawExitingRed(target,now-d.impactTime);
 }
 function explodeDuelPlayer(now){
  const {x,y}=finisherTarget();
@@ -512,7 +530,7 @@ checkEnemyContact=function(now){
    d.shots.splice(i,1);
    if(now>=nextDamageAt){
     loseJoy();updateLifeDisplay();
-    if(!life){finishVolley(d,now);return}
+    if(!life){finishVolley(d,now,n,x,y);return}
     hurtUntil=now+650;nextDamageAt=now+900;
    }
   }else if(!n.lane&&hitsBarbie(n.x,n.y,x,y)){
@@ -598,10 +616,10 @@ function drawStrike(d,now){
 drawBomCast=function(now){
  if(!duel||!elf||!finale)return;
  const d=duel,shock=!d.lost&&!!d.contact,quiet=now<d.pauseUntil,live=!quiet&&!shock;
- const age=shock?now-d.contact:quiet?now-d.pauseUntil+rules.pause:now-d.since;
+ const age=shock?now-d.contact:quiet?now-d.pauseUntil+rules.pause:(d.lastJoy?.at??now)-d.since;
  const {bossX}=spots();
  const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/420)%6]:shock?(age<800?6:7):5;
- const hitAge=now-(d.bossFlinchAt??-Infinity);
+ const hitAge=(d.lastJoy?.at??now)-(d.bossFlinchAt??-Infinity);
  const reacting=d.desktop&&!d.contact&&hitAge>=0&&hitAge<bossFlinchMs;
  const cast=[
   [449,()=>{
@@ -616,8 +634,9 @@ drawBomCast=function(now){
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
    ctx.save();
-   const jolt=actor===hero&&d.hitAt!=null&&d.impactTime==null?
-    impactTremor(now-d.hitAt-noteShakeMs,heroShakeMs,12):null;
+   const heldSince=d.lastJoy?d.lastJoy.at+lastJoyGrowMs:d.hitAt;
+   const jolt=actor===hero&&heldSince!=null&&d.impactTime==null?
+    impactTremor(now-heldSince-noteShakeMs,heroShakeMs,12):null;
    ctx.translate(actor.x+(jolt?.x||0),feet+(jolt?.y||0));
    if(jolt)ctx.rotate(jolt.angle);
    const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
@@ -631,7 +650,8 @@ drawBomCast=function(now){
   }]);
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
- if(d.lost)drawFinisher(d,now);else drawMazeAura(now);
+ if(d.lastJoy)drawLastJoyNote(d,now);
+ else if(d.lost)drawFinisher(d,now);else drawMazeAura(now);
  if(bcbProtected()||d.phase==='done')return;
  if(d.guard!=null&&!d.finale)drawGuard(d,now);
  for(const n of d.shots){
