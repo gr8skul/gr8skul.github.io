@@ -238,48 +238,44 @@ function withBcbExtras(fn){
   bcbOriginals=null;
  }
 }
+// A scrolling scene wraps the existing opposition, never clones it or
+// schedules a shop door. Project only fully departed actors and keep all HP.
 function bcbCounterattack(direction,now){
- if(playerDead||mazeDot.auraStart!=null||mazeDot.boomUntil||bcbSpawnsLocked())return;
+ if(!bcbRewardMode()||playerDead||bcbSpawnsLocked()||!mazeDot.walking)return;
  direction=Math.sign(direction);
  if(!direction)return;
- const right=direction>0,behind=a=>a&&(right?a.x<=-85:a.x>=W+85);
- if(!right&&mazeDot.scroll<110)return;
- const e=mazeWave.extra??={robot:null,goblin:null,robotBolts:[],robotBurst:null,goblinBurst:null,mazeGoblinSmokeShots:[],mazeNextSmokeAt:0};
- if(bcbRewardMode()){
-  // The direction follows the actual scrolling direction, including reversals
-  // while the next storefront is opening.
-  for(const q of [...(mazeWave.arrivals||[]),...(mazeWave.doors||[])]){
-   if(q.extra&&!q.done)q.direction=direction;
+ const right=direction>0,margin=110,actors=mazeEnemyActors();
+ const behind=a=>right?a.x < -margin:a.x > W+margin;
+ // Project into the approaching street at GS's real ground-contact depth.
+ // Stagger horizontally so each enemy has room, even on the bottom lane.
+ const feet=streetFeet(hero);
+ for(const a of actors.filter(behind).sort((a,b)=>direction*(a.x-b.x))){
+  const radius=mazeActorRadius(a);
+  const y=Math.max(BCB_SHOP_HEIGHT+6-streetOffset(a),Math.min(H-streetOffset(a),feet-streetOffset(a)));
+  let x=right?W+margin:-margin;
+  // The street begins at world x=0; never wrap through that boundary.
+  if(!right)x=Math.max(x,radius-mazeDot.scroll);
+  for(let attempt=0;attempt<=actors.length;attempt++){
+   if(x+mazeDot.scroll<radius||direction*(x-hero.x)<150)break;
+   const occupied=actors.some(other=>other!==a&&Math.hypot(other.x-x,streetFeet(other)-(y+streetOffset(a)))<Math.max(115,mazeEnemySpacing(a,other)+12));
+   if(!occupied){
+    a.x=x;a.y=y;a.walking=false;
+    a.bcbApproach=direction;
+    // The old movement plan and hit-lunge coordinates belong to the other scene.
+    delete a.evade;delete a.contactStrike;delete a.matched;
+    mazePlans.delete(a);
+    break;
+   }
+   x+=direction*125;
   }
-  // Keep the original enemies pursuing in world space. Once a matching
-  // reinforcement is itself completely behind the camera, rotate its slot
-  // through an oncoming doorway instead of leaving the street empty forever.
-  // Carry its remaining HP; there is no kill, payout or extra roster slot.
-  for(const [kind,a] of [['robot',e.robot],['goblin',e.goblin],...spiders.filter(s=>s.reinforcement).map(s=>['spider',s])]){
-   if(!behind(a)||!requestDoor(kind,true,direction,a))continue;
-   mazePlans.delete(a);
-   if(kind==='spider')spiders=spiders.filter(s=>s!==a);
-   else e[kind]=null;
-  }
-  // Count the missing opposition by kind instead of remembering a permanent
-  // "matched" flag. Defeating a reinforcement must not disable future pressure.
-  for(const [kind,originals,active] of [
-   ['robot',[robot],Number(!!e.robot)],['goblin',[goblin],Number(!!e.goblin)],
-   ['spider',spiders.filter(s=>!s.reinforcement),spiders.filter(s=>s.reinforcement).length]
-  ]){
-   const needed=originals.filter(behind).length;
-   const pending=[...(mazeWave.arrivals||[]),...(mazeWave.doors||[]).filter(d=>!d.done)].filter(q=>q.extra&&q.kind===kind).length;
-   for(let n=active+pending;n<needed;n++)if(!requestDoor(kind,true,direction))break;
-  }
-  return;
  }
- for(const a of [robot,goblin,...spiders]){
-  if(!a||a.reinforcement)continue;
-  if(a.x>85&&a.x<W-85)a.matched=false;
-  if(a.matched||!behind(a))continue;
-  const kind=a===robot?'robot':a===goblin?'goblin':'spider';
-  if(requestDoor(kind,true,direction))a.matched=true;
- }
+}
+// Discard only obsolete, not-yet-created counterattack door bookings from
+// older saves. Normal arrivals (start/defeated-enemy repopulation) still use doors.
+function clearLegacyCounterattackDoors(){
+ if(!bcbRewardMode()||!mazeWave)return;
+ if(mazeWave.arrivals?.some(q=>q.extra))mazeWave.arrivals=mazeWave.arrivals.filter(q=>!q.extra);
+ if(mazeWave.doors?.some(q=>q.extra&&!q.done))mazeWave.doors=mazeWave.doors.filter(q=>!q.extra||q.done);
 }
 function updateBcbExtras(dt,now){
  withBcbExtras(()=>{
@@ -350,7 +346,9 @@ function pursueBcb(actor,dt,speed){
  const {x,y}=actor;
  mazePlans.delete(actor);
  const lane=actor===robot?-2:actor===goblin?2:((actor.id||0)%3)-1;
- const targetY=Math.max(BCB_SHOP_HEIGHT,Math.min(H-70,hero.y+lane*100));
+ const targetY=actor.bcbApproach&&bcbRewardMode()?
+  Math.max(bcbMinY(actor),Math.min(H-streetOffset(actor),streetFeet(hero)-streetOffset(actor))):
+  Math.max(BCB_SHOP_HEIGHT,Math.min(H-70,hero.y+lane*100));
  const angle=Math.atan2(targetY-y,hero.x-x);
  const behind=Math.max(0,-x,x-W);
  const pace=speed+(speed*1.35)*Math.min(1,behind/260);
@@ -369,6 +367,17 @@ function mazeMoveActorTo(actor,destination,dt,speed){
  if(!actor||playerDead||!destination)return;
  if(mazeMode===WALK_SELECTION)actor.y=Math.max(bcbMinY(actor),Math.min(actor.y,H-streetOffset(actor)));
  const radius=mazeActorRadius(actor);
+ if(mazeMode===WALK_SELECTION&&bcbRewardMode()&&actor.bcbApproach){
+  const ahead=actor.bcbApproach*(actor.x-hero.x);
+  // Approach in the same ground lane until the encounter. Spiders keep
+  // closing for contact; ranged enemies hand back to their normal AI nearby.
+  const spider=spiders.includes(actor);
+  if(ahead>(spider?-20:105)){
+   if(actor.x>=radius&&actor.x<=W-radius&&mazeDodge(actor,dt)){mazePlans.delete(actor);return}
+   pursueBcb(actor,dt,speed);return;
+  }
+  delete actor.bcbApproach;mazePlans.delete(actor);
+ }
  if(mazeMode===WALK_SELECTION&&(actor.x<radius||actor.x>W-radius)){
   pursueBcb(actor,dt,speed);return;
  }
@@ -556,12 +565,16 @@ function scrollBom(oldX){
   Math.max(dx,Math.min(0,-b.scroll),Math.min(0,hero.x-.34*W));
  // Look beyond the first storefront without moving the world's left boundary.
  const d=Math.min(hero.x-safe,Math.max(follow,-b.scroll-Math.max(0,safe-27)));
- if(!d)return;
+ if(!d){
+  if(dx)bcbCounterattack(dx,gameNow());
+  return;
+ }
  hero.x-=d;
  b.scroll+=d;
  b.x=b.worldX-b.scroll;
  shiftBcbEnemies(d);
- if(follow&&Math.sign(follow)===Math.sign(d))bcbCounterattack(d,gameNow());
+ // Use GS's actual travel, not the joystick-clearance camera correction.
+ if(dx)bcbCounterattack(dx,gameNow());
  for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[]),...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
   if(!a)continue;
   if(Number.isFinite(a.x))a.x-=d;
@@ -644,20 +657,19 @@ function drawShopDoor(i,art,shopX,now){
    right?x+w-span*part:x,y,span*part,h);
  }
 }
-function requestDoor(kind,extra=false,direction=0,recycled=null,health=null){
+function requestDoor(kind,extra=false,direction=0){
  if(bcbSpawnsLocked())return false;
  const queue=mazeWave.arrivals??=[];
  const count=[...queue,...(mazeWave.doors||[]).filter(d=>!d.done)].filter(q=>q.kind===kind&&q.extra===extra).length;
  const heavy=extra?bcbExtras()?.[kind]:kind==='robot'?robot:goblin;
- const current=kind==='spider'?spiders.filter(s=>!!s.reinforcement===extra&&s!==recycled).length:
-  Number(!!heavy&&heavy!==recycled);
+ const current=kind==='spider'?spiders.filter(s=>!!s.reinforcement===extra).length:Number(!!heavy);
  if(current+count>=(kind==='spider'?SPIDER_LIMIT:1))return false;
- const remaining=recycled?(kind==='spider'?recycled.hp:recycled.hits):health;
- queue.push({kind,extra,direction,...(Number.isFinite(remaining)?{health:remaining}:{})});
+ queue.push({kind,extra,direction});
  return true;
 }
 function stepDoors(now){
  if(bcbSpawnsLocked())return;
+ clearLegacyCounterattackDoors();
  const w=mazeWave,queue=w.arrivals??=[];
  w.doors=(w.doors||[]).filter(d=>now-d.start<1100);
  for(const d of w.doors){
@@ -665,19 +677,17 @@ function stepDoors(now){
   d.done=true;
   const {x}=shopDoor(d.index),{kind,extra}=d;
   const y=BCB_SHOP_HEIGHT+10-(kind==='robot'?40*arenaRobotScale():kind==='goblin'?49*MAZE_GOBLIN_SCALE:18);
-  if((bcbRewardMode()&&d.direction&&d.direction*(x-hero.x)<135)||
-     Math.hypot(hero.x-x,hero.y-y)<135||mazeEnemyActors().some(a=>Math.hypot(a.x-x,a.y-y)<90)){
-   requestDoor(kind,extra,d.direction,null,d.health);continue;
+  if(Math.hypot(hero.x-x,hero.y-y)<135||mazeEnemyActors().some(a=>Math.hypot(a.x-x,a.y-y)<90)){
+   requestDoor(kind,extra,d.direction);continue;
   }
   const point={x,y,reinforcement:extra};
   if(kind==='spider'){
    const before=spiders.length;spawnSpider(x,y,extra);
-   if(spiders.length>before)Object.assign(spiders[before],point,{radius:39.375},Number.isFinite(d.health)?{hp:d.health}:{});
+   if(spiders.length>before)Object.assign(spiders[before],point,{radius:39.375});
   }else{
    const enter=()=>{
-    const health=Number.isFinite(d.health)?{hits:d.health}:{};
-    if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,point,health)}
-    if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,point,health);mazeNextSmokeAt=now+1800}
+    if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,point)}
+    if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,point);mazeNextSmokeAt=now+1800}
    };
    if(extra)withBcbExtras(enter);else enter();
   }
@@ -691,13 +701,9 @@ function stepDoors(now){
   if(mazeEnemyActors().some(a=>Math.hypot(a.x-x,a.y-245)<105))continue;
   candidates.push({index:i,x});
  }
- // Near the beginning of the street, a left-bound counterattack may have
- // no possible doorway. It must not block normal spawns queued behind it.
  for(let j=0;j<queue.length;j++){
   const q=queue[j],choices=[];
   for(const {index,x} of candidates){
-   // Account for GS's travel during the opening animation.
-   if(bcbRewardMode()&&q.direction&&q.direction*(x-hero.x)<230)continue;
    const outside=Math.max(0,50-x,x-W+50);
    const cost=outside*5+(q.direction&&q.direction*(x-hero.x)<0?1300:0)+Math.random()*80;
    choices.push({index,cost});
