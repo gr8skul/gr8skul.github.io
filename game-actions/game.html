@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-banner16">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-musicians1">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -316,7 +316,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 }
 </style>
 <body>
-<main id="gameShell" class="aa-hud intro" data-electronics-shop data-sweep-rewards>
+<main id="gameShell" class="aa-hud intro" data-electronics-shop data-sweep-rewards data-musician-street data-enemy-population="0">
 <header id="gameHeader"><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
 <div class="life-panel">
 <span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span class="creativity-part" aria-hidden="true">·</span><span class="meter-label creativity-part">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button>
@@ -404,7 +404,7 @@ window.addEventListener('error',event=>{
 </script>
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
 <script src="state.js?v=clearfield4"></script>
-<script src="levels.js?v=gr8-banner16"></script>
+<script src="levels.js?v=gr8-musicians1"></script>
 <script src="view.js?v=joyonly1"></script>
 <script src="actions/player.js?v=joyguard3"></script>
 <script src="actions/spider.js?v=bcb-safe6"></script>
@@ -422,7 +422,8 @@ window.addEventListener('error',event=>{
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
 <script src="ring-assets.js?v=gr8-ring1"></script>
-<script src="maze.js?v=gr8-homing1"></script>
+<script src="musicians.js?v=gr8-musicians1"></script>
+<script src="maze.js?v=gr8-musicians1"></script>
 <script src="targeting.js?v=gr8-reticle1"></script>
 </body>
 </html>

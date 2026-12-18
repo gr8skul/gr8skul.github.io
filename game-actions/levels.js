@@ -22,7 +22,11 @@ const FREE_PLAY_SELECTION='free';
 const MAZE_SELECTION='maze',WALK_SELECTION='barbie-walk';
 let mazeMode=WALK_SELECTION;
 function isArenaMode(value){return value===MAZE_SELECTION||value===WALK_SELECTION}
-function arenaSaveKey(mode=mazeMode){return mode===WALK_SELECTION?'gr8skul.barbie-walk-run':'gr8skul.maze-run'}
+function arenaSaveKey(mode=mazeMode){
+ if(mode!==WALK_SELECTION)return 'gr8skul.maze-run';
+ // Keep the archived assault run available under its original key.
+ return gameShell.hasAttribute('data-musician-street')?'gr8skul.musician-walk-run':'gr8skul.barbie-walk-run';
+}
 let mazeActive=false;
 const MAZE_HERO_SCALE=.703125,MAZE_SPIDER_SCALE=.9,MAZE_ROBOT_SCALE=.759375,MAZE_GOBLIN_SCALE=.759375;
 

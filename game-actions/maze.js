@@ -241,7 +241,7 @@ function withBcbExtras(fn){
 // A scrolling scene wraps the existing opposition, never clones it or
 // schedules a shop door. Project only fully departed actors and keep all HP.
 function bcbCounterattack(direction,now){
- if(!bcbRewardMode()||playerDead||bcbSpawnsLocked()||!mazeDot.walking)return;
+ if(!bcbRewardMode()||bcbEnemySpawnsPaused()||playerDead||bcbSpawnsLocked()||!mazeDot.walking)return;
  direction=Math.sign(direction);
  if(!direction)return;
  const right=direction>0,margin=110,actors=mazeEnemyActors();
@@ -658,7 +658,7 @@ function drawShopDoor(i,art,shopX,now){
  }
 }
 function requestDoor(kind,extra=false,direction=0){
- if(bcbSpawnsLocked())return false;
+ if(bcbEnemySpawnsPaused()||bcbSpawnsLocked())return false;
  const queue=mazeWave.arrivals??=[];
  const count=[...queue,...(mazeWave.doors||[]).filter(d=>!d.done)].filter(q=>q.kind===kind&&q.extra===extra).length;
  const heavy=extra?bcbExtras()?.[kind]:kind==='robot'?robot:goblin;
@@ -668,7 +668,7 @@ function requestDoor(kind,extra=false,direction=0){
  return true;
 }
 function stepDoors(now){
- if(bcbSpawnsLocked())return;
+ if(bcbEnemySpawnsPaused()||bcbSpawnsLocked())return;
  clearLegacyCounterattackDoors();
  const w=mazeWave,queue=w.arrivals??=[];
  w.doors=(w.doors||[]).filter(d=>now-d.start<1100);
@@ -1069,6 +1069,11 @@ function drawBomCast(now){
  drawBcbRewardShadows();
  // Use stable floor contacts, not bobbing, recoil or raised arms.
  const cast=[];
+ if(bcbMusicianStreetEnabled&&mazeActive&&mazeMode===WALK_SELECTION){
+  const performers=visibleStreetMusicians(now);
+  drawStreetMusicianShadows(performers);
+  for(const a of performers)cast.push({feet:a.feet,draw:()=>drawStreetMusician(a,now)});
+ }
  const add=(a,draw)=>{if(a)cast.push({a,feet:streetFeet(a),draw})};
  add(hero,drawHero);
  for(const s of spiders)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
@@ -1080,6 +1085,7 @@ function drawBomCast(now){
  if(!bcbForegroundBarbie()&&mazeDot.x>=-100&&mazeDot.x<=W+100)add(mazeDot,()=>drawMazeGirl(now));
  cast.sort((a,b)=>a.feet-b.feet);
  for(const {a,feet,draw} of cast){
+  if(!a){draw();continue}
   const k=streetDepth(a);
   ctx.save();ctx.translate(a.x,feet);ctx.scale(k,k);ctx.translate(-a.x,-feet);
   draw();ctx.restore();
@@ -1105,7 +1111,21 @@ checkEnemyContact=function(now){
 let mazeWave;
 // The fixed Diddler arena and the other modes never opt into this system.
 const bcbRewardsEnabled=gameShell.hasAttribute('data-sweep-rewards');
+const bcbMusicianStreetEnabled=gameShell.hasAttribute('data-musician-street');
+const bcbZeroEnemyPopulation=gameShell.getAttribute('data-enemy-population')==='0';
 function bcbRewardMode(){return bcbRewardsEnabled&&mazeActive&&mazeMode===WALK_SELECTION}
+// Enemy population is temporarily zero in the main musician street. Keep
+// every combat routine and all original timing settings available to reuse.
+function bcbEnemySpawnsPaused(){return bcbZeroEnemyPopulation&&mazeActive&&mazeMode===WALK_SELECTION}
+function clearPausedBcbEnemies(){
+ if(!bcbEnemySpawnsPaused()||!mazeWave)return;
+ spiders.length=0;robot=goblin=null;
+ robotRespawnAt=goblinRespawnAt=0;mazeWave.nextDoor=mazeWave.nextSpiderAt=0;
+ (mazeWave.arrivals??=[]).length=0;(mazeWave.doors??=[]).length=0;
+ delete mazeWave.extra;
+ robotBolts.length=0;mazeGoblinSmokeShots.length=0;
+ spiderBursts.length=0;robotBurst=goblinBurst=null;goblinEatenNotes.length=0;
+}
 function bcbSpawnsLocked(){
  return bcbRewardMode()&&!!(mazeWave?.sweepLoot||bcbProtected()||mazeDot.auraStart!=null);
 }
@@ -1316,7 +1336,7 @@ function startMazeWave(number,now){
 // BOM runs one continuous encounter. Refill vacancies on gameplay time,
  // independently of scene changes, bonus progress and the Goblin's survival.
 function maintainBomEnemies(now){
- if(bcbSpawnsLocked())return;
+ if(bcbEnemySpawnsPaused()||bcbSpawnsLocked())return;
  const w=mazeWave;
  if(!goblin&&(!goblinRespawnAt||goblinRespawnAt>now+4000))goblinRespawnAt=now+4000;
  if(!robot&&(!robotRespawnAt||robotRespawnAt>now+6000))robotRespawnAt=now+6000;
@@ -1603,6 +1623,9 @@ function updateBcbCycle(dt,now){
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
+ if(bcbEnemySpawnsPaused()){
+  clearPausedBcbEnemies();updateMazeAura(now);return updateBcbCycle(dt,now);
+ }
  // Before and after the aura: kills schedule respawn timers, which must not
  // leak into the protected return walk or the collectible-only interval.
  if(bcbSpawnsLocked())holdBcbSpawns();
@@ -1718,6 +1741,7 @@ restoreRunProgress=function(saved){
  nextAllowedShotAt=Math.min(saved.nextAllowedShotAt??0,lastShot+noteTypes[2].interval);hurtUntil=saved.hurtUntil??0;whiteFlashUntil=saved.whiteFlashUntil??0;nextDamageAt=saved.nextDamageAt??0;
  Object.assign(score,{Clouds:0,Rockstar:0,BomBonus:0},saved.score??{});
  Object.assign(trophyCounts,saved.trophyCounts??{});pausedAt=null;pausedDuration=performance.now()-saved.time;last=0;
+ if(bcbEnemySpawnsPaused())clearPausedBcbEnemies();
  updateScore();updateLifeDisplay();
 };
 const mazeOriginalShowGameMenu=showGameMenu;
