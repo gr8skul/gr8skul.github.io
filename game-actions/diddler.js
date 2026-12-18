@@ -678,10 +678,10 @@ function drawSprite(sheet,index,x,y,height,turn){
  ctx.rotate(turn);
  ctx.drawImage(sheet,index%4*384,Math.floor(index/4)*512,384,512,-height*.375,-height,height*.75,height);ctx.restore();
 }
-// Each pair represents one point on the existing tug-of-war. The Diddler
-// begins four points ahead; the underlying score and win thresholds stay intact.
+// Each pair represents one point on the existing tug-of-war. Both tracks
+// begin empty, and the artwork follows the signed score without an offset.
 function tallyCounts(prize){
- const balance=Math.max(-rules.gsGoal,Math.min(rules.bossGoal,prize))+rules.bossGoal;
+ const balance=Math.max(-rules.gsGoal,Math.min(rules.bossGoal,prize));
  return {red:Math.max(0,balance),gold:Math.max(0,-balance)};
 }
 function drawTally(d,now){
@@ -690,7 +690,7 @@ function drawTally(d,now){
  ctx.save();
  ctx.drawImage(tallyBoard,x,y,width,height);
  const {red,gold}=tallyCounts(d.prize);
- const maxPairs=Math.max(rules.bossGoal*2,rules.gsGoal-rules.bossGoal);
+ const maxPairs=Math.max(rules.bossGoal,rules.gsGoal);
  const slot=width*.277/maxPairs,pairWidth=slot*.97,centerY=y+height*.51;
  for(const [count,art,side] of [[gold,tallyGold,-1],[red,tallyRed,1]]){
   const pairHeight=pairWidth*art.height/art.width;
