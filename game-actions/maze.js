@@ -553,8 +553,8 @@ function arenaBodyRadius(){return 19.5*arenaHeroScale()/MAZE_HERO_SCALE}
 function arenaRobotScale(){return MAZE_ROBOT_SCALE*(mazeMode===WALK_SELECTION?1.25:1)}
 function arenaRobotRadius(){return 45*arenaRobotScale()/MAZE_ROBOT_SCALE}
 const bcbShopNames=['dive','arcade','films','burgers','music','records','chins'];
-// The main scrolling game opts into the new shop; the boss arena keeps its original title pool.
-if(document.getElementById('gameShell')?.hasAttribute('data-electronics-shop'))bcbShopNames.push('electronics');
+// The main scrolling game opts into the expanded shop pool; the boss arena keeps its original title pool.
+if(document.getElementById('gameShell')?.hasAttribute('data-electronics-shop'))bcbShopNames.push('electronics','snacks');
 const bcbShopArt=new Map();
 function bcbShopOrder(seed,block){
  let state=(seed+Math.imul(block,0x9e3779b9))>>>0;
@@ -578,11 +578,14 @@ function bcbShopAt(seed,index){
  return order[index%n];
 }
 // Door rectangles in each 420 x 168 storefront. The first seven use the original atlas.
-const bcbJambs=[[183,76,55,91],[186,76,49,91],[206,79,82,88],[189,82,39,85],[182,55,55,112],[285,79,42,88],[186,82,49,85],[184,55,51,113]];
+const bcbJambs=[[183,76,55,91],[186,76,49,91],[206,79,82,88],[189,82,39,85],[182,55,55,112],[285,79,42,88],[186,82,49,85],[184,55,51,113],[183,57,53,111]];
 const bcbInteriors=new Image();
 bcbInteriors.src='assets/scenery/shops/doors.webp';
-const bcbElectronicsDoor=new Image();
-if(bcbShopNames.includes('electronics'))bcbElectronicsDoor.src='assets/scenery/shops/electronics-door.webp';
+const bcbExtraInteriors=new Map();
+for(const name of bcbShopNames.slice(7)){
+ const art=new Image();art.src='assets/scenery/shops/'+name+'-door.webp';
+ bcbExtraInteriors.set(name,art);
+}
 function shopDoor(index){
  const seed=mazeDot.shopSeed??=Math.floor(Math.random()*4294967296);
  const tile=bcbShopNames.indexOf(bcbShopAt(seed,index));
@@ -596,11 +599,11 @@ function drawShopDoor(i,art,shopX,now){
  const a=Math.max(0,Math.min(1,t/390,(1100-t)/350));
  if(!a)return;
  const {tile,y,w,h}=shopDoor(i),[left,top,width,height]=bcbJambs[tile];
- const electronics=bcbShopNames[tile]==='electronics',interior=electronics?bcbElectronicsDoor:bcbInteriors;
+ const separate=bcbExtraInteriors.get(bcbShopNames[tile]),interior=separate||bcbInteriors;
  if(!interior.naturalWidth)return;
  const x=shopX+left*BCB_SHOP_WIDTH/420;
  const u=art.naturalWidth/420,v=art.naturalHeight/168;
- if(electronics)ctx.drawImage(interior,x,y,w,h);
+ if(separate)ctx.drawImage(interior,x,y,w,h);
  else ctx.drawImage(interior,tile%4*192+2,Math.floor(tile/4)*384+2,188,380,x,y,w,h);
  // Project the actual door panels onto their hinges as they swing inward.
  const span=w*Math.cos(a*Math.PI/2);
