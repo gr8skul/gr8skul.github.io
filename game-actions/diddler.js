@@ -11,6 +11,7 @@ const strikeMs=680;
 const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs,redExitMs=1050;
 const lastJoyGrowMs=220,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+redExitMs;
 const bossHitWindow=3000,bossFlinchMs=240;
+const quarterHitWindow=noteTypes[1].interval;
 function redSprite(sheet){
  const tile=document.createElement('canvas');tile.width=96;tile.height=128;
  const g=tile.getContext('2d');
@@ -59,7 +60,7 @@ showGameMenu=function(message,level,finished=false){
  startButton.textContent=finished?'Replay':'Start';
  hint.hidden=false;
  hint.textContent=(duel?.desktop??desktopRules())?
-  'Land whole or half notes on Barbie. After two hits, a swarm surrounds her. Only The Diddler’s red notes can pass through. Hit him three times within three seconds to interrupt him and disperse it.':
+  'Land whole or half notes, or group quarter notes within one half-note interval, to score on Barbie. After two hits a swarm surrounds her. Only The Diddler’s red notes pass through. Hit him three times within three seconds to disperse it.':
   'Land whole or half notes on Barbie. After two hits, flank the swarm or shoot down the red note headed for her. Hit The Diddler to pause his playing.';
 };
 startButton.addEventListener('click',()=>{hint.hidden=true});
@@ -172,6 +173,27 @@ function drawGuard(d,now){
 function guarded(d,bearing){
  return d.guard!=null&&(d.desktop||Math.cos(bearing-d.guard)>=Math.cos(Math.PI/3));
 }
+function registerBarbieHit(d,bearing,now){
+ d.chain=(d.chain||0)+1;
+ if(d.chain===2)launchGuard(d,bearing,now);
+ pull(-1,now);
+}
+function settleQuarterHits(d,now){
+ const q=d.quarterGroup;
+ if(!q||now<q.end)return;
+ d.quarterGroup=null;
+ // Two or more landed quarters in one half-note window share exactly one
+ // actual hit. Extra arrivals never carry over or score a second point.
+ if(q.count>=2&&d.desktop&&!d.finale&&!d.win&&!d.lost&&
+    !playerDead&&!bcbProtected()&&!guarded(d,q.bearing))registerBarbieHit(d,q.bearing,now);
+}
+function collectQuarterHit(d,bearing,now){
+ settleQuarterHits(d,now);
+ if(d.finale||d.win||d.lost||guarded(d,bearing))return;
+ if(!d.quarterGroup)d.quarterGroup={end:now+quarterHitWindow,count:0,bearing};
+ d.quarterGroup.count++;
+ d.quarterGroup.bearing=bearing;
+}
 function desktopShieldBlocks(d,x,y,nx,ny){
  return d.desktop&&d.guard!=null&&pointSegmentDistance(mazeDot.x,streetY(mazeDot),x,y,nx,ny)<=77;
 }
@@ -185,7 +207,7 @@ function finishVolley(d,now,shot,x,y){
  // The last Joy point is gone, but GS stays alive to witness Barbie's reveal.
  clearInputs();whiteFlashUntil=strumUntil=0;hero.phase=0;
  setFacing(shot.x-hero.x,shot.y-streetY(hero));
- notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;
+ notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;d.quarterGroup=null;
  d.lastJoy={at:now,x:x/W,y,size:72*.74*shotScale(y)};
  hurtUntil=now+lastJoyHoldMs+100;
  d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+lastJoyHoldMs+250;
@@ -279,6 +301,7 @@ function pull(side,now){
  d.impactAt=now;
  d.prize+=side;d.flash=now+230;d.side=side;
  if(d.prize>-rules.gsGoal&&d.prize<rules.bossGoal)return;
+ d.quarterGroup=null;
  stopBarbieWalk();
  Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now+(side<0?strikeMs:0),walkStep:0,rings:[]});
  d.lost=side>0;
@@ -413,7 +436,7 @@ function sequence(dt,now){
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
- const d=duel;d.dt=dt;expireBossHits(d,now);
+ const d=duel;d.dt=dt;expireBossHits(d,now);settleQuarterHits(d,now);
  if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
  sequence(dt,now);
  if(!d.lost&&d.contact&&now-d.contact>=1800){end('Gr8skul wins!');return}
@@ -559,12 +582,17 @@ noteHitsPair=function(n,x,y,now){
   if(!d.desktop&&blocked.lane===0&&d.guard!=null){d.guard=null;d.swarm=null;d.openUntil=now+750}
   return true
  }
- if((n.type===0||n.type===1)&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
+ if((n.type===0||n.type===1||(d.desktop&&n.type===2))&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
   const bearing=n.bearing??shotBearing();
   if(guarded(d,bearing)){d.deflect=now+240;return true}
-  d.chain=(d.chain||0)+1;
-  if(d.chain===2)launchGuard(d,bearing,now);
-  pull(-1,now);return true
+  if(n.type===2)collectQuarterHit(d,bearing,now);
+  else{
+   // A full-valued note already supplies this hit; do not double-count a
+   // pending group of quarter notes in the same interval.
+   if(d.desktop)d.quarterGroup=null;
+   registerBarbieHit(d,bearing,now);
+  }
+  return true
  }
  const hit=(u,v,w,h)=>pointSegmentDistance(0,0,(x-u)/w,(y-v)/h,(n.x-u)/w,(n.y-v)/h)<=1;
  if(!hit(gx,gy,86,65)&&!hit(gx+13,gy-67,54,67)&&!hit(gx+13,gy+95,48,93))return false;
@@ -671,10 +699,11 @@ drawBomCast=function(now){
  }
  if(d.finale)return;
  if(now<d.flash)label(d.side>0?'D +1':'GS +1',mazeDot.x,mazeDot.y-82,25,'#ff8cbd');
+ else if(d.desktop&&d.quarterGroup)label('¼ ×'+d.quarterGroup.count,mazeDot.x,mazeDot.y-82,25,'#ffb7db');
  const remaining=Math.max(0,d.bossHitDeadline-now);
  const hitStatus='Diddler hits '+d.bossHits+'/3'+(d.bossHits?' • '+(remaining/1000).toFixed(1)+'s':'');
  const action=d.desktop?
-  (now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':d.guard!=null?'Swarm sealed • '+hitStatus:'Whole or half notes • '+hitStatus):
+  (now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':d.guard!=null?'Swarm sealed • '+hitStatus:'Whole/half/grouped ¼ • '+hitStatus):
   (guarded(d,shotBearing())?'Flank the swarm or block Barbie’s red note':d.guard!=null?'Open angle • Fire a whole or half note':now<d.openUntil?'Swarm dispersed!':quiet?'The Diddler paused!':'Whole or half notes • Block red notes');
  ctx.fillStyle='#170f23dd';ctx.fillRect(W/2-254,59,508,61);
  label('GS                 BARBIE                 DIDDLER',W/2,80,19,'#ffe6aa');
