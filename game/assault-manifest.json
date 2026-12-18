@@ -1,0 +1,17 @@
+{
+  "id": "/game/assault.html",
+  "name": "gr8skul · Assault",
+  "short_name": "gr8skul Assault",
+  "start_url": "/game/assault.html",
+  "scope": "/game/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    {
+      "src": "/gr8skul-icon.PNG",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

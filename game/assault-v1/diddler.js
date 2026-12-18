@@ -1,0 +1,808 @@
+'use strict';
+// This adapter loads only on diddler.html, after the normal BCB scripts.
+(()=>{
+const rules={pause:950,gsGoal:8,bossGoal:4,interval:2350,spacing:330,speed:310};
+const title='Boss 01 · The Diddler';
+// Desktop-only tuning remains limited to curved projectiles and grouped quarter-note scoring.
+const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
+const hint=document.getElementById('bossHint');
+let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed;
+const strikeMs=680;
+const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs,redExitMs=1050;
+const lastJoyGrowMs=220,lastJoyBurstMs=1050,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+lastJoyBurstMs;
+const bossHitWindow=3000,bossFlinchMs=240;
+const quarterHitWindow=noteTypes[1].interval;
+const flames=new Image();
+flames.src='assets/diddler/fire.png';
+let elf,duel;
+function loadPng(url){
+ return new Promise((resolve,reject)=>{
+  const art=new Image();art.onload=()=>resolve(art);art.onerror=reject;
+  art.src=url;
+ });
+}
+function loadArt(url,rows,pair=false){
+ return new Promise((resolve,reject)=>{
+  const art=new Image();
+  art.onerror=reject;
+  art.onload=()=>{
+   try{
+    const tile=document.createElement('canvas');tile.width=pair?768:1536;tile.height=512*rows;
+    const g=tile.getContext('2d');
+    g.drawImage(art,0,pair?0:art.height*(1-rows/2),art.width,pair?art.height:art.height*rows/2,0,0,tile.width,tile.height);
+    const image=g.getImageData(0,0,tile.width,tile.height),p=image.data;
+    for(let i=0;i<p.length;i+=4){
+     const key=Math.min(p[i+1],p[i+2])-p[i];
+     if(key>28)p[i+3]=Math.max(0,255-2.3*(key-28));
+    }
+    g.putImageData(image,0,0);resolve(tile);
+   }catch(err){reject(err)}
+  };
+  art.src=url;
+ });
+}
+arenaSaveKey=()=> 'gr8skul.diddler.sandbox';
+readMazeRun=()=>null;
+saveRunProgress=()=>{};
+showHiScoreEntry=()=>{};
+gameTitle=()=>title;
+const normalMenu=showGameMenu;
+showGameMenu=function(message,level,finished=false){
+ normalMenu('',WALK_SELECTION,finished);
+ document.title=title;
+ gameMessage.textContent='';
+ gameMessage.hidden=true;
+ startButton.textContent='Start';
+ hint.textContent='';
+ hint.hidden=true;
+};
+startButton.addEventListener('click',()=>{hint.hidden=true;gameMessage.hidden=false});
+document.getElementById('quit').addEventListener('click',()=>{if(!quitControls.hidden)gameMessage.hidden=false});
+document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
+const musicShop=new Image();
+musicShop.src='assets/scenery/shops/music.webp';
+drawBcbShops=function(){
+ ctx.fillStyle='#351e2b';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
+ if(musicShop.naturalWidth){
+  const width=Math.max(675,W*.74);
+  for(let i=-1;i<=1;i++)ctx.drawImage(musicShop,(W-width)/2+i*width,0,width+1,BCB_SHOP_HEIGHT);
+  ctx.fillStyle='#1e112b75';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
+ }
+};
+startMazeWave=function(number,now){
+ mazeWave={number:1,doors:[],arrivals:[]};
+ bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
+ hero.x=W*.19;hero.y=438-streetOffset(hero);
+ mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0,bossHitDeadline:0};
+ initFlock(duel,now);
+};
+function expireBossHits(d,now){
+ if(d.bossHits&&now>d.bossHitDeadline){
+  d.bossHits=0;d.bossHitDeadline=0;
+ }
+}
+function interrupt(d,now){
+ // Both input modes use the same three-hit interruption and flock recall.
+ expireBossHits(d,now);
+ d.bossFlinchAt=now;
+ if(!d.bossHits)d.bossHitDeadline=now+bossHitWindow;
+ d.bossHits=(d.bossHits||0)+1;
+ if(d.bossHits<3)return;
+ d.bossHits=0;d.bossHitDeadline=0;
+ if(d.guard!=null){
+  recallFlock(d,now);
+ }
+ const delay=now+rules.pause-Math.max(now,d.pauseUntil);
+ d.pauseUntil=now+rules.pause;
+ d.next+=delay;
+ for(const shot of d.queue)shot.at+=delay;
+}
+function end(message){
+ duel.phase='done';notes.length=0;duel.shots=[];duel.queue=[];
+ showGameMenu(message,WALK_SELECTION,true);
+}
+function spots(){
+ const bossX=W*.81;
+ return {bossX,gx:bossX-13,gy:257};
+}
+// Fixed arena with the normal street movement, including thumb clearance.
+scrollBom=function(){hero.x=Math.max(hero.x,stickClearance())};
+resizeWalkingTarget=function(ratio){
+ hero.x=Math.max(27,Math.min(W-27,hero.x*ratio));
+ mazeDot.x=mazeDot.worldX=mazeDot.x*ratio;
+ if(duel){for(const n of duel.shots){n.x*=ratio;if(duel.desktop&&n.route){if(Number.isFinite(n.px))n.px*=ratio;n.vx*=ratio}}duel.width=W}
+};
+updateBarbieWalk=()=>{mazeDot.walking=false};
+progressMazeWave=resolveBcbPayoutHit=()=>{};
+const normalMove=move;
+move=dt=>{if(!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
+// Only held repeats use the half-note interval. Taps retain their timing.
+const manualTier=allowedNoteIndex,repeatFire=updateFireStick,normalFire=fire;
+let repeating=false;
+allowedNoteIndex=()=>repeating?1:manualTier();
+updateFireStick=now=>{
+ if(duel?.finale)return;
+ repeating=true;
+ try{repeatFire(now)}finally{repeating=false}
+};
+function shotBearing(){
+ return Math.atan2(streetY(hero)-streetY(mazeDot),hero.x-mazeDot.x);
+}
+function initFlock(d,now){
+ const count=24;
+ d.flockBorn=now;d.flockTarget='boss';
+ // One persistent flock with individual motion phases and note sizes.
+ d.flock=Array.from({length:count},(_,i)=>({
+  offset:((i*7+11)%24)*Math.PI/12,
+  bossOffset:((i*7+7)%count)*2*Math.PI/count,
+  drift:Math.random()*Math.PI*2,speed:.002+Math.random()*.002,
+  size:23+Math.random()*10,radius:66+Math.random()*21,
+  bend:(Math.random()-.5)*155
+ }));
+}
+function flockOrbit(d,p,now){
+ const age=now-d.flockBorn,phase=age*p.speed+p.drift;
+ const ruffle=.075*Math.sin(phase)+.036*Math.sin(phase*1.63);
+ const h=p.size+2.5*Math.sin(phase*1.13),angle=.27*Math.sin(phase);
+ if(d.flockTarget==='boss'){
+  const {bossX}=spots(),a=p.bossOffset+age*.00095+ruffle;
+  const rx=Math.min(112,W*.14)+5*Math.sin(phase*.86),ry=126+13*Math.cos(phase*.64);
+  return {x:bossX+rx*Math.cos(a),y:283+ry*Math.sin(a),h:h*.93,angle};
+ }
+ const kick=Math.max(0,((d.deflect||0)-now)/240);
+ const a=(d.flockBearing||0)+p.offset+age*.00085+ruffle;
+ const r=p.radius+9*Math.cos(phase*.83)+kick*13;
+ return {x:mazeDot.x+r*Math.cos(a),y:streetY(mazeDot)+r*Math.sin(a),h:h+kick*6,angle};
+}
+function flockLeg(from,to,t,bendX,bendY){
+ const u=t*t*(3-2*t),arc=4*u*(1-u);
+ return {x:from.x+(to.x-from.x)*u+bendX*arc,
+  y:from.y+(to.y-from.y)*u+bendY*arc,
+  h:from.h+(to.h-from.h)*u,angle:from.angle+(to.angle-from.angle)*u};
+}
+function flockPose(d,p,now){
+ const end=flockOrbit(d,p,now),trip=p.trip;
+ if(!trip||now>=trip.at+trip.gather+trip.fly)return end;
+ const {gx,gy}=spots();
+ const dock={x:gx+13*Math.cos(p.drift),y:gy+11*Math.sin(p.drift),h:p.size*.72,angle:.12*Math.sin(p.drift)};
+ const elapsed=Math.max(0,now-trip.at);
+ if(elapsed<trip.gather){
+  const from={x:trip.x*W,y:trip.y,h:trip.h,angle:trip.angle};
+  return flockLeg(from,dock,elapsed/trip.gather,trip.gatherX,trip.gatherY);
+ }
+ return flockLeg(dock,end,Math.min(1,(elapsed-trip.gather)/trip.fly),trip.flyX,trip.flyY);
+}
+function moveFlock(d,target,now,bearing){
+ if(!d.flock)initFlock(d,now);
+ if(d.flockTarget===target)return;
+ // Capture every current position, even in mid-flight, for a seamless recall.
+ const poses=d.flock.map(p=>flockPose(d,p,now));
+ d.flockTarget=target;
+ if(target==='barbie')d.flockBearing=bearing;
+ const {gx}=spots(),cross=Math.abs(gx-mazeDot.x);
+ for(let i=0;i<d.flock.length;i++){
+  const p=d.flock[i],from=poses[i];
+  const outward=target==='barbie';
+  p.trip={at:now,x:from.x/W,y:from.y,h:from.h,angle:from.angle,
+   gather:outward?220+Math.random()*190:Math.max(350,cross*.9)+Math.random()*180,
+   fly:outward?Math.max(400,cross*.9)+Math.random()*230:280+Math.random()*160,
+   gatherX:Math.sin(p.drift)*25,gatherY:outward?p.bend*.46:p.bend,
+   flyX:Math.cos(p.drift)*28,flyY:outward?p.bend:p.bend*.38};
+ }
+}
+function launchGuard(d,bearing,now){
+ d.guard=bearing;d.chain=0;d.deflect=0;
+ moveFlock(d,'barbie',now,bearing);
+ d.swarm=d.flock;
+}
+function recallFlock(d,now){
+ moveFlock(d,'boss',now);
+ d.guard=null;d.swarm=null;d.deflect=0;d.openUntil=now+750;
+}
+function drawFlock(d,now){
+ if(!d.flock)return;
+ const kick=d.guard!=null?Math.max(0,((d.deflect||0)-now)/240):0;
+ ctx.save();ctx.shadowColor=kick?'#ffffff80':'#baff1980';ctx.shadowBlur=5+kick*8;
+ for(const p of d.flock){
+  const {x,y,h,angle}=flockPose(d,p,now);
+  ctx.save();ctx.translate(x,y);ctx.rotate(angle);
+  ctx.drawImage(greenNote,-h*.375,-h/2,h*.75,h);
+  ctx.restore();
+ }
+ ctx.restore();
+}
+function guarded(d,bearing){
+ return d.guard!=null;
+}
+function registerBarbieHit(d,bearing,now){
+ d.chain=(d.chain||0)+1;
+ if(d.chain===2)launchGuard(d,bearing,now);
+ pull(-1,now);
+}
+function settleQuarterHits(d,now){
+ const q=d.quarterGroup;
+ if(!q||now<q.end)return;
+ d.quarterGroup=null;
+ // Two or more landed quarters in one half-note window share exactly one
+ // actual hit. Extra arrivals never carry over or score a second point.
+ if(q.count>=2&&d.desktop&&!d.finale&&!d.win&&!d.lost&&
+    !playerDead&&!bcbProtected()&&!guarded(d,q.bearing))registerBarbieHit(d,q.bearing,now);
+}
+function collectQuarterHit(d,bearing,now){
+ settleQuarterHits(d,now);
+ if(d.finale||d.win||d.lost||guarded(d,bearing))return;
+ if(!d.quarterGroup)d.quarterGroup={end:now+quarterHitWindow,count:0,bearing};
+ d.quarterGroup.count++;
+ d.quarterGroup.bearing=bearing;
+}
+function swarmBlocks(d,x,y,nx,ny){
+ return d.guard!=null&&pointSegmentDistance(mazeDot.x,streetY(mazeDot),x,y,nx,ny)<=77;
+}
+fire=(...args)=>{
+ if(duel?.finale)return false;
+ const fired=normalFire(...args);
+ if(fired)notes[notes.length-1].bearing=shotBearing();
+ return fired;
+};
+function finishVolley(d,now,shot,x,y){
+ // The last Joy point is gone, but GS stays alive to witness Barbie's reveal.
+ clearInputs();whiteFlashUntil=strumUntil=0;hero.phase=0;
+ setFacing(shot.x-hero.x,shot.y-streetY(hero));
+ notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;d.quarterGroup=null;
+ d.lastJoy={at:now,x:x/W,y,size:72*.74*shotScale(y),burst:makeLastJoyBurst()};
+ hurtUntil=now+lastJoyHoldMs+100;
+ d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+lastJoyHoldMs+250;
+}
+function rapidFire(d,dt,now){
+ if(d.lastJoy){
+  // The whole arena holds until the nonfatal impact animation has finished.
+  if(now-d.lastJoy.at<lastJoyHoldMs)return;
+  d.lastJoy=null;hurtUntil=0;d.next=now+250;
+ }
+ if(d.remaining>0&&now>=d.next){
+  const {gx,gy}=spots();
+  d.shots.push({x:gx,y:gy,born:now,lane:0,red:true});
+  d.remaining--;d.next=now+155;
+ }
+ for(let i=d.shots.length-1;i>=0;i--){
+  const n=d.shots[i],dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y;
+  const dist=Math.hypot(dx,dy),step=dt*950;
+  if(dist<=step+18){
+   d.shots.splice(i,1);pull(1,now);
+   if(d.lost)return;
+  }else{n.x+=step*dx/dist;n.y+=step*dy/dist}
+ }
+}
+function finisherTarget(){
+ const height=2*arenaHalfHeight()*1.05*streetDepth(hero);
+ return {height,x:hero.x,y:streetFeet(hero)-height/2};
+}
+function impactTremor(age,duration,amplitude){
+ if(age<0||age>=duration)return {x:0,y:0,angle:0};
+ const strength=Math.min(1,age/26,(duration-age)/26);
+ return {x:amplitude*strength*Math.sin(age*.107),
+  y:amplitude*.48*strength*Math.sin(age*.151),
+  angle:.06*strength*Math.sin(age*.125)};
+}
+function drawRedImpactGlyph(x,y,size,angle,alpha=1){
+ // The visible glyph fills about three quarters of its source tile.
+ const h=size/.74;
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;
+ ctx.drawImage(redNote,-h*.375,-h*.47,h*.75,h);
+ ctx.restore();
+}
+function drawHeldRed(target,age){
+ const jitter=impactTremor(age,noteShakeMs,13);
+ drawRedImpactGlyph(target.x+jitter.x,target.y+jitter.y,target.height,jitter.angle,
+  age>=noteShakeMs?.76:1);
+}
+function drawExitingRed(target,age){
+ const t=Math.max(0,age/redExitMs);
+ if(t>=1)return;
+ const {height,x:tx,y:ty}=target;
+ drawRedImpactGlyph(tx-(tx+H*2.15)*t*t,ty+H*.76*t,height+(H*2.4-height)*t*t,.24*t);
+}
+function makeLastJoyBurst(){
+ // Hundreds of tiny copies of the original red note, with varied size,
+ // direction and lifetime. GS himself survives this particle burst.
+ return Array.from({length:240},(_,i)=>{
+  const angle=i*2.39996+(Math.random()-.5)*.22,speed=75+Math.random()*375;
+  return {vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:620+Math.random()*430,
+   size:4+Math.random()*9,x:Math.cos(angle)*(2+Math.random()*13),y:Math.sin(angle)*(2+Math.random()*13)};
+ });
+}
+function drawLastJoyBurst(a,target,age){
+ if(age<0||age>=lastJoyBurstMs)return;
+ const t=age/1000;
+ ctx.save();
+ for(const p of a.burst){
+  if(age>=p.life)continue;
+  const alpha=Math.max(0,1-age/p.life),w=p.size*.75,h=p.size;
+  const x=target.x+p.x+p.vx*t*(1-t*.22),y=target.y+p.y+p.vy*t*(1-t*.22)+52*t*t;
+  ctx.globalAlpha=alpha;
+  ctx.drawImage(redNote,x-w/2,y-h/2,w,h);
+ }
+ ctx.restore();
+}
+function drawLastJoyNote(d,now){
+ const a=d.lastJoy,age=now-a.at,target=finisherTarget();
+ if(age<lastJoyGrowMs){
+  // Grow the actual incoming note from its contact point to GS's full size.
+  const t=Math.max(0,age/lastJoyGrowMs),u=t*(2-t);
+  drawRedImpactGlyph(a.x*W+(target.x-a.x*W)*u,a.y+(target.y-a.y)*u,
+   a.size+(target.height-a.size)*u,0);
+ }else if(age<lastJoyGrowMs+impactHoldMs)drawHeldRed(target,age-lastJoyGrowMs);
+ else drawLastJoyBurst(a,target,age-lastJoyGrowMs-impactHoldMs);
+}
+function drawFinisher(d,now){
+ if(d.launchAt==null||now<d.launchAt)return;
+ const {gx,gy}=spots(),target=finisherTarget();
+ const {height,x:tx,y:ty}=target;
+ if(d.hitAt!=null&&d.impactTime==null)drawHeldRed(target,now-d.hitAt);
+ else if(d.impactTime==null){
+  const t=Math.min(1,(now-d.launchAt)/redFlightMs);
+  drawRedImpactGlyph(gx+(tx-gx)*t,gy+(ty-gy)*t-152*Math.sin(Math.PI*t),
+   38+(height-38)*t*t,-.55*Math.sin(Math.PI*t));
+ }else drawExitingRed(target,now-d.impactTime);
+}
+function explodeDuelPlayer(now){
+ const {x,y}=finisherTarget();
+ killPlayer(now,'duel');
+ // Use the standard loss/death renderer, with a bigger, centered confetti burst.
+ playerFragments.length=0;
+ const colors=['#ffda73','#ff526d','#ff91d4','#fff8e7','#79c6bd','#72b9ff','#b7ef69'];
+ for(let i=0;i<56;i++){
+  const a=i*2.39996+(Math.random()-.5)*.24,speed=90+Math.random()*295;
+  playerFragments.push({kind:'debris',x:x+(Math.random()-.5)*18,y:y+(Math.random()-.5)*18,
+   vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-65,size:5+Math.random()*9,
+   life:.82+Math.random()*.55,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*18});
+ }
+}
+function pull(side,now){
+ const d=duel,b=mazeDot;
+ d.startLift=strikeLift(d,now);
+ d.impactAt=now;
+ d.prize+=side;d.flash=now+230;d.side=side;
+ if(d.prize>-rules.gsGoal&&d.prize<rules.bossGoal)return;
+ d.quarterGroup=null;
+ stopBarbieWalk();
+ Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now+(side<0?strikeMs:0),walkStep:0,rings:[]});
+ d.lost=side>0;
+ if(!d.lost){
+  clearInputs();hero.phase=0;strumUntil=0;
+  const hx=Math.max(.14,Math.min(.6,hero.x/W));
+  const feet=Math.max(BCB_SHOP_HEIGHT+6,Math.min(H-168,streetFeet(hero)));
+  d.win={hx,feet,bx:b.x/W,by:streetFeet(b),
+   side:b.x>=hx*W?1:-1,followSide:hero.x<=b.x?-1:1,
+   duration:Math.max(2350,Math.abs(b.x-hx*W)*3+1600)};
+ }
+ if(d.lost){clearInputs();hero.phase=0;strumUntil=0;d.followAt=now+900}
+ d.shots=[];d.queue=[];d.contact=0;
+
+ hurtUntil=whiteFlashUntil=0;
+}
+function chaseBarbie(d,dt,now,t){
+ const b=mazeDot;
+ if(now<d.followAt){
+  setFacing(b.x-hero.x,streetFeet(b)-streetFeet(hero));
+  return false;
+ }
+ // Pursue her trailing shoulder, then peel off to the original viewing spot.
+ const finishX=spots().bossX-Math.min(205,W*.32);
+ const x=Math.min(finishX,b.x-Math.min(110,W*.13));
+ const trail=streetFeet(b)-42;
+ const feet=trail+(H-68-trail)*Math.max(0,(t-.85)/.15);
+ const dx=x-hero.x,dy=feet-streetFeet(hero),dist=Math.hypot(dx,dy);
+ const step=Math.min(dist,dt*Math.max(260,W*.39));
+ if(dist>.001){
+  setFacing(dx,dy);
+  hero.x+=dx*step/dist;
+  hero.y+=dy*step/dist;
+  hero.phase+=step*19/215;
+ }
+ if(t<1||dist>step+.001)return false;
+ hero.x=finishX;hero.y=H-68-streetOffset(hero);
+ hero.phase=0;setFacing(1,0);
+ return true;
+}
+function circleWinner(d,dt,now){
+ const b=mazeDot,w=d.win;
+ const elapsed=now-b.walkAt;
+ const t=Math.max(0,Math.min(1,elapsed/w.duration));
+ const hx=w.hx*W,side=w.side;
+ const span=Math.min(136,W*.21);
+ const endY=Math.min(H-30,w.feet+158);
+ const approach=Math.min(1,t/.48);
+ const turn=Math.max(0,(t-.48)/.52);
+ const angle=turn*Math.PI/2;
+ // Barbie leads, following the same curved approach as the original victory.
+ const x=t<.48?w.bx*W+(hx+side*span-w.bx*W)*approach:hx+side*span*Math.cos(angle);
+ const feet=t<.48?w.by+(w.feet-w.by)*approach:w.feet+(endY-w.feet)*Math.sin(angle);
+ const dx=x-b.x,dy=feet-streetFeet(b);
+ b.x=b.worldX=x;b.y=feet-streetOffset(b);
+ const distance=Math.hypot(dx,dy);
+ w.travel=(w.travel||0)+distance;
+ b.stride=w.travel*5%1040;b.walkStep=Math.floor(w.travel/29)%20;
+ w.profile=t<1&&Math.abs(dx)>Math.abs(dy)*.95;
+ if(w.profile)b.facing=Math.sign(dx);
+
+ // GS follows her from his own side, gradually moving into the upstage
+ // viewing position. Wait briefly for her to lead rather than running ahead.
+ const followX=Math.max(27,Math.min(W-27,x+w.followSide*Math.min(105,W*.12)*(1-turn)));
+ const followFeet=Math.max(BCB_SHOP_HEIGHT+6,feet-(34+(endY-w.feet-34)*turn));
+ const targetX=t===1?hx:followX,targetFeet=t===1?w.feet:followFeet;
+ const mx=targetX-hero.x,my=targetFeet-streetFeet(hero);
+ const remaining=Math.hypot(mx,my);
+ const step=elapsed>=180?Math.min(remaining,dt*Math.max(260,W*.39)):0;
+ if(step>.001){
+  setFacing(mx,my);
+  hero.x+=mx*step/remaining;hero.y+=my*step/remaining;
+  hero.phase+=step*15/215;
+ }else{
+  hero.phase=0;setFacing(b.x-hero.x,feet-streetFeet(hero));
+ }
+ // She holds her first rear-facing pose if he still needs to catch up.
+ // The prize animation starts only when both actors are in position.
+ if(t===1){
+  d.turn=0;
+  if(remaining<=step+.001){
+   hero.x=hx;hero.y=w.feet-streetOffset(hero);hero.phase=0;
+   setFacing(0,1);
+   delete b.crossing;b.revealAt=now;
+  }
+ }
+}
+function sequence(dt,now){
+ const d=duel,b=mazeDot;
+ if(d.win&&b.crossing)circleWinner(d,dt,now);
+ else if(d.lost&&b.crossing){
+  if(now-b.walkAt<strikeMs)return;
+  const t=Math.min(1,(now-b.walkAt-strikeMs)/BCB_CROSS_MS);
+  b.x=b.worldX=W*(.36+.45*Math.min(1,t/.9));
+  b.y=bcbWalkY()+(H-115-bcbWalkY())*t;
+  b.facing=1;b.stride=(now-b.walkAt)%1040;
+  b.walkStep=Math.floor(t*20);
+  const ready=chaseBarbie(d,dt,now,t);
+  if(t===1){
+   d.turn=0;
+   if(ready){delete b.crossing;b.revealAt=now}
+  }
+ }else if((d.win||d.lost)&&b.revealAt!=null){
+  if(d.win)setFacing(0,1);else setFacing(1,0);
+  const elapsed=now-b.revealAt;
+  d.turn=elapsed<310?Math.floor(elapsed/155):Math.min(5,2+Math.floor(Math.max(0,elapsed-610)/155));
+  if(d.turn===5&&!d.burst){d.burst=true;if(d.win)awardMazeBonus(now,b.bonusHitAt);
+   else{
+    d.contact=now;d.launchAt=now+480;
+    hurtUntil=d.launchAt+redFlightMs+impactHoldMs+100;
+   }}
+ }else updateBcbCycle(dt,now);
+ b.walking=false;
+ if(b.auraStart!=null){
+  const {x,y,r,gap,t}=mazeAuraGeometry(now),{gx,gy}=spots();
+  const reached=(u,v)=>t>=1||Math.hypot(Math.abs(x-u)-gap,y-v)<=r+25;
+  if(!d.contact&&reached(gx,gy))d.contact=now;
+
+ }
+ updateMazeAura(now);
+ if(d.lost&&d.launchAt!=null&&!playerDead&&now>=d.launchAt+redFlightMs){
+  if(d.hitAt==null){
+   d.hitAt=now;clearInputs();notes.length=0;d.shots=[];d.queue=[];
+   hero.phase=0;hurtUntil=now+impactHoldMs+100;
+  }
+  // Hold the action for the note's vibration, then GS's hit-pose vibration.
+  if(now>=d.hitAt+impactHoldMs){
+   d.impactTime=now;
+   explodeDuelPlayer(now);
+  }
+ }
+}
+updateMazeDot=function(dt,now){
+ if(!duel||duel.phase==='done')return;
+ const d=duel;d.dt=dt;expireBossHits(d,now);settleQuarterHits(d,now);
+ if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
+ sequence(dt,now);
+ if(!d.lost&&d.contact&&now-d.contact>=1800){end('Gr8skul wins!');return}
+ if(bcbProtected()||playerDead){
+  d.shots=[];d.queue=[];d.since+=dt*1000;d.next=now+900;
+  return;
+ }
+ if(now>=d.pauseUntil)launch(d,now);
+};
+function redRoutePoint(route,t){
+ const u=1-t,w0=u*u*u,w1=3*u*u*t,w2=3*u*t*t,w3=t*t*t;
+ const [a,b,c,e]=route.points;
+ return {x:W*(w0*a.x+w1*b.x+w2*c.x+w3*e.x),y:w0*a.y+w1*b.y+w2*c.y+w3*e.y};
+}
+function makeRedRoute(n,target,side){
+ // Opposing high/low bows are recalculated per volley, not straight lines
+ // to the recipients. The final leg can still home in on a moving GS.
+ const endX=Math.max(20,Math.min(W-20,target.x)),endY=Math.max(135,Math.min(H-16,streetY(target)));
+ const dx=endX-n.x,clamp=x=>Math.max(20,Math.min(W-20,x))/W;
+ const upper=side<0;
+ const y1=upper?138+Math.random()*25:H-24-Math.random()*26;
+ const y2=upper?142+Math.random()*41:H-28-Math.random()*45;
+ const route={t:0,side,points:[
+  {x:n.x/W,y:n.y},
+  {x:clamp(n.x+dx*.20+(Math.random()-.5)*55),y:y1},
+  {x:clamp(n.x+dx*.76+(Math.random()-.5)*85),y:y2},
+  {x:endX/W,y:endY}
+ ]};
+ let length=0,last=redRoutePoint(route,0);
+ for(let i=1;i<=24;i++){
+  const p=redRoutePoint(route,i/24);
+  length+=Math.hypot(p.x-last.x,p.y-last.y);last=p;
+ }
+ route.duration=Math.max(.6,length/rules.speed);
+ n.route=route;
+ n.until=Math.max(n.until,n.born+route.duration*1000+2700);
+}
+function advanceRedRoute(n,dt){
+ const route=n.route;
+ if(!route)return false;
+ if(dt<=0)return true;
+ route.t=Math.min(1,route.t+dt/route.duration);
+ const p=redRoutePoint(route,route.t);
+ n.vx=(p.x-n.x)/dt;n.vy=(p.y-n.y)/dt;
+ if(route.t>=1)n.route=null;
+ return true;
+}
+function launch(d,now){
+ if(now>=d.next&&!d.queue.length){
+  // Alternate which recipient takes the high route every volley.
+  if(d.desktop)d.routeSide=d.routeSide==null?(Math.random()<.5?-1:1):-d.routeSide;
+  // Keep the two seekers separated by at least one blocker.
+  const choices=[0,1,2,3,4].filter(i=>now+i*rules.spacing-(d.lastRed??-Infinity)>=1700);
+  const slot=choices[Math.floor(Math.random()*choices.length)]??4;
+  const slots=[0,1,2,3,4].filter(i=>Math.abs(i-slot)>=2);
+  const playerSlot=slots[Math.floor(Math.random()*slots.length)];
+  const blocks=[1,3,4];
+  const lanes=Array.from({length:5},(_,i)=>i===slot?0:i===playerSlot?2:blocks.shift());
+  d.queue=lanes.map((lane,i)=>({lane,at:now+i*rules.spacing}));
+  d.next=now+rules.interval;
+ }
+ if(!d.queue.length||now<d.queue[0].at)return;
+ const {lane}=d.queue.shift(),{gx,gy}=spots();
+ const target=lane===0?mazeDot:lane===2?hero:null;
+ const a=target?Math.atan2(streetY(target)-gy,gx-target.x):[0,-.68,0,.64,1.04][lane]+.18*Math.sin(now/530);
+ if(!lane)d.lastRed=now;
+ const shot={lane,red:!!target,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200};
+ if(d.desktop&&target)makeRedRoute(shot,target,lane===0?d.routeSide:-d.routeSide);
+ d.shots.push(shot);
+}
+function shotScale(y){
+ const depth=Math.max(0,Math.min(1,(y-135)/(H-151)));
+ return .32+1.12*depth+1.26*depth*depth;
+}
+function steer(n,dt,now,claimed){
+ if(advanceRedRoute(n,dt))return;
+ if(!n.lane){
+  const dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y;
+  const speed=rules.speed/Math.max(1,Math.hypot(dx,dy));
+  n.vx=dx*speed;n.vy=dy*speed;return;
+ }
+ if(now-n.born<180)return;
+ let x=hero.x,y=streetY(hero),target,nearest=480;
+ if(!n.red){
+  for(const p of notes){
+   if(claimed.has(p))continue;
+   const dist=Math.hypot(p.x-n.x,p.y-n.y);
+   if(dist<nearest){nearest=dist;target=p}
+  }
+  if(target){
+   claimed.add(target);
+   const lead=Math.min(90,nearest*.45);
+   x=target.x+(target.dx||0)*lead;y=target.y+(target.dy||0)*lead;
+  }else return;
+ }
+ const angle=Math.atan2(n.vy,n.vx),delta=Math.atan2(y-n.y,x-n.x)-angle;
+ const limit=dt*(target?5.2:2.45),turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+ const heading=angle+Math.max(-limit,Math.min(limit,turn));
+ const speed=target?290:230;
+ n.vx=Math.cos(heading)*speed;n.vy=Math.sin(heading)*speed;
+}
+checkEnemyContact=function(now){
+ if(!duel||duel.finale||duel.phase!=='live'||playerDead||!gameActive||bcbProtected())return;
+ const d=duel,dt=d.dt||0,claimed=new Set();
+ for(let i=d.shots.length-1;i>=0;i--){
+  const n=d.shots[i];steer(n,dt,now,claimed);
+  const x=n.x+n.vx*dt,y=n.y+n.vy*dt;
+  if(now>n.until||x<-28||x>W+28){d.shots.splice(i,1);continue}
+  // The ring also screens non-red boss notes; his red seekers alone pass it.
+  if(!n.red&&swarmBlocks(d,n.x,n.y,x,y)){
+   d.shots.splice(i,1);d.deflect=now+240;continue;
+  }
+  if(n.lane===2&&arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
+   d.shots.splice(i,1);
+   if(now>=nextDamageAt){
+    loseJoy();updateLifeDisplay();
+    if(!life){finishVolley(d,now,n,x,y);return}
+    hurtUntil=now+650;nextDamageAt=now+900;
+   }
+  }else if(!n.lane&&hitsBarbie(n.x,n.y,x,y)){
+   d.shots.splice(i,1);pull(1,now);if(d.lost)return;
+  }else{
+   n.px=n.x;n.py=n.y;n.x=x;n.y=y;
+   if(y<135||y>H-16){n.vy*=-1;n.y=Math.max(135,Math.min(H-16,y))}
+  }
+ }
+};
+updateSpider=()=>{};
+updateGoblin=updateRobot=updateGoblinEffects=updateBcbExtras=()=>{};
+const hitsBarbie=mazeSegmentHitsDot;
+mazeSegmentHitsDot=()=>false;
+noteHitsPair=function(n,x,y,now){
+ const d=duel,{gx,gy}=spots();
+ if(!d||d.phase==='done'||bcbProtected())return false;
+ // The swarm is a solid ring for GS notes at every angle, regardless
+ // of note duration. The boss's separate red-seeker collision remains unchanged.
+ if(swarmBlocks(d,x,y,n.x,n.y)){
+  d.deflect=now+240;return true;
+ }
+ const block=d.shots.findIndex(s=>pointSegmentDistance(0,0,x-(s.px??s.x),y-(s.py??s.y),n.x-s.x,n.y-s.y)<10+20*shotScale(s.y));
+ if(block>=0){
+  d.shots.splice(block,1);
+  // Intercepting a pink note protects Barbie but never recalls the flock.
+  return true
+ }
+ if((n.type===0||n.type===1||(d.desktop&&n.type===2))&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
+  const bearing=n.bearing??shotBearing();
+  if(guarded(d,bearing)){d.deflect=now+240;return true}
+  if(n.type===2)collectQuarterHit(d,bearing,now);
+  else{
+   // A full-valued note already supplies this hit; do not double-count a
+   // pending group of quarter notes in the same interval.
+   if(d.desktop)d.quarterGroup=null;
+   registerBarbieHit(d,bearing,now);
+  }
+  return true
+ }
+ const hit=(u,v,w,h)=>pointSegmentDistance(0,0,(x-u)/w,(y-v)/h,(n.x-u)/w,(n.y-v)/h)<=1;
+ if(!hit(gx,gy,86,65)&&!hit(gx+13,gy-67,54,67)&&!hit(gx+13,gy+95,48,93))return false;
+ interrupt(d,now);
+ return true;
+};
+function drawSprite(sheet,index,x,y,height,turn){
+ ctx.save();ctx.translate(x,y);
+ ctx.rotate(turn);
+ ctx.drawImage(sheet,index%4*384,Math.floor(index/4)*512,384,512,-height*.375,-height,height*.75,height);ctx.restore();
+}
+// Each pair represents one point on the existing tug-of-war. Both tracks
+// begin empty, and the artwork follows the signed score without an offset.
+function tallyCounts(prize){
+ const balance=Math.max(-rules.gsGoal,Math.min(rules.bossGoal,prize));
+ return {red:Math.max(0,balance),gold:Math.max(0,-balance)};
+}
+function drawTally(d,now){
+ const width=Math.min(W*.94,710),height=width*tallyBoard.height/tallyBoard.width;
+ const x=(W-width)/2,y=120-height;
+ ctx.save();
+ ctx.drawImage(tallyBoard,x,y,width,height);
+ const {red,gold}=tallyCounts(d.prize);
+ const maxPairs=Math.max(rules.bossGoal,rules.gsGoal);
+ const slot=width*.277/maxPairs,pairWidth=slot*.97,centerY=y+height*.51;
+ for(const [count,art,side] of [[gold,tallyGold,-1],[red,tallyRed,1]]){
+  const pairHeight=pairWidth*art.height/art.width;
+  for(let i=0;i<count;i++){
+   const cx=x+width/2+side*(width*.014+(i+.5)*slot);
+   ctx.drawImage(art,cx-pairWidth/2,centerY-pairHeight/2,pairWidth,pairHeight);
+  }
+ }
+ // Preserve the existing time-window feedback without instruction text.
+ const quiet=now<d.pauseUntil;
+ if(quiet||d.bossHits){
+  const remaining=quiet?(d.pauseUntil-now)/rules.pause:(d.bossHitDeadline-now)/bossHitWindow;
+  ctx.fillStyle=quiet?'#79ffc8':'#ffbc70';
+  ctx.fillRect(x,y+height+1,width*Math.max(0,Math.min(1,remaining)),3);
+ }
+ ctx.restore();
+}
+// Preview only the opening poses without advancing the actual reveal.
+function strikeLift(d,now){
+ const t=(now-d.impactAt)/strikeMs;
+ if(!(t>=0&&t<1))return 0;
+ const u=t<.44?t/.44:(1-t)/.56;
+ const start=t<.44?d.startLift||0:0;
+ return start+(2-start)*u*u*(3-2*u);
+}
+function drawStrike(d,now){
+ const age=now-d.impactAt;
+ if(!(age>=0&&age<strikeMs))return false;
+ const b=mazeDot,{stage,crossing}=b;
+ try{
+  b.crossing=null;
+  const lift=strikeLift(d,now),lo=Math.floor(lift);
+  if(d.side>0){
+   const t=age/strikeMs,feet=streetFeet(b);
+   ctx.translate(b.x,feet);
+   ctx.rotate(-.075*Math.sin(t*4*Math.PI)*(1-t)**2);
+   ctx.translate(-b.x,-feet-4*Math.sin(t*Math.PI));
+  }
+  b.stage=lo;
+  drawMazeGirl(now);
+  if(lift>lo){
+   ctx.save();ctx.globalAlpha*=lift-lo;
+   b.stage=lo+1;drawMazeGirl(now);ctx.restore();
+  }
+ }finally{
+  b.stage=stage;
+  if(crossing==null)delete b.crossing;else b.crossing=crossing;
+ }
+ return true;
+}
+drawBomCast=function(now){
+ if(!duel||!elf||!finale)return;
+ const d=duel,shock=!d.lost&&!!d.contact,quiet=now<d.pauseUntil,live=!quiet&&!shock;
+ const age=shock?now-d.contact:quiet?now-d.pauseUntil+rules.pause:(d.lastJoy?.at??now)-d.since;
+ const {bossX}=spots();
+ const pose=live?[0,1,2,3,2,1][Math.floor(Math.max(0,age)/420)%6]:shock?(age<800?6:7):5;
+ const hitAge=(d.lastJoy?.at??now)-(d.bossFlinchAt??-Infinity);
+ const reacting=!d.contact&&hitAge>=0&&hitAge<bossFlinchMs;
+ const cast=[
+  [449,()=>{
+   if(d.lost&&d.contact)drawSprite(finale,6,bossX,449,328,0);
+   else if(reacting){
+    const kick=1-hitAge/bossFlinchMs;
+    drawSprite(elf,hitAge<120?6:4,bossX+8*kick*Math.sin(hitAge*.08),449,328,-.055*kick);
+   }else drawSprite(shock?defeat:elf,shock?pose-6:pose,bossX,449,328,shock?.025*Math.sin(age/115)*Math.exp(-age/430):0);
+  }],
+ ];
+ for(const actor of [hero,mazeDot]){
+  const feet=streetFeet(actor);
+  cast.push([feet,()=>{
+   ctx.save();
+   const heldSince=d.lastJoy?d.lastJoy.at+lastJoyGrowMs:d.hitAt;
+   const jolt=actor===hero&&heldSince!=null&&d.impactTime==null?
+    impactTremor(now-heldSince-noteShakeMs,heroShakeMs,12):null;
+   ctx.translate(actor.x+(jolt?.x||0),feet+(jolt?.y||0));
+   if(jolt)ctx.rotate(jolt.angle);
+   const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
+   if(actor===hero)drawHero();else if(drawStrike(d,now)){ctx.restore();return}
+   else if(d.lost&&now-mazeDot.walkAt>=strikeMs&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
+   else if(d.win&&mazeDot.crossing&&d.win.profile&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
+   else if(d.turn!=null){
+    if(d.win&&d.win.side>0){ctx.translate(actor.x*2,0);ctx.scale(-1,1)}
+    ctx.drawImage(finale,d.turn%4*384,Math.floor(d.turn/4)*512,384,512,actor.x-72,feet-(d.turn<4?175:182),144,192)
+   }else drawMazeGirl(now);ctx.restore()
+  }]);
+ }
+ cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
+ if(d.lastJoy)drawLastJoyNote(d,now);
+ else if(d.lost)drawFinisher(d,now);else drawMazeAura(now);
+ if(bcbProtected()||d.phase==='done')return;
+ if(!d.finale)drawFlock(d,now);
+ for(const n of d.shots){
+  const f=(Math.floor((now-n.born)/85)+n.lane)%4;
+  ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
+  // The heart-shaped pink note is reserved for Barbie, in regular and
+  // forced final volleys alike. GS's seeking notes retain the red artwork.
+  if(n.lane===0){
+   const pulse=1+.06*Math.sin((now-n.born)/74),w=82*pulse,h=w*heartNote.height/heartNote.width;
+   ctx.shadowColor='#ff3da9aa';ctx.shadowBlur=7;
+   ctx.drawImage(heartNote,-w/2,-h/2,w,h);ctx.restore();continue;
+  }
+  const glow=ctx.createRadialGradient(0,0,5,0,0,49);
+  glow.addColorStop(0,!n.red?'#eeff64ee':'#ffb097ff');glow.addColorStop(1,!n.red?'#abff0000':'#ff002200');
+  ctx.save();ctx.globalAlpha*=.5;ctx.fillStyle=glow;ctx.fillRect(-49,-49,98,98);
+  ctx.restore();ctx.save();ctx.globalAlpha*=.3;
+  if(flames.naturalWidth)ctx.drawImage(flames,f%2*160,Math.floor(f/2)*160,160,160,-46,-49,92,88);ctx.restore();
+  if(n.red){
+   ctx.shadowColor='#ff142e80';ctx.shadowBlur=7;
+   ctx.drawImage(redNote,-27,-36,54,72);
+  }
+  else ctx.drawImage(greenNote,-27,-36,54,72);
+  ctx.restore();
+ }
+ if(d.finale)return;
+ drawTally(d,now);
+};
+showGameMenu(title,WALK_SELECTION);
+startButton.disabled=true;
+Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2),loadArt('assets/diddler/defeat.webp',1,true),loadPng('assets/diddler/pink-heart-note.png?v=duel25'),
+ loadPng('assets/diddler/tally-board.png?v=duel27'),
+ loadPng('assets/diddler/tally-pair-gold.png?v=duel27'),
+ loadPng('assets/diddler/tally-pair-red.png?v=duel27'),
+ loadPng('assets/diddler/green-note.png?v=gr8-note1'),loadPng('assets/diddler/red-note.png?v=gr8-note1')]).then(images=>{
+ [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed,greenNote,redNote]=images;startButton.disabled=false;
+}).catch(()=>{hint.hidden=false;hint.textContent='Boss artwork failed to load. Refresh to retry.'});
+})();

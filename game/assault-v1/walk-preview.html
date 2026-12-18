@@ -1,0 +1,31 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Barbie Come Back · Walk cycles</title>
+<style>body{margin:0;background:#1b1422;color:#ffe8bc;font:600 16px system-ui;text-align:center}main{max-width:760px;margin:4vh auto}canvas{width:100%;display:block}h1{font-size:clamp(20px,5vw,32px)}button{background:#ffe8bc;border:none;border-radius:7px;padding:10px 20px;margin:10px 4px;font:inherit;color:#331d2a;cursor:pointer}span{display:inline-block;width:48%}</style>
+<main><h1>Barbie Come Back</h1><span>Toward you</span><span>Away from you</span>
+<canvas width="960" height="550" aria-label="Front and rear walk cycles"></canvas>
+<button id="toggle">Pause</button><button id="next">Next frame</button><button id="speed">Half speed</button></main>
+<script src="depth-walk.js?v=bcb-fit12"></script>
+<script>
+const ctx=document.querySelector('canvas').getContext('2d'),road=new Image();
+road.src='assets/scenery/bcb-street.webp';
+let time=0,last=0,playing=true,rate=1;
+const toggle=document.querySelector('#toggle'),next=document.querySelector('#next'),speed=document.querySelector('#speed');
+function play(v){playing=v;toggle.textContent=v?'Pause':'Play'}
+toggle.onclick=()=>play(!playing);
+next.onclick=()=>{play(false);time=(Math.floor(time/130)+1)*130};
+speed.onclick=()=>{rate=rate===1 ? .5 : 1;speed.textContent=rate===1?'Half speed':'Normal speed'};
+function frame(now){
+ if(playing)time+=Math.min(60,now-last)*rate;
+ last=now;
+ ctx.clearRect(0,0,960,550);
+ if(road.naturalWidth)ctx.drawImage(road,-340,0,1650,550);
+ const t=time%2600/2600,step=Math.floor(t*20);
+ for(let row=0;row<2;row++){
+  const progress=row?1-t:t;
+  const travel=progress*(.86+.14*progress);
+  const scale=streetScaleAt(.06+(240/270-.06)*travel,true);
+  if(depthSheet.naturalWidth)drawDepthStep(ctx,!!row,step,240+480*row,274+230*travel,220*scale);
+ }
+ requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+</script></html>

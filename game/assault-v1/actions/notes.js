@@ -1,0 +1,202 @@
+'use strict';
+
+const HEAVY_ENEMY_HIT_POSE_MS=120,HEAVY_ENEMY_HIT_RECOVERY_MS=110;
+
+function showHeavyEnemyHitPose(enemy,now){
+ // Rapid hits still deal damage during the pose and the following recovery.
+ if(!enemy.flashUntil||now>=enemy.flashUntil+HEAVY_ENEMY_HIT_RECOVERY_MS){
+  enemy.flashUntil=now+HEAVY_ENEMY_HIT_POSE_MS;
+ }
+}
+
+// Image order matches the projectile types in state.js.
+const noteSprites=[
+ 'whole.png?v=57b154251331',
+ 'half.png?v=8805015348d0',
+ 'quarter.png?v=497c6ede91f5',
+ 'eighth.png?v=11e60b3a543a',
+ 'sixteenth.png?v=fea6c906f1cc'
+].map(file=>{
+ const image=new Image();
+ image.src='assets/notes/'+file;
+ return image;
+});
+
+// Creativity, note power, and automatic firing cadence
+function allowedNoteIndex(){if(mazeActive)return 2;return creativity>=7?4:creativity>=5?3:creativity>=3?2:creativity>=2?1:0}
+function autoNoteIndex(){return allowedNoteIndex()}
+function noteDamageForEnemy(baseHits,power=creativity){if(mazeActive)return 1;const loss=MAX_CREATIVITY-Math.max(0,Math.min(MAX_CREATIVITY,power));return baseHits/(baseHits+loss)}
+function noteTierLabel(){return ['whole notes only','half notes or slower','quarter notes or slower','eighth notes or slower','all note values'][allowedNoteIndex()]}
+function syncFireCadence(){if(mazeActive||!fireHeld)return;clearInterval(fireTimer);currentNote=fireLocked?autoNoteIndex():Math.min(currentNote,allowedNoteIndex());const cadence=fireLocked?noteTypes[currentNote].interval:Math.max(noteTypes[currentNote].interval,noteTypes[allowedNoteIndex()].interval);fireTimer=setInterval(()=>{if(fireHeld)fire(gameNow(),null,mouseAutoFiring?mouseFirePoint:null,true)},cadence)}
+
+// Hidden street-game lock-on. The crosshair center has to be inside the
+// enemy's existing depth-scaled hit zone; the projectile radius is not added.
+// Keep object identity in a WeakMap so reinforcements/wrapping work without
+// accidentally retargeting a replacement enemy or serializing an actor.
+const bcbHomingTargets=new WeakMap();
+function selectBcbHomingEnemy(point){
+ if(!bcbRewardMode()||!point?.mouse||!matchMedia('(pointer:fine) and (hover:hover)').matches)return null;
+ // A click on Barbie remains a perfectly ordinary whole note, even when
+ // another sprite overlaps her hit zone.
+ if(mazeSegmentHitsDot(point.x,point.y,point.x,point.y))return null;
+ const extra=bcbExtras();
+ let selected=null,best=Infinity;
+ for(const actor of mazeEnemyActors()){
+  const radius=spiders.includes(actor)?actor.radius:
+   actor===robot||actor===extra?.robot?arenaRobotRadius():43.5;
+  if(!(radius>0))continue;
+  const d=Math.hypot(point.x-actor.x,point.y-streetY(actor))/(radius*streetDepth(actor));
+  if(d<=1&&d<best){selected=actor;best=d}
+ }
+ return selected;
+}
+function advanceBcbHomingNote(n,dt,now){
+ // If the original enemy has been destroyed (or a saved mid-flight note
+ // was restored), retire the shot; never transfer it to a different target.
+ const actor=bcbHomingTargets.get(n);
+ if(!bcbRewardMode()||!actor||!mazeEnemyActors().includes(actor))return true;
+ const extra=bcbExtras(),spider=spiders.includes(actor);
+ const radius=spider?actor.radius:actor===robot||actor===extra?.robot?arenaRobotRadius():43.5;
+ const dx=actor.x-n.x,dy=streetY(actor)-n.y,d=Math.hypot(dx,dy),step=420*dt;
+ if(d>0){n.dx=dx/d;n.dy=dy/d}
+ if(d>step+radius*streetDepth(actor)+n.contactRadius){
+  n.x+=n.dx*step;n.y+=n.dy*step;
+  return false;
+ }
+ // The lock changes guidance, not damage or score. Only its selected enemy
+ // is eligible for the impact; Barbie and intervening enemies are untouched.
+ if(spider){
+  actor.hp=Math.max(0,actor.hp-n.spiderDamage);
+  if(actor.hp<1e-6)actor.hp=0;
+  showSpiderHitPose(actor,now);if(actor.hp<=0)burstSpider(actor,now);
+ }else{
+  const impact=()=>{
+   if(actor===robot){
+    robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;
+    showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);
+   }else if(actor===goblin){
+    goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;
+    showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);
+   }
+  };
+  if(actor===robot||actor===goblin)impact();else withBcbExtras(impact);
+ }
+ bcbHomingTargets.delete(n);
+ return true;
+}
+
+// Aim and fire a note or start and stop autofire
+function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stickTier=null){
+ if(mazeActive&&automatic&&!continuousFireEnabled())return false;
+ if(stickTier===null&&fireStickState.id!==null&&!(mazeActive&&direction))return false;
+ if(playerDead||roundWon||bcbProtected()||now<nextAllowedShotAt)return false;
+ let aimed;
+ if(targetPoint)aimed=facePoint(targetPoint);
+ else if(direction){setFacing(direction.x,direction.y);aimed={origin:muzzlePoint(),dx:hero.dx,dy:hero.dy}}
+ else {aim();aimed={origin:muzzlePoint(),dx:hero.dx,dy:hero.dy}}
+ const autoIndex=autoNoteIndex();
+ const delta=fireLocked?noteTypes[autoIndex].interval:(lastFireInput?now-lastFireInput:1000);
+ firePace=fireLocked?autoIndex:(delta>800?0:delta>400?1:delta>205?2:delta>95?3:4);
+ currentNote=stickTier??(fireLocked?autoIndex:Math.min(firePace,allowedNoteIndex()));
+ if(mazeActive)currentNote=automatic?allowedNoteIndex():Math.min(currentNote,allowedNoteIndex());
+ lastFireInput=now;lastShot=now;
+ const shot={x:aimed.origin.x,y:aimed.origin.y,dx:aimed.dx,dy:aimed.dy,age:0,type:currentNote,contactRadius:12,damage:noteDamageForEnemy(ROBOT_MAX_HITS,creativity),spiderDamage:noteDamageForEnemy(SPIDER_MAX_HITS,creativity),goblinDamage:noteDamageForEnemy(GOBLIN_MAX_HITS,creativity)};
+ if(targetPoint&&mazeActive&&mazeMode===WALK_SELECTION){
+  // facePoint already supplies the unit vector through the tap or cursor.
+  shot.life=Math.hypot(W+200,H+200)/(420-MAZE_PLAYER_SPEED)+1;
+ }else if(targetPoint){
+  shot.targetX=targetPoint.x;shot.targetY=targetPoint.y;
+  if(targetPoint.touch)shot.touchAim=true;
+  shot.life=Math.hypot(targetPoint.x-shot.x,targetPoint.y-shot.y)/420+.5;
+ }
+ if(stickTier!==null)shot.touchAim=true;
+ if(currentNote===0&&!automatic&&!fireLocked&&stickTier===null&&targetPoint?.mouse){
+  const enemy=selectBcbHomingEnemy(targetPoint);
+  if(enemy){shot.homing=true;bcbHomingTargets.set(shot,enemy)}
+ }
+ notes.push(shot);
+ const cooldown=noteTypes[fireLocked?autoNoteIndex():allowedNoteIndex()].interval;
+ playStrum(now,stickTier===null?cooldown:noteTypes[currentNote].interval,automatic);
+ nextAllowedShotAt=now+cooldown;
+ return true;
+}
+function startFire(){
+ if(fireStickState.id!==null)return;
+ if(playerDead||roundWon||fireHeld)return;
+ fireHeld=true;fire();
+ syncFireCadence();
+}
+function stopFire(){fireHeld=false;fireLocked=false;autoStrumThrough=0;clearInterval(fireTimer);clearTimeout(mouseHoldTimer);mouseHoldTimer=0}
+
+// Advance shots, apply hit checks in their original order, and draw flying notes.
+function noteHitsActor(n,actor,radius,startX,startY){
+ if(!mazeActive)return Math.hypot(n.x-actor.x,n.y-actor.y)<=radius+n.contactRadius;
+ return pointSegmentDistance(actor.x,streetY(actor),startX,startY,n.x,n.y)<=radius*streetDepth(actor)+n.contactRadius&&
+  mazeTraceClear(n.x,n.y,actor.x,actor.y,1);
+}
+function advanceGameNote(n,dt){
+   if(n.targetX!==undefined){
+     const dx=n.targetX-n.x,dy=n.targetY-n.y,distance=Math.hypot(dx,dy),step=420*dt;
+     if(distance<=step){n.x=n.targetX;n.y=n.targetY;n.reached=true}
+     else if(distance>0){n.x+=dx/distance*step;n.y+=dy/distance*step}
+   }else{n.x+=n.dx*420*dt;n.y+=n.dy*420*dt}
+}
+// Resolve the winning note before enemy collisions on the same frame.
+function resolveBcbPayoutHit(dt,now){
+ if(life!==1||playerDead||bcbProtected())return;
+ for(let i=notes.length-1;i>=0;i--){
+  const n=notes[i];
+  if(n.type!==0||n.homing)continue;
+  const end={...n};
+  advanceGameNote(end,dt);
+  if(!mazeTraceClear(n.x,n.y,end.x,end.y)||!mazeSegmentHitsDot(n.x,n.y,end.x,end.y))continue;
+  notes.splice(i,1);
+  liftMazeGirl(now);
+  if(bcbProtected())return;
+ }
+}
+function updateAndDrawNotes(dt,now){
+ if(bcbProtected()){notes.length=0;return}
+ for(let i=notes.length-1;i>=0;i--){
+   const n=notes[i],startX=n.x,startY=n.y;n.age+=dt;
+   if(n.homing){
+    if(advanceBcbHomingNote(n,dt,now)){notes.splice(i,1);continue}
+   }else{
+    advanceGameNote(n,dt);
+    if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){notes.splice(i,1);continue}
+    if(mazeActive&&n.type===0&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
+     liftMazeGirl(now);
+     if(bcbProtected()){notes.length=0;return}
+     notes.splice(i,1);continue
+    }
+    if(!mazeActive&&freePlay)shrinkFartCloud(n,startX,startY,now);
+    let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(noteHitsActor(n,spider,spider.radius,startX,startY)){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;showSpiderHitPose(spider,now);if(spider.hp<=0)burstSpider(spider,now);notes.splice(i,1);hitSpider=true;break}}if(hitSpider)continue
+    if(noteHitsPair(n,startX,startY,now)||(mazeActive&&mazeMode===WALK_SELECTION&&withBcbExtras(()=>noteHitsPair(n,startX,startY,now)))){
+     notes.splice(i,1);continue;
+    }
+    if(!(mazeActive&&mazeMode===WALK_SELECTION)&&restoreSheetNote(n,now)){notes.splice(i,1);continue}
+    if(n.age>(n.life||2.4)||n.x<-100||n.y<-100||n.x>W+100||n.y>H+100){notes.splice(i,1);continue}
+   }
+   ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
+   ctx.shadowColor='#ffe39b';ctx.shadowBlur=15;ctx.fillStyle='#fff0b9';
+   const sprite=noteSprites[n.type];
+   if(sprite.complete&&sprite.naturalWidth){
+    // The PNGs are rasterized at three times their original display size.
+    const width=sprite.naturalWidth/3,height=sprite.naturalHeight/3;
+    if(n.y<=sheetPanelHeight())ctx.filter='drop-shadow(0 0 1px #392b24)';
+    ctx.drawImage(sprite,n.x-width/2,n.y-height/2,width,height);
+   }
+   ctx.restore();
+   if(!n.homing&&n.reached){
+    if(mazeActive&&n.type!==0&&mazeSegmentHitsDot(n.x,n.y,n.x,n.y)){
+     delete n.targetX;delete n.targetY;n.reached=false;n.life=n.age+3;
+    }else notes.splice(i,1);
+   }
+ }
+}
+
+function noteHitsPair(n,startX,startY,now){
+   if(robot&&noteHitsActor(n,robot,mazeActive?arenaRobotRadius():60,startX,startY)){robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);return true}
+   if(goblin&&noteHitsActor(n,goblin,mazeActive?43.5:58,startX,startY)){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);return true}
+ return false;
+}
