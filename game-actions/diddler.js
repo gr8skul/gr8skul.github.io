@@ -213,9 +213,10 @@ function pull(side,now){
  if(!d.lost){
   clearInputs();hero.phase=0;strumUntil=0;
   const hx=Math.max(.14,Math.min(.6,hero.x/W));
-  const feet=Math.min(H-168,streetFeet(hero));
-  d.win={hx,feet,from:hero.x/W,fromFeet:streetFeet(hero),bx:b.x/W,by:streetFeet(b),
-   side:b.x>=hx*W?1:-1,duration:Math.max(2350,Math.abs(b.x-hx*W)*3+1600)};
+  const feet=Math.max(BCB_SHOP_HEIGHT+6,Math.min(H-168,streetFeet(hero)));
+  d.win={hx,feet,bx:b.x/W,by:streetFeet(b),
+   side:b.x>=hx*W?1:-1,followSide:hero.x<=b.x?-1:1,
+   duration:Math.max(2350,Math.abs(b.x-hx*W)*3+1600)};
  }
  if(d.lost){clearInputs();hero.phase=0;strumUntil=0;d.followAt=now+900}
  d.shots=[];d.queue=[];d.contact=0;
@@ -246,38 +247,56 @@ function chaseBarbie(d,dt,now,t){
  hero.phase=0;setFacing(1,0);
  return true;
 }
-function circleWinner(d,now){
+function circleWinner(d,dt,now){
  const b=mazeDot,w=d.win;
- const t=Math.max(0,Math.min(1,(now-b.walkAt)/w.duration));
- const step=Math.min(1,(now-d.impactAt)/1100);
+ const elapsed=now-b.walkAt;
+ const t=Math.max(0,Math.min(1,elapsed/w.duration));
  const hx=w.hx*W,side=w.side;
- const oldX=hero.x,oldY=hero.y;
- hero.x=W*(w.from+(w.hx-w.from)*step);
- hero.y=w.fromFeet+(w.feet-w.fromFeet)*step-streetOffset(hero);
- const moved=Math.hypot(hero.x-oldX,hero.y-oldY);
- hero.phase=moved>.01?hero.phase+moved*15/215:0;
  const span=Math.min(136,W*.21);
  const endY=Math.min(H-30,w.feet+158);
- const angle=Math.max(0,(t-.48)/.52)*Math.PI/2;
  const approach=Math.min(1,t/.48);
+ const turn=Math.max(0,(t-.48)/.52);
+ const angle=turn*Math.PI/2;
+ // Barbie leads, following the same curved approach as the original victory.
  const x=t<.48?w.bx*W+(hx+side*span-w.bx*W)*approach:hx+side*span*Math.cos(angle);
  const feet=t<.48?w.by+(w.feet-w.by)*approach:w.feet+(endY-w.feet)*Math.sin(angle);
  const dx=x-b.x,dy=feet-streetFeet(b);
  b.x=b.worldX=x;b.y=feet-streetOffset(b);
- setFacing(x-hero.x,feet-streetFeet(hero));
  const distance=Math.hypot(dx,dy);
  w.travel=(w.travel||0)+distance;
  b.stride=w.travel*5%1040;b.walkStep=Math.floor(w.travel/29)%20;
- w.profile=Math.abs(dx)>Math.abs(dy)*.95;
+ w.profile=t<1&&Math.abs(dx)>Math.abs(dy)*.95;
  if(w.profile)b.facing=Math.sign(dx);
+
+ // GS follows her from his own side, gradually moving into the upstage
+ // viewing position. Wait briefly for her to lead rather than running ahead.
+ const followX=Math.max(27,Math.min(W-27,x+w.followSide*Math.min(105,W*.12)*(1-turn)));
+ const followFeet=Math.max(BCB_SHOP_HEIGHT+6,feet-(34+(endY-w.feet-34)*turn));
+ const targetX=t===1?hx:followX,targetFeet=t===1?w.feet:followFeet;
+ const mx=targetX-hero.x,my=targetFeet-streetFeet(hero);
+ const remaining=Math.hypot(mx,my);
+ const step=elapsed>=180?Math.min(remaining,dt*Math.max(260,W*.39)):0;
+ if(step>.001){
+  setFacing(mx,my);
+  hero.x+=mx*step/remaining;hero.y+=my*step/remaining;
+  hero.phase+=step*15/215;
+ }else{
+  hero.phase=0;setFacing(b.x-hero.x,feet-streetFeet(hero));
+ }
+ // She holds her first rear-facing pose if he still needs to catch up.
+ // The prize animation starts only when both actors are in position.
  if(t===1){
-  delete b.crossing;b.revealAt=now;d.turn=0;
-  hero.phase=0;setFacing(0,1);
+  d.turn=0;
+  if(remaining<=step+.001){
+   hero.x=hx;hero.y=w.feet-streetOffset(hero);hero.phase=0;
+   setFacing(0,1);
+   delete b.crossing;b.revealAt=now;
+  }
  }
 }
 function sequence(dt,now){
  const d=duel,b=mazeDot;
- if(d.win&&b.crossing)circleWinner(d,now);
+ if(d.win&&b.crossing)circleWinner(d,dt,now);
  else if(d.lost&&b.crossing){
   if(now-b.walkAt<strikeMs)return;
   const t=Math.min(1,(now-b.walkAt-strikeMs)/BCB_CROSS_MS);
