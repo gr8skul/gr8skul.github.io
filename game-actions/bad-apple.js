@@ -599,8 +599,20 @@ function drawBadApple(a,now){
  const fw=badAppleArt.naturalWidth/3,fh=badAppleArt.naturalHeight/2;
  ctx.save();ctx.translate(a.x,a.feet);ctx.scale(a.facing,1);
  ctx.globalAlpha=Math.min(1,Math.max(0,(now-a.enterAt)/180))*(a.retreatAlpha??1);
- if(now<(a.blockedUntil||0)){ctx.shadowColor='#c0ff4b';ctx.shadowBlur=18*a.depth}
- ctx.drawImage(badAppleArt,a.frame%3*fw,Math.floor(a.frame/3)*fh,fw,fh,-a.size/2,-a.size*.93,a.size,a.size);
+ // The same neon-green silhouette glow as the zombie children, with
+ // a much more pronounced pulse. He lights up on emergence because all
+ // seven musicians have been rescued, and loses it the instant any one
+ // is corrupted again. The defeated/retreating Apple never glows.
+ const vulnerable=!mazeWave?.appleIntro?.defeated&&badAppleUnrestoredCount()===0;
+ const sprite=[a.frame%3*fw,Math.floor(a.frame/3)*fh,fw,fh,-a.size/2,-a.size*.93,a.size,a.size];
+ if(vulnerable){
+  const pulse=.5+.5*Math.cos((now-a.enterAt)*Math.PI*2/900);
+  ctx.shadowColor='#aaff54';
+  ctx.shadowBlur=(10+24*pulse)*a.depth;
+  ctx.drawImage(badAppleArt,...sprite);
+  ctx.shadowBlur=(4+10*pulse)*a.depth;
+ }
+ ctx.drawImage(badAppleArt,...sprite);
  ctx.restore();
 }
 
