@@ -1,21 +1,34 @@
 'use strict';
 // The main street's non-combat performers. The archive and boss pages do not
 // load this module. Their entire art is stored in the registered PNG sheets;
-// gold notes reuse the five existing projectile PNGs, with no hit or score.
+// gold notes reuse the existing projectile PNGs; precise dollar-note shots
+// encourage a musician for 500 points, without damage.
 const streetMusicianTypes=[
- {id:'violin-girl',note:[.62,.33],size:122},
- {id:'accordion-boy',note:[.59,.47],size:122},
- {id:'banjo-boy',note:[.47,.49],size:122},
- {id:'tambourine-girl',note:[.67,.38],size:122},
- {id:'harmonica-girl',note:[.63,.30],size:122},
- {id:'upright-bass-boy',note:[.58,.53],size:145},
- {id:'cello-boy',note:[.56,.56],size:114}
+ {id:'violin-girl',stride:0.27,note:[.62,.33],size:122},
+ {id:'accordion-boy',stride:0.31,note:[.59,.47],size:122},
+ {id:'banjo-boy',stride:0.24,note:[.47,.49],size:122},
+ {id:'tambourine-girl',stride:0.28,note:[.67,.38],size:122},
+ {id:'harmonica-girl',stride:0.28,note:[.63,.30],size:122},
+ {id:'upright-bass-boy',stride:0.04,note:[.58,.53],size:145},
+ {id:'cello-boy',stride:0,note:[.56,.56],size:114}
 ].map(type=>{
  const image=new Image();
  image.src='assets/characters/musicians/'+type.id+'.png?v=gr8-musicians1';
  return {...type,image};
 });
 const STREET_MUSICIAN_SPACING=205,STREET_PLAY_FRAMES=[0,1,2,1];
+const musicianDollarArt=new Image();
+musicianDollarArt.src='assets/notes/dollar.png?v=gr8-dollar1';
+score.MusicianReward=0;actionPoints.MusicianReward=500;
+const MUSICIAN_REWARD_MS=2600, musicianRewardClouds=new Map();
+const musicianAlphaMasks=new WeakMap();
+function musicianStreetActive(){
+ return bcbMusicianStreetEnabled&&mazeActive&&mazeMode===WALK_SELECTION&&!!mazeWave;
+}
+function streetMusicianFrame(a,now){
+ const i=Math.floor((now+a.phase)/a.frameMs);
+ return STREET_PLAY_FRAMES[((i%4)+4)%4];
+}
 function musicianMix(seed,index){
  let n=(seed^Math.imul(index+1,0x9e3779b9))>>>0;
  n=Math.imul(n^(n>>>16),0x7feb352d);
@@ -42,21 +55,33 @@ function musicianTypeForSlot(seed,index){
 function streetMusicianAt(seed,index,now,scroll){
  const r=musicianRandom(musicianMix(seed,index+1009));
  const type=musicianTypeForSlot(seed,index);
- const worldX=index*STREET_MUSICIAN_SPACING+STREET_MUSICIAN_SPACING*(.21+.58*r());
+ const anchorX=index*STREET_MUSICIAN_SPACING+STREET_MUSICIAN_SPACING*(.21+.58*r());
  const lane=r(),depthFraction=lane<.43?.10+.14*r():.29+.62*r();
  const feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*depthFraction;
  const depth=streetScaleAt(depthFraction,false),size=type.size*depth;
  const frameMs=140+100*r(),phase=r()*4000;
  const notePeriod=620+480*r(),notePhase=r()*notePeriod;
- const facing=r()<.48?-1:1;
- // The playing loop has subtle rhythmic movement, but the pavement anchor
- // stays fixed in world space and is never teleported with the camera.
- const sway=Math.sin((now+phase)/420)*2.4*depth;
- return {type,index,worldX,x:worldX-scroll+sway,feet,depth,size,frameMs,phase,notePeriod,notePhase,facing,seed};
+ let facing=r()<.48?-1:1,worldX=anchorX;
+ // One full four-frame playing cycle advances one depth-scaled stride.
+ // Reverse only on the same cycle boundary, without jumping or skating.
+ const stride=type.stride*size;
+ if(stride>0){
+  const cellLeft=index*STREET_MUSICIAN_SPACING,cellRight=cellLeft+STREET_MUSICIAN_SPACING;
+  const maxDistance=Math.min(108,2*Math.min(anchorX-cellLeft-14,cellRight-anchorX-14));
+  const cycles=Math.max(1,Math.min(8,Math.floor(maxDistance/stride)));
+  const legMs=4*frameMs*cycles,legDistance=Math.min(maxDistance,stride*cycles);
+  const clock=now+phase,leg=Math.floor(clock/legMs),progress=(clock-leg*legMs)/legMs;
+  facing*=leg%2===0?1:-1;
+  worldX=anchorX+facing*(progress-.5)*legDistance;
+ }
+ return {type,index,worldX,x:worldX-scroll,feet,depth,size,frameMs,phase,notePeriod,notePhase,facing,seed};
 }
 function visibleStreetMusicians(now){
  if(!mazeWave||!Number.isFinite(mazeDot.scroll))return [];
  mazeWave.musicianSeed??=Math.floor(Math.random()*4294967296);
+ for(const [key,cloud] of musicianRewardClouds){
+  if(cloud.seed!==mazeWave.musicianSeed||now-cloud.start>=MUSICIAN_REWARD_MS)musicianRewardClouds.delete(key);
+ }
  const scroll=mazeDot.scroll,first=Math.max(0,Math.floor((scroll-160)/STREET_MUSICIAN_SPACING)),
  last=Math.max(first,Math.floor((scroll+W+160)/STREET_MUSICIAN_SPACING)),actors=[];
  for(let index=first;index<=last;index++){
@@ -87,7 +112,10 @@ function drawStreetMusicianNotes(a,now){
   if(!image?.complete||!image.naturalWidth)continue;
   const drift=(r()-.5)*42,wiggle=r()*Math.PI*2;
   const [u,v]=a.type.note;
-  const x=a.x+a.facing*(u-.5)*a.size+drift*t*a.depth+Math.sin(t*5+wiggle)*7*t*a.depth;
+  // Notes keep their original emission point in world space as the
+  // musician shuffles away and the camera follows GS.
+  const emitter=streetMusicianAt(a.seed,a.index,now-age,a.worldX-a.x);
+  const x=emitter.x+emitter.facing*(u-.5)*a.size+drift*t*a.depth+Math.sin(t*5+wiggle)*7*t*a.depth;
   const y=a.feet+(v-.97)*a.size-(12+69*t)*a.depth;
   const h=(15+8*r())*a.depth*(.86+.14*Math.sin(t*Math.PI));
   const w=h*image.naturalWidth/image.naturalHeight;
@@ -99,7 +127,7 @@ function drawStreetMusicianNotes(a,now){
 function drawStreetMusician(a,now){
  const art=a.type.image;
  if(!art.complete||!art.naturalWidth)return;
- const frame=STREET_PLAY_FRAMES[Math.floor((now+a.phase)/a.frameMs)%STREET_PLAY_FRAMES.length];
+ const frame=streetMusicianFrame(a,now);
  const fw=art.naturalWidth/3,fh=art.naturalHeight/2;
  ctx.save();ctx.translate(a.x,a.feet);ctx.scale(a.facing,1);
  // Top row only. The lower phone-shuffle row remains available for Bad
@@ -107,4 +135,103 @@ function drawStreetMusician(a,now){
  ctx.drawImage(art,frame*fw,0,fw,fh,-a.size/2,-a.size*.97,a.size,a.size);
  ctx.restore();
  drawStreetMusicianNotes(a,now);
+ drawMusicianRewardCloud(a,now);
+}
+
+
+// Precision lock uses the currently drawn PNG's opaque pixels, with the
+// same position, flip, frame and perspective size as the performer.
+function musicianOpaqueAt(a,point,now){
+ const art=a.type.image;
+ if(!art.complete||!art.naturalWidth)return false;
+ const u=.5+(point.x-a.x)*a.facing/a.size,v=.97+(point.y-a.feet)/a.size;
+ if(u<0||u>=1||v<0||v>=1)return false;
+ let mask=musicianAlphaMasks.get(art);
+ if(mask===undefined){
+  try{
+   const canvas=document.createElement('canvas');
+   canvas.width=art.naturalWidth;canvas.height=art.naturalHeight/2;
+   const context=canvas.getContext('2d',{willReadFrequently:true});
+   context.drawImage(art,0,0);
+   const rgba=context.getImageData(0,0,canvas.width,canvas.height).data,alpha=new Uint8Array(canvas.width*canvas.height);
+   for(let i=0;i<alpha.length;i++)alpha[i]=rgba[4*i+3];
+   mask={width:canvas.width,height:canvas.height,alpha};
+  }catch{mask=null}
+  musicianAlphaMasks.set(art,mask);
+ }
+ if(!mask)return Math.hypot((u-.5)/.28,(v-.49)/.43)<=1;
+ const fw=mask.width/3,ix=Math.floor((streetMusicianFrame(a,now)+u)*fw),iy=Math.floor(v*mask.height);
+ return mask.alpha[iy*mask.width+ix]>=128;
+}
+function selectStreetMusician(point,now){
+ if(!musicianStreetActive()||!musicianDollarArt.complete||!musicianDollarArt.naturalWidth||!point)return null;
+ if(!point.touch&&!(point.mouse&&matchMedia('(pointer:fine) and (hover:hover)').matches))return null;
+ // Never steal a shot aimed at Barbie, even if a musician overlaps her.
+ if(mazeSegmentHitsDot(point.x,point.y,point.x,point.y))return null;
+ const actors=visibleStreetMusicians(now).sort((a,b)=>b.feet-a.feet||b.index-a.index);
+ return actors.find(a=>musicianOpaqueAt(a,point,now))||null;
+}
+function musicianRewardKey(a){return a.seed+':'+a.index}
+function musicianRewardCenter(a){
+ return {x:a.x+a.facing*(a.type.note[0]-.5)*a.size,y:a.feet+(a.type.note[1]-.97)*a.size};
+}
+function advanceMusicianReward(n,dt,now){
+ const target=n.musicianReward;
+ if(!musicianStreetActive()||target.seed!==mazeWave.musicianSeed||!Number.isInteger(target.index)||target.index<0)return true;
+ const a=streetMusicianAt(target.seed,target.index,now,mazeDot.scroll);
+ const {x,y}=musicianRewardCenter(a),dx=x-n.x,dy=y-n.y,d=Math.hypot(dx,dy),step=420*dt;
+ if(d>0){n.dx=dx/d;n.dy=dy/d}
+ const launch=Number.isFinite(target.startDepth)?target.startDepth:a.depth;
+ const progress=1-Math.min(1,d/Math.max(1,target.distance||d));
+ n.rewardDepth=launch+(a.depth-launch)*progress;
+ if(d>step+10*a.depth){n.x+=n.dx*step;n.y+=n.dy*step;return false}
+ // Non-combat encouragement: no damage, no Barbie hit, no additional
+ // gameplay projectiles. A new successful shot refreshes the celebratory cloud.
+ musicianRewardClouds.set(musicianRewardKey(a),{seed:a.seed,start:now,random:musicianMix(a.seed,a.index^Math.floor(now))});
+ recordScore('MusicianReward',x,y,now);
+ return true;
+}
+function drawMusicianRewardShot(n,now){
+ if(!musicianDollarArt.complete||!musicianDollarArt.naturalWidth)return;
+ // Share the street's perspective curve as the dollar flies across depth.
+ const depth=n.rewardDepth??n.musicianReward.startDepth??1;
+ const size=57*depth;
+ ctx.save();ctx.translate(n.x,n.y);ctx.rotate(Math.sin(n.age*13)*.18);
+ ctx.globalAlpha=.78;ctx.shadowColor='#96ff9d';ctx.shadowBlur=7*depth;
+ ctx.drawImage(musicianDollarArt,-size/2,-size/2,size,size);ctx.restore();
+}
+function drawMusicianRewardCloud(a,now){
+ const cloud=musicianRewardClouds.get(musicianRewardKey(a));
+ if(!cloud)return;
+ const age=now-cloud.start,t=age/MUSICIAN_REWARD_MS;
+ if(t<0||t>=1)return;
+ const {x,y}=musicianRewardCenter(a),depth=a.depth;
+ ctx.save();
+ // A soft golden-white burst, then a moving cloud of actual note PNGs.
+ if(age<450){
+  const radius=(18+70*Math.sqrt(age/450))*depth;
+  const glow=ctx.createRadialGradient(x,y,0,x,y,radius);
+  glow.addColorStop(0,'rgba(255,255,235,.98)');
+  glow.addColorStop(.25,'rgba(255,242,133,.8)');
+  glow.addColorStop(.65,'rgba(255,206,77,.24)');
+  glow.addColorStop(1,'rgba(255,206,77,0)');
+  ctx.globalAlpha=1-age/450;ctx.fillStyle=glow;
+  ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+ }
+ const random=musicianRandom(cloud.random);
+ ctx.shadowColor='#fff0a1';ctx.shadowBlur=6*depth;
+ for(let i=0;i<64;i++){
+  const sprite=noteSprites[3+Math.floor(random()*2)];
+  const angle=random()*2*Math.PI,radius=18+random()*60,spin=(random()-.5)*5;
+  const lift=12+random()*25,scale=10+random()*12,phase=random()*Math.PI*2;
+  if(!sprite?.complete||!sprite.naturalWidth)continue;
+  const spread=(1-Math.exp(-t*9))*(.84+.16*Math.sin(t*5+phase));
+  const theta=angle+spin*t;
+  const px=x+Math.cos(theta)*radius*spread*depth;
+  const py=y+(Math.sin(theta)*radius*.76*spread-lift*t)*depth;
+  const h=scale*depth*(.85+.15*Math.sin(t*9+phase)),w=h*sprite.naturalWidth/sprite.naturalHeight;
+  ctx.globalAlpha=Math.min(1,t*22,(1-t)*3.1)*(.65+.35*Math.sin(phase+t*11)**2);
+  ctx.drawImage(sprite,px-w/2,py-h/2,w,h);
+ }
+ ctx.restore();
 }

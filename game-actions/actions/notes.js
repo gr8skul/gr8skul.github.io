@@ -110,9 +110,17 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
   shot.life=Math.hypot(targetPoint.x-shot.x,targetPoint.y-shot.y)/420+.5;
  }
  if(stickTier!==null)shot.touchAim=true;
- if(currentNote===0&&!automatic&&!fireLocked&&stickTier===null&&targetPoint?.mouse){
-  const enemy=selectBcbHomingEnemy(targetPoint);
-  if(enemy){shot.homing=true;bcbHomingTargets.set(shot,enemy)}
+ if(currentNote===0&&!automatic&&!fireLocked&&stickTier===null&&targetPoint){
+  const musician=typeof selectStreetMusician==='function'?selectStreetMusician(targetPoint,now):null;
+  if(musician){
+   const center=musicianRewardCenter(musician);
+   shot.musicianReward={seed:musician.seed,index:musician.index,
+    startDepth:streetDepth(hero),distance:Math.max(1,Math.hypot(center.x-shot.x,center.y-shot.y))};
+  }
+  else if(targetPoint.mouse){
+   const enemy=selectBcbHomingEnemy(targetPoint);
+   if(enemy){shot.homing=true;bcbHomingTargets.set(shot,enemy)}
+  }
  }
  notes.push(shot);
  const cooldown=noteTypes[fireLocked?autoNoteIndex():allowedNoteIndex()].interval;
@@ -146,7 +154,7 @@ function resolveBcbPayoutHit(dt,now){
  if(life!==1||playerDead||bcbProtected())return;
  for(let i=notes.length-1;i>=0;i--){
   const n=notes[i];
-  if(n.type!==0||n.homing)continue;
+  if(n.type!==0||n.homing||n.musicianReward)continue;
   const end={...n};
   advanceGameNote(end,dt);
   if(!mazeTraceClear(n.x,n.y,end.x,end.y)||!mazeSegmentHitsDot(n.x,n.y,end.x,end.y))continue;
@@ -159,6 +167,11 @@ function updateAndDrawNotes(dt,now){
  if(bcbProtected()){notes.length=0;return}
  for(let i=notes.length-1;i>=0;i--){
    const n=notes[i],startX=n.x,startY=n.y;n.age+=dt;
+   if(n.musicianReward){
+    if(typeof advanceMusicianReward!=='function'||advanceMusicianReward(n,dt,now))notes.splice(i,1);
+    else drawMusicianRewardShot(n,now);
+    continue;
+   }
    if(n.homing){
     if(advanceBcbHomingNote(n,dt,now)){notes.splice(i,1);continue}
    }else{
