@@ -6,6 +6,12 @@ const BAD_APPLE_SHOP_INDEX=3,BAD_APPLE_LEFT_EDGE=55;
 const BAD_APPLE_SPRITE_SIZE=138;
 const badAppleArt=new Image();
 badAppleArt.src='assets/characters/rotten-apple/rotten-apple-sprites.png?v=gr8-apple1';
+const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Image();
+badAppleBeamArt.src='assets/effects/apple-spiral-bolt.png?v=gr8-apple2';
+badAppleZapArt.src='assets/effects/apple-zap.png?v=gr8-apple2';
+gsPhoneArt.src='assets/characters/player/guitarist-phone.png?v=gr8-apple2';
+const APPLE_ZAP_MS=390,APPLE_PHONE_DEATH_MS=3100,APPLE_BEAM_SPEED=300;
+const APPLE_PHONE_FRAMES=[0,1,2,1];
 function badAppleStreetEnabled(){return BAD_APPLE_ENABLED&&mazeActive&&mazeMode===WALK_SELECTION}
 function badAppleOpening(){return badAppleStreetEnabled()&&!mazeWave?.appleIntro?.barbieUnlocked}
 function badAppleShopX(){
@@ -21,7 +27,7 @@ function badAppleMusicianIndex(worldX){
  return worldX<badAppleShopX()?Math.max(0,Math.min(6,Math.floor((worldX-225)/275))):7+Math.floor((worldX-badAppleShopX())/275);
 }
 function beginBadAppleOpening(now){
- mazeWave.appleIntro={start:now,doorStart:null,apple:null,shots:[],barbieUnlocked:false,revealedThrough:0,revealAt:{0:now}};
+ mazeWave.appleIntro={start:now,doorStart:null,apple:null,shots:[],zaps:[],barbieUnlocked:false};
  mazeWave.musicianSeed=Math.floor(Math.random()*4294967296);
  mazeWave.musicianStates={};
  musicianRewardClouds.clear();
@@ -47,16 +53,12 @@ function badAppleWandPoint(a){return {worldX:a.worldX+a.facing*.35*a.size,y:a.fe
 function updateBadAppleOpening(dt,now){
  if(!badAppleOpening())return;
  const s=mazeWave.appleIntro??={start:now,doorStart:null,apple:null,shots:[],barbieUnlocked:false};
- s.shots??=[];
+ s.shots??=[];s.zaps??=[];
+ s.zaps=s.zaps.filter(z=>now-z.start<APPLE_ZAP_MS);
  const doorX=badAppleShopX(),heroWorld=hero.x+mazeDot.scroll;
- // Reveal the next member only as GS advances, regardless of screen
- // width. Returning left keeps every discovered performer in place.
- let revealThrough=badAppleMusicianIndex(heroWorld+240);
- if(heroWorld<doorX-150)revealThrough=Math.min(revealThrough,6);
- s.revealAt??={};
- for(let i=(s.revealedThrough??-1)+1;i<=revealThrough;i++)s.revealAt[i]=now;
- s.revealedThrough=Math.max(s.revealedThrough??-1,revealThrough);
- for(const [i,at] of Object.entries(s.revealAt))if(now-at>=380)delete s.revealAt[i];
+ // Old saves may contain proximity-reveal data. The camera now reveals
+ // the existing cast on its own, including when walking backwards.
+ delete s.revealThrough;delete s.revealedThrough;delete s.revealAt;
  // Merely seeing the shop does not trigger an attack. GS must arrive.
  if(s.doorStart==null&&heroWorld>=doorX-150)s.doorStart=now;
  if(s.doorStart==null)return;
@@ -73,26 +75,38 @@ function updateBadAppleOpening(dt,now){
   a.walking=false;
   const center=badAppleCenter(badAppleView(now));
   const heroDistance=Math.abs(a.worldX-heroWorld);
-  const healthy=performers.filter(p=>!p.phone&&(p.revealAlpha??1)>.8);
+  const healthy=performers.filter(p=>!p.phone);
   healthy.sort((p,q)=>Math.hypot(p.x-center.x,p.feet-p.size*.48-center.y)-Math.hypot(q.x-center.x,q.feet-q.size*.48-center.y));
   const nearest=healthy[0];
   const nearestCenter=nearest?musicianBodyCenter(nearest):null;
   const range=nearestCenter?Math.hypot(nearestCenter.x-center.x,nearestCenter.y-center.y):Infinity;
+  const gsRange=Math.hypot(hero.x-center.x,streetY(hero)-center.y);
+  const canShootMusician=!!nearest&&range<=360&&heroDistance<=W*.9;
+  const canShootHero=gsRange<=410&&!playerDead;
   if(a.fireAt!=null&&now>=a.fireAt&&now>=a.hitUntil){
-   const target=streetMusicianAt(mazeWave.musicianSeed,a.targetIndex,now,mazeDot.scroll);
-   if(!target.phone){
-    const view=badAppleView(now),origin=badAppleWandPoint(view),end=musicianBodyCenter(target);
-    s.shots.push({worldX:origin.worldX,y:origin.y,startDepth:depth,depth,angle:0,
-     index:target.index,seed:target.seed,distance:Math.max(1,Math.hypot(end.x+mazeDot.scroll-origin.worldX,end.y-origin.y)),start:now});
+   const atHero=a.targetKind==='hero';
+   const target=atHero?null:streetMusicianAt(mazeWave.musicianSeed,a.targetIndex,now,mazeDot.scroll);
+   if(atHero||!target.phone){
+    const end=atHero?{x:hero.x,y:streetY(hero)}:musicianBodyCenter(target);
+    a.facing=end.x+mazeDot.scroll<a.worldX?-1:1;
+    const origin=badAppleWandPoint(badAppleView(now));
+    const dx=end.x+mazeDot.scroll-origin.worldX,dy=end.y-origin.y,distance=Math.max(1,Math.hypot(dx,dy));
+    s.shots.push({kind:atHero?'hero':'musician',worldX:origin.worldX,y:origin.y,startDepth:depth,depth,
+     angle:Math.atan2(dy,dx),dx:dx/distance,dy:dy/distance,travel:0,targetDepth:atHero?streetDepth(hero):target.depth,
+     index:target?.index,seed:mazeWave.musicianSeed,distance,start:now});
     a.attackUntil=Math.max(a.attackUntil,now+170);
    }
    delete a.fireAt;
   }
   if(now>=(a.attackUntil||0)&&a.fireAt==null&&now>=a.hitUntil){
-   if(nearest&&range<=360&&heroDistance<=W*.9&&now>=a.nextAttackAt){
-    a.facing=nearest.worldX<a.worldX?-1:1;
-    a.targetIndex=nearest.index;a.fireAt=now+240;a.attackUntil=now+520;a.nextAttackAt=now+1550;
-   }else if(range>360||heroDistance>W*.9||!nearest){
+   if((canShootMusician||canShootHero)&&now>=a.nextAttackAt){
+    // Alternate targets when both are in range. GS gets a straight,
+    // dodgeable shot; musicians keep their established guided shots.
+    const atHero=canShootHero&&(!canShootMusician||a.nextTargetHero===true);
+    a.targetKind=atHero?'hero':'musician';a.nextTargetHero=!atHero;
+    a.facing=(atHero?heroWorld:nearest.worldX)<a.worldX?-1:1;
+    a.targetIndex=atHero?null:nearest.index;a.fireAt=now+240;a.attackUntil=now+520;a.nextAttackAt=now+1550;
+   }else if(!canShootMusician&&!canShootHero){
     // The Apple roams toward musicians and follows the scrolling scene
     // on foot rather than teleporting when GS advances or doubles back.
     const pursue=nearest&&heroDistance<=W*.9;
@@ -109,24 +123,87 @@ function updateBadAppleOpening(dt,now){
    }
   }
  }
- // The magic projectile lives in world space, and grows/shrinks as it
- // flies from the wand toward its musician. Only the target is converted.
+ // Both shots are stored in world coordinates. Hero shots are aimed
+ // once and can miss. Guided musician shots retain their earlier behavior.
  for(let i=s.shots.length-1;i>=0;i--){
   const shot=s.shots[i];
   if(shot.seed!==mazeWave.musicianSeed||now-shot.start>6500){s.shots.splice(i,1);continue}
+  const step=APPLE_BEAM_SPEED*dt;
+  if(shot.kind==='hero'){
+   const startX=shot.worldX,startY=shot.y;
+   shot.worldX+=shot.dx*step;shot.y+=shot.dy*step;shot.travel+=step;
+   const progress=Math.min(1,shot.travel/shot.distance);
+   shot.depth=shot.startDepth+(shot.targetDepth-shot.startDepth)*progress;
+   const gsDepth=streetDepth(hero),radius=6*shot.depth;
+   const hit=openingSegmentHit(startX-mazeDot.scroll,startY,shot.worldX-mazeDot.scroll,shot.y,
+    hero.x,streetY(hero),22*gsDepth+radius,61*gsDepth+radius);
+   if(hit<Infinity){
+    s.shots.splice(i,1);
+    damageGsWithApple(now);
+    if(playerDead)return;
+    continue;
+   }
+   if(shot.travel>Math.max(shot.distance+650,950)||shot.y<-90||shot.y>H+90||shot.worldX<-100)s.shots.splice(i,1);
+   continue;
+  }
+  // The original saves' in-flight stars have no kind; render/advance
+  // them as musician-directed energy beams without losing their target.
   const target=streetMusicianAt(shot.seed,shot.index,now,mazeDot.scroll);
   if(target.phone){s.shots.splice(i,1);continue}
   const p=musicianBodyCenter(target),dx=p.x+mazeDot.scroll-shot.worldX,dy=p.y-shot.y,d=Math.hypot(dx,dy);
-  const step=300*dt;
   const progress=1-Math.min(1,d/shot.distance);
   shot.depth=shot.startDepth+(target.depth-shot.startDepth)*progress;
   if(d<=step+9*target.depth){
-   setStreetMusicianPhone(target,true,now);
+   if(setStreetMusicianPhone(target,true,now))addAppleZap(target.worldX,p.y,target.depth,target.size*1.1,now);
    s.shots.splice(i,1);continue;
   }
   shot.angle=Math.atan2(dy,dx);shot.worldX+=dx/d*step;shot.y+=dy/d*step;
  }
 }
+function addAppleZap(worldX,y,depth,size,now){
+ const s=mazeWave.appleIntro;(s.zaps??=[]).push({worldX,y,depth,size,start:now});
+}
+function damageGsWithApple(now){
+ if(playerDead||now<nextDamageAt)return false;
+ const s=mazeWave.appleIntro,depth=streetDepth(hero),feet=streetFeet(hero);
+ addAppleZap(hero.x+mazeDot.scroll,streetY(hero),depth,frameHeight*SPRITE_SCALE*arenaHeroScale()*depth*.95,now);
+ loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
+ if(life>0)return true;
+ const apple=s.apple;
+ const facing=hero.x<W*.2?1:hero.x>W*.8?-1:hero.x+mazeDot.scroll<(apple?.worldX??Infinity)?-1:1;
+ s.gsPhone={worldX:hero.x+mazeDot.scroll,feet,depth,facing,start:now};
+ s.shots.length=0;notes.length=0;
+ killPlayer(now,'badapple');
+ // Substitute the specific phone-zombie finale for generic debris.
+ playerFragments.length=0;
+ return true;
+}
+function badAppleZombieView(now){
+ if(!playerDead||playerDeathCause!=='badapple'||!badAppleOpening())return null;
+ const z=mazeWave.appleIntro?.gsPhone;if(!z)return null;
+ const t=Math.max(0,now-z.start-170),frameMs=260;
+ const size=frameHeight*SPRITE_SCALE*arenaHeroScale()*z.depth*1.04;
+ const stride=size*.17,stepSpeed=stride/(4*frameMs);
+ const worldX=Math.max(BAD_APPLE_LEFT_EDGE,Math.min(mazeDot.scroll+W-40,z.worldX+z.facing*t*stepSpeed));
+ return {...z,worldX,x:worldX-mazeDot.scroll,size,frame:APPLE_PHONE_FRAMES[Math.floor(t/frameMs)%4]};
+}
+function drawBadAppleZombie(z){
+ if(!gsPhoneArt.complete||!gsPhoneArt.naturalWidth)return;
+ drawBadAppleShadow(z);
+ const fw=gsPhoneArt.naturalWidth/3,fh=gsPhoneArt.naturalHeight;
+ ctx.save();ctx.translate(z.x,z.feet);ctx.scale(z.facing,1);
+ ctx.drawImage(gsPhoneArt,z.frame*fw,0,fw,fh,-z.size/2,-z.size*.965,z.size,z.size);ctx.restore();
+}
+// Extend only this opening's death sequence; every existing death cause
+// (and the separately loaded Diddler/Assault) keeps its original timing.
+const badAppleOriginalDeathUpdate=updatePlayerDeath;
+updatePlayerDeath=function(dt,now){
+ if(playerDead&&playerDeathCause==='badapple'){
+  if(now-playerDeathAt>=APPLE_PHONE_DEATH_MS)showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
+  return;
+ }
+ return badAppleOriginalDeathUpdate(dt,now);
+};
 function drawBadAppleShadow(a){
  if(!badAppleArt.complete||!badAppleArt.naturalWidth)return;
  ctx.save();ctx.fillStyle='rgba(22,13,25,.36)';
@@ -141,16 +218,28 @@ function drawBadApple(a,now){
  ctx.restore();
 }
 function drawBadAppleShots(now){
- if(!badAppleOpening()||!badAppleArt.complete||!badAppleArt.naturalWidth)return;
+ if(!badAppleOpening()||!badAppleBeamArt.complete||!badAppleBeamArt.naturalWidth)return;
+ const fw=badAppleBeamArt.naturalWidth/3,fh=badAppleBeamArt.naturalHeight;
  for(const shot of mazeWave.appleIntro?.shots||[]){
-  const x=shot.worldX-mazeDot.scroll,size=37*shot.depth;
-  if(x<-size||x>W+size)continue;
-  // The original attack PNG contains the wand's glowing purple/gold star.
-  // Draw that exact part of the art, not a procedural projectile shape.
+  const x=shot.worldX-mazeDot.scroll,w=78*shot.depth,h=w*fh/fw;
+  if(x<-w||x>W+w)continue;
+  const phase=Math.floor(Math.max(0,now-shot.start)/75)%3;
   ctx.save();ctx.translate(x,shot.y);ctx.rotate(shot.angle);
-  ctx.shadowColor='#ad43ff';ctx.shadowBlur=8*shot.depth;
-  ctx.drawImage(badAppleArt,884,638,133,122,-size/2,-size/2,size,size);
+  ctx.shadowColor='#b7f83c';ctx.shadowBlur=6*shot.depth;
+  // The coil phases, not a rotated star, create the spiraling beam.
+  ctx.drawImage(badAppleBeamArt,phase*fw,0,fw,fh,-w*.82,-h/2,w,h);
   ctx.restore();
+ }
+}
+function drawBadAppleZaps(now){
+ if(!badAppleOpening()||!badAppleZapArt.complete||!badAppleZapArt.naturalWidth)return;
+ for(const z of mazeWave.appleIntro?.zaps||[]){
+  const t=(now-z.start)/APPLE_ZAP_MS;if(t<0||t>=1)continue;
+  const size=z.size*(.7+.48*Math.sin(t*Math.PI/2));
+  const x=z.worldX-mazeDot.scroll;
+  ctx.save();ctx.globalAlpha=Math.min(1,(1-t)*2.1);
+  ctx.shadowColor='#aaff27';ctx.shadowBlur=10*z.depth;
+  ctx.drawImage(badAppleZapArt,x-size/2,z.y-size/2,size,size);ctx.restore();
  }
 }
 function openingSegmentHit(startX,startY,endX,endY,x,y,rx,ry){

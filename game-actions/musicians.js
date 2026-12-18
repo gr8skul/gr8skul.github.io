@@ -107,12 +107,10 @@ function visibleStreetMusicians(now){
  const scroll=mazeDot.scroll,layout=typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled();
  const slot=world=>layout?badAppleMusicianIndex(world):Math.floor(world/STREET_MUSICIAN_SPACING);
  const first=Math.max(0,slot(scroll-190)-1),last=Math.max(first,slot(scroll+W+190)+1),actors=[];
- const opening=layout&&typeof badAppleOpening==='function'&&badAppleOpening();
- const limit=opening?Math.min(last,mazeWave.appleIntro?.revealedThrough??-1):last;
- for(let index=first;index<=limit;index++){
+ // Every performer exists in a stable world slot from the beginning.
+ // Only the viewport reveals or clips them; no proximity pop-in.
+ for(let index=first;index<=last;index++){
   const a=streetMusicianAt(mazeWave.musicianSeed,index,now,scroll);
-  const reveal=opening?mazeWave.appleIntro?.revealAt?.[index]:null;
-  a.revealAlpha=reveal==null?1:Math.max(0,Math.min(1,(now-reveal)/380));
   if(a.x+a.size/2>=-24&&a.x-a.size/2<=W+24)actors.push(a);
  }
  return actors;
@@ -121,7 +119,7 @@ function drawStreetMusicianShadows(actors){
  ctx.save();
  for(const a of actors){
   if(!a.type.image.complete||!a.type.image.naturalWidth)continue;
-  ctx.fillStyle='rgba(22,13,25,.36)';ctx.globalAlpha=a.revealAlpha??1;
+  ctx.fillStyle='rgba(22,13,25,.36)';
   ctx.beginPath();ctx.ellipse(a.worldX-mazeDot.scroll,a.feet,a.size*.27,5.8*a.depth,0,0,Math.PI*2);ctx.fill();
  }
  ctx.restore();
@@ -156,11 +154,11 @@ function drawStreetMusician(a,now){
  if(!art.complete||!art.naturalWidth)return;
  const frame=streetMusicianFrame(a,now);
  const fw=art.naturalWidth/3,fh=art.naturalHeight/2;
- ctx.save();ctx.translate(a.x,a.feet);ctx.scale(a.facing,1);ctx.globalAlpha=a.revealAlpha??1;
+ ctx.save();ctx.translate(a.x,a.feet);ctx.scale(a.facing,1);
  // Both appearances are actual PNG atlas rows, not alternate drawings.
  ctx.drawImage(art,frame*fw,a.phone?fh:0,fw,fh,-a.size/2,-a.size*.97,a.size,a.size);
  ctx.restore();
- if(!a.phone&&(a.revealAlpha??1)>.8){drawStreetMusicianNotes(a,now);drawMusicianRewardCloud(a,now)}
+ if(!a.phone){drawStreetMusicianNotes(a,now);drawMusicianRewardCloud(a,now)}
 }
 
 
@@ -194,7 +192,7 @@ function selectStreetMusician(point,now){
  // Never steal a shot aimed at Barbie, even if a musician overlaps her.
  if(mazeSegmentHitsDot(point.x,point.y,point.x,point.y))return null;
  const actors=visibleStreetMusicians(now).sort((a,b)=>b.feet-a.feet||b.index-a.index);
- return actors.find(a=>(a.revealAlpha??1)>.4&&musicianOpaqueAt(a,point,now))||null;
+ return actors.find(a=>musicianOpaqueAt(a,point,now))||null;
 }
 function musicianRewardKey(a){return a.seed+':'+a.index}
 function musicianRewardCenter(a){

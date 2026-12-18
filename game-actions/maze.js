@@ -1089,7 +1089,9 @@ function drawBomCast(now){
   drawBadAppleShadow(apple);cast.push({feet:apple.feet,draw:()=>drawBadApple(apple,now)});
  }
  const add=(a,draw)=>{if(a)cast.push({a,feet:streetFeet(a),draw})};
- add(hero,drawHero);
+ const gsPhone=typeof badAppleZombieView==='function'?badAppleZombieView(now):null;
+ if(gsPhone)cast.push({feet:gsPhone.feet,draw:()=>drawBadAppleZombie(gsPhone)});
+ else add(hero,drawHero);
  for(const s of spiders)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
  add(robot,()=>drawBcbEnemy(robot,drawRobot));
  add(goblin,()=>drawBcbEnemy(goblin,drawGoblin));
@@ -1105,6 +1107,7 @@ function drawBomCast(now){
   draw();ctx.restore();
  }
  if(typeof drawBadAppleShots==='function')drawBadAppleShots(now);
+ if(typeof drawBadAppleZaps==='function')drawBadAppleZaps(now);
  drawMazeAura(now);
 }
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(),arenaRobotScale());ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
