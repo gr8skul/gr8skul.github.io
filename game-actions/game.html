@@ -241,7 +241,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #gameShell.game-fullscreen #joystick{pointer-events:auto}
 </style>
 <body>
-<main id="gameShell" class="aa-hud intro">
+<main id="gameShell" class="aa-hud intro" data-electronics-shop>
 <header id="gameHeader"><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
 <div class="life-panel">
 <span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span class="creativity-part" aria-hidden="true">·</span><span class="meter-label creativity-part">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button>
@@ -331,6 +331,6 @@ window.addEventListener('error',event=>{
 <script src="main.js?v=gr8-banner16"></script>
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
-<script src="maze.js?v=gr8-banner16"></script>
+<script src="maze.js?v=gr8-electronics1"></script>
 </body>
 </html>
