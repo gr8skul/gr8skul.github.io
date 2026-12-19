@@ -68,7 +68,7 @@ function drawSumComputer(a,now){
  ctx.fillStyle='#002b03';ctx.fillRect(x+a.w*.243,y+a.h*.18,a.w*.475,a.h*.228);
  ctx.fillStyle=glitch&&Math.floor(now/70)%2?'#ffffff':'#aaff4e';
  ctx.font='bold '+Math.max(6,a.w*.044)+'px monospace';ctx.textAlign='left';ctx.textBaseline='middle';
- const lines=['SUNO is prompted:','slip-tunes','delivered'];
+ const lines=['SUNO is prompted:','SLOP-TUNES','delivered'];
  for(let i=0;i<lines.length;i++)ctx.fillText(lines[i],x+a.w*.255,y+a.h*(.215+i*.067),a.w*.452);
  if(glitch){for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#dfff8d':'#001000';ctx.fillRect(x+a.w*.25,y+a.h*(.17+(Math.sin(now/53+i)*.5+.5)*.26),a.w*.45,2*a.depth)}}
  if(a.s.phase==='fight'||glitch){const hp=1-a.s.hits/SUMONSTER_HITS;ctx.fillStyle='#2b252b';ctx.fillRect(a.x-a.w*.31,y-12,a.w*.62,6);ctx.fillStyle='#9be94e';ctx.fillRect(a.x-a.w*.31,y-12,a.w*.62*hp,6)}
