@@ -14,6 +14,8 @@ badAppleHealthFrameArt.src='assets/ui/bad-apple-health-frame.png?v=gr8-apple-pun
 const APPLE_PUNCH_WINDUP=240,APPLE_PUNCH_STRIKE=150,APPLE_PUNCH_RECOVERY=310,APPLE_PUNCH_INTERVAL=1450;
 const APPLE_HIT_RECOIL_MS=300,APPLE_HIT_RECOIL_DISTANCE=64,APPLE_HIT_SHOT_DELAY=850;
 const APPLE_BLOCK_RECOIL_MS=165,APPLE_BLOCK_RECOIL_DISTANCE=24,APPLE_BLOCK_SHOT_DELAY=215;
+// Slow only active arena locomotion; leave recoil, entrance, retreat and weapon timing intact.
+const APPLE_MOVE_SCALE=.75,APPLE_DODGE_SPEED=260*APPLE_MOVE_SCALE,APPLE_DODGE_TRAVEL=APPLE_DODGE_SPEED*.23;
 const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Image();
 badAppleBeamArt.src='assets/effects/apple-spiral-bolt.png?v=gr8-apple2';
 badAppleZapArt.src='assets/effects/apple-zap.png?v=gr8-apple2';
@@ -297,11 +299,11 @@ function dodgeBadApple(a,dt,now){
    const n=threats[0].note,heading=Math.atan2(n.dy,n.dx),b=badAppleBounds(a.feet),x=a.worldX-mazeDot.scroll;
    let best=0,choice=null;
    for(const turn of [2,-2,1,-1,3,-3]){
-    const angle=heading+turn*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),tx=x+dx*61,ty=a.feet+dy*61;
+    const angle=heading+turn*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),tx=x+dx*APPLE_DODGE_TRAVEL,ty=a.feet+dy*APPLE_DODGE_TRAVEL;
     if(tx<b.left||tx>b.right||ty<b.top||ty>b.bottom)continue;
     let score=0;
     for(const {note,ahead,side} of threats){
-     const shift=Math.min(61,ahead*260/420)*(dy*note.dx-dx*note.dy);
+     const shift=Math.min(APPLE_DODGE_TRAVEL,ahead*APPLE_DODGE_SPEED/420)*(dy*note.dx-dx*note.dy);
      score+=(Math.min(110,Math.abs(side+shift))-Math.abs(side))/ahead;
     }
     if(score>best){best=score;choice={dx,dy,until:now+230}}
@@ -311,7 +313,7 @@ function dodgeBadApple(a,dt,now){
  }
  const evade=a.evade;
  if(!evade||now>=evade.until)return false;
- if(!badAppleStep(a,evade.dx,evade.dy,260,dt,a.fireAt==null)){delete a.evade;return false}
+ if(!badAppleStep(a,evade.dx,evade.dy,APPLE_DODGE_SPEED,dt,a.fireAt==null)){delete a.evade;return false}
  return true;
 }
 function badApplePunchRange(a,facing,reach){
@@ -355,12 +357,12 @@ function steerBadApple(a,dt,now){
   a.stalkUntil=now+1350;a.nextStalkAt=now+3500+Math.random()*900;
  }
  if(now<(a.stalkUntil||0)&&d<=270*depth&&now>=(a.attackUntil||0)){
-  badAppleStep(a,dx/d,dy/d,144,dt);return;
+  badAppleStep(a,dx/d,dy/d,144*APPLE_MOVE_SCALE,dt);return;
  }
  if(!a.flank||now>=(a.flankUntil||0)){
   a.flank=a.flank?-a.flank:(Math.random()<.5?-1:1);a.flankUntil=now+1000+Math.random()*650;
  }
- // Farther away, run faster than GS; up close, circle and flank instead
+ // Farther away, pursue at a beatable pace; up close, circle and flank instead
  // of standing still or simply running directly into him.
  const ux=dx/d,uy=dy/d,radial=d>235?1:d<100?-.65:(d-165)/100;
  const tangent=(d>340?.13:.82)*a.flank;
@@ -371,7 +373,7 @@ function steerBadApple(a,dt,now){
   vx=ux*radial+uy*tangent;vy=uy*radial-ux*tangent;
   vx+=(W*.5-x)/Math.max(1,W)*.65;vy+=((b.top+b.bottom)/2-a.feet)/Math.max(1,b.bottom-b.top)*.65;
  }
- const speed=d>330?250:d>235?233:142,k=Math.hypot(vx,vy)||1;
+ const speed=(d>330?250:d>235?233:142)*APPLE_MOVE_SCALE,k=Math.hypot(vx,vy)||1;
  badAppleStep(a,vx/k,vy/k,speed,dt,a.fireAt==null);
 }
 function badAppleOnRescue(now){
