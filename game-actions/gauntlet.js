@@ -9,7 +9,7 @@ score.BadApples=0;actionPoints.BadApples=100;
 let gauntletLeaving=false;
 function gauntletState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.gauntlet:null}
 function gauntletCombat(){return gauntletState()?.phase==='combat'}
-function gauntletLocked(){return gauntletCombat()}
+function gauntletLocked(){return false} // the barrage is a scrolling chase, not an arena
 function gauntletCutscene(){return ['walkout','handoff'].includes(gauntletState()?.phase)}
 function roadPreludeFourState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.preludeFour:null}
 function recordPreludeFourSave(now,kind){
@@ -23,9 +23,10 @@ function startGauntlet(now){
  delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;
  if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
  mazeWave.arrivals=[];mazeWave.doors=[];mazeWave.nextDoor=0;
- spiders=[];robot=goblin=null;robotRespawnAt=goblinRespawnAt=0;notes.length=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;
- mazeDot.worldX=mazeDot.scroll+W*.44;mazeDot.x=W*.44;mazeDot.y=bcbWalkY();stopBarbieWalk();
- restoreBonusJoy();clearInputs();captureStoryRoundCheckpoint('gauntlet',now);return true;
+ spiders=[];robot=goblin=null;robotRespawnAt=goblinRespawnAt=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;
+ // Preserve the actual street position, pace, input, Joy, and notes.
+ mazeDot.walking=true;mazeDot.facing=1;
+ captureStoryRoundCheckpoint('gauntlet',now);return true;
 }
 function gauntletRoster(wave){
  return {spiders:wave<=3?wave:2*SPIDER_LIMIT,robot:wave>=5,goblin:wave>=6,apple:wave>=7};
@@ -61,6 +62,17 @@ function spawnGauntletApple(g,now){
  const x=d?.x??(hero.x<W/2?W-100:100);
  g.apple={worldX:x+mazeDot.scroll,feet:BCB_SHOP_HEIGHT+4,enterAt:now,entranceDone:false,walkClock:0,walking:true,facing:hero.x<x?-1:1,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:now+1900};
  g.appleAt=null;if(d)g.appleDoor={index:d.index,start:now-200,closeAt:now+850};
+}
+function gauntletCounterattack(dir){
+ const a=gauntletState()?.apple;if(!gauntletCombat()||!a||!dir)return;
+ const margin=BAD_APPLE_SPRITE_SIZE*badAppleDepth(a.feet)*.6;
+ const x=a.worldX-mazeDot.scroll;
+ if(dir>0?x>=-margin:x<=W+margin)return;
+ if(dir<0&&mazeDot.scroll<margin)return;
+ a.worldX=mazeDot.scroll+(dir>0?W+margin:-margin);
+ a.approach=dir;a.facing=-dir;a.walking=true;
+ delete a.punch;delete a.fireAt;delete a.recoil;delete a.evade;delete a.part;
+ a.hitUntil=0;a.attackUntil=0;
 }
 function gauntletDoorEvent(index,now){
  const d=gauntletState()?.appleDoor;
@@ -111,6 +123,13 @@ function updateGauntletApple(g,dt,now){
   if(!a.entranceDone){
    a.feet=BCB_SHOP_HEIGHT+4+44*recordClamp((now-a.enterAt)/500,0,1);a.walkClock+=dt*1000;
    if(now-a.enterAt>=750){a.entranceDone=true;a.walking=false}
+  }else if(a.approach){
+   const depth=badAppleDepth(a.feet),margin=BAD_APPLE_SPRITE_SIZE*depth*.47;
+   const x=a.worldX-mazeDot.scroll,target=a.approach>0?W-margin:margin;
+   const step=260*depth*dt,dx=target-x;
+   a.worldX+=Math.sign(dx)*Math.min(Math.abs(dx),step);
+   a.walkClock+=dt*1000;a.walking=true;a.facing=-a.approach;
+   if(Math.abs(dx)<=step){delete a.approach;a.nextAttackAt=now+800}
   }else{
    const recoil=advanceBadAppleRecoil(a,now)||now<a.hitUntil,punch=!recoil&&updateBadApplePunch(a,now);
    if(!recoil&&!punch)steerBadApple(a,dt,now);
@@ -160,8 +179,11 @@ function updateGauntlet(dt,now){
   return true;
  }
  if(g.phase!=='combat')return false;
- robotRespawnAt=goblinRespawnAt=0;stopBarbieWalk();
- if(bcbProtected()||mazeDot.auraStart!=null)return true;
+ robotRespawnAt=goblinRespawnAt=0;
+ if(bcbProtected()||mazeDot.auraStart!=null){updateMazeAura(now);updateBcbCycle(dt,now);return true}
+ // Barbie's normal gait and world position advance even while the player
+ // collects trophies or the next enemy group is waiting to enter.
+ updateBcbCycle(dt,now);
  if(mazeWave.sweepLoot)return true;
  if(g.defenses>=GAUNTLET_DEFENSES){startGauntletWalkout(g,now);return true}
  if(g.nextWaveAt!=null&&now>=g.nextWaveAt){startGauntletWave(g,now)}
