@@ -48,6 +48,7 @@ function resizeMaze(){
 function scaleMazePositions(ratio){
  if(typeof resizeBadAppleArena==='function'&&resizeBadAppleArena())return;
  if(typeof resizeRecordEncounter==='function'&&resizeRecordEncounter(ratio))return;
+ if(typeof resizeYouBoughtArena==='function'&&resizeYouBoughtArena(ratio))return;
  resizeWalkingTarget(ratio);
  for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[])]){
   if(!obj||(mazeMode===WALK_SELECTION&&(obj===hero||obj===robot||obj===goblin||spiders.includes(obj))))continue;
@@ -560,6 +561,7 @@ function stickClearance(){
 function scrollBom(oldX){
  if(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())return;
  if(typeof recordCameraLocked==='function'&&recordCameraLocked())return;
+ if(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())return;
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
  const dx=hero.x-oldX;
@@ -941,6 +943,7 @@ move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
  if(playerDead){hero.phase=0;return}
  if(typeof recordCutsceneActive==='function'&&recordCutsceneActive())return;
+ if(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())return;
  if((typeof badAppleControlsLocked==='function'&&badAppleControlsLocked())||mazeWave?.childEvacuation){hero.phase=0;return}
  const target=aim();
  if(target===null){
@@ -953,7 +956,7 @@ move=function(dt){
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
  const startEdge=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
- const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked());
+ const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked())||(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked());
  const leftEdge=mazeMode===WALK_SELECTION&&!locked?startEdge-Math.min(0,mazeDot.scroll):27;
  const gate=typeof badAppleIntroGateX==='function'?badAppleIntroGateX():Infinity;
  const rightEdge=mazeMode===WALK_SELECTION?Math.max(leftEdge,Math.min(W-27,gate-mazeDot.scroll)):W-27;
@@ -1117,6 +1120,10 @@ function drawBomCast(now){
   drawStreetMusicianShadows(performers);
   for(const a of performers)cast.push({feet:a.feet,draw:()=>drawStreetMusician(a,now)});
  }
+ const gazer=typeof youboughtGazerView==='function'?youboughtGazerView(now):null;
+ if(gazer&&youboughtGazerVisible(gazer)){
+  drawYouBoughtGazerShadow(gazer);cast.push({feet:gazer.feet,draw:()=>drawYouBoughtGazer(gazer)});
+ }
  const cyclist=typeof cyclistView==='function'?cyclistView(now):null;
  if(cyclist&&cyclistVisible(cyclist)){
   drawCyclistShadow(cyclist);
@@ -1152,6 +1159,7 @@ function drawBomCast(now){
  if(typeof drawBadAppleShots==='function')drawBadAppleShots(now);
  if(typeof drawBadAppleZaps==='function')drawBadAppleZaps(now);
  if(typeof drawCyclistReward==='function')drawCyclistReward(now);
+ if(typeof drawYouBoughtEruption==='function')drawYouBoughtEruption(now);
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
  if(typeof drawBadAppleHealth==='function')drawBadAppleHealth();
@@ -1323,7 +1331,7 @@ const bcbOriginalRewardUpdate=updateRoundClearEffects,bcbOriginalRewardDraw=draw
 updateRoundClearEffects=function(dt,now){bcbOriginalRewardUpdate(dt,now);updateBcbRewards(now)};
 // The celebration is a foreground performance, not a normal depth-sorted
 // pedestrian. Render her once, after all world trophies and combat effects.
-function bcbForegroundBarbie(){return bcbRewardMode()&&bcbProtected()&&!(typeof recordApproachActive==='function'&&recordApproachActive())}
+function bcbForegroundBarbie(){return bcbRewardMode()&&bcbProtected()&&!(typeof recordApproachActive==='function'&&recordApproachActive())&&!(typeof youboughtApproachActive==='function'&&youboughtApproachActive())}
 function drawBcbForegroundBarbie(now){
  if(!bcbForegroundBarbie()||mazeDot.x < -100||mazeDot.x > W+100)return;
  const feet=streetFeet(mazeDot),k=streetDepth(mazeDot);
@@ -1636,7 +1644,7 @@ function restoreBonusJoy(){
 }
 function bcbProtected(){
  return barbieStreetPresent()&&mazeActive&&mazeMode===WALK_SELECTION&&
-  ((typeof recordCutsceneActive==='function'&&recordCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
+  ((typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
 function liftMazeGirl(now){
  if(!barbieStreetPresent())return;
@@ -1729,6 +1737,7 @@ function updateMazeDot(dt,now){
   clearPausedBcbEnemies();updateBadAppleOpening(dt,now);return;
  }
  if(typeof updateRecordEncounter==='function'&&updateRecordEncounter(dt,now))return;
+ if(typeof updateYouBought==='function'&&updateYouBought(dt,now))return;
  if(typeof updateInterludeOne==='function')updateInterludeOne(now);
  if(bcbEnemySpawnsPaused()){
   clearPausedBcbEnemies();updateMazeAura(now);return updateBcbCycle(dt,now);
@@ -1812,7 +1821,7 @@ function captureBarbieCheckpoint(now=gameNow(),legacy=false){
     for(const name of ['crossing','auraStart','bonusHitAt','rockstarUntil','refillAfterSweep','nextBoostAt'])delete saved.mazeDot[name];
     saved.mazeWave.doors=[];saved.mazeWave.arrivals=[];saved.mazeWave.nextDoor=0;saved.mazeWave.nextSpiderAt=0;
     delete saved.mazeWave.sweepLoot;delete saved.mazeWave.extra;
-    for(const name of ['gentleSpiderAt','gentleSpiderStarted','sidewalkChild','nextSidewalkChildAt','nextSidewalkChildIndex','childEvacuation','dismissedMusicians','recordEncounter','interludeOne'])delete saved.mazeWave[name];
+    for(const name of ['gentleSpiderAt','gentleSpiderStarted','sidewalkChild','nextSidewalkChildAt','nextSidewalkChildIndex','childEvacuation','dismissedMusicians','recordEncounter','interludeOne','youbought'])delete saved.mazeWave[name];
     saved.spiders=[];saved.robot=null;saved.goblin=null;saved.robotBolts=[];saved.mazeGoblinSmokeShots=[];
     saved.spiderBursts=[];saved.robotBurst=null;saved.goblinBurst=null;
     saved.robotRespawnAt=0;saved.goblinRespawnAt=0;saved.goblinEatenNotes=[];

@@ -381,6 +381,7 @@ function setStreetMusicianPhone(a,phone,now){
  if(!phone){
   musicianRewardClouds.set(key,{seed:a.seed,start:now,random:musicianMix(a.seed,a.index^Math.floor(now))});
   const p=musicianBodyCenter(a);recordScore('MusicianRestore',p.x,p.y,now);
+  if(typeof recordInterludeSave==='function')recordInterludeSave(now);
   if(typeof badAppleIntroComplete==='function')badAppleIntroComplete();
   if(typeof badAppleOnRescue==='function')badAppleOnRescue(now);
  }

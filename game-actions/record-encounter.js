@@ -479,39 +479,29 @@ function resizeRecordEncounter(ratio){
  if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x-=delta;
  return true;
 }
-// The cry for help is a separate cinematic caption, NEVER canvas art.
-// Reserve actual space for it and scale the complete, frozen scene into
-// the remainder of the arena without changing any gameplay coordinates.
+// The PNGs sit INSIDE the upper-left storefront area. Keep the field at
+// its original scale and never move the scene or its characters.
 const recordHelpCaption=document.getElementById('recordHelpCaption');
 const recordHelpArena=document.getElementById('arena');
 function recordHelpLayout(rect,obstacles=[]){
- const w=rect.width,h=rect.height,gap=8,pad=6,ratio=640/368+640/248;
- const maxH=Math.min(74,Math.max(24,h*.125),(w-2*pad-gap)/ratio);
- if(w<=0||h<=0||maxH<=0)return null;
- const boxes=obstacles.filter(b=>b.left<w&&b.right>0&&b.top<h&&b.bottom>0);
- // Prefer the top, but use a clear bottom margin if the HUD fills the
- // top. A second pass permits a slightly deeper mat on small displays.
- for(const cap of [.24,.42]){
-  for(let size=maxH;size>=Math.min(18,maxH);size-=2){
-   const width=size*ratio+gap;
-   const xs=[(w-width)/2,...boxes.map(b=>b.right+pad),...boxes.map(b=>b.left-width-pad),pad,w-width-pad];
-   for(const edge of ['top','bottom']){
-    const ys=edge==='top'?[pad,...boxes.map(b=>Math.max(pad,b.bottom+pad))]:
-     [h-size-pad,...boxes.map(b=>Math.min(h-size-pad,b.top-size-pad))];
-    ys.sort((a,b)=>edge==='top'?a-b:b-a);
-    for(const y of ys)for(const x of xs){
-     const reserve=edge==='top'?y+size+pad:h-y+pad;
-     if(x<pad-.01||x+width>w-pad+.01||y<pad-.01||y+size>h-pad+.01||reserve>h*cap)continue;
-     if(boxes.some(b=>b.left<x+width+2&&b.right>x-2&&b.top<y+size+2&&b.bottom>y-2))continue;
-     return {x,y,size,gap,width,reserve,offset:edge==='top'?reserve:0,scale:(h-reserve)/h,edge};
-    }
-   }
+ const w=rect.width,h=rect.height,pad=Math.max(6,w*.018),gap=7,ratio=640/368+640/248;
+ if(w<=0||h<=0)return null;
+ const rightLimit=w*.55,band=h*.25;
+ const maxH=Math.min(76,h*.12,(rightLimit-pad*2-gap)/ratio);
+ for(let size=maxH;size>=Math.min(16,maxH);size-=2){
+  const width=size*ratio+gap;
+  const xs=[pad,...obstacles.map(b=>b.right+6)].sort((a,b)=>a-b);
+  const ys=[pad,...obstacles.map(b=>Math.max(pad,b.bottom+6))].sort((a,b)=>a-b);
+  for(const x of xs)for(const y of ys){
+   if(x<pad||x+width>rightLimit||y+size>band)continue;
+   if(obstacles.some(b=>b.left<x+width+2&&b.right>x-2&&b.top<y+size+2&&b.bottom>y-2))continue;
+   return {x,y,size,gap,width};
   }
  }
- // Even on a viewport almost entirely covered by HUD, the caption
- // must never be painted over the game scene itself.
- const size=Math.min(maxH,h*.11),width=size*ratio+gap,reserve=size+2*pad;
- return {x:(w-width)/2,y:pad,size,gap,width,reserve,offset:reserve,scale:Math.max(.1,(h-reserve)/h),edge:'top'};
+ // On exceptionally short displays stay inside the field and in the
+ // upper-left storefront, rather than adding any matte or scaling.
+ const size=Math.max(8,Math.min(maxH,h*.078));
+ return {x:pad,y:Math.max(pad,h*.15),size,gap,width:size*ratio+gap};
 }
 function recordHelpObstacles(rect){
  const boxes=[];
@@ -523,11 +513,7 @@ function recordHelpObstacles(rect){
  return boxes;
 }
 function hideRecordHelpCaption(){
- if(!recordHelpCaption||!recordHelpArena)return;
- recordHelpCaption.hidden=true;
- recordHelpArena.classList.remove('record-help-cinematic');
- recordHelpArena.style.removeProperty('--record-help-offset');
- recordHelpArena.style.removeProperty('--record-help-scale');
+ if(recordHelpCaption)recordHelpCaption.hidden=true;
 }
 function syncRecordHelp(now){
  if(!recordHelpCaption||!recordHelpArena)return;
@@ -536,14 +522,10 @@ function syncRecordHelp(now){
   if(!recordHelpCaption.hidden)hideRecordHelpCaption();
   return;
  }
- const rect=recordHelpArena.getBoundingClientRect(),p=recordHelpLayout(rect,recordHelpObstacles(rect));
+ const rect=canvas.getBoundingClientRect(),arena=recordHelpArena.getBoundingClientRect();
+ const p=recordHelpLayout(rect,recordHelpObstacles(rect));
  if(!p){hideRecordHelpCaption();return}
- // The fatal strike already holds the game in its hit pose: make a
- // cinematic wide shot only during these two sequential title images.
- recordHelpArena.classList.add('record-help-cinematic');
- recordHelpArena.style.setProperty('--record-help-offset',p.offset+'px');
- recordHelpArena.style.setProperty('--record-help-scale',String(p.scale));
- Object.assign(recordHelpCaption.style,{left:p.x+'px',top:p.y+'px',height:p.size+'px',gap:p.gap+'px'});
+ Object.assign(recordHelpCaption.style,{left:(p.x+rect.left-arena.left)+'px',top:(p.y+rect.top-arena.top)+'px',height:p.size+'px',gap:p.gap+'px'});
  recordHelpCaption.hidden=false;
  const age=now-r.helpAt;
  for(const [i,art] of Array.from(recordHelpCaption.children).entries()){

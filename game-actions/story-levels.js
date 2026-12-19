@@ -18,19 +18,25 @@ function enterSpodderDie(now,checkpoint=true){
  updateRecordApproach(record,record.duration,now);
  if(checkpoint)captureBarbieCheckpoint(now);
 }
-function enterInterludeOne(now){
+function enterInterludeOne(now,checkpoint=true){
  enterSpodderDie(now,false);
  const record=recordState();
  record.phase='done';record.completedAt=now;record.saxReleaseAt=now-2000;
  mazeDot.walking=true;mazeDot.stride=0;
  restoreBonusJoy();hero.phase=0;
  initInterludeOne(now);
+ if(checkpoint)captureBarbieCheckpoint(now);
+}
+function enterYouBought(now){
+ enterInterludeOne(now,false);
+ prepareYouBoughtEncounter(now);
  captureBarbieCheckpoint(now);
 }
 const STORY_LEVELS=[
  {id:'bad-apple',label:'Bad Apple',enter:null},
  {id:'spodder-die',label:'Spodder Die',enter:enterSpodderDie},
- {id:'interlude-1',label:'Interlude 1',enter:enterInterludeOne}
+ {id:'interlude-1',label:'Interlude 1',enter:enterInterludeOne},
+ {id:'youbought',label:'YouBought',enter:enterYouBought}
 ];
 const storyLevelSelect=document.getElementById('storyLevel');
 if(storyLevelSelect&&gameShell.hasAttribute('data-bad-apple-intro')){

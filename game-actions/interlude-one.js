@@ -16,7 +16,7 @@ function scheduleCyclist(s,now,first=false){s.nextAt=now+(first?3000+Math.random
 function initInterludeOne(now){
  if(!interludeOneActive())return null;
  if(!mazeWave.interludeOne){
-  mazeWave.interludeOne={startedAt:now,serial:0,rider:null,flurry:null};
+  mazeWave.interludeOne={startedAt:now,serial:0,rider:null,flurry:null,savedPeople:0};
   scheduleCyclist(mazeWave.interludeOne,now,true);
  }
  return mazeWave.interludeOne;
@@ -50,6 +50,7 @@ function updateInterludeOne(now){
   }
   return;
  }
+ if(mazeWave.youbought||s.nextRoundAt!=null)return;
  if(s.nextAt==null)scheduleCyclist(s,now,true);
  if(now<s.nextAt||bcbProtected()||bcbSpawnsLocked())return;
  const facing=mazeWave.runDir<0&&mazeDot.scroll>90?1:-1;
@@ -113,6 +114,7 @@ function cheerCyclist(id,now){
  s.flurry={at:now,worldX:p.x+mazeDot.scroll,y:p.y,depth:a.depth,
   facing:a.facing,seed:Math.floor(Math.random()*4294967296)};
  recordScore('CyclistCheer',p.x,p.y,now);
+ if(typeof recordInterludeSave==='function')recordInterludeSave(now);
  return true;
 }
 function resolveCyclistNoteHit(n,x0,y0,now){
