@@ -5,6 +5,10 @@ const RECORD_ENCOUNTER_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
 const recordSaxArt=new Image();
 recordSaxArt.src='assets/characters/musicians/record-saxophone.png';
 const RECORD_JIGGLE_MS=560,RECORD_OPEN_MS=390,RECORD_ENTRY_MS=510,RECORD_SPAWN_MS=280;
+// A player actively fighting the ground spiders keeps the normal kill-driven
+// progression. Ignoring the crowd (even while hitting the guardian) for
+// eight seconds increases the live population to the next wave target.
+const RECORD_IDLE_PRESSURE_MS=8000;
 // All introduction/release clocks use gameplay time, not wall time.
 const RECORD_SAX_PLAY_MS=1100,RECORD_WEB_DROP_MS=400,RECORD_WEB_WRAP_MS=620,RECORD_SAX_LIFT_MS=900,RECORD_HANG_DESCENT_MS=1050;
 const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRAP_MS+RECORD_SAX_LIFT_MS;
@@ -62,10 +66,22 @@ function recordNextWaveSize(previous){
  while(next<=previous&&next<Number.MAX_SAFE_INTEGER)next=Math.min(Number.MAX_SAFE_INTEGER,next*2-5);
  return next;
 }
-function startRecordWave(r,now){
- r.phase='wave';r.wave=recordNextWaveSize(r.wave||0);r.spawned=0;r.doorStart=now;
+function startRecordWave(r,now,carryOver=0){
+ r.phase='wave';r.wave=recordNextWaveSize(r.wave||0);
+ // A cleared wave starts from zero. A timed escalation keeps every live
+ // spider and adds only the difference to the new target, rather than
+ // dumping a whole second wave on top of the old one.
+ r.spawned=Math.min(r.wave,carryOver);r.doorStart=now;
  r.nextSpawnAt=now+RECORD_JIGGLE_MS+RECORD_OPEN_MS;
- delete r.nextWaveAt;delete r.lastSpawnAt;
+ delete r.nextWaveAt;delete r.lastSpawnAt;delete r.pressureAt;
+}
+function noteRecordGroundEngagement(s,now){
+ const r=recordState();
+ if(r?.phase==='wave'&&r.floodAt==null&&s?.recordSpider&&!s.recordSuspended){
+  // Ground hits and kills reset the inactivity clock; guardian hits never
+  // do. A player who goes back to simply running can be pressured again.
+  r.pressureAt=now+RECORD_IDLE_PRESSURE_MS;
+ }
 }
 function updateRecordApproach(r,dt,now){
  const b=mazeDot;
@@ -159,6 +175,7 @@ function triggerRecordHangingSpiderHit(s,now){
 const recordOriginalSpiderHitPose=showSpiderHitPose;
 showSpiderHitPose=function(s,now){
  if(triggerRecordHangingSpiderHit(s,now))return;
+ noteRecordGroundEngagement(s,now);
  return recordOriginalSpiderHitPose(s,now);
 };
 // Only the special guardian's direct-note defeat triggers the alternate
@@ -170,12 +187,13 @@ burstSpider=function(s,now){
  if(s?.recordSuspended&&s.id===r?.hangingId&&s.hp<=0&&['wave','webHit'].includes(r.phase)){
   startRecordGuardianVictory(r,now);return;
  }
+ noteRecordGroundEngagement(s,now);
  return recordOriginalSpiderBurst(s,now);
 };
 function startRecordGuardianVictory(r,now){
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);
  r.phase='guardianWin';r.guardianWinAt=now;r.victory='guardian';
- delete r.nextWaveAt;delete r.nextSpawnAt;
+ delete r.nextWaveAt;delete r.nextSpawnAt;delete r.pressureAt;
  // Every remaining actor explodes exactly once, including the guardian.
  // Stop the flood before bursting the roster, not after the next frame.
  for(const s of [...spiders])recordOriginalSpiderBurst(s,now);
@@ -234,7 +252,7 @@ function updateRecordWave(r,now){
  r.saxCaptured=true;positionRecordGuardian(r,now);
  if(r.floodAt==null&&life<=RECORD_FLOOD_JOY){
   r.floodFromOpen=recordDoorEvent(r.shopIndex,now)?.openness||0;
-  r.floodAt=now;r.nextSpawnAt=now;delete r.nextWaveAt;
+  r.floodAt=now;r.nextSpawnAt=now;delete r.nextWaveAt;delete r.pressureAt;
  }
  if(r.floodAt!=null){
   // Never close the door between batches from here until Barbie intervenes.
@@ -249,10 +267,19 @@ function updateRecordWave(r,now){
  if(r.spawned<r.wave&&now>=r.nextSpawnAt&&recordGroundCount()<RECORD_LIVE_LIMIT){
   spawnRecordSpider(r,now);r.nextSpawnAt=now+RECORD_SPAWN_MS;
  }
- if(r.spawned===r.wave&&recordGroundCount()===0){
+ if(r.spawned<r.wave)return;
+ const live=recordGroundCount();
+ if(live===0){
+  delete r.pressureAt;
   r.nextWaveAt??=Math.max(now+650,(r.lastSpawnAt||now)+RECORD_ENTRY_MS+400);
   if(now>=r.nextWaveAt)startRecordWave(r,now);
+  return;
  }
+ // Let the current group completely exit the doorway before starting the
+ // idle-pressure clock. Existing saves get a fresh grace window on load.
+ const readyAt=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS;
+ r.pressureAt=Math.max(r.pressureAt??Math.max(now,readyAt)+RECORD_IDLE_PRESSURE_MS,readyAt+RECORD_IDLE_PRESSURE_MS);
+ if(now>=r.pressureAt)startRecordWave(r,now,live);
 }
 function recordSpiderIngress(s,now){
  const e=s.recordIngress;if(!e)return false;
@@ -350,11 +377,11 @@ function beginRecordRescue(now,attacker){
  if(typeof beginChildEvacuation==='function')beginChildEvacuation(now);
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);
  r.phase='help';r.helpAt=now;r.attackerId=attacker?.id;
+ delete r.pressureAt;
  if(attacker?.contactStrike)attacker.contactStrike.start=now-ENEMY_CONTACT_STRIKE_MS*.34;
  r.rescueFromWorld=mazeDot.worldX;
- const heroWorld=hero.x+mazeDot.scroll;
- r.rescueGoalWorld=mazeDot.scroll+recordClamp(hero.x+(hero.x<W/2?78:-78),105,W-105);
- r.rescueHeroWorld=heroWorld;
+ r.rescueGoalWorld=recordRescueCenterWorld();
+ r.rescueHeroWorld=hero.x+mazeDot.scroll;
  stopBarbieWalk();mazeDot.rings=[];mazeDot.rescueUntil=0;
  notes.length=0;clearInputs();hero.phase=0;
  // GS remains alive but in his existing struck PNG. No shirt, game-over
@@ -363,11 +390,28 @@ function beginRecordRescue(now,attacker){
  updateLifeDisplay();
  return true;
 }
+function recordRescueCenterWorld(){return mazeDot.scroll+W/2}
+function positionRecordRescueBarbie(r,now){
+ const b=mazeDot;
+ // Recompute against the current width: old saves, resizing, and rotating
+ // a phone all lead to the same horizontally centered foreground reveal.
+ r.rescueGoalWorld=recordRescueCenterWorld();
+ if(r.phase!=='defense')return;
+ if(b.crossing){
+  const t=recordEase(recordClamp((now-b.walkAt)/BCB_CROSS_MS,0,1));
+  b.worldX=b.crossing==='back'?
+   r.rescueGoalWorld+(r.rescueFromWorld-r.rescueGoalWorld)*t:
+   r.rescueFromWorld+(r.rescueGoalWorld-r.rescueFromWorld)*t;
+ }else if(!b.walking)b.worldX=r.rescueGoalWorld;
+ b.x=b.worldX-b.scroll;
+}
 function startRecordDefense(r,now){
  r.phase='defense';r.defenseAt=now;
+ r.rescueGoalWorld=recordRescueCenterWorld();
  const b=mazeDot;
  b.bonusHitAt=now;b.stage=0;b.lowerAt=0;b.crossing='out';b.walkAt=now;b.walkStep=0;
- // Part the crowd away from the path between her sidewalk mark and GS.
+ // Part the crowd away from the path between her sidewalk mark and
+ // her fixed center-stage reveal, irrespective of GS’s frozen position.
  const low=Math.min(r.rescueFromWorld,r.rescueGoalWorld)-mazeDot.scroll;
  const high=Math.max(r.rescueFromWorld,r.rescueGoalWorld)-mazeDot.scroll;
  const mid=(low+high)/2;
@@ -390,15 +434,9 @@ function updateRecordRescue(r,dt,now){
   return;
  }
  const b=mazeDot;
- // The existing cross/reveal/reverse/return sprite cycle is reused, but
- // Barbie crosses diagonally toward GS while the spiders part for her.
- if(b.crossing){
-  const t=recordEase(recordClamp((now-b.walkAt)/BCB_CROSS_MS,0,1));
-  b.worldX=b.crossing==='back'?
-   r.rescueGoalWorld+(r.rescueFromWorld-r.rescueGoalWorld)*t:
-   r.rescueFromWorld+(r.rescueGoalWorld-r.rescueFromWorld)*t;
-  b.x=b.worldX-b.scroll;
- }
+ // Reuse the foreground walk/reveal/reverse/return frames, but always
+ // perform the rescue at center stage, never next to the player.
+ positionRecordRescueBarbie(r,now);
  updateMazeAura(now);
  if(r.saxReleaseAt==null&&b.boomUntil&&spiders.length===0)r.saxReleaseAt=now;
  updateBcbCycle(dt,now);
@@ -435,9 +473,7 @@ function resizeRecordEncounter(ratio){
  }else b.scroll=recordLockScroll(r);
  const delta=b.scroll-oldScroll;
  b.x=b.worldX-b.scroll;hero.x=recordClamp(heroWorld-b.scroll,27,W-27);
- if(recordRescueActive()){
-  r.rescueGoalWorld=b.scroll+recordClamp(hero.x+(hero.x<W/2?78:-78),105,W-105);
- }
+ if(recordRescueActive())positionRecordRescueBarbie(r,gameNow());
  for(const s of spiders){s.x-=delta;if(!s.recordIngress&&!s.recordSuspended)recordClampSpider(s)}
  for(const note of notes)for(const key of ['x','startX','targetX'])if(Number.isFinite(note[key]))note[key]-=delta;
  if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x-=delta;
