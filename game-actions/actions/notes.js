@@ -116,7 +116,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
   const gazer=typeof selectYouBoughtGazer==='function'?selectYouBoughtGazer(targetPoint,now):null;
   if(gazer&&(!musician||gazer.feet>=musician.feet)&&(!cyclist||gazer.feet>=cyclist.feet)){
    const p=youboughtPhonePoint(gazer);
-   shot.youboughtLock={gazerWorld:gazer.s.gazerWorld,startDepth:streetDepth(hero),distance:Math.max(1,Math.hypot(p.x-shot.x,p.y-shot.y))};
+   shot.youboughtLock={offerId:gazer.s.offerId,gazerWorld:gazer.s.gazerWorld,startDepth:streetDepth(hero),distance:Math.max(1,Math.hypot(p.x-shot.x,p.y-shot.y))};
   }
   else if(cyclist&&(!musician||cyclist.feet>musician.feet)){
    const p=cyclistBody(cyclist);

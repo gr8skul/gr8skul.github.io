@@ -654,7 +654,7 @@ function shopDoor(index){
  return {index,tile,x:index*BCB_SHOP_WIDTH+(left+width/2)*k-mazeDot.scroll,y:top*k,w:width*k,h:height*k};
 }
 function drawShopDoor(i,art,shopX,now){
- const event=(typeof recordDoorEvent==='function'?recordDoorEvent(i,now):null)||mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
+ const event=(typeof youboughtDoorEvent==='function'?youboughtDoorEvent(i,now):null)||(typeof recordDoorEvent==='function'?recordDoorEvent(i,now):null)||mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
  if(!event)return;
  const t=now-event.start;
  if(event.jiggle!=null){

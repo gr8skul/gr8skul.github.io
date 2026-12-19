@@ -5,7 +5,8 @@
 const youboughtGazerArt=new Image(),youboughtBurstArt=new Image();
 youboughtGazerArt.src='assets/characters/youbought/phone-gazer-sprites.png?v=gr8-youbought1';
 youboughtBurstArt.src='assets/effects/phone-eruption.png?v=gr8-youbought1';
-const YOUBOUGHT_REQUIRED_SAVES=3,YOUBOUGHT_REWARD_WAIT_MS=2700,YOUBOUGHT_ERUPT_MS=1150;
+const YOUBOUGHT_FIRST_KIDS=4,YOUBOUGHT_FIRST_CYCLISTS=1,YOUBOUGHT_REPEAT_SAVES=4;
+const YOUBOUGHT_ERUPT_MS=1150,YOUBOUGHT_COUPLE_DELAY=270,YOUBOUGHT_ENTER_MS=740,YOUBOUGHT_CLOSE_MS=420;
 const YOUBOUGHT_CELL=400,YOUBOUGHT_ANCHOR_X=134,YOUBOUGHT_GROUND_Y=382,YOUBOUGHT_SIZE=184;
 let youboughtAlphaMask;
 function youboughtEnabled(){
@@ -13,41 +14,71 @@ function youboughtEnabled(){
   mazeWave?.recordEncounter?.phase==='done'&&!!mazeWave.appleIntro?.barbieUnlocked;
 }
 function youboughtState(){return youboughtEnabled()?mazeWave.youbought:null}
-function youboughtApproachActive(){return youboughtState()?.phase==='approach'}
-function youboughtCutsceneActive(){return ['approach','eruption'].includes(youboughtState()?.phase)}
-function youboughtCameraLocked(){return ['approach','gazer','eruption','combat'].includes(youboughtState()?.phase)}
-function recordInterludeSave(now){
- if(!youboughtEnabled()||youboughtState())return;
- const s=initInterludeOne(now);
- if(!s)return;
- s.savedPeople=(s.savedPeople||0)+1;
- // Count only successful restorations in this interlude, never raw hits
- // or score carried over from the Bad Apple opening.
- if(s.savedPeople>=YOUBOUGHT_REQUIRED_SAVES)s.nextRoundAt??=now+YOUBOUGHT_REWARD_WAIT_MS;
+function youboughtOfferActive(){return ['offered','gazer','approach'].includes(youboughtState()?.phase)}
+function youboughtApproachActive(){return youboughtState()?.phase==='eruption'&&!youboughtState()?.barbieReady}
+function youboughtCutsceneActive(){return youboughtState()?.phase==='eruption'}
+function youboughtCameraLocked(){return ['eruption','combat','departure'].includes(youboughtState()?.phase)}
+// Old saves contained only an aggregate number: do not pretend those
+// rescues were a known mix of children and cyclists. Preserve existing
+// offered/finished encounters, but count new typed rescues accurately.
+function youboughtInterludeCounts(now){
+ const i=initInterludeOne(now);
+ if(!i)return null;
+ i.savedKids??=0;i.savedCyclists??=0;i.sinceOffer??=0;i.offerSerial??=0;
+ delete i.nextRoundAt;
+ return i;
 }
-function youboughtArenaScroll(s){return Math.max(0,s.gazerWorld-W*.68)}
-function youboughtBarbieMark(s){return youboughtArenaScroll(s)+W*.37}
-function youboughtHeroMark(s){return youboughtArenaScroll(s)+W*.21}
+function recordInterludeSave(now,kind){
+ if(!youboughtEnabled()||!['kid','cyclist'].includes(kind))return;
+ const existing=youboughtState();
+ if(existing&&!youboughtOfferActive())return;
+ const i=youboughtInterludeCounts(now);if(!i)return;
+ if(kind==='kid')i.savedKids++;else i.savedCyclists++;
+ i.savedPeople=(i.savedPeople||0)+1;
+ if(existing||i.offerSerial>0){
+  if(++i.sinceOffer>=YOUBOUGHT_REPEAT_SAVES)prepareYouBoughtEncounter(now);
+ }else if(i.savedKids>=YOUBOUGHT_FIRST_KIDS&&i.savedCyclists>=YOUBOUGHT_FIRST_CYCLISTS){
+  prepareYouBoughtEncounter(now);
+ }
+}
+// Actual doorway coordinates, including the varying off-center doors
+// of the randomized storefronts.
+function youboughtNearbyDoors(worldX){
+ const center=Math.floor(worldX/BCB_SHOP_WIDTH),doors=[];
+ for(let j=Math.max(0,center-2);j<=Math.max(0,center+2);j++){
+  const door=shopDoor(j);doors.push({...door,worldX:door.x+mazeDot.scroll});
+ }
+ return doors;
+}
+function youboughtNearestDoor(worldX){
+ return youboughtNearbyDoors(worldX).sort((a,b)=>Math.abs(a.worldX-worldX)-Math.abs(b.worldX-worldX))[0];
+}
 function prepareYouBoughtEncounter(now){
- if(!youboughtEnabled()||youboughtState())return false;
- const b=mazeDot,oldScroll=b.scroll;
- // The gazer already exists just beyond the right edge; the camera
- // reveals him as the new round settles into a fixed street scene.
- const gazerWorld=oldScroll+W+115;
- const s=mazeWave.youbought={phase:'approach',startedAt:now,elapsed:0,gazerWorld,depthFraction:.12,
-  fromScroll:oldScroll,fromHeroWorld:hero.x+oldScroll,fromHeroY:hero.y};
- const targetScroll=youboughtArenaScroll(s);
- // If Barbie has walked miles ahead/behind, she enters from that side
- // offscreen. A visible Barbie always travels from her actual position.
- s.fromBarbieWorld=recordClamp(b.worldX,oldScroll-135,targetScroll+W+135);
- s.duration=Math.max(1.6,Math.abs(targetScroll-oldScroll)/185,
-  Math.abs(s.fromHeroWorld-youboughtHeroMark(s))/170,
-  Math.abs(s.fromBarbieWorld-youboughtBarbieMark(s))/170);
- b.worldX=s.fromBarbieWorld;b.x=b.worldX-oldScroll;b.y=bcbWalkY();
- b.walking=true;b.facing=youboughtBarbieMark(s)>=b.worldX?1:-1;b.stride=0;
- // Leave the previous scored reward on screen long enough before the
- // transition, then start this chapter without leftover hostile shots.
- notes.length=0;clearInputs();hero.phase=0;robotRespawnAt=goblinRespawnAt=0;
+ if(!youboughtEnabled()||(youboughtState()&&!youboughtOfferActive()))return false;
+ const i=youboughtInterludeCounts(now);if(!i)return false;
+ const scroll=mazeDot.scroll,heroWorld=hero.x+scroll,dir=mazeWave.runDir<0?-1:1;
+ const preferred=scroll+recordClamp(hero.x+dir*W*.30,95,W-130);
+ // The civilian is a real world-space sidewalk actor, not a locked scene.
+ // Place him beside a visible doorway in the direction of travel, without
+ // blocking the doorway or overlapping Barbie.
+ const candidates=[];
+ const neighbors=typeof visibleStreetMusicians==='function'?visibleStreetMusicians(now).map(a=>a.worldX):[];
+ for(const door of youboughtNearbyDoors(preferred)){
+  if(door.x<50||door.x>W-55)continue;
+  for(const side of [-1,1]){
+   const x=door.worldX+side*118,screen=x-scroll;
+   if(screen<75||screen>W-110||x<70)continue;
+   const avoidBarbie=Math.max(0,125-Math.abs(x-mazeDot.worldX))*4;
+   const avoidHero=Math.max(0,115-Math.abs(x-heroWorld))*2;
+   const old=youboughtState(),avoidOld=old&&Math.abs(x-old.gazerWorld)<55?180:0;
+   const avoidNeighbors=neighbors.reduce((cost,n)=>cost+Math.max(0,100-Math.abs(x-n))*2,0);
+   candidates.push({x,cost:Math.abs(x-preferred)+avoidBarbie+avoidHero+avoidOld+avoidNeighbors});
+  }
+ }
+ candidates.sort((a,b)=>a.cost-b.cost);
+ const worldX=candidates[0]?.x??Math.max(75,preferred);
+ const serial=++i.offerSerial;i.sinceOffer=0;
+ mazeWave.youbought={phase:'offered',offerId:serial,startedAt:now,gazerWorld:worldX,depthFraction:.12};
  return true;
 }
 function shiftYouBoughtCamera(delta){
@@ -58,43 +89,87 @@ function shiftYouBoughtCamera(delta){
   for(const key of ['x','startX','targetX'])if(Number.isFinite(a[key]))a[key]-=delta;
  }
 }
-function updateYouBoughtApproach(s,dt,now){
- const b=mazeDot,oldScroll=b.scroll,oldHero=hero.x+b.scroll,oldBarbie=b.worldX;
- s.elapsed=Math.min(s.duration,s.elapsed+Math.max(0,dt));
- const p=recordEase(recordClamp(s.elapsed/s.duration,0,1)),target=youboughtArenaScroll(s);
- b.scroll=s.fromScroll+(target-s.fromScroll)*p;
- const heroWorld=s.fromHeroWorld+(youboughtHeroMark(s)-s.fromHeroWorld)*p;
- hero.x=heroWorld-b.scroll;hero.y=s.fromHeroY+(BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.53-streetOffset(hero)-s.fromHeroY)*p;
- b.worldX=s.fromBarbieWorld+(youboughtBarbieMark(s)-s.fromBarbieWorld)*p;
- b.x=b.worldX-b.scroll;b.y=bcbWalkY();b.walking=true;
- if(Math.abs(b.worldX-oldBarbie)>.001){b.facing=b.worldX>=oldBarbie?1:-1;b.stride=(b.stride+Math.abs(b.worldX-oldBarbie)*8)%1040}
- if(Math.abs(heroWorld-oldHero)>.001){setFacing(heroWorld>=oldHero?1:-1,0);hero.phase+=Math.abs(heroWorld-oldHero)*15/215}
+function youboughtFightScroll(s,heroWorld){
+ const door=s.couple?.doorWorldX??s.gazerWorld;
+ const min=Math.min(door,s.gazerWorld,heroWorld),max=Math.max(door,s.gazerWorld,heroWorld);
+ const low=Math.max(0,max-W+78),high=Math.max(0,min-78);
+ return low<=high?recordClamp(mazeDot.scroll,low,high):Math.max(0,recordClamp(s.gazerWorld-W*.58,heroWorld-W+40,heroWorld-40));
+}
+function youboughtBarbieTarget(s){
+ const door=s.couple.doorWorldX,scroll=s.lockScroll;
+ // Choose an unoccupied sidewalk mark close to her side of the scene.
+ // Neither the couple nor their shop threshold is blocked by Barbie.
+ const marks=[.18,.34,.50,.66,.82].map(f=>scroll+W*f);
+ const cost=x=>Math.abs(x-mazeDot.worldX)+Math.max(0,155-Math.abs(x-door))*8+Math.max(0,150-Math.abs(x-s.gazerWorld))*8;
+ return marks.sort((a,b)=>cost(a)-cost(b))[0];
+}
+function youboughtStartBarbieWalk(s){
+ const b=mazeDot;
+ s.barbieTargetWorld=youboughtBarbieTarget(s);
+ // A distant Barbie enters from her original side, just outside the
+ // visible field. A visible Barbie always walks from her real position.
+ b.worldX=recordClamp(b.worldX,Math.min(b.scroll,s.lockScroll)-125,Math.max(b.scroll,s.lockScroll)+W+125);
+ b.x=b.worldX-b.scroll;b.y=bcbWalkY();b.walking=true;b.stride=0;
+ b.facing=s.barbieTargetWorld>=b.worldX?1:-1;s.barbieReady=false;
+}
+function updateYouBoughtArrival(s,dt,now){
+ const b=mazeDot,oldScroll=b.scroll,p=recordEase(recordClamp((now-s.eruptAt)/520,0,1));
+ b.scroll=s.fromScroll+(s.lockScroll-s.fromScroll)*p;
+ hero.x=recordClamp(s.heroWorld-b.scroll,27,W-27);
  shiftYouBoughtCamera(b.scroll-oldScroll);
- if(s.elapsed<s.duration)return;
- b.scroll=target;b.worldX=youboughtBarbieMark(s);b.x=b.worldX-b.scroll;b.y=bcbWalkY();
- hero.x=youboughtHeroMark(s)-b.scroll;hero.phase=0;setFacing(0,1);
- stopBarbieWalk();notes.length=0;clearInputs();s.phase='gazer';s.readyAt=now;
+ if(!s.barbieReady){
+  const delta=s.barbieTargetWorld-b.worldX,step=Math.min(Math.abs(delta),150*Math.max(0,dt));
+  if(step){b.facing=delta>0?1:-1;b.worldX+=Math.sign(delta)*step;b.stride=(b.stride+step*8)%1040;b.walking=true}
+  if(Math.abs(s.barbieTargetWorld-b.worldX)<=.5){b.worldX=s.barbieTargetWorld;stopBarbieWalk();s.barbieReady=true}
+ }
+ b.x=b.worldX-b.scroll;b.y=bcbWalkY();
+}
+function youboughtCoupleRoute(s,now){
+ const door=youboughtNearestDoor(s.gazerWorld),depth=streetScaleAt(s.depthFraction,false),base=YOUBOUGHT_SIZE*depth;
+ const facing=door.worldX>=s.gazerWorld?1:-1;
+ const targetX=door.worldX-facing*.16*YOUBOUGHT_SIZE*streetScaleAt(.025,false);
+ const walkMs=Math.max(650,Math.abs(targetX-s.gazerWorld)/(83*depth)*1000);
+ const walkAt=now+YOUBOUGHT_COUPLE_DELAY,enterAt=walkAt+walkMs,insideAt=enterAt+YOUBOUGHT_ENTER_MS;
+ return {doorIndex:door.index,doorWorldX:door.worldX,doorWidth:door.w,facing,targetX,
+  walkAt,enterAt,insideAt,doorAt:Math.max(walkAt,enterAt-450),closeAt:insideAt+YOUBOUGHT_CLOSE_MS,base};
+}
+function youboughtDoorEvent(index,now){
+ const c=youboughtState()?.couple;
+ if(!c||c.doorIndex!==index||now<c.doorAt||now>=c.closeAt)return null;
+ return {start:c.doorAt,openness:recordClamp(Math.min((now-c.doorAt)/390,(c.closeAt-now)/YOUBOUGHT_CLOSE_MS),0,1)};
 }
 function youboughtGazerView(now){
  const s=youboughtState();if(!s)return null;
- const depth=streetScaleAt(s.depthFraction,false),size=YOUBOUGHT_SIZE*depth;
- const feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*s.depthFraction;
- const happy=s.eruptAt!=null&&now-s.eruptAt>=270;
- const age=happy?Math.max(0,now-s.eruptAt-270):Math.max(0,now-s.startedAt);
- // The joyful couple walk hand in hand toward the right, steadily
- // alternating the two approved sprite frames at a matching walking pace.
- const worldX=s.gazerWorld+(happy?age/1000*46*depth:0);
- const frame=(happy?2:0)+Math.floor(age/(happy?230:330))%2;
- const x=worldX-mazeDot.scroll;
- return {s,depth,size,feet,x,worldX,frame,happy,left:x-size*YOUBOUGHT_ANCHOR_X/YOUBOUGHT_CELL,
-  right:x+size*(YOUBOUGHT_CELL-YOUBOUGHT_ANCHOR_X)/YOUBOUGHT_CELL};
+ const c=s.couple;
+ if(c&&now>=c.insideAt)return null;
+ if(s.phase==='done'&&!c)return null;
+ const happy=!!c&&now>=c.walkAt;
+ let feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*s.depthFraction,worldX=s.gazerWorld,facing=1,alpha=1,entry=0;
+ let depth=streetScaleAt(s.depthFraction,false),size=YOUBOUGHT_SIZE*depth;
+ const age=happy?now-c.walkAt:Math.max(0,now-s.startedAt);
+ if(happy){
+  facing=c.facing;
+  const walk=recordClamp(age/(c.enterAt-c.walkAt),0,1);
+  worldX=s.gazerWorld+(c.targetX-s.gazerWorld)*walk;
+  feet=feet+(BCB_SHOP_HEIGHT+6-feet)*walk;
+  depth=streetScaleAt((feet-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT),false);size=YOUBOUGHT_SIZE*depth;
+  if(now>=c.enterAt){
+   entry=recordClamp((now-c.enterAt)/YOUBOUGHT_ENTER_MS,0,1);
+   const factor=1-(1-Math.min(.50,c.doorWidth/(size*.88)))*recordEase(entry);
+   size*=factor;worldX=c.doorWorldX-facing*.16*size;
+   feet=BCB_SHOP_HEIGHT+6-24*entry;alpha=1-recordClamp((entry-.36)/.64,0,1);
+  }
+ }
+ const frame=(happy?2:0)+Math.floor(age/(happy?230:330))%2,x=worldX-mazeDot.scroll;
+ const x1=x-facing*size*YOUBOUGHT_ANCHOR_X/YOUBOUGHT_CELL,x2=x+facing*size*(YOUBOUGHT_CELL-YOUBOUGHT_ANCHOR_X)/YOUBOUGHT_CELL;
+ return {s,depth,size,feet,x,worldX,frame,happy,facing,alpha,entry,left:Math.min(x1,x2),right:Math.max(x1,x2)};
 }
 function youboughtGazerVisible(a){return !!a&&a.right>=0&&a.left<=W}
 function youboughtPhonePoint(a){return {x:a.x+a.size*.195,y:a.feet-a.size*.46}}
 function drawYouBoughtGazerShadow(a){
- if(!youboughtGazerVisible(a)||!youboughtGazerArt.complete||!youboughtGazerArt.naturalWidth)return;
- ctx.save();ctx.fillStyle='rgba(22,13,25,.30)';
- for(const x of a.happy?[a.x,a.x+a.size*.32]:[a.x]){
+ if(!youboughtGazerVisible(a)||!youboughtGazerArt.complete||!youboughtGazerArt.naturalWidth||a.entry>0)return;
+ ctx.save();ctx.fillStyle='rgba(22,13,25,.30)';ctx.globalAlpha=a.alpha;
+ for(const x of a.happy?[a.x,a.x+a.facing*a.size*.32]:[a.x]){
   ctx.beginPath();ctx.ellipse(x,a.feet,a.size*.14,5*a.depth,0,0,Math.PI*2);ctx.fill();
  }
  ctx.restore();
@@ -102,9 +177,13 @@ function drawYouBoughtGazerShadow(a){
 function drawYouBoughtGazer(a){
  if(!youboughtGazerVisible(a)||!youboughtGazerArt.complete||!youboughtGazerArt.naturalWidth)return;
  const fw=youboughtGazerArt.naturalWidth/2,fh=youboughtGazerArt.naturalHeight/2;
- ctx.save();
+ ctx.save();ctx.globalAlpha=a.alpha;
+ if(a.entry>.60){
+  const door=shopDoor(a.s.couple.doorIndex);ctx.beginPath();ctx.rect(door.x-door.w/2,door.y,door.w,door.h+8);ctx.clip();
+ }
+ ctx.translate(a.x,a.feet);ctx.scale(a.facing,1);
  ctx.drawImage(youboughtGazerArt,a.frame%2*fw,Math.floor(a.frame/2)*fh,fw,fh,
-  a.left,a.feet-a.size*YOUBOUGHT_GROUND_Y/YOUBOUGHT_CELL,a.size,a.size);
+  -a.size*YOUBOUGHT_ANCHOR_X/YOUBOUGHT_CELL,-a.size*YOUBOUGHT_GROUND_Y/YOUBOUGHT_CELL,a.size,a.size);
  ctx.restore();
 }
 function youboughtOpaqueAt(a,p){
@@ -127,7 +206,7 @@ function youboughtOpaqueAt(a,p){
  return youboughtAlphaMask.alpha[iy*youboughtAlphaMask.width+ix]>=100;
 }
 function selectYouBoughtGazer(point,now){
- if(!point||youboughtState()?.phase!=='gazer'||bcbProtected())return null;
+ if(!point||!youboughtOfferActive()||bcbProtected())return null;
  if(!point.touch&&!(point.mouse&&matchMedia('(pointer:fine) and (hover:hover)').matches))return null;
  if(mazeSegmentHitsDot(point.x,point.y,point.x,point.y))return null;
  const a=youboughtGazerView(now);
@@ -142,18 +221,20 @@ function youboughtRobotLanding(s){
 }
 function startYouBoughtEruption(now){
  const s=youboughtState(),a=youboughtGazerView(now);
- if(s?.phase!=='gazer'||!youboughtGazerVisible(a)||bcbProtected())return false;
+ if(!youboughtOfferActive()||!youboughtGazerVisible(a)||bcbProtected())return false;
  const p=youboughtPhonePoint(a);
  s.eruptAt=now;s.phase='eruption';s.phoneWorldX=p.x+mazeDot.scroll;s.phoneY=p.y;s.phoneDepth=a.depth;
+ s.couple=youboughtCoupleRoute(s,now);s.heroWorld=hero.x+mazeDot.scroll;s.fromScroll=mazeDot.scroll;
+ s.lockScroll=youboughtFightScroll(s,s.heroWorld);youboughtStartBarbieWalk(s);
  // Land the robot to the opposite side of the departing couple, not on
  // top of GS or the newly restored civilian.
- const landing=recordClamp(a.x-160,100,W-100);
- s.robotWorldX=mazeDot.scroll+(Math.abs(landing-hero.x)>95?landing:recordClamp(a.x+155,100,W-100));
- stopBarbieWalk();hero.phase=0;clearInputs();robotRespawnAt=0;
+ const landing=recordClamp(s.gazerWorld-s.lockScroll-160,100,W-100);
+ s.robotWorldX=s.lockScroll+(Math.abs(s.lockScroll+landing-s.heroWorld)>95?landing:recordClamp(s.gazerWorld-s.lockScroll+155,100,W-100));
+ hero.phase=0;clearInputs();robotRespawnAt=0;
  return true;
 }
 function resolveYouBoughtNoteHit(n,x0,y0,now){
- if(n.type!==0||youboughtState()?.phase!=='gazer'||bcbProtected())return false;
+ if(n.type!==0||!youboughtOfferActive()||bcbProtected())return false;
  const a=youboughtGazerView(now);if(!youboughtGazerVisible(a))return false;
  const steps=Math.max(1,Math.ceil(Math.hypot(n.x-x0,n.y-y0)/3)),r=Math.min(5,(n.contactRadius||0)*.4*a.depth);
  for(let i=0;i<=steps;i++){
@@ -166,7 +247,7 @@ function resolveYouBoughtNoteHit(n,x0,y0,now){
 }
 function advanceYouBoughtLock(n,dt,now){
  const s=youboughtState(),a=youboughtGazerView(now),target=n.youboughtLock;
- if(n.type!==0||s?.phase!=='gazer'||bcbProtected()||!youboughtGazerVisible(a)||target.gazerWorld!==s.gazerWorld)return true;
+ if(n.type!==0||!youboughtOfferActive()||bcbProtected()||!youboughtGazerVisible(a)||target.offerId!==s.offerId)return true;
  const p=youboughtPhonePoint(a),dx=p.x-n.x,dy=p.y-n.y,d=Math.hypot(dx,dy),step=420*dt;
  const progress=1-Math.min(1,d/Math.max(1,target.distance||d));
  n.restoreDepth=(target.startDepth??a.depth)+(a.depth-(target.startDepth??a.depth))*progress;
@@ -195,52 +276,58 @@ function drawYouBoughtEruption(now){
 }
 function updateYouBought(dt,now){
  if(!youboughtEnabled())return false;
- let s=youboughtState();
- if(!s){
-  const interlude=mazeWave.interludeOne;
-  if(interlude?.nextRoundAt!=null&&now>=interlude.nextRoundAt&&!bcbProtected())prepareYouBoughtEncounter(now);
-  s=youboughtState();if(!s)return false;
+ const i=youboughtInterludeCounts(now),s=youboughtState();
+ if(!s)return false;
+ if(['gazer','approach'].includes(s.phase)){
+  s.phase='offered';s.offerId??=++i.offerSerial;i.offerSerial=Math.max(i.offerSerial,s.offerId);
+  mazeDot.walking=true;
  }
- if(s.phase==='approach'){updateYouBoughtApproach(s,dt,now);return true}
- if(s.phase==='gazer')return true; // Barbie waits on the sidewalk; GS is free to aim and move.
+ if(s.phase==='offered')return false;
+ // A pre-update mid-fight save gets a real door destination without
+ // rerunning the encounter or counting another salvation.
+ if(['eruption','combat'].includes(s.phase)&&!s.couple){
+  s.couple=youboughtCoupleRoute(s,s.eruptAt??now);s.lockScroll=mazeDot.scroll;
+  s.fromScroll=mazeDot.scroll;s.heroWorld=hero.x+mazeDot.scroll;
+  if(s.phase==='eruption')youboughtStartBarbieWalk(s);else s.barbieReady=true;
+ }
  if(s.phase==='eruption'){
   notes.length=0;hero.phase=0;
-  if(now-s.eruptAt<YOUBOUGHT_ERUPT_MS)return true;
+  updateYouBoughtArrival(s,dt,now);
+  // Keep the robot at the end of its reveal until Barbie is on her mark.
+  // The actual fight does not begin until she can watch it.
+  if(now-s.eruptAt<YOUBOUGHT_ERUPT_MS||!s.barbieReady)return true;
   const landing=youboughtRobotLanding(s);
   spawnRobot(now);Object.assign(robot,{x:landing.x,y:landing.y,youboughtRobot:true});
-  s.phase='combat';s.combatAt=now;clearInputs();
-  return true;
+  s.phase='combat';s.combatAt=now;clearInputs();return true;
  }
- if(s.phase==='combat'){
+ if(s.phase==='combat'||s.phase==='departure'){
   robotRespawnAt=0;
-  if(!robot){
-   s.phase='done';s.completedAt=now;
-   if(!bcbProtected()){mazeDot.walking=true;mazeDot.stride=0}
-   if(typeof saveRunProgress==='function')saveRunProgress(true);
-   return false;
-  }
-  // Ordinary robot AI and Breast Defense remain available. While not
-  // performing the defense, Barbie holds her sidewalk mark.
   if(bcbProtected()||mazeDot.auraStart!=null){updateMazeAura(now);updateBcbCycle(dt,now)}
-  return true;
+  if(robot&&s.phase==='combat'){
+   if(!bcbProtected()&&mazeDot.walking)stopBarbieWalk();
+   return true;
+  }
+  if(s.phase==='combat'){s.phase='departure';s.victoryAt=now}
+  // Even a very fast robot defeat cannot cut off the shop-entry animation.
+  if(now<(s.couple?.closeAt??0)||bcbProtected()||mazeDot.auraStart!=null)return true;
+  s.phase='done';s.completedAt=now;mazeDot.walking=true;mazeDot.stride=0;
+  if(typeof saveRunProgress==='function')saveRunProgress(true);
+  return false;
  }
  return false;
 }
 function resizeYouBoughtArena(ratio){
- const s=youboughtState();if(!s||s.phase==='done')return false;
+ const s=youboughtState();if(!s||!youboughtCameraLocked())return false;
  if(ratio===1)return true;
- const b=mazeDot,oldScroll=b.scroll,heroWorld=hero.x+oldScroll,target=youboughtArenaScroll(s);
- if(s.phase==='approach'){
-  const p=recordEase(recordClamp(s.elapsed/s.duration,0,1));
-  if(p<.999){
-   s.fromScroll=(oldScroll-target*p)/(1-p);
-   s.fromHeroWorld=(heroWorld-youboughtHeroMark(s)*p)/(1-p);
-   s.fromBarbieWorld=(b.worldX-youboughtBarbieMark(s)*p)/(1-p);
-  }else b.scroll=target;
- }else{
-  b.scroll=target;b.worldX=youboughtBarbieMark(s);
+ const b=mazeDot,oldScroll=b.scroll,heroWorld=hero.x+oldScroll;
+ s.lockScroll=youboughtFightScroll(s,heroWorld);s.fromScroll=s.lockScroll;
+ b.scroll=s.lockScroll;hero.x=recordClamp(heroWorld-b.scroll,27,W-27);b.x=b.worldX-b.scroll;
+ if(s.phase==='eruption'){
+  s.heroWorld=hero.x+b.scroll;
+  if(!s.barbieReady||b.x<70||b.x>W-70)youboughtStartBarbieWalk(s);
+ }else if(!bcbProtected()&&(b.x<45||b.x>W-45)){
+  b.worldX=youboughtBarbieTarget(s);b.x=b.worldX-b.scroll;
  }
- hero.x=recordClamp(heroWorld-b.scroll,27,W-27);b.x=b.worldX-b.scroll;
  shiftYouBoughtCamera(b.scroll-oldScroll);
  if(robot)robot.x=recordClamp(robot.x,60,W-60);
  return true;
