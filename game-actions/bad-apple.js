@@ -3,7 +3,7 @@
 // remain unchanged. All persistent encounter data live in mazeWave.
 const BAD_APPLE_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
 const BAD_APPLE_SHOP_INDEX=0,BAD_APPLE_LEFT_EDGE=55,INTRO_MUSICIAN_COUNT=7,APPLE_ARENA_FIRST=7,APPLE_ARENA_LAST=14;
-const BAD_APPLE_SPRITE_SIZE=138,BAD_APPLE_MAX_HITS=7,BAD_APPLE_BURST_MS=1450;
+const BAD_APPLE_SPRITE_SIZE=138,BAD_APPLE_MAX_HITS=5,BAD_APPLE_BURST_MS=1450;
 const badAppleArt=new Image();
 badAppleArt.src='assets/characters/rotten-apple/rotten-apple-sprites.png?v=gr8-apple1';
 const badApplePunchArt=new Image(),badAppleHealthArt=new Image(),badAppleHealthFrameArt=new Image();
@@ -790,15 +790,19 @@ function drawBadAppleHealth(){
  const s=mazeWave?.appleIntro;
  if(!badAppleOpening()||!s?.apple)return;
  const remaining=Math.max(0,BAD_APPLE_MAX_HITS-(s.hits||0));
- // Artwork and its seven measured recess centers are fixed. Hits empty
- // slots from right to left. The empty tray remains through the retreat.
- const frameWidth=330,frameLeft=(W-frameWidth)/2,frameTop=46;
- const sourceX=8,sourceY=150,sourceW=2152,sourceH=402,k=frameWidth/sourceW;
- const centers=[228,515,800,1086,1372,1656,1941];
+ // Preserve the actual painted PNG tray, including both outer caps.
+ // Remove two middle recesses at their dividers; the remaining five
+ // slots and icons keep exactly the original scale and spacing.
+ const sourceX=8,sourceY=150,sourceW=2152,sourceH=402,k=330/sourceW;
+ const leftWidth=943-sourceX,rightStart=1514,cutWidth=rightStart-943;
+ const rightWidth=sourceX+sourceW-rightStart;
+ const frameWidth=(leftWidth+rightWidth)*k,frameLeft=(W-frameWidth)/2,frameTop=46;
+ const centers=[228,515,800,1656-cutWidth,1941-cutWidth];
  const y=frameTop+(350-sourceY)*k,iconWidth=31,iconHeight=36;
  ctx.save();
  if(badAppleHealthFrameArt.complete&&badAppleHealthFrameArt.naturalWidth){
-  ctx.drawImage(badAppleHealthFrameArt,sourceX,sourceY,sourceW,sourceH,frameLeft,frameTop,frameWidth,sourceH*k);
+  ctx.drawImage(badAppleHealthFrameArt,sourceX,sourceY,leftWidth,sourceH,frameLeft,frameTop,leftWidth*k,sourceH*k);
+  ctx.drawImage(badAppleHealthFrameArt,rightStart,sourceY,rightWidth,sourceH,frameLeft+leftWidth*k,frameTop,rightWidth*k,sourceH*k);
  }
  if(badAppleHealthArt.complete&&badAppleHealthArt.naturalWidth){
   for(let i=0;i<remaining;i++){
