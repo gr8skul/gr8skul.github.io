@@ -11,36 +11,54 @@ robotHitSprite.src='assets/characters/robot/robot-hit.webp?v=5bd61ba14d08';
 const robotContactSprite=new Image();
 robotContactSprite.src='assets/characters/robot/robot-punch.webp?v=1';
 const ROBOT_BEAM_HOLD_MS=1200,ROBOT_FIRST_SHOT_MS=1800,ROBOT_SHOT_DELAY_MS=2200;
-const YOUBOUGHT_BOSS_HITS=10;
+const YOUBOUGHT_BOSS_HITS=10,YOUBOUGHT_MIN_SIZE=.5,YOUBOUGHT_MAX_SIZE=2,YOUBOUGHT_SIZE_GAIN=.2;
 function isYouBoughtRobot(a){return !!a?.youboughtRobot}
 function robotMaxHits(a){return isYouBoughtRobot(a)?YOUBOUGHT_BOSS_HITS:mazeActive?3:ROBOT_MAX_HITS}
 function robotBossGrowth(a){
- if(!isYouBoughtRobot(a)||a.bossMaxHits!==YOUBOUGHT_BOSS_HITS)return 1;
- return 1+Math.max(0,Math.min(1,(YOUBOUGHT_BOSS_HITS-a.hits)/(YOUBOUGHT_BOSS_HITS-1)));
+ if(!isYouBoughtRobot(a))return 1;
+ if(!Number.isFinite(a.bossSize))return a.bossMaxHits===YOUBOUGHT_BOSS_HITS?
+  1+Math.max(0,Math.min(1,(YOUBOUGHT_BOSS_HITS-a.hits)/(YOUBOUGHT_BOSS_HITS-1))):1;
+ return Math.max(YOUBOUGHT_MIN_SIZE,Math.min(YOUBOUGHT_MAX_SIZE,a.bossSize));
 }
 function initYouBoughtRobot(a,now){
  a.youboughtRobot=true;a.bossMaxHits=YOUBOUGHT_BOSS_HITS;a.hits=YOUBOUGHT_BOSS_HITS;
+ a.bossSize=1;a.bossAttemptId=now;
  a.nextShot=now+850;a.shotDelayBase=850;a.bossFlank=1;a.bossFlankAt=now+1700;
 }
 // Legacy active saves used the normal three-hit robot. Preserve the
 // fraction of health remaining and keep its feet in the same street lane.
 function restoreYouBoughtRobot(a){
  if(!isYouBoughtRobot(a))return false;
+ const feet=a.y+40*arenaRobotScale(a),size=robotBossGrowth(a);
  if(a.bossMaxHits!==YOUBOUGHT_BOSS_HITS){
-  const feet=a.y+40*arenaRobotScale();
   a.hits=Math.max(1,Math.min(YOUBOUGHT_BOSS_HITS,Math.ceil((a.hits||3)*YOUBOUGHT_BOSS_HITS/3)));
-  a.bossMaxHits=YOUBOUGHT_BOSS_HITS;a.y=feet-40*arenaRobotScale(a);
+  a.bossMaxHits=YOUBOUGHT_BOSS_HITS;
  }else a.hits=Math.max(1,Math.min(YOUBOUGHT_BOSS_HITS,Math.ceil(a.hits||YOUBOUGHT_BOSS_HITS)));
+ a.bossSize=size;a.bossAttemptId??=gameNow();a.y=feet-40*arenaRobotScale(a);
  return true;
+}
+function setYouBoughtBossSize(a,size){
+ const feet=streetFeet(a);
+ a.bossSize=size>=YOUBOUGHT_MAX_SIZE-1e-9?YOUBOUGHT_MAX_SIZE:Math.max(YOUBOUGHT_MIN_SIZE,Math.min(YOUBOUGHT_MAX_SIZE,size));
+ a.y=feet-40*arenaRobotScale(a);
+}
+function trackYouBoughtBossShot(n){
+ if(isYouBoughtRobot(robot)){n.bossAttemptId=robot.bossAttemptId;n.bossResolved=false}
+}
+function resolveYouBoughtBossMiss(n){
+ if(!isYouBoughtRobot(robot)||n.bossResolved||n.bossAttemptId==null||n.bossAttemptId!==robot.bossAttemptId)return;
+ n.bossResolved=true;
+ setYouBoughtBossSize(robot,robotBossGrowth(robot)*.9);
 }
 function applyRobotNoteDamage(n,now){
  if(!robot)return false;
  if(isYouBoughtRobot(robot)){
-  if(n.type!==0)return false;
-  const feet=streetFeet(robot);
-  robot.hits=Math.max(0,robot.hits-1);
-  // Growth is anchored at the feet; the depth scale remains independent.
-  robot.y=feet-40*arenaRobotScale(robot);
+  if(n.type!==0&&n.type!==1)return false;
+  n.bossResolved=true;
+  const full=robotBossGrowth(robot)>=YOUBOUGHT_MAX_SIZE-1e-9;
+  // The hit that finishes growing him is a charge hit, not damage.
+  if(full&&n.type===0)robot.hits=Math.max(0,robot.hits-1);
+  else if(!full)setYouBoughtBossSize(robot,robotBossGrowth(robot)+YOUBOUGHT_SIZE_GAIN);
   showHeavyEnemyHitPose(robot,now);
   if(robot.hits<=0)hitRobot(now);
   return true;
@@ -73,7 +91,7 @@ function youboughtBossDodge(a,dt,now){
  if(now<(a.bossEvadeAgain||0))return false;
  const center=streetY(a),radius=arenaRobotRadius(a)*streetDepth(a),threats=[];
  for(const n of notes){
-  if(n.type!==0||n.homing||n.musicianRestore||n.appleLock||n.cyclistLock||n.youboughtLock)continue;
+  if((n.type!==0&&n.type!==1)||n.homing||n.musicianRestore||n.appleLock||n.cyclistLock||n.youboughtLock)continue;
   const dx=a.x-n.x,dy=center-n.y,ahead=dx*n.dx+dy*n.dy,side=dy*n.dx-dx*n.dy;
   if(ahead<radius+22||ahead>radius+270||Math.abs(side)>radius+25)continue;
   if(n.targetX!==undefined&&Math.hypot(n.targetX-n.x,n.targetY-n.y)<ahead-radius)continue;
@@ -125,9 +143,20 @@ function robotTargetY(){
 function robotFacing(){
  return robotBolts[0]?.side??(hero.x<robot.x?-1:1);
 }
-function robotLaserArm(side){
- const scale=mazeActive?arenaRobotScale(robot):1;
- return streetPoint(robot,robot.x+side*50*scale,robot.y+(Math.sin(robot.phase)*2.5-12)*scale);
+function robotLaserArm(side,now=gameNow()){
+ const scale=mazeActive?arenaRobotScale(robot):1,bob=Math.sin(robot.phase)*2.5;
+ if(isYouBoughtRobot(robot)){
+  // Muzzle centers measured on the original PNG/WebP poses, expressed
+  // in the same 145x132 drawing rectangle as drawEnemySprite.
+  const phase=enemyWalkPhase(robot,6*robotBossGrowth(robot)*streetDepth(robot));
+  const pose=now<robot.flashUntil&&robotHitSprite.complete&&robotHitSprite.naturalWidth?robotHitSprite:
+   enemyWalkSprite(phase,robotSprite,robotStepSprite,robotOppositeStepSprite);
+  const muzzle=pose===robotHitSprite?[240,110,290,264]:pose===robotStepSprite?[245,105,289,264]:
+   pose===robotOppositeStepSprite?[245,106,289,264]:[245,109,289,264];
+  const dx=(muzzle[0]/muzzle[2]-.5)*145,dy=(muzzle[1]/muzzle[3]-.5)*132;
+  return streetPoint(robot,robot.x+side*dx*scale,robot.y+(bob+dy)*scale);
+ }
+ return streetPoint(robot,robot.x+side*50*scale,robot.y+(bob-12)*scale);
 }
 
 
@@ -166,12 +195,12 @@ function updateRobot(dt,now){
    const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(35,Math.min(H+82,robot.y+dy/d*speed*dt));
    advanceEnemyWalk(robot,x,y);
    }
-   if(!robotBolts.length&&robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon&&(!isYouBoughtRobot(robot)||!bcbProtected())){
-    const side=robotFacing(),arm=robotLaserArm(side);
+   if(!robotBolts.length&&robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon&&(!isYouBoughtRobot(robot)||(!bcbProtected()&&(!robot.contactStrike||now>=robot.contactStrike.start+360)))){
+    const side=robotFacing(),arm=robotLaserArm(side,now);
     if(mazeActive){
      const angle=Math.atan2(streetY(hero)-arm.y,hero.x-arm.x);
      if(mazeTraceClear(robot.x,robot.y,arm.x,arm.y,5)&&mazeTraceClear(arm.x,arm.y,hero.x,streetY(hero),5))
-      robotBolts.push({x:arm.x,y:arm.y,angle,side,travel:0});
+      robotBolts.push({x:arm.x,y:arm.y,angle,side,travel:0,...(isYouBoughtRobot(robot)?{bossBolt:true,depth:streetDepth(robot)}:{})});
     }else robotBolts.push({x:arm.x,y:arm.y,startX:arm.x,startY:arm.y,side,
      targetX:hero.x,targetY:robotTargetY()});
     if(mazeActive&&!robotBolts.length)robot.nextShot=now+120;
@@ -242,9 +271,11 @@ function drawRobotBolts(now){
   for(const b of robotBolts){
    if(!Number.isFinite(b.angle))continue;
    ctx.save();ctx.translate(b.x,b.y);ctx.rotate(b.angle);
-   const tail=Math.min(76,b.travel+5);
-   ctx.beginPath();ctx.rect(-tail,-20,tail+24,40);ctx.clip();
-   if(frame.naturalWidth)ctx.drawImage(frame,-76,-18,100,36);
+   // For the boss the leading edge starts exactly at its blaster;
+   // reveal the trailing beam only after it travels away from the muzzle.
+   const k=b.bossBolt?(b.depth||1):1,tail=b.bossBolt?Math.min(100*k,b.travel):Math.min(76,b.travel+5);
+   ctx.beginPath();ctx.rect(-tail,-20*k,tail+(b.bossBolt?0:24),40*k);ctx.clip();
+   if(frame.naturalWidth)ctx.drawImage(frame,b.bossBolt?-100*k:-76,-18*k,100*k,36*k);
    else{ctx.fillStyle='#70eaff';ctx.beginPath();ctx.arc(0,0,5,0,Math.PI*2);ctx.fill()}
    ctx.restore();
   }
