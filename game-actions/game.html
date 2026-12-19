@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-help-clear1">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-help-caption1">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -226,6 +226,16 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #gameShell.city-desktop .life-panel{left:8px;padding:3px 8px;background:#140e22ad;border-radius:8px;max-width:calc(100% - 150px)}
 #gameShell.city-desktop .life-panel progress{width:min(12vw,160px)}
 
+/* A dedicated letterbox margin for the rescue cry. No character, sprite,
+   effect or note can ever be painted into this HTML caption. */
+#arena.record-help-cinematic{background:#17121d}
+#arena.record-help-cinematic #field{
+ transform-origin:50% 0;
+ transform:translateY(var(--record-help-offset,0px)) scale(var(--record-help-scale,1))
+}
+#recordHelpCaption{position:absolute;display:flex;align-items:center;pointer-events:none;z-index:1002;background:#17121d}
+#recordHelpCaption[hidden]{display:none}
+#recordHelpCaption img{height:100%;width:auto;flex:none;display:block;opacity:0;transform-origin:50% 50%}
 #titleStreet[hidden]{display:none}
 #gameShell.intro{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;padding:0;background:#201422;overflow:hidden}
 #gameShell.intro #arenaSlot,#gameShell.intro #arena,#titleStreet{position:absolute;inset:0;width:100%;height:100%}
@@ -335,6 +345,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <div id="arenaSlot"><div id="arena">
 <canvas id="field" width="1440" height="810" tabindex="0" aria-label="GR8SKUL playable field"></canvas>
 <canvas id="titleStreet" hidden aria-hidden="true"></canvas>
+<div id="recordHelpCaption" hidden role="img" aria-label="Help! Barbie!"><img src="assets/title-text/record-help.png" width="640" height="368" alt=""><img src="assets/title-text/record-barbie.png" width="640" height="248" alt=""></div>
 <section id="gameMenu" aria-labelledby="gameMessage">
 <h1 id="gameMessage">gr8skul</h1>
 <div id="startControls" class="menu-controls"><img id="gameSubtitle" src="assets/title-text/my-girlfriend-barbie.png" alt="my girlfriend Barbie" width="960" height="343" decoding="async"><button id="startGame" type="button">Start</button></div>
@@ -433,14 +444,14 @@ window.addEventListener('error',event=>{
 <script src="actions/input.js?v=gr8-homing1"></script>
 <script src="leaderboard.js?v=ecf185f51348"></script>
 <script src="run-save.js?v=freecloud1"></script>
-<script src="main.js?v=gr8-help-clear1"></script>
+<script src="main.js?v=gr8-help-caption1"></script>
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
 <script src="ring-assets.js?v=gr8-ring1"></script>
 <script src="musicians.js?v=gr8-record-waves1"></script>
 <script src="bad-apple.js?v=gr8-apple-five1"></script>
-<script src="record-encounter.js?v=gr8-help-clear1"></script>
-<script src="maze.js?v=gr8-help-clear1"></script>
+<script src="record-encounter.js?v=gr8-help-caption1"></script>
+<script src="maze.js?v=gr8-help-caption1"></script>
 <script src="story-levels.js?v=gr8-story-levels1"></script>
 <script src="targeting.js?v=gr8-reticle1"></script>
 </body>

@@ -2,10 +2,8 @@
 // Main story chapter, independent of the archived street and Diddler arena.
 // All scene and wave clocks live in mazeWave, so pause and resume work.
 const RECORD_ENCOUNTER_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
-const recordHelpArt=new Image(),recordBarbieArt=new Image(),recordSaxArt=new Image();
+const recordSaxArt=new Image();
 recordSaxArt.src='assets/characters/musicians/record-saxophone.png';
-recordHelpArt.src='assets/title-text/record-help.png';
-recordBarbieArt.src='assets/title-text/record-barbie.png';
 const RECORD_JIGGLE_MS=560,RECORD_OPEN_MS=390,RECORD_ENTRY_MS=510,RECORD_SPAWN_MS=280;
 // All introduction/release clocks use gameplay time, not wall time.
 const RECORD_SAX_PLAY_MS=1100,RECORD_WEB_DROP_MS=400,RECORD_WEB_WRAP_MS=620,RECORD_SAX_LIFT_MS=900,RECORD_HANG_DESCENT_MS=1050;
@@ -445,51 +443,78 @@ function resizeRecordEncounter(ratio){
  if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x-=delta;
  return true;
 }
-// Keep the call for help in the upper storefront band, away from the
-// street actors and the suspended guardian. The HUD can occupy different
-// corners in desktop, portrait and landscape layouts.
-function recordHelpPlacement(obstacles=[]){
- const gap=9,top=18,bottom=118,helpRatio=640/368,barbieRatio=640/248;
- const preferredX=Math.max(24,W*.08);
- const maxHeight=68,rightLimit=Math.min(W-22,W*.5+185);
- // Test the preferred location first, then clear spaces alongside/below
- // the HUD, shrinking only when no full-size position fits.
- for(let h=maxHeight;h>=24;h-=2){
-  const helpW=h*helpRatio,barbieW=h*barbieRatio,width=helpW+gap+barbieW;
-  const xs=[preferredX,...obstacles.map(box=>box.right+12),...obstacles.map(box=>box.left-width-12),Math.max(24,W*.5-width/2),24];
-  const ys=[top,...obstacles.map(box=>Math.max(top,box.bottom+9))].sort((a,b)=>a-b);
-  for(const y of ys)for(const x of xs){
-   if(x<22||x+width>rightLimit||y+h>bottom)continue;
-   if(obstacles.some(box=>box.left<x+width+3&&box.right>x-3&&box.top<y+h+3&&box.bottom>y-3))continue;
-   return {x,y,h,gap,helpW,barbieW};
+// The cry for help is a separate cinematic caption, NEVER canvas art.
+// Reserve actual space for it and scale the complete, frozen scene into
+// the remainder of the arena without changing any gameplay coordinates.
+const recordHelpCaption=document.getElementById('recordHelpCaption');
+const recordHelpArena=document.getElementById('arena');
+function recordHelpLayout(rect,obstacles=[]){
+ const w=rect.width,h=rect.height,gap=8,pad=6,ratio=640/368+640/248;
+ const maxH=Math.min(74,Math.max(24,h*.125),(w-2*pad-gap)/ratio);
+ if(w<=0||h<=0||maxH<=0)return null;
+ const boxes=obstacles.filter(b=>b.left<w&&b.right>0&&b.top<h&&b.bottom>0);
+ // Prefer the top, but use a clear bottom margin if the HUD fills the
+ // top. A second pass permits a slightly deeper mat on small displays.
+ for(const cap of [.24,.42]){
+  for(let size=maxH;size>=Math.min(18,maxH);size-=2){
+   const width=size*ratio+gap;
+   const xs=[(w-width)/2,...boxes.map(b=>b.right+pad),...boxes.map(b=>b.left-width-pad),pad,w-width-pad];
+   for(const edge of ['top','bottom']){
+    const ys=edge==='top'?[pad,...boxes.map(b=>Math.max(pad,b.bottom+pad))]:
+     [h-size-pad,...boxes.map(b=>Math.min(h-size-pad,b.top-size-pad))];
+    ys.sort((a,b)=>edge==='top'?a-b:b-a);
+    for(const y of ys)for(const x of xs){
+     const reserve=edge==='top'?y+size+pad:h-y+pad;
+     if(x<pad-.01||x+width>w-pad+.01||y<pad-.01||y+size>h-pad+.01||reserve>h*cap)continue;
+     if(boxes.some(b=>b.left<x+width+2&&b.right>x-2&&b.top<y+size+2&&b.bottom>y-2))continue;
+     return {x,y,size,gap,width,reserve,offset:edge==='top'?reserve:0,scale:(h-reserve)/h,edge};
+    }
+   }
   }
  }
- // Keep a compact banner above the street even in extremely short layouts.
- return {x:preferredX,y:80,h:38,gap,helpW:38*helpRatio,barbieW:38*barbieRatio};
+ // Even on a viewport almost entirely covered by HUD, the caption
+ // must never be painted over the game scene itself.
+ const size=Math.min(maxH,h*.11),width=size*ratio+gap,reserve=size+2*pad;
+ return {x:(w-width)/2,y:pad,size,gap,width,reserve,offset:reserve,scale:Math.max(.1,(h-reserve)/h),edge:'top'};
 }
-function recordHelpHudObstacles(){
- const field=canvas.getBoundingClientRect();
- if(!field.width||!field.height)return [];
+function recordHelpObstacles(rect){
  const boxes=[];
- for(const el of document.querySelectorAll('.life-panel, #totalScore, #gameHeader')){
+ for(const el of document.querySelectorAll('.life-panel, #totalScore, #gameHeader, .controls')){
   const b=el.getBoundingClientRect();
-  if(!b.width||!b.height||b.right<=field.left||b.left>=field.right||b.bottom<=field.top||b.top>=field.bottom)continue;
-  boxes.push({left:(b.left-field.left)*W/field.width,right:(b.right-field.left)*W/field.width,
-   top:(b.top-field.top)*H/field.height,bottom:(b.bottom-field.top)*H/field.height});
+  if(!b.width||!b.height||b.right<=rect.left||b.left>=rect.right||b.bottom<=rect.top||b.top>=rect.bottom)continue;
+  boxes.push({left:b.left-rect.left,right:b.right-rect.left,top:b.top-rect.top,bottom:b.bottom-rect.top});
  }
  return boxes;
 }
-function drawRecordHelp(now){
- const r=recordState();if(r?.phase!=='help')return;
- const age=now-r.helpAt,{x,y,h,helpW,barbieW,gap}=recordHelpPlacement(recordHelpHudObstacles());
- const draw=(art,start,w,at)=>{
-  if(age<start||!art.complete||!art.naturalWidth)return;
-  const t=recordClamp((age-start)/180,0,1),scale=.72+.28*(1-(1-t)**3);
-  ctx.save();ctx.translate(at+w/2,y+h/2);ctx.scale(scale,scale);
-  ctx.globalAlpha=Math.min(1,t*3);ctx.drawImage(art,-w/2,-h/2,w,h);ctx.restore();
- };
- draw(recordHelpArt,0,helpW,x);
- draw(recordBarbieArt,600,barbieW,x+helpW+gap);
+function hideRecordHelpCaption(){
+ if(!recordHelpCaption||!recordHelpArena)return;
+ recordHelpCaption.hidden=true;
+ recordHelpArena.classList.remove('record-help-cinematic');
+ recordHelpArena.style.removeProperty('--record-help-offset');
+ recordHelpArena.style.removeProperty('--record-help-scale');
+}
+function syncRecordHelp(now){
+ if(!recordHelpCaption||!recordHelpArena)return;
+ const r=recordState();
+ if(r?.phase!=='help'||!gameActive){
+  if(!recordHelpCaption.hidden)hideRecordHelpCaption();
+  return;
+ }
+ const rect=recordHelpArena.getBoundingClientRect(),p=recordHelpLayout(rect,recordHelpObstacles(rect));
+ if(!p){hideRecordHelpCaption();return}
+ // The fatal strike already holds the game in its hit pose: make a
+ // cinematic wide shot only during these two sequential title images.
+ recordHelpArena.classList.add('record-help-cinematic');
+ recordHelpArena.style.setProperty('--record-help-offset',p.offset+'px');
+ recordHelpArena.style.setProperty('--record-help-scale',String(p.scale));
+ Object.assign(recordHelpCaption.style,{left:p.x+'px',top:p.y+'px',height:p.size+'px',gap:p.gap+'px'});
+ recordHelpCaption.hidden=false;
+ const age=now-r.helpAt;
+ for(const [i,art] of Array.from(recordHelpCaption.children).entries()){
+  const t=recordClamp((age-i*600)/180,0,1);
+  art.style.opacity=String(Math.min(1,t*3));
+  art.style.transform='scale('+(.72+.28*(1-(1-t)**3))+')';
+ }
 }
 
 // Saxophone sprite sheet, two playing poses, startled pose and wrapped pose.

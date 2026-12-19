@@ -27,6 +27,7 @@ function frame(realNow){
 
  updatePlayerDeath(dt,now);
  updateRoundClearEffects(dt,now);
+ if(typeof syncRecordHelp==='function')syncRecordHelp(now);
  drawFieldBackground(now);
  const bom=mazeActive&&mazeMode===WALK_SELECTION;
  if(bom){drawRockstarBonus(now);drawBomCast(now)}
@@ -47,11 +48,7 @@ function frame(realNow){
  drawRoundClearEffects(now);
  if(mazeActive&&!bom)drawRockstarBonus(now);
  drawPointAwards(now);drawHudBolts(now);drawTrophyFlights(now);
- if(bom){
-  drawBoobnessBanner(now);
-  // The call for help stays on top of all gameplay artwork and particles.
-  if(typeof drawRecordHelp==='function')drawRecordHelp(now);
- }
+ if(bom)drawBoobnessBanner(now);
  if(realNow>=nextRunSaveAt){
   nextRunSaveAt=realNow+1000;saveRunProgress();
  }
@@ -142,6 +139,7 @@ function levelSelection(isFreePlay,round){return mazeActive?mazeMode:isFreePlay?
 function syncLevelSelect(){document.title=gameTitle(levelSelection(freePlay,roundNumber))}
 function showGameMenu(message,level,finished=false){
  gameActive=false;clearInputs();closePauseMenu();
+ if(typeof hideRecordHelpCaption==='function')hideRecordHelpCaption();
  suggestionPanel.hidden=false;
  gameShell.classList.toggle('intro',!finished);
  titleStreet.hidden=finished;
@@ -158,6 +156,7 @@ function showGameMenu(message,level,finished=false){
  pauseButton.disabled=true;quitButton.disabled=true;
 }
 function enterPlay(){
+ if(typeof hideRecordHelpCaption==='function')hideRecordHelpCaption();
  syncGameplayPanel();
  gameShell.classList.remove('intro');titleStreet.hidden=true;
  document.title=gameTitle(levelSelection(freePlay,roundNumber));

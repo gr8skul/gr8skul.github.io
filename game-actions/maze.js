@@ -37,13 +37,13 @@ function resizeMaze(){
  if(!mazeActive)return;
  const old=W,progress=mazeDot;
  fitArena();
- if(old===W)return;
+ if(old===W){if(gameActive&&typeof syncRecordHelp==='function')syncRecordHelp(gameNow());return}
  buildMaze();
  const center=mazeDot.x;
  mazeDot={...progress,x:mazeMode===WALK_SELECTION?progress.x:center};
  scaleMazePositions(W/old);
  const now=gameNow();drawFieldBackground(now);
- if(mazeMode===WALK_SELECTION){drawBomCast(now);drawBcbForegroundBarbie(now);if(typeof drawRecordHelp==='function')drawRecordHelp(now)}else drawHero();
+ if(mazeMode===WALK_SELECTION){drawBomCast(now);drawBcbForegroundBarbie(now);if(typeof syncRecordHelp==='function')syncRecordHelp(now)}else drawHero();
 }
 function scaleMazePositions(ratio){
  if(typeof resizeBadAppleArena==='function'&&resizeBadAppleArena())return;
