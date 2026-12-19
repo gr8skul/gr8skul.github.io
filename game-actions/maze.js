@@ -813,6 +813,9 @@ function drawBomField(){
 }
 function bomPulse(now,damage){
  for(const s of [...spiders]){
+  // The suspended record-shop guardian is a direct-note challenge.
+  // Partial Breast Defense pulses still hit all ordinary spiders.
+  if(s.recordSuspended)continue;
   s.hp=Math.max(0,s.hp-damage);showSpiderHitPose(s,now);
   if(!s.hp)burstSpider(s,now);
  }

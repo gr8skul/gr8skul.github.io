@@ -11,6 +11,9 @@ const RECORD_JIGGLE_MS=560,RECORD_OPEN_MS=390,RECORD_ENTRY_MS=510,RECORD_SPAWN_M
 const RECORD_SAX_PLAY_MS=1100,RECORD_WEB_DROP_MS=400,RECORD_WEB_WRAP_MS=620,RECORD_SAX_LIFT_MS=900,RECORD_HANG_DESCENT_MS=1050;
 const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRAP_MS+RECORD_SAX_LIFT_MS;
 const RECORD_HANG_FLASH_MS=550,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
+// One hundred times an ordinary spider's health. Only successful note
+// impacts earn this optional victory; the existing Barbie route remains.
+const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
 // indefinitely. A concurrent limit (not a wave-size limit) protects phones.
 const RECORD_FLOOD_JOY=3,RECORD_FLOOD_MS=100,RECORD_FLOOD_BATCH=3,RECORD_LIVE_LIMIT=96;
@@ -21,8 +24,8 @@ function recordState(){return recordStoryEnabled()?mazeWave.recordEncounter:null
 function recordApproachActive(){return recordState()?.phase==='approach'}
 function recordWaveActive(){return recordState()?.phase==='wave'}
 function recordRescueActive(){return ['help','defense'].includes(recordState()?.phase)}
-function recordCameraLocked(){return recordWaveActive()||recordRescueActive()||['webIntro','webTarget','webHit'].includes(recordState()?.phase)}
-function recordCutsceneActive(){return recordApproachActive()||recordRescueActive()||['webIntro','webHit'].includes(recordState()?.phase)}
+function recordCameraLocked(){return recordWaveActive()||recordRescueActive()||['webIntro','webTarget','webHit','guardianWin'].includes(recordState()?.phase)}
+function recordCutsceneActive(){return recordApproachActive()||recordRescueActive()||['webIntro','webHit','guardianWin'].includes(recordState()?.phase)}
 function recordShopOverride(index){return recordState()?.shopIndex===index?'records':null}
 function recordLockScroll(r){return Math.max(0,r.shopIndex*BCB_SHOP_WIDTH+BCB_SHOP_WIDTH/2-W/2)}
 function recordEase(t){return t*t*(3-2*t)}
@@ -113,9 +116,13 @@ function ensureRecordHangingSpider(r){
  let s=spiders.find(a=>a.recordSuspended&&a.id===r.hangingId);
  if(!s){
   s={id:nextSpiderId++,reinforcement:false,recordSpider:true,recordSuspended:true,
-   x:recordHangingWorld(r)-mazeDot.scroll,y:-70,hp:SPIDER_MAX_HITS,radius:39.375,
+   x:recordHangingWorld(r)-mazeDot.scroll,y:-70,hp:RECORD_GUARDIAN_MAX_HITS,guardianMaxHits:RECORD_GUARDIAN_MAX_HITS,radius:39.375,
    flashUntil:0,phase:0,walking:false};
   spiders.push(s);r.hangingId=s.id;
+ }else if(s.guardianMaxHits!==RECORD_GUARDIAN_MAX_HITS){
+  // Older saves treated the guardian as invulnerable with ordinary HP.
+  // Upgrade them once, without resetting damage in current-version saves.
+  s.guardianMaxHits=RECORD_GUARDIAN_MAX_HITS;s.hp=RECORD_GUARDIAN_MAX_HITS;
  }
  return s;
 }
@@ -134,7 +141,7 @@ function updateRecordWebIntro(r,now){
  if(r.phase==='webTarget')return;
  if(now-r.hangingHitAt>=RECORD_HANG_FLASH_MS){
   // The original spider stays on the same thread with its captive. It
-  // doesn't contribute to the shop's wave count or die from normal notes.
+  // doesn't contribute to the shop's ground-wave count.
   r.saxCaptured=true;startRecordWave(r,now);
  }
 }
@@ -145,9 +152,8 @@ function triggerRecordHangingSpiderHit(s,now){
   r.phase='webHit';r.hangingHitAt=now;s.flashUntil=now+RECORD_HANG_FLASH_MS;
   clearInputs();hero.phase=0;
  }else if(r.phase==='wave'&&now>=s.flashUntil)s.flashUntil=now+SPIDER_HIT_FRAME_MS*3;
- // Either a regular note or a desktop homing whole note may strike it.
- // The introductory spider is never killed/scored by the regular HP path.
- s.hp=SPIDER_MAX_HITS;
+ // Regular and desktop guided notes both keep their actual HP damage.
+ // The shared burst hook below resolves the alternate victory.
  return true;
 }
 // Interpose only on the original main-story intro spider. Normal spider
@@ -157,12 +163,46 @@ showSpiderHitPose=function(s,now){
  if(triggerRecordHangingSpiderHit(s,now))return;
  return recordOriginalSpiderHitPose(s,now);
 };
+// Only the special guardian's direct-note defeat triggers the alternate
+// ending. Ordinary spiders and the full Breast Defense use the existing
+// burst routine; a final sweep in the defense phase cannot trigger this.
+const recordOriginalSpiderBurst=burstSpider;
+burstSpider=function(s,now){
+ const r=recordState();
+ if(s?.recordSuspended&&s.id===r?.hangingId&&s.hp<=0&&['wave','webHit'].includes(r.phase)){
+  startRecordGuardianVictory(r,now);return;
+ }
+ return recordOriginalSpiderBurst(s,now);
+};
+function startRecordGuardianVictory(r,now){
+ r.frozenDoor=recordDoorEvent(r.shopIndex,now);
+ r.phase='guardianWin';r.guardianWinAt=now;r.victory='guardian';
+ delete r.nextWaveAt;delete r.nextSpawnAt;
+ // Every remaining actor explodes exactly once, including the guardian.
+ // Stop the flood before bursting the roster, not after the next frame.
+ for(const s of [...spiders])recordOriginalSpiderBurst(s,now);
+ r.saxReleaseAt=now;clearInputs();hero.phase=0;
+ hurtUntil=whiteFlashUntil=0;mazeDot.rings=[];mazeDot.rescueUntil=0;
+ nextDamageAt=now+RECORD_GUARDIAN_CELEBRATE_MS+850;
+}
+function updateRecordGuardianVictory(r,now){
+ // The shot loop may still be processing the note that won the level,
+ // so clear other notes only on the following frame.
+ notes.length=0;hero.phase=0;
+ if(now-r.guardianWinAt<RECORD_GUARDIAN_CELEBRATE_MS)return;
+ restoreBonusJoy();
+ mazeDot.walking=true;mazeDot.stride=0;
+ r.phase='done';r.completedAt=now;
+ delete mazeWave.sweepLoot;delete mazeWave.childEvacuation;
+ clearInputs();hurtUntil=whiteFlashUntil=0;nextDamageAt=now+850;
+ if(typeof saveRunProgress==='function')saveRunProgress(true);
+}
 function recordDoorEvent(index,now){
  const r=recordState();
  if(!r||r.shopIndex!==index||r.doorStart==null)return null;
  if(r.phase==='help')return r.frozenDoor??null;
- if(r.phase==='defense'){
-  const openness=(r.frozenDoor?.openness||0)*recordClamp(1-(now-r.defenseAt)/400,0,1);
+ if(r.phase==='defense'||r.phase==='guardianWin'){
+  const openness=(r.frozenDoor?.openness||0)*recordClamp(1-(now-(r.guardianWinAt??r.defenseAt))/400,0,1);
   return openness>0?{start:r.doorStart,openness}:null;
  }
  if(r.phase!=='wave')return null;
@@ -283,6 +323,7 @@ function updateRecordSpiders(dt,now){
   }
   updateRecordBurstEffects(dt,now);return true;
  }
+ if(r.phase==='guardianWin'){updateRecordBurstEffects(dt,now);return true}
  if(r.phase==='help'){
   // Freeze the fatal pounce at full extension while GS calls for help.
   const attacker=spiders.find(s=>s.id===r.attackerId);
@@ -378,6 +419,7 @@ function updateRecordEncounter(dt,now){
  if(r.phase==='approach')updateRecordApproach(r,dt,now);
  else if(['webIntro','webTarget','webHit'].includes(r.phase))updateRecordWebIntro(r,now);
  else if(r.phase==='wave')updateRecordWave(r,now);
+ else if(r.phase==='guardianWin')updateRecordGuardianVictory(r,now);
  else if(recordRescueActive())updateRecordRescue(r,dt,now);
  else return false;
  return true;
@@ -535,4 +577,8 @@ function drawRecordWebAndHanging(now){
  if(!flashing&&Math.floor(now/155)%4===3)ctx.scale(-1,1);
  ctx.drawImage(art,-w/2,-h/2,w,h);
  ctx.restore();
+ if(['webTarget','webHit','wave'].includes(r.phase)){
+  const max=s.guardianMaxHits||RECORD_GUARDIAN_MAX_HITS;
+  drawEnemyHealthBar(x,Math.max(5,y-h/2-12),s.hp/max,76,'#ff9b62');
+ }
 }
