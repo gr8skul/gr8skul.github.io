@@ -43,7 +43,7 @@ function resizeMaze(){
  mazeDot={...progress,x:mazeMode===WALK_SELECTION?progress.x:center};
  scaleMazePositions(W/old);
  const now=gameNow();drawFieldBackground(now);
- if(mazeMode===WALK_SELECTION){drawBomCast(now);drawBcbForegroundBarbie(now)}else drawHero();
+ if(mazeMode===WALK_SELECTION){drawBomCast(now);drawBcbForegroundBarbie(now);if(typeof drawRecordHelp==='function')drawRecordHelp(now)}else drawHero();
 }
 function scaleMazePositions(ratio){
  if(typeof resizeBadAppleArena==='function'&&resizeBadAppleArena())return;
@@ -1149,7 +1149,7 @@ function drawBomCast(now){
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
  if(typeof drawBadAppleHealth==='function')drawBadAppleHealth();
- if(typeof drawRecordHelp==='function')drawRecordHelp(now);
+
 }
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(),arenaRobotScale());ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
 drawGoblin=function(){if(!mazeActive)return mazeOriginal.drawGoblin();if(!goblin)return;ctx.save();ctx.translate(goblin.x,goblin.y);ctx.scale(MAZE_GOBLIN_SCALE,MAZE_GOBLIN_SCALE);ctx.translate(-goblin.x,-goblin.y);mazeOriginal.drawGoblin();ctx.restore()};

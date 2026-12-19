@@ -445,17 +445,46 @@ function resizeRecordEncounter(ratio){
  if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x-=delta;
  return true;
 }
+// Keep the call for help in the upper storefront band, away from the
+// street actors and the suspended guardian. The HUD can occupy different
+// corners in desktop, portrait and landscape layouts.
+function recordHelpPlacement(obstacles=[]){
+ const gap=9,top=18,bottom=118,helpRatio=640/368,barbieRatio=640/248;
+ const preferredX=Math.max(24,W*.08);
+ const maxHeight=68,rightLimit=Math.min(W-22,W*.5+185);
+ // Test the preferred location first, then clear spaces alongside/below
+ // the HUD, shrinking only when no full-size position fits.
+ for(let h=maxHeight;h>=24;h-=2){
+  const helpW=h*helpRatio,barbieW=h*barbieRatio,width=helpW+gap+barbieW;
+  const xs=[preferredX,...obstacles.map(box=>box.right+12),...obstacles.map(box=>box.left-width-12),Math.max(24,W*.5-width/2),24];
+  const ys=[top,...obstacles.map(box=>Math.max(top,box.bottom+9))].sort((a,b)=>a-b);
+  for(const y of ys)for(const x of xs){
+   if(x<22||x+width>rightLimit||y+h>bottom)continue;
+   if(obstacles.some(box=>box.left<x+width+3&&box.right>x-3&&box.top<y+h+3&&box.bottom>y-3))continue;
+   return {x,y,h,gap,helpW,barbieW};
+  }
+ }
+ // Keep a compact banner above the street even in extremely short layouts.
+ return {x:preferredX,y:80,h:38,gap,helpW:38*helpRatio,barbieW:38*barbieRatio};
+}
+function recordHelpHudObstacles(){
+ const field=canvas.getBoundingClientRect();
+ if(!field.width||!field.height)return [];
+ const boxes=[];
+ for(const el of document.querySelectorAll('.life-panel, #totalScore, #gameHeader')){
+  const b=el.getBoundingClientRect();
+  if(!b.width||!b.height||b.right<=field.left||b.left>=field.right||b.bottom<=field.top||b.top>=field.bottom)continue;
+  boxes.push({left:(b.left-field.left)*W/field.width,right:(b.right-field.left)*W/field.width,
+   top:(b.top-field.top)*H/field.height,bottom:(b.bottom-field.top)*H/field.height});
+ }
+ return boxes;
+}
 function drawRecordHelp(now){
  const r=recordState();if(r?.phase!=='help')return;
- const age=now-r.helpAt;
- const total=Math.min(W*.55,390),helpW=total*.39,barbieW=total*.59,gap=8;
- const depth=streetDepth(hero),top=streetFeet(hero)-frameHeight*SPRITE_SCALE*arenaHeroScale()*depth;
- const x=recordClamp(hero.x-total*.48,16,W-total-16);
- const y=recordClamp(top-104,32,Math.min(BCB_SHOP_HEIGHT+25,H-120));
+ const age=now-r.helpAt,{x,y,h,helpW,barbieW,gap}=recordHelpPlacement(recordHelpHudObstacles());
  const draw=(art,start,w,at)=>{
   if(age<start||!art.complete||!art.naturalWidth)return;
   const t=recordClamp((age-start)/180,0,1),scale=.72+.28*(1-(1-t)**3);
-  const h=w*art.naturalHeight/art.naturalWidth;
   ctx.save();ctx.translate(at+w/2,y+h/2);ctx.scale(scale,scale);
   ctx.globalAlpha=Math.min(1,t*3);ctx.drawImage(art,-w/2,-h/2,w,h);ctx.restore();
  };

@@ -47,7 +47,11 @@ function frame(realNow){
  drawRoundClearEffects(now);
  if(mazeActive&&!bom)drawRockstarBonus(now);
  drawPointAwards(now);drawHudBolts(now);drawTrophyFlights(now);
- if(bom)drawBoobnessBanner(now);
+ if(bom){
+  drawBoobnessBanner(now);
+  // The call for help stays on top of all gameplay artwork and particles.
+  if(typeof drawRecordHelp==='function')drawRecordHelp(now);
+ }
  if(realNow>=nextRunSaveAt){
   nextRunSaveAt=realNow+1000;saveRunProgress();
  }
