@@ -1,7 +1,7 @@
 'use strict';
 // YouBought is a main-story chapter reached by helping people in Interlude 1.
-// Its introduction uses the original Youbot combat actor, without changing
-// the existing robot's damage, HP, firing cadence, or defeat routine.
+// Its introduction uses the original artwork, then initializes a distinct
+// ten-hit YouBought boss without changing ordinary Youbot combat.
 const youboughtGazerArt=new Image(),youboughtBurstArt=new Image();
 youboughtGazerArt.src='assets/characters/youbought/phone-gazer-sprites.png?v=gr8-youbought1';
 youboughtBurstArt.src='assets/effects/phone-eruption.png?v=gr8-youbought1';
@@ -365,7 +365,7 @@ function updateYouBought(dt,now){
   // The actual fight does not begin until she can watch it.
   if(now-s.eruptAt<YOUBOUGHT_ERUPT_MS||!s.barbieReady)return true;
   const landing=youboughtRobotLanding(s);
-  spawnRobot(now);Object.assign(robot,{x:landing.x,y:landing.y,youboughtRobot:true});
+  spawnRobot(now);Object.assign(robot,{x:landing.x,y:landing.y});initYouBoughtRobot(robot,now);
   s.phase='combat';s.combatAt=now;clearInputs();return true;
  }
  if(s.phase==='combat'||s.phase==='departure'){
@@ -401,6 +401,6 @@ function resizeYouBoughtArena(ratio){
   b.worldX=youboughtBarbieTarget(s);b.x=b.worldX-b.scroll;
  }
  shiftYouBoughtCamera(b.scroll-oldScroll);
- if(robot)robot.x=recordClamp(robot.x,60,W-60);
+ if(robot){const margin=arenaRobotRadius(robot)*streetDepth(robot)+12;robot.x=recordClamp(robot.x,margin,W-margin)}
  return true;
 }
