@@ -63,20 +63,17 @@ function youboughtNearestDoor(worldX){
 function prepareYouBoughtEncounter(now){
  if(!youboughtEnabled()||!youboughtStreetOpen())return false;
  const i=youboughtInterludeCounts(now);if(!i)return false;
- const scroll=mazeDot.scroll,heroWorld=hero.x+scroll,dir=mazeWave.runDir<0?-1:1;
- const preferred=scroll+recordClamp(hero.x+dir*W*.30,95,W-130);
- // The civilian is a real world-space sidewalk actor, not a locked scene.
- // Place him beside a visible doorway in the direction of travel, without
- // blocking the doorway or overlapping Barbie.
- const candidates=[];
+ const scroll=mazeDot.scroll,heroWorld=hero.x+scroll;
+ // Place the entire stationary sprite beyond the right edge of the
+ // current camera, so GS discovers him by walking along the street.
+ const depthFraction=.12,depth=streetScaleAt(depthFraction,false);
+ const firstWorld=scroll+W+YOUBOUGHT_SIZE*depth*YOUBOUGHT_ANCHOR_X/YOUBOUGHT_CELL+40;
+ const preferred=firstWorld+90,candidates=[];
  const neighbors=typeof visibleStreetMusicians==='function'?visibleStreetMusicians(now).map(a=>a.worldX):[];
  for(const door of youboughtNearbyDoors(preferred)){
-  if(door.x<50||door.x>W-55)continue;
-  // Stand before the storefront so the restored couple can keep walking
-  // forward and the shop entrance normally fits inside the encounter.
   for(const offset of [118,190,262]){
-   const x=door.worldX-offset,screen=x-scroll;
-   if(screen<75||screen>W-110||x<70)continue;
+   const x=door.worldX-offset;
+   if(x<firstWorld||x>firstWorld+BCB_SHOP_WIDTH)continue;
    if(youboughtNearestDoor(x)?.index!==door.index)continue;
    const avoidBarbie=Math.max(0,125-Math.abs(x-mazeDot.worldX))*4;
    const avoidHero=Math.max(0,115-Math.abs(x-heroWorld))*2;
@@ -86,7 +83,7 @@ function prepareYouBoughtEncounter(now){
   }
  }
  candidates.sort((a,b)=>a.cost-b.cost);
- const worldX=candidates[0]?.x??Math.max(75,preferred);
+ const worldX=candidates[0]?.x??preferred;
  const serial=++i.offerSerial;i.sinceOffer=0;
  mazeWave.youbought={phase:'offered',offerId:serial,startedAt:now,gazerWorld:worldX,depthFraction:.12};
  return true;
