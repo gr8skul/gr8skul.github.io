@@ -50,7 +50,7 @@ function updateInterludeOne(now){
   }
   return;
  }
- if(mazeWave.youbought&&!(typeof youboughtOfferActive==='function'&&youboughtOfferActive()))return;
+ if(mazeWave.youbought&&!(typeof youboughtStreetOpen==='function'&&youboughtStreetOpen()))return;
  if(s.nextAt==null)scheduleCyclist(s,now,true);
  if(now<s.nextAt||bcbProtected()||bcbSpawnsLocked())return;
  const facing=mazeWave.runDir<0&&mazeDot.scroll>90?1:-1;

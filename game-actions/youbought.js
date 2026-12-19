@@ -15,6 +15,7 @@ function youboughtEnabled(){
 }
 function youboughtState(){return youboughtEnabled()?mazeWave.youbought:null}
 function youboughtOfferActive(){return ['offered','gazer','approach'].includes(youboughtState()?.phase)}
+function youboughtStreetOpen(){const s=youboughtState();return !s||s.phase==='done'||youboughtOfferActive()}
 function youboughtApproachActive(){return youboughtState()?.phase==='eruption'&&!youboughtState()?.barbieReady}
 function youboughtCutsceneActive(){return youboughtState()?.phase==='eruption'}
 function youboughtCameraLocked(){return ['eruption','combat','departure'].includes(youboughtState()?.phase)}
@@ -31,7 +32,7 @@ function youboughtInterludeCounts(now){
 function recordInterludeSave(now,kind){
  if(!youboughtEnabled()||!['kid','cyclist'].includes(kind))return;
  const existing=youboughtState();
- if(existing&&!youboughtOfferActive())return;
+ if(!youboughtStreetOpen())return;
  const i=youboughtInterludeCounts(now);if(!i)return;
  if(kind==='kid')i.savedKids++;else i.savedCyclists++;
  i.savedPeople=(i.savedPeople||0)+1;
@@ -54,7 +55,7 @@ function youboughtNearestDoor(worldX){
  return youboughtNearbyDoors(worldX).sort((a,b)=>Math.abs(a.worldX-worldX)-Math.abs(b.worldX-worldX))[0];
 }
 function prepareYouBoughtEncounter(now){
- if(!youboughtEnabled()||(youboughtState()&&!youboughtOfferActive()))return false;
+ if(!youboughtEnabled()||!youboughtStreetOpen())return false;
  const i=youboughtInterludeCounts(now);if(!i)return false;
  const scroll=mazeDot.scroll,heroWorld=hero.x+scroll,dir=mazeWave.runDir<0?-1:1;
  const preferred=scroll+recordClamp(hero.x+dir*W*.30,95,W-130);
@@ -124,30 +125,35 @@ function updateYouBoughtArrival(s,dt,now){
  }
  b.x=b.worldX-b.scroll;b.y=bcbWalkY();
 }
-function youboughtCoupleRoute(s,now){
+function youboughtCoupleRoute(s){
  const door=youboughtNearestDoor(s.gazerWorld),depth=streetScaleAt(s.depthFraction,false),base=YOUBOUGHT_SIZE*depth;
  const facing=door.worldX>=s.gazerWorld?1:-1;
  const targetX=door.worldX-facing*.16*YOUBOUGHT_SIZE*streetScaleAt(.025,false);
  const walkMs=Math.max(650,Math.abs(targetX-s.gazerWorld)/(83*depth)*1000);
- const walkAt=now+YOUBOUGHT_COUPLE_DELAY,enterAt=walkAt+walkMs,insideAt=enterAt+YOUBOUGHT_ENTER_MS;
- return {doorIndex:door.index,doorWorldX:door.worldX,doorWidth:door.w,facing,targetX,
-  walkAt,enterAt,insideAt,doorAt:Math.max(walkAt,enterAt-450),closeAt:insideAt+YOUBOUGHT_CLOSE_MS,base};
+ return {doorIndex:door.index,doorWorldX:door.worldX,doorWidth:door.w,facing,targetX,walkMs,base};
+}
+function startYouBoughtDeparture(s,now){
+ let c=s.couple??=youboughtCoupleRoute(s);
+ if(Number.isFinite(c.walkAt))return;
+ if(!Number.isFinite(c.walkMs))c=s.couple=youboughtCoupleRoute(s);
+ const walkAt=now+YOUBOUGHT_COUPLE_DELAY,enterAt=walkAt+c.walkMs,insideAt=enterAt+YOUBOUGHT_ENTER_MS;
+ Object.assign(c,{walkAt,enterAt,insideAt,doorAt:Math.max(walkAt,enterAt-450),closeAt:insideAt+YOUBOUGHT_CLOSE_MS});
 }
 function youboughtDoorEvent(index,now){
  const c=youboughtState()?.couple;
- if(!c||c.doorIndex!==index||now<c.doorAt||now>=c.closeAt)return null;
+ if(!c||!Number.isFinite(c.doorAt)||c.doorIndex!==index||now<c.doorAt||now>=c.closeAt)return null;
  return {start:c.doorAt,openness:recordClamp(Math.min((now-c.doorAt)/390,(c.closeAt-now)/YOUBOUGHT_CLOSE_MS),0,1)};
 }
 function youboughtGazerView(now){
  const s=youboughtState();if(!s)return null;
  const c=s.couple;
- if(c&&now>=c.insideAt)return null;
- if(s.phase==='done'&&!c)return null;
- const happy=!!c&&now>=c.walkAt;
+ if(c&&Number.isFinite(c.insideAt)&&now>=c.insideAt)return null;
+ if(s.phase==='done')return null;
+ const happy=!!c&&(s.eruptAt==null||now>=s.eruptAt+YOUBOUGHT_COUPLE_DELAY),walking=happy&&Number.isFinite(c.walkAt)&&now>=c.walkAt;
  let feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*s.depthFraction,worldX=s.gazerWorld,facing=1,alpha=1,entry=0;
  let depth=streetScaleAt(s.depthFraction,false),size=YOUBOUGHT_SIZE*depth;
- const age=happy?now-c.walkAt:Math.max(0,now-s.startedAt);
- if(happy){
+ const age=walking?now-c.walkAt:happy?0:Math.max(0,now-s.startedAt);
+ if(walking){
   facing=c.facing;
   const walk=recordClamp(age/(c.enterAt-c.walkAt),0,1);
   worldX=s.gazerWorld+(c.targetX-s.gazerWorld)*walk;
@@ -224,7 +230,9 @@ function startYouBoughtEruption(now){
  if(!youboughtOfferActive()||!youboughtGazerVisible(a)||bcbProtected())return false;
  const p=youboughtPhonePoint(a);
  s.eruptAt=now;s.phase='eruption';s.phoneWorldX=p.x+mazeDot.scroll;s.phoneY=p.y;s.phoneDepth=a.depth;
- s.couple=youboughtCoupleRoute(s,now);s.heroWorld=hero.x+mazeDot.scroll;s.fromScroll=mazeDot.scroll;
+ s.couple=youboughtCoupleRoute(s);s.heroWorld=hero.x+mazeDot.scroll;s.fromScroll=mazeDot.scroll;
+ // A fresh four-salvation interval starts when the fight is accepted.
+ const i=youboughtInterludeCounts(now);if(i)i.sinceOffer=0;
  s.lockScroll=youboughtFightScroll(s,s.heroWorld);youboughtStartBarbieWalk(s);
  // Land the robot to the opposite side of the departing couple, not on
  // top of GS or the newly restored civilian.
@@ -286,9 +294,14 @@ function updateYouBought(dt,now){
  // A pre-update mid-fight save gets a real door destination without
  // rerunning the encounter or counting another salvation.
  if(['eruption','combat'].includes(s.phase)&&!s.couple){
-  s.couple=youboughtCoupleRoute(s,s.eruptAt??now);s.lockScroll=mazeDot.scroll;
+  s.couple=youboughtCoupleRoute(s);s.lockScroll=mazeDot.scroll;
   s.fromScroll=mazeDot.scroll;s.heroWorld=hero.x+mazeDot.scroll;
   if(s.phase==='eruption')youboughtStartBarbieWalk(s);else s.barbieReady=true;
+ }
+ // Older builds scheduled the departure when the phone erupted. On a
+ // resumed active fight, delay that route until victory instead.
+ if(['eruption','combat'].includes(s.phase)&&s.couple&&!Number.isFinite(s.couple.walkMs)){
+  s.couple=youboughtCoupleRoute(s);i.sinceOffer=0;
  }
  if(s.phase==='eruption'){
   notes.length=0;hero.phase=0;
@@ -307,7 +320,9 @@ function updateYouBought(dt,now){
    if(!bcbProtected()&&mazeDot.walking)stopBarbieWalk();
    return true;
   }
-  if(s.phase==='combat'){s.phase='departure';s.victoryAt=now}
+  if(s.phase==='combat'){s.phase='departure';s.victoryAt=now;startYouBoughtDeparture(s,now)}
+  // Recover a departure saved before its route was initialized.
+  if(!Number.isFinite(s.couple?.closeAt))startYouBoughtDeparture(s,now);
   // Even a very fast robot defeat cannot cut off the shop-entry animation.
   if(now<(s.couple?.closeAt??0)||bcbProtected()||mazeDot.auraStart!=null)return true;
   s.phase='done';s.completedAt=now;mazeDot.walking=true;mazeDot.stride=0;
