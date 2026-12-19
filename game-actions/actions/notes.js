@@ -42,8 +42,9 @@ function selectBcbHomingEnemy(point){
  const extra=bcbExtras();
  let selected=null,best=Infinity;
  for(const actor of mazeEnemyActors()){
+  if(isYouBoughtRobot(actor))continue; // Boss notes remain manually aimed, so evasion matters.
   const radius=spiders.includes(actor)?actor.radius:
-   actor===robot||actor===extra?.robot?arenaRobotRadius():43.5;
+   actor===robot||actor===extra?.robot?arenaRobotRadius(actor):43.5;
   if(!(radius>0))continue;
   const d=Math.hypot(point.x-actor.x,point.y-streetY(actor))/(radius*streetDepth(actor));
   if(d<=1&&d<best){selected=actor;best=d}
@@ -56,7 +57,7 @@ function advanceBcbHomingNote(n,dt,now){
  const actor=bcbHomingTargets.get(n);
  if(!bcbRewardMode()||!actor||!mazeEnemyActors().includes(actor))return true;
  const extra=bcbExtras(),spider=spiders.includes(actor);
- const radius=spider?actor.radius:actor===robot||actor===extra?.robot?arenaRobotRadius():43.5;
+ const radius=spider?actor.radius:actor===robot||actor===extra?.robot?arenaRobotRadius(actor):43.5;
  const dx=actor.x-n.x,dy=streetY(actor)-n.y,d=Math.hypot(dx,dy),step=420*dt;
  if(d>0){n.dx=dx/d;n.dy=dy/d}
  if(d>step+radius*streetDepth(actor)+n.contactRadius){
@@ -72,8 +73,7 @@ function advanceBcbHomingNote(n,dt,now){
  }else{
   const impact=()=>{
    if(actor===robot){
-    robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;
-    showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);
+    applyRobotNoteDamage(n,now);
    }else if(actor===goblin){
     goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;
     showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);
@@ -230,7 +230,7 @@ function updateAndDrawNotes(dt,now){
 }
 
 function noteHitsPair(n,startX,startY,now){
-   if(robot&&noteHitsActor(n,robot,mazeActive?arenaRobotRadius():60,startX,startY)){robot.hits=Math.max(0,robot.hits-n.damage);if(robot.hits<1e-6)robot.hits=0;showHeavyEnemyHitPose(robot,now);if(robot.hits<=0)hitRobot(now);return true}
+   if(robot&&(!isYouBoughtRobot(robot)||n.type===0)&&noteHitsActor(n,robot,mazeActive?arenaRobotRadius(robot):60,startX,startY)){return applyRobotNoteDamage(n,now)}
    if(goblin&&noteHitsActor(n,goblin,mazeActive?43.5:58,startX,startY)){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);return true}
  return false;
 }
