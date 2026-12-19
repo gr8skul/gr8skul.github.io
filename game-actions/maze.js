@@ -1106,6 +1106,9 @@ function drawBomCast(now){
  drawBcbRewardShadows();
  // Use stable floor contacts, not bobbing, recoil or raised arms.
  const cast=[];
+ if(typeof drawRecordWebAndHanging==='function')drawRecordWebAndHanging(now);
+ const sax=typeof recordSaxView==='function'?recordSaxView(now):null;
+ if(sax)cast.push({feet:sax.feet,draw:()=>drawRecordSaxophone(sax,now)});
  if(bcbMusicianStreetEnabled&&mazeActive&&mazeMode===WALK_SELECTION){
   const performers=visibleStreetMusicians(now);
   drawStreetMusicianShadows(performers);
@@ -1121,7 +1124,7 @@ function drawBomCast(now){
  const gsPhone=typeof badAppleZombieView==='function'?badAppleZombieView(now):null;
  if(gsPhone)cast.push({feet:gsPhone.feet,draw:()=>drawBadAppleZombie(gsPhone)});
  else if(!victory?.pair)add(hero,drawHero);
- for(const s of spiders)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
+ for(const s of spiders)if(!s.recordSuspended)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
  add(robot,()=>drawBcbEnemy(robot,drawRobot));
  add(goblin,()=>drawBcbEnemy(goblin,drawGoblin));
  const e=bcbExtras();
@@ -1152,7 +1155,7 @@ checkEnemyContact=function(now){
  if(!mazeActive)return mazeOriginal.checkEnemyContact(now);
  if(playerDead||bcbProtected()||now<nextDamageAt)return;
  const heroCenterY=hero.y;
- const spiderTouch=spiders.find(s=>!s.recordIngress&&spiderContact(s));
+ const spiderTouch=spiders.find(s=>!s.recordIngress&&!s.recordSuspended&&spiderContact(s));
  const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&robotContact(a));
  const attacker=robotTouch||spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};

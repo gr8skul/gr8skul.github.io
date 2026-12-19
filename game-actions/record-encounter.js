@@ -2,10 +2,15 @@
 // Main story chapter, independent of the archived street and Diddler arena.
 // All scene and wave clocks live in mazeWave, so pause and resume work.
 const RECORD_ENCOUNTER_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
-const recordHelpArt=new Image(),recordBarbieArt=new Image();
+const recordHelpArt=new Image(),recordBarbieArt=new Image(),recordSaxArt=new Image();
+recordSaxArt.src='assets/characters/musicians/record-saxophone.png';
 recordHelpArt.src='assets/title-text/record-help.png';
 recordBarbieArt.src='assets/title-text/record-barbie.png';
 const RECORD_JIGGLE_MS=560,RECORD_OPEN_MS=390,RECORD_ENTRY_MS=510,RECORD_SPAWN_MS=280;
+// All introduction/release clocks use gameplay time, not wall time.
+const RECORD_SAX_PLAY_MS=1100,RECORD_WEB_DROP_MS=400,RECORD_WEB_WRAP_MS=620,RECORD_SAX_LIFT_MS=900,RECORD_HANG_DESCENT_MS=1050;
+const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRAP_MS+RECORD_SAX_LIFT_MS;
+const RECORD_HANG_FLASH_MS=550,RECORD_HANG_RETREAT_MS=530,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
 function recordStoryEnabled(){
  return RECORD_ENCOUNTER_ENABLED&&mazeActive&&mazeMode===WALK_SELECTION&&!!mazeWave?.appleIntro?.barbieUnlocked;
 }
@@ -13,8 +18,8 @@ function recordState(){return recordStoryEnabled()?mazeWave.recordEncounter:null
 function recordApproachActive(){return recordState()?.phase==='approach'}
 function recordWaveActive(){return recordState()?.phase==='wave'}
 function recordRescueActive(){return ['help','defense'].includes(recordState()?.phase)}
-function recordCameraLocked(){return recordWaveActive()||recordRescueActive()}
-function recordCutsceneActive(){return recordApproachActive()||recordRescueActive()}
+function recordCameraLocked(){return recordWaveActive()||recordRescueActive()||['webIntro','webTarget','webHit'].includes(recordState()?.phase)}
+function recordCutsceneActive(){return recordApproachActive()||recordRescueActive()||['webIntro','webHit'].includes(recordState()?.phase)}
 function recordShopOverride(index){return recordState()?.shopIndex===index?'records':null}
 function recordLockScroll(r){return Math.max(0,r.shopIndex*BCB_SHOP_WIDTH+BCB_SHOP_WIDTH/2-W/2)}
 function recordEase(t){return t*t*(3-2*t)}
@@ -29,7 +34,7 @@ function startRecordEncounter(now){
  const r=mazeWave.recordEncounter={phase:'approach',shopIndex,start:now,elapsed:0,
   fromBarbie:b.worldX,fromHero:startHero,fromHeroY:heroStartY,fromScroll:b.scroll};
  const door=shopDoor(shopIndex),doorWorld=door.x+b.scroll;
- r.doorWorld=doorWorld;
+ r.doorWorld=doorWorld;r.saxWorld=doorWorld+98;
  r.goalBarbie=doorWorld-142;
  r.goalHero=doorWorld-270;
  r.goalHeroY=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.46-streetOffset(hero);
@@ -68,8 +73,71 @@ function updateRecordApproach(r,dt,now){
  hero.x=r.goalHero-b.scroll;hero.y=r.goalHeroY;hero.phase=0;
  stopBarbieWalk();setFacing(0,1);restoreBonusJoy();
  hurtUntil=whiteFlashUntil=0;nextDamageAt=now+1200;notes.length=0;clearInputs();
- b.sequenceStart=now;r.wave=0;startRecordWave(r,now);
+ b.sequenceStart=now;r.wave=0;startRecordWebIntro(r,now);
 }
+function startRecordWebIntro(r,now){
+ r.phase='webIntro';r.webAt=now;r.saxCaptured=false;r.saxWorld??=r.doorWorld+98;
+ delete r.hangingId;delete r.hangingHitAt;delete r.saxReleaseAt;
+}
+function recordSaxGroundFeet(){return BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.10}
+function recordSaxWorld(r){return r.saxWorld??r.doorWorld+98}
+function recordHangingWorld(r){return recordSaxWorld(r)-18}
+function ensureRecordHangingSpider(r){
+ let s=spiders.find(a=>a.recordSuspended&&a.id===r.hangingId);
+ if(!s){
+  s={id:nextSpiderId++,reinforcement:false,recordSpider:true,recordSuspended:true,
+   x:recordHangingWorld(r)-mazeDot.scroll,y:-70,hp:SPIDER_MAX_HITS,radius:39.375,
+   flashUntil:0,phase:0,walking:false};
+  spiders.push(s);r.hangingId=s.id;
+ }
+ return s;
+}
+function updateRecordWebIntro(r,now){
+ const age=now-r.webAt;
+ const targetY=BCB_SHOP_HEIGHT+23;
+ if(r.phase==='webIntro'){
+  if(age<RECORD_SAX_CAPTURE_MS)return;
+  r.saxCaptured=true;
+  const s=ensureRecordHangingSpider(r);
+  const t=recordEase(recordClamp((age-RECORD_SAX_CAPTURE_MS)/RECORD_HANG_DESCENT_MS,0,1));
+  s.x=recordHangingWorld(r)-mazeDot.scroll;s.y=-75+(targetY+75)*t;s.phase=age/95;
+  if(t>=1){r.phase='webTarget';r.targetAt=now;notes.length=0;clearInputs()}
+  return;
+ }
+ const s=ensureRecordHangingSpider(r);
+ s.x=recordHangingWorld(r)-mazeDot.scroll;
+ if(r.phase==='webTarget'){
+  s.y=targetY+Math.sin((now-r.targetAt)/270)*2.5;
+  s.phase=now/95;return;
+ }
+ const t=recordClamp((now-r.hangingHitAt-RECORD_HANG_FLASH_MS)/RECORD_HANG_RETREAT_MS,0,1);
+ s.y=targetY-(targetY+85)*recordEase(t);s.phase=now/95;
+ if(t>=1){
+  // The teaser is not an extra enemy or an extra scored kill. The first
+  // proper spider still emerges from the record shop's shaking door.
+  spiders=spiders.filter(a=>!a.recordSuspended);delete r.hangingId;
+  r.saxCaptured=true;startRecordWave(r,now);
+ }
+}
+function triggerRecordHangingSpiderHit(s,now){
+ const r=recordState();
+ if(!s?.recordSuspended||!r||r.hangingId!==s.id)return false;
+ if(r.phase==='webTarget'){
+  r.phase='webHit';r.hangingHitAt=now;s.flashUntil=now+RECORD_HANG_FLASH_MS;
+  clearInputs();hero.phase=0;
+ }
+ // Either a regular note or a desktop homing whole note may strike it.
+ // The introductory spider is never killed/scored by the regular HP path.
+ s.hp=SPIDER_MAX_HITS;
+ return true;
+}
+// Interpose only on the original main-story intro spider. Normal spider
+// HP, hit flashes, score and all other game modes use the original routine.
+const recordOriginalSpiderHitPose=showSpiderHitPose;
+showSpiderHitPose=function(s,now){
+ if(triggerRecordHangingSpiderHit(s,now))return;
+ return recordOriginalSpiderHitPose(s,now);
+};
 function recordDoorEvent(index,now){
  const r=recordState();
  if(!r||r.shopIndex!==index||r.doorStart==null)return null;
@@ -239,6 +307,7 @@ function updateRecordRescue(r,dt,now){
   b.x=b.worldX-b.scroll;
  }
  updateMazeAura(now);
+ if(r.saxReleaseAt==null&&b.boomUntil&&spiders.length===0)r.saxReleaseAt=now;
  updateBcbCycle(dt,now);
  if(b.walking&&!b.crossing&&b.revealAt==null&&!b.boomUntil&&b.reverseAt==null&&life===MAX_LIFE){
   r.phase='done';r.completedAt=now;
@@ -253,6 +322,7 @@ function updateRecordEncounter(dt,now){
  if(!recordState())startRecordEncounter(now);
  const r=recordState();
  if(r.phase==='approach')updateRecordApproach(r,dt,now);
+ else if(['webIntro','webTarget','webHit'].includes(r.phase))updateRecordWebIntro(r,now);
  else if(r.phase==='wave')updateRecordWave(r,now);
  else if(recordRescueActive())updateRecordRescue(r,dt,now);
  else return false;
@@ -274,7 +344,7 @@ function resizeRecordEncounter(ratio){
  if(recordRescueActive()){
   r.rescueGoalWorld=b.scroll+recordClamp(hero.x+(hero.x<W/2?78:-78),105,W-105);
  }
- for(const s of spiders){s.x-=delta;if(!s.recordIngress)recordClampSpider(s)}
+ for(const s of spiders){s.x-=delta;if(!s.recordIngress&&!s.recordSuspended)recordClampSpider(s)}
  for(const note of notes)for(const key of ['x','startX','targetX'])if(Number.isFinite(note[key]))note[key]-=delta;
  if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x-=delta;
  return true;
@@ -295,4 +365,115 @@ function drawRecordHelp(now){
  };
  draw(recordHelpArt,0,helpW,x);
  draw(recordBarbieArt,600,barbieW,x+helpW+gap);
+}
+
+// Saxophone sprite sheet, two playing poses, startled pose and wrapped pose.
+function recordSaxView(now){
+ const r=recordState();if(!r)return null;
+ const x=recordSaxWorld(r)-mazeDot.scroll,ground=recordSaxGroundFeet();
+ const depth=streetScaleAt((ground-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT),false),size=156*depth;
+ if(x<-size||x>W+size)return null;
+ const play=(Math.floor(now/230)%2+2)%2;
+ let feet=ground,frame=play,thread=0,wrap=0,playing=true;
+ if(r.phase==='webIntro'){
+  const age=now-r.webAt;
+  if(age>=RECORD_SAX_PLAY_MS){
+   const t=age-RECORD_SAX_PLAY_MS;
+   playing=false;frame=2;
+   if(t<RECORD_WEB_DROP_MS)thread=recordEase(recordClamp(t/RECORD_WEB_DROP_MS,0,1));
+   else{
+    thread=1;wrap=recordEase(recordClamp((t-RECORD_WEB_DROP_MS)/RECORD_WEB_WRAP_MS,0,1));
+    if(wrap>=.8)frame=3;
+    const lift=recordClamp((t-RECORD_WEB_DROP_MS-RECORD_WEB_WRAP_MS)/RECORD_SAX_LIFT_MS,0,1);
+    if(lift>0){frame=3;wrap=1;feet=ground-(ground+size+14)*recordEase(lift)}
+    if(lift>=1)return null;
+   }
+  }
+ }else if(r.phase!=='approach'&&r.phase!=='done'){
+  if(r.saxReleaseAt==null)return null;
+  const age=now-r.saxReleaseAt;
+  if(age<RECORD_SAX_LOWER_MS){
+   playing=false;frame=3;thread=1;wrap=1;
+   const t=recordEase(recordClamp(age/RECORD_SAX_LOWER_MS,0,1));
+   feet=-size-14+(ground+size+14)*t;
+  }else if(age<RECORD_SAX_LOWER_MS+RECORD_SAX_UNWRAP_MS){
+   const t=recordClamp((age-RECORD_SAX_LOWER_MS)/RECORD_SAX_UNWRAP_MS,0,1);
+   frame=t<.45?3:2;playing=false;thread=wrap=1-recordEase(t);
+  }
+ }
+ return {x,feet,ground,depth,size,frame,thread,wrap,playing};
+}
+function drawRecordSilk(x1,y1,x2,y2,bend=0,alpha=1,width=1.65){
+ ctx.save();ctx.globalAlpha=alpha;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(x1,y1);ctx.quadraticCurveTo((x1+x2)/2+bend,(y1+y2)/2,x2,y2);
+ ctx.strokeStyle='rgba(45,39,50,.64)';ctx.lineWidth=width+1.7;ctx.stroke();
+ ctx.strokeStyle='#f8f3e9';ctx.lineWidth=width;ctx.stroke();ctx.restore();
+}
+function drawRecordSaxSilk(a,now){
+ if(!a||!(a.thread>0))return;
+ const length=Math.max(0,a.feet-a.size*.79);
+ drawRecordSilk(a.x,0,a.x+1,length*a.thread,Math.sin(now/180)*3,.92,2.3);
+}
+function drawRecordSaxCoils(a,now){
+ if(a.wrap>0){
+  const alpha=Math.min(1,a.wrap*1.8);
+  const count=Math.min(6,Math.ceil(a.wrap*6));
+  for(let i=0;i<count;i++){
+   const angle=i*.94+now/160,yy=a.feet-a.size*(.75-i*.10);
+   const half=a.size*(.20+.02*Math.cos(angle));
+   drawRecordSilk(a.x-half,yy-5,a.x+half,yy+5,8*Math.sin(angle),alpha,1.6);
+  }
+ }
+}
+function drawRecordSaxNotes(a,now){
+ if(!a.playing||typeof noteSprites==='undefined')return;
+ const r=recordState(),cycle=700,lifetime=1750;
+ const start=r.saxReleaseAt!=null?r.saxReleaseAt+RECORD_SAX_LOWER_MS+RECORD_SAX_UNWRAP_MS:r.start;
+ for(let i=0;i<3;i++){
+  const emitted=Math.floor(now/cycle)*cycle-i*cycle,age=now-emitted,t=age/lifetime;
+  if(emitted<start||t<0||t>=1)continue;
+  const art=noteSprites[3+i%2];if(!art?.complete||!art.naturalWidth)continue;
+  const h=(11+3*i)*a.depth,w=h*art.naturalWidth/art.naturalHeight;
+  ctx.save();ctx.globalAlpha=Math.min(1,t*9,(1-t)*2)*.9;ctx.shadowBlur=4;ctx.shadowColor='#ffe39b';
+  ctx.drawImage(art,a.x+a.size*.22+(25+22*i)*t+Math.sin(t*7+i)*6-w/2,a.feet-a.size*.66-64*t-h/2,w,h);ctx.restore();
+ }
+}
+function drawRecordSaxophone(a,now){
+ if(!a||!recordSaxArt.complete||!recordSaxArt.naturalWidth)return;
+ const fw=recordSaxArt.naturalWidth/2,fh=recordSaxArt.naturalHeight/2;
+ if(a.feet>=a.ground-4){
+  ctx.save();ctx.fillStyle='rgba(22,13,25,.33)';ctx.beginPath();ctx.ellipse(a.x,a.ground,a.size*.19,4.8*a.depth,0,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
+ const w=a.size*fw/fh;
+ ctx.drawImage(recordSaxArt,a.frame%2*fw,Math.floor(a.frame/2)*fh,fw,fh,a.x-w/2,a.feet-a.size,w,a.size);
+ drawRecordSaxCoils(a,now);
+ drawRecordSaxNotes(a,now);
+}
+function drawRecordWebAndHanging(now){
+ const a=recordSaxView(now);
+ if(a)drawRecordSaxSilk(a,now);
+ const r=recordState();if(!r||!['webIntro','webTarget','webHit'].includes(r.phase))return;
+ const s=spiders.find(a=>a.recordSuspended&&a.id===r.hangingId);
+ if(!s)return;
+ const depth=streetDepth(s),x=s.x,y=streetY(s),h=76*MAZE_SPIDER_SCALE*depth,w=114*MAZE_SPIDER_SCALE*depth;
+ if(y+h/2<0)return;
+ // The hanging spider spins extra strands: a tether plus looping side
+ // silk, grown as it descends, rather than a static web on the storefront.
+ const length=Math.max(0,y-h*.25),phase=now/140;
+ drawRecordSilk(x,0,x,length,Math.sin(phase)*3,.96,2.2);
+ const webProgress=Math.min(1,length/145);
+ if(webProgress>0){
+  for(let i=0;i<4;i++){
+   const side=i%2?-1:1,top=Math.max(0,length-(45+17*i)*webProgress),wide=(18+i*7)*webProgress;
+   drawRecordSilk(x,top,x+side*wide,length+5,side*14*webProgress,.65*webProgress,1.1);
+  }
+ }
+ const flashing=r.phase==='webHit'&&now-r.hangingHitAt<RECORD_HANG_FLASH_MS;
+ const art=flashing&&spiderHitSprite.complete&&spiderHitSprite.naturalWidth?spiderHitSprite:
+  Math.floor(now/155)%2&&spiderStepSprite.complete&&spiderStepSprite.naturalWidth?spiderStepSprite:spiderSprite;
+ if(!art?.complete||!art.naturalWidth)return;
+ ctx.save();
+ if(flashing&&Math.floor((now-r.hangingHitAt)/80)%2===0)ctx.filter='brightness(3) saturate(.3)';
+ ctx.drawImage(art,x-w/2,y-h/2,w,h);
+ ctx.restore();
 }
