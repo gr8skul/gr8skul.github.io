@@ -196,6 +196,7 @@ function badAppleDoorEvent(index,now){
 }
 function badAppleDepth(feet){return streetScaleAt((feet-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT),false)}
 function badAppleView(now){
+ if(typeof gauntletCombat==='function'&&gauntletCombat())return gauntletAppleView(now);
  const s=mazeWave?.appleIntro,a=s?.apple;
  if(!badAppleOpening()||!a)return null;
  const depth=badAppleDepth(a.feet);
@@ -708,6 +709,7 @@ function addAppleZap(worldX,y,depth,size,now){
  const s=mazeWave.appleIntro;(s.zaps??=[]).push({worldX,y,depth,size,start:now});
 }
 function damageGsWithApple(now,kind='beam'){
+ if(typeof gauntletCombat==='function'&&gauntletCombat())return damageGauntletApplePlayer(now);
  if(playerDead||now<nextDamageAt)return false;
  const s=mazeWave.appleIntro,depth=streetDepth(hero),feet=streetFeet(hero);
  if(kind!=='punch'||life===1)addAppleZap(hero.x+mazeDot.scroll,streetY(hero),depth,frameHeight*SPRITE_SCALE*arenaHeroScale()*depth*.95,now);
@@ -814,9 +816,9 @@ function drawBadAppleHealth(){
 }
 
 function drawBadAppleShots(now){
- if(!badAppleOpening()||!badAppleBeamArt.complete||!badAppleBeamArt.naturalWidth)return;
+ if((!badAppleOpening()&&!(typeof gauntletCombat==='function'&&gauntletCombat()))||!badAppleBeamArt.complete||!badAppleBeamArt.naturalWidth)return;
  const fw=badAppleBeamArt.naturalWidth/3,fh=badAppleBeamArt.naturalHeight;
- for(const shot of mazeWave.appleIntro?.shots||[]){
+ for(const shot of (typeof gauntletCombat==='function'&&gauntletCombat()?gauntletState().shots:mazeWave.appleIntro?.shots)||[]){
   const x=shot.worldX-mazeDot.scroll,w=78*shot.depth,h=w*fh/fw;
   if(x<-w||x>W+w)continue;
   const phase=Math.floor(Math.max(0,now-shot.start)/75)%3;
@@ -961,3 +963,4 @@ function advanceBadAppleLock(n,dt,now){
  n.dx=dx/d;n.dy=dy/d;n.x+=n.dx*step;n.y+=n.dy*step;
  return false;
 }
+

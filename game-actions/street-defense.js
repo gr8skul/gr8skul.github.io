@@ -26,6 +26,7 @@ function streetDefensePart(d,now){
   a.defensePart={fromWorld:a.x+mazeDot.scroll,toWorld:mazeDot.scroll+recordClamp(x,40,W-40),fromY:a.y,toY:recordClamp(a.y+(i%3-1)*24,bcbMinY(a),H-streetOffset(a))};
   delete a.contactStrike;delete a.recordIngress;delete a.evade;
  }
+ if(typeof gauntletPartApple==='function')gauntletPartApple(now);
  d.phase='defense';d.defenseAt=now;
  const b=mazeDot;b.crossing='out';b.walkAt=now+1100;b.walkStep=0;
 }
@@ -39,6 +40,7 @@ function updateStreetDefense(dt,now){
   return true;
  }
  const t=recordEase(recordClamp((now-d.defenseAt)/1100,0,1));
+ if(typeof gauntletUpdateApplePart==='function')gauntletUpdateApplePart(t);
  for(const a of mazeEnemyActors()){
   const p=a.defensePart;if(!p)continue;
   const oldX=a.x,oldY=a.y;

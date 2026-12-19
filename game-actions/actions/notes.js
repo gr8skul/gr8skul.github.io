@@ -89,7 +89,7 @@ function advanceBcbHomingNote(n,dt,now){
 function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stickTier=null){
  if(mazeActive&&automatic&&!continuousFireEnabled())return false;
  if(stickTier===null&&fireStickState.id!==null&&!(mazeActive&&direction))return false;
- if(playerDead||roundWon||bcbProtected()||(typeof badAppleControlsLocked==='function'&&badAppleControlsLocked())||now<nextAllowedShotAt)return false;
+ if((typeof gauntletCutscene==='function'&&gauntletCutscene())||playerDead||roundWon||bcbProtected()||(typeof badAppleControlsLocked==='function'&&badAppleControlsLocked())||now<nextAllowedShotAt)return false;
  let aimed;
  if(targetPoint)aimed=facePoint(targetPoint);
  else if(direction){setFacing(direction.x,direction.y);aimed={origin:muzzlePoint(),dx:hero.dx,dy:hero.dy}}
@@ -201,6 +201,7 @@ function updateAndDrawNotes(dt,now){
     advanceGameNote(n,dt);
     if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){retireGameNote(i);continue}
     if(typeof resolveOpeningNoteHit==='function'&&resolveOpeningNoteHit(n,startX,startY,now)){retireGameNote(i);continue}
+    if(typeof resolveGauntletAppleNote==='function'&&resolveGauntletAppleNote(n,startX,startY,now)){retireGameNote(i);continue}
     if(typeof resolveSumonsterNote==='function'&&resolveSumonsterNote(n,startX,startY,now)){retireGameNote(i);continue}
     if(mazeActive&&n.type===0&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
      retireGameNote(i);

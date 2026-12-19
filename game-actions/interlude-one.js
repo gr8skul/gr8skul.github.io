@@ -37,6 +37,7 @@ function cyclistView(now){
 }
 function cyclistVisible(a){return !!a&&a.right>=0&&a.left<=W}
 function updateInterludeOne(now){
+ if(typeof gauntletState==='function'&&gauntletState())return;
  const s=initInterludeOne(now);if(!s)return;
  if(s.flurry&&now-s.flurry.at>=CYCLIST_FLURRY_MS)s.flurry=null;
  if(s.rider){

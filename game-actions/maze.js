@@ -280,6 +280,7 @@ function bcbCounterattack(direction,now){
 // Discard only obsolete, not-yet-created counterattack door bookings from
 // older saves. Normal arrivals (start/defeated-enemy repopulation) still use doors.
 function clearLegacyCounterattackDoors(){
+ if(typeof gauntletCombat==='function'&&gauntletCombat())return;
  if(!bcbRewardMode()||!mazeWave)return;
  if(mazeWave.arrivals?.some(q=>q.extra))mazeWave.arrivals=mazeWave.arrivals.filter(q=>!q.extra);
  if(mazeWave.doors?.some(q=>q.extra&&!q.done))mazeWave.doors=mazeWave.doors.filter(q=>!q.extra||q.done);
@@ -566,6 +567,7 @@ function scrollBom(oldX){
  if(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())return;
  if(typeof roadCarLocked==='function'&&roadCarLocked())return;
  if(typeof sumonsterLocked==='function'&&sumonsterLocked())return;
+ if(typeof gauntletLocked==='function'&&gauntletLocked())return;
  if(typeof streetDefenseActive==='function'&&streetDefenseActive())return;
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
@@ -659,7 +661,7 @@ function shopDoor(index){
  return {index,tile,x:index*BCB_SHOP_WIDTH+(left+width/2)*k-mazeDot.scroll,y:top*k,w:width*k,h:height*k};
 }
 function drawShopDoor(i,art,shopX,now){
- const event=(typeof sumonsterDoorEvent==='function'?sumonsterDoorEvent(i,now):null)||(typeof youboughtDoorEvent==='function'?youboughtDoorEvent(i,now):null)||(typeof recordDoorEvent==='function'?recordDoorEvent(i,now):null)||mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
+ const event=(typeof gauntletDoorEvent==='function'?gauntletDoorEvent(i,now):null)||(typeof sumonsterDoorEvent==='function'?sumonsterDoorEvent(i,now):null)||(typeof youboughtDoorEvent==='function'?youboughtDoorEvent(i,now):null)||(typeof recordDoorEvent==='function'?recordDoorEvent(i,now):null)||mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
  if(!event)return;
  const t=now-event.start;
  if(event.jiggle!=null){
@@ -690,9 +692,9 @@ function drawShopDoor(i,art,shopX,now){
  }
 }
 function requestDoor(kind,extra=false,direction=0){
- if(typeof recordStoryEnabled==='function'&&recordStoryEnabled())return false;
+ if(typeof recordStoryEnabled==='function'&&recordStoryEnabled()&&!(typeof gauntletCombat==='function'&&gauntletCombat()))return false;
  if(bcbEnemySpawnsPaused()||bcbSpawnsLocked())return false;
- if(bcbGentleStreet()){
+ if(bcbGentleStreet()&&!(typeof gauntletCombat==='function'&&gauntletCombat())){
   if(kind!=='spider'||extra||spiders.length||
    [...(mazeWave.arrivals||[]),...(mazeWave.doors||[]).filter(d=>!d.done)].some(d=>d.kind==='spider'))return false;
  }
@@ -819,6 +821,7 @@ function drawBomField(){
  ctx.restore();
 }
 function bomPulse(now,damage){
+ if(typeof gauntletCombat==='function'&&gauntletCombat())gauntletDamageApple(now,damage);
  for(const s of [...spiders]){
   // The suspended record-shop guardian is a direct-note challenge.
   // Partial Breast Defense pulses still hit all ordinary spiders.
@@ -947,6 +950,7 @@ muzzlePoint=function(){
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
  if(playerDead){hero.phase=0;return}
+ if(typeof gauntletCutscene==='function'&&gauntletCutscene())return;
  if(typeof streetDefenseActive==='function'&&streetDefenseActive()){hero.phase=0;return}
  if(typeof recordCutsceneActive==='function'&&recordCutsceneActive())return;
  if(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())return;
@@ -962,7 +966,7 @@ move=function(dt){
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
  const startEdge=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
- const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked())||(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())||(typeof roadCarLocked==='function'&&roadCarLocked())||(typeof sumonsterLocked==='function'&&sumonsterLocked());
+ const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked())||(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())||(typeof roadCarLocked==='function'&&roadCarLocked())||(typeof sumonsterLocked==='function'&&sumonsterLocked())||(typeof gauntletLocked==='function'&&gauntletLocked());
  const leftEdge=mazeMode===WALK_SELECTION&&!locked?startEdge-Math.min(0,mazeDot.scroll):27;
  const gate=typeof badAppleIntroGateX==='function'?badAppleIntroGateX():Infinity;
  const rightEdge=mazeMode===WALK_SELECTION?Math.max(leftEdge,Math.min(W-27,gate-mazeDot.scroll)):W-27;
@@ -1151,7 +1155,7 @@ function drawBomCast(now){
  if(victory?.visible&&!victory.pair)cast.push({feet:victory.feet,draw:()=>drawBadAppleVictory(victory,now)});
  const gsPhone=typeof badAppleZombieView==='function'?badAppleZombieView(now):null;
  if(gsPhone)cast.push({feet:gsPhone.feet,draw:()=>drawBadAppleZombie(gsPhone)});
- else if(!victory?.pair){if(typeof roadCarState==='function'&&roadCarState()?.flat)add(hero,drawRoadFlattened);else add(hero,drawHero);}
+ else if(!victory?.pair)add(hero,drawHero);
  for(const s of spiders)if(!s.recordSuspended)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
  add(robot,()=>drawBcbEnemy(robot,drawRobot));
  add(goblin,()=>{ctx.save();if(goblin.sumonsterGoblin&&typeof sumonsterState==='function')ctx.globalAlpha*=sumonsterState()?.retreat?.alpha??1;drawBcbEnemy(goblin,drawGoblin);ctx.restore()});
@@ -1174,6 +1178,7 @@ function drawBomCast(now){
  if(typeof drawCyclistReward==='function')drawCyclistReward(now);
  if(typeof drawYouBoughtEruption==='function')drawYouBoughtEruption(now);
  if(typeof drawRoadParticles==='function')drawRoadParticles();
+ if(typeof drawGauntletEffects==='function')drawGauntletEffects();
  if(typeof drawSumonsterEffects==='function')drawSumonsterEffects();
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
@@ -1291,7 +1296,7 @@ function updateBcbRewards(now){
   }
  }
  // Both conditions are mandatory, including the last reward's score flight.
- if(items.length||bcbProtected()||mazeDot.auraStart!=null||!mazeDot.walking)return;
+ if(items.length||bcbProtected()||mazeDot.auraStart!=null||(!mazeDot.walking&&!(typeof gauntletCombat==='function'&&gauntletCombat())))return;
  delete mazeWave.sweepLoot;
  if(bcbGentleStreet())return;
  // Restore the normal roster through its usual staggered shop doors.
@@ -1563,6 +1568,7 @@ function startMazeAura(now){
   if(bcbRewardMode())holdBcbSpawns();
   mazeWave.bomRoster=true;
   for(const enemy of mazeEnemyActors())enemy.sweepAt=now;
+  if(typeof gauntletMarkAura==='function')gauntletMarkAura(now);
  }
  // Clear incoming fire and keep the new bonus health safe during the sweep.
  robotBolts.length=0;mazeGoblinSmokeShots.length=0;
@@ -1602,6 +1608,7 @@ function updateMazeAura(now){
   if(goblin&&!goblin.sumonsterGoblin&&reached(goblin)){dropBcbReward('computer',goblin,now);boomGoblin(now)}
  };
  sweepPair();withBcbExtras(sweepPair);
+ if(typeof gauntletSweepApple==='function')gauntletSweepApple(reached,now);
  if(t>=1){
   delete mazeDot.auraStart;
 
@@ -1642,6 +1649,7 @@ function awardMazeBonus(now,hitAt){
    mazeWave.nextDrop=0;
   }
   startMazeAura(now);
+  if(typeof gauntletDefenseAwarded==='function')gauntletDefenseAwarded(now);
   score.BomBonus++;
   if(!(typeof recordRescueActive==='function'&&recordRescueActive())&&hitAt-mazeDot.sequenceStart<=10000){
    score.Rockstar++;
@@ -1753,6 +1761,7 @@ function updateMazeDot(dt,now){
   clearPausedBcbEnemies();updateBadAppleOpening(dt,now);return;
  }
  if(typeof updateStreetDefense==='function'&&updateStreetDefense(dt,now))return;
+ if(typeof updateGauntlet==='function'&&updateGauntlet(dt,now))return;
  if(typeof updateRecordEncounter==='function'&&updateRecordEncounter(dt,now))return;
  if(typeof updateYouBought==='function'&&updateYouBought(dt,now))return;
  if(typeof updateSumonster==='function'&&updateSumonster(dt,now))return;
