@@ -32,7 +32,7 @@ function youboughtInterludeCounts(now){
 }
 function recordInterludeSave(now,kind){
  if(!youboughtEnabled()||!['kid','cyclist'].includes(kind))return;
- if(mazeWave.preludeFour){const s=mazeWave.preludeFour;if(kind==='kid')s.kids++;else s.cyclists++;return}
+ if(mazeWave.preludeFour){if(typeof recordPreludeFourSave==='function')recordPreludeFourSave(now,kind);return}
  if(mazeWave.interludeThree){recordInterludeThreeSave(now,kind);return}
  if(mazeWave.interludeTwo){recordInterludeTwoSave(now,kind);return}
  const existing=youboughtState();

@@ -15,6 +15,16 @@ const quarterHitWindow=noteTypes[1].interval;
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
 let elf,duel;
+const storyRoute=new URLSearchParams(location.search).get('story')==='1';
+let storyCarry=null,storyIntroPlayed=false;
+if(storyRoute){try{storyCarry=JSON.parse(sessionStorage.getItem('gr8skul.diddler-story')||'null')}catch{}}
+if(storyRoute){score.StoryCarry=0;actionPoints.StoryCarry=1;}
+function quitDiddlerStory(event){
+ if(!storyRoute)return;event.stopImmediatePropagation();
+ try{localStorage.removeItem('gr8skul.bad-apple-seven-rescues-run');localStorage.removeItem('gr8skul.bad-apple-seven-rescues-run.barbie-checkpoint');sessionStorage.removeItem('gr8skul.diddler-story')}catch{}
+ location.assign('/game-actions/game.html');
+}
+for(const id of ['quitConfirm','endQuit'])document.getElementById(id)?.addEventListener('click',quitDiddlerStory,true);
 function loadPng(url){
  return new Promise((resolve,reject)=>{
   const art=new Image();art.onload=()=>resolve(art);art.onerror=reject;
@@ -52,7 +62,8 @@ showGameMenu=function(message,level,finished=false){
  document.title=title;
  gameMessage.textContent='';
  gameMessage.hidden=true;
- startButton.textContent='Start';
+ startButton.textContent=storyRoute&&finished?'Retry Round':'Start';
+ const endQuit=document.getElementById('endQuit');if(endQuit)endQuit.hidden=!(storyRoute&&finished);
  hint.textContent='';
  hint.hidden=true;
 };
@@ -75,7 +86,36 @@ startMazeWave=function(number,now){
  hero.x=W*.19;hero.y=438-streetOffset(hero);
  mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0,bossHitDeadline:0};
  initFlock(duel,now);
+ if(storyRoute){
+  score.StoryCarry=Math.max(0,Number(storyCarry?.total)||0);
+  if(storyCarry?.runId)hiScoreRunId=storyCarry.runId;
+  updateScore();
+  if(!storyIntroPlayed){
+   duel.phase='intro';duel.introAt=now;
+   mazeDot.x=mazeDot.worldX=-100;hero.x=-145;
+   mazeDot.walking=true;mazeDot.facing=1;setFacing(1,0);
+  }
+ }
 };
+function updateStoryIntro(d,dt,now){
+ const pace=145*dt;
+ mazeDot.x=mazeDot.worldX=Math.min(W*.36,mazeDot.x+pace);
+ hero.x=Math.min(W*.19,hero.x+pace);
+ mazeDot.stride=(mazeDot.stride+pace*8)%1040;hero.phase+=pace*15/215;
+ mazeDot.walking=true;
+ if(!d.introShot&&mazeDot.x>=W*.16){
+  const {gx,gy}=spots();d.introShot=true;
+  d.shots=[{lane:0,red:true,born:now,x:gx,y:gy,vx:0,vy:0,until:now+7000}];
+ }
+ const n=d.shots[0];if(!n)return;
+ const dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y,dist=Math.hypot(dx,dy),step=310*dt;
+ if(dist<=step+12){
+  d.phase='live';d.shots=[];d.since=now;d.next=now+1200;d.prize=0;
+  mazeDot.walking=false;mazeDot.x=mazeDot.worldX=W*.36;hero.x=W*.19;hero.phase=0;
+  storyIntroPlayed=true;clearInputs();return;
+ }
+ n.x+=dx/dist*step;n.y+=dy/dist*step;
+}
 function expireBossHits(d,now){
  if(d.bossHits&&now>d.bossHitDeadline){
   d.bossHits=0;d.bossHitDeadline=0;
@@ -115,13 +155,13 @@ resizeWalkingTarget=function(ratio){
 updateBarbieWalk=()=>{mazeDot.walking=false};
 progressMazeWave=resolveBcbPayoutHit=()=>{};
 const normalMove=move;
-move=dt=>{if(!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
+move=dt=>{if(duel?.phase!=='intro'&&!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
 // Only held repeats use the half-note interval. Taps retain their timing.
 const manualTier=allowedNoteIndex,repeatFire=updateFireStick,normalFire=fire;
 let repeating=false;
 allowedNoteIndex=()=>repeating?1:manualTier();
 updateFireStick=now=>{
- if(duel?.finale)return;
+ if(duel?.finale||duel?.phase==='intro')return;
  repeating=true;
  try{repeatFire(now)}finally{repeating=false}
 };
@@ -239,7 +279,7 @@ function swarmBlocks(d,x,y,nx,ny){
  return d.guard!=null&&pointSegmentDistance(mazeDot.x,streetY(mazeDot),x,y,nx,ny)<=77;
 }
 fire=(...args)=>{
- if(duel?.finale)return false;
+ if(duel?.finale||duel?.phase==='intro')return false;
  const fired=normalFire(...args);
  if(fired)notes[notes.length-1].bearing=shotBearing();
  return fired;
@@ -499,7 +539,7 @@ function sequence(dt,now){
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
- const d=duel;d.dt=dt;expireBossHits(d,now);settleQuarterHits(d,now);
+ const d=duel;d.dt=dt;if(d.phase==='intro'){updateStoryIntro(d,dt,now);return}expireBossHits(d,now);settleQuarterHits(d,now);
  if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
  sequence(dt,now);
  if(!d.lost&&d.contact&&now-d.contact>=1800){end('Gr8skul wins!');return}
@@ -633,7 +673,7 @@ const hitsBarbie=mazeSegmentHitsDot;
 mazeSegmentHitsDot=()=>false;
 noteHitsPair=function(n,x,y,now){
  const d=duel,{gx,gy}=spots();
- if(!d||d.phase==='done'||bcbProtected())return false;
+ if(!d||d.phase==='done'||d.phase==='intro'||bcbProtected())return false;
  // The swarm is a solid ring for GS notes at every angle, regardless
  // of note duration. The boss's separate red-seeker collision remains unchanged.
  if(swarmBlocks(d,x,y,n.x,n.y)){
@@ -793,7 +833,7 @@ drawBomCast=function(now){
   else ctx.drawImage(greenNote,-27,-36,54,72);
   ctx.restore();
  }
- if(d.finale)return;
+ if(d.finale||d.phase==='intro')return;
  drawTally(d,now);
 };
 showGameMenu(title,WALK_SELECTION);
@@ -804,5 +844,6 @@ Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale
  loadPng('assets/diddler/tally-pair-red.png?v=duel27'),
  loadPng('assets/diddler/green-note.png?v=gr8-note1'),loadPng('assets/diddler/red-note.png?v=gr8-note1')]).then(images=>{
  [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed,greenNote,redNote]=images;startButton.disabled=false;
+ if(storyRoute)beginLevel(WALK_SELECTION);
 }).catch(()=>{hint.hidden=false;hint.textContent='Boss artwork failed to load. Refresh to retry.'});
 })();

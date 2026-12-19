@@ -187,6 +187,7 @@ function streetMusicianAt(seed,index,now,scroll){
  return childExitView({type,index,worldX,x:worldX-scroll,feet,depth,size,frameMs,phase,notePeriod,notePhase,facing,seed,phone,changedAt:state?.changedAt},now,scroll);
 }
 function visibleStreetMusicians(now){
+ if(typeof gauntletState==='function'&&gauntletState())return [];
  if(!mazeWave||!Number.isFinite(mazeDot.scroll))return [];
  mazeWave.musicianSeed??=Math.floor(Math.random()*4294967296);
  for(const [key,cloud] of musicianRewardClouds){
