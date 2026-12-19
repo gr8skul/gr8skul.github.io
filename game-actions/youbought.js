@@ -6,7 +6,8 @@ const youboughtGazerArt=new Image(),youboughtBurstArt=new Image();
 youboughtGazerArt.src='assets/characters/youbought/phone-gazer-sprites.png?v=gr8-youbought1';
 youboughtBurstArt.src='assets/effects/phone-eruption.png?v=gr8-youbought1';
 const YOUBOUGHT_FIRST_KIDS=4,YOUBOUGHT_FIRST_CYCLISTS=1,YOUBOUGHT_REPEAT_SAVES=4;
-const YOUBOUGHT_ERUPT_MS=1150,YOUBOUGHT_COUPLE_DELAY=270,YOUBOUGHT_ENTER_MS=740,YOUBOUGHT_CLOSE_MS=420;
+const YOUBOUGHT_ERUPT_MS=1150,YOUBOUGHT_TRANSFORM_MS=260,YOUBOUGHT_COUPLE_DELAY=650,YOUBOUGHT_ENTER_MS=740,YOUBOUGHT_CLOSE_MS=420;
+const YOUBOUGHT_RESCUE_BURST_MS=1250;
 const YOUBOUGHT_CELL=400,YOUBOUGHT_ANCHOR_X=134,YOUBOUGHT_GROUND_Y=382,YOUBOUGHT_SIZE=184;
 let youboughtAlphaMask;
 function youboughtEnabled(){
@@ -52,7 +53,9 @@ function youboughtNearbyDoors(worldX){
  return doors;
 }
 function youboughtNearestDoor(worldX){
- return youboughtNearbyDoors(worldX).sort((a,b)=>Math.abs(a.worldX-worldX)-Math.abs(b.worldX-worldX))[0];
+ // The gazer faces right in the approved artwork. Only doors in front
+ // of him qualify; never turn a restored couple back toward a shop.
+ return youboughtNearbyDoors(worldX).filter(d=>d.worldX>worldX).sort((a,b)=>a.worldX-b.worldX)[0];
 }
 function prepareYouBoughtEncounter(now){
  if(!youboughtEnabled()||!youboughtStreetOpen())return false;
@@ -66,14 +69,17 @@ function prepareYouBoughtEncounter(now){
  const neighbors=typeof visibleStreetMusicians==='function'?visibleStreetMusicians(now).map(a=>a.worldX):[];
  for(const door of youboughtNearbyDoors(preferred)){
   if(door.x<50||door.x>W-55)continue;
-  for(const side of [-1,1]){
-   const x=door.worldX+side*118,screen=x-scroll;
+  // Stand before the storefront so the restored couple can keep walking
+  // forward and the shop entrance normally fits inside the encounter.
+  for(const offset of [118,190,262]){
+   const x=door.worldX-offset,screen=x-scroll;
    if(screen<75||screen>W-110||x<70)continue;
+   if(youboughtNearestDoor(x)?.index!==door.index)continue;
    const avoidBarbie=Math.max(0,125-Math.abs(x-mazeDot.worldX))*4;
    const avoidHero=Math.max(0,115-Math.abs(x-heroWorld))*2;
    const old=youboughtState(),avoidOld=old&&Math.abs(x-old.gazerWorld)<55?180:0;
    const avoidNeighbors=neighbors.reduce((cost,n)=>cost+Math.max(0,100-Math.abs(x-n))*2,0);
-   candidates.push({x,cost:Math.abs(x-preferred)+avoidBarbie+avoidHero+avoidOld+avoidNeighbors});
+   candidates.push({x,cost:Math.abs(x-preferred)+avoidBarbie+avoidHero+avoidOld+avoidNeighbors+(offset-118)*.25});
   }
  }
  candidates.sort((a,b)=>a.cost-b.cost);
@@ -127,8 +133,8 @@ function updateYouBoughtArrival(s,dt,now){
 }
 function youboughtCoupleRoute(s){
  const door=youboughtNearestDoor(s.gazerWorld),depth=streetScaleAt(s.depthFraction,false),base=YOUBOUGHT_SIZE*depth;
- const facing=door.worldX>=s.gazerWorld?1:-1;
- const targetX=door.worldX-facing*.16*YOUBOUGHT_SIZE*streetScaleAt(.025,false);
+ const facing=1;
+ const targetX=Math.max(s.gazerWorld,door.worldX-.16*YOUBOUGHT_SIZE*streetScaleAt(.025,false));
  const walkMs=Math.max(650,Math.abs(targetX-s.gazerWorld)/(83*depth)*1000);
  return {doorIndex:door.index,doorWorldX:door.worldX,doorWidth:door.w,facing,targetX,walkMs,base};
 }
@@ -139,6 +145,15 @@ function startYouBoughtDeparture(s,now){
  const walkAt=now+YOUBOUGHT_COUPLE_DELAY,enterAt=walkAt+c.walkMs,insideAt=enterAt+YOUBOUGHT_ENTER_MS;
  Object.assign(c,{walkAt,enterAt,insideAt,doorAt:Math.max(walkAt,enterAt-450),closeAt:insideAt+YOUBOUGHT_CLOSE_MS});
 }
+function updateYouBoughtDepartureCamera(s,dt){
+ const b=mazeDot,c=s.couple;
+ if(!c||!Number.isFinite(c.doorWorldX))return;
+ const required=Math.max(0,c.doorWorldX-W+95),delta=Math.min(Math.max(0,required-b.scroll),185*Math.max(0,dt));
+ if(!delta)return;
+ b.scroll+=delta;b.x=b.worldX-b.scroll;
+ hero.x=recordClamp(hero.x-delta,27,W-27);
+ shiftYouBoughtCamera(delta);
+}
 function youboughtDoorEvent(index,now){
  const c=youboughtState()?.couple;
  if(!c||!Number.isFinite(c.doorAt)||c.doorIndex!==index||now<c.doorAt||now>=c.closeAt)return null;
@@ -147,12 +162,19 @@ function youboughtDoorEvent(index,now){
 function youboughtGazerView(now){
  const s=youboughtState();if(!s)return null;
  const c=s.couple;
- if(c&&Number.isFinite(c.insideAt)&&now>=c.insideAt)return null;
+ if(s.phase==='departure'&&c&&Number.isFinite(c.insideAt)&&now>=c.insideAt)return null;
  if(s.phase==='done')return null;
- const happy=!!c&&(s.eruptAt==null||now>=s.eruptAt+YOUBOUGHT_COUPLE_DELAY),walking=happy&&Number.isFinite(c.walkAt)&&now>=c.walkAt;
+ // A whole note breaks the phone, not the trance. The original gazer
+ // keeps twitching through the complete fight. Only the victory burst
+ // conceals his transformation into the couple.
+ const victoryAge=s.phase==='departure'&&Number.isFinite(s.victoryAt)?now-s.victoryAt:-1;
+ const happy=!!c&&victoryAge>=YOUBOUGHT_TRANSFORM_MS,walking=happy&&Number.isFinite(c.walkAt)&&now>=c.walkAt;
  let feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*s.depthFraction,worldX=s.gazerWorld,facing=1,alpha=1,entry=0;
  let depth=streetScaleAt(s.depthFraction,false),size=YOUBOUGHT_SIZE*depth;
  const age=walking?now-c.walkAt:happy?0:Math.max(0,now-s.startedAt);
+ if(victoryAge>=0){
+  alpha=happy?recordClamp((victoryAge-YOUBOUGHT_TRANSFORM_MS)/180,0,1):1-recordClamp(victoryAge/YOUBOUGHT_TRANSFORM_MS,0,1);
+ }
  if(walking){
   facing=c.facing;
   const walk=recordClamp(age/(c.enterAt-c.walkAt),0,1);
@@ -162,7 +184,7 @@ function youboughtGazerView(now){
   if(now>=c.enterAt){
    entry=recordClamp((now-c.enterAt)/YOUBOUGHT_ENTER_MS,0,1);
    const factor=1-(1-Math.min(.50,c.doorWidth/(size*.88)))*recordEase(entry);
-   size*=factor;worldX=c.doorWorldX-facing*.16*size;
+   size*=factor;worldX=facing>0?Math.max(c.targetX,c.doorWorldX-facing*.16*size):c.doorWorldX-facing*.16*size;
    feet=BCB_SHOP_HEIGHT+6-24*entry;alpha=1-recordClamp((entry-.36)/.64,0,1);
   }
  }
@@ -263,8 +285,40 @@ function advanceYouBoughtLock(n,dt,now){
  n.dx=dx/d;n.dy=dy/d;n.x+=n.dx*step;n.y+=n.dy*step;
  return false;
 }
+function drawYouBoughtRescueBurst(s,now){
+ const age=now-s.victoryAt,t=age/YOUBOUGHT_RESCUE_BURST_MS;
+ if(!Number.isFinite(t)||t<0||t>=1)return;
+ // Music salvation: burst from the gazer's body, not the phone.
+ // Reuse the original glowing note PNGs and street-depth scale.
+ const depth=streetScaleAt(s.depthFraction,false),size=YOUBOUGHT_SIZE*depth;
+ const x=s.gazerWorld-mazeDot.scroll,y=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*s.depthFraction-size*.49;
+ ctx.save();
+ if(age<520){
+  const radius=(26+104*Math.sqrt(Math.min(1,age/330)))*depth;
+  const glow=ctx.createRadialGradient(x,y,0,x,y,radius);
+  glow.addColorStop(0,'rgba(255,255,245,1)');
+  glow.addColorStop(.30,'rgba(255,245,150,.94)');
+  glow.addColorStop(.65,'rgba(255,208,65,.45)');
+  glow.addColorStop(1,'rgba(255,208,65,0)');
+  ctx.globalAlpha=1-age/520;ctx.fillStyle=glow;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+ }
+ const random=musicianRandom(s.offerId??1),spread=1-Math.exp(-t*9);
+ ctx.shadowColor='#ffe995';ctx.shadowBlur=6*depth;
+ for(let j=0;j<60;j++){
+  const sprite=noteSprites[3+Math.floor(random()*2)],angle=random()*Math.PI*2;
+  const radius=24+random()*110,lift=18+random()*60,h=(10+random()*14)*depth;
+  if(!sprite?.complete||!sprite.naturalWidth)continue;
+  const px=x+Math.cos(angle)*radius*spread*depth,py=y+(Math.sin(angle)*radius*.72*spread-lift*t)*depth;
+  const w=h*sprite.naturalWidth/sprite.naturalHeight;
+  ctx.globalAlpha=Math.min(1,t*20,(1-t)*3);
+  ctx.drawImage(sprite,px-w/2,py-h/2,w,h);
+ }
+ ctx.restore();
+}
 function drawYouBoughtEruption(now){
- const s=youboughtState();if(s?.phase!=='eruption')return;
+ const s=youboughtState();
+ if(s?.phase==='departure'){drawYouBoughtRescueBurst(s,now);return}
+ if(s?.phase!=='eruption')return;
  const age=now-s.eruptAt,p=recordEase(recordClamp((age-160)/(YOUBOUGHT_ERUPT_MS-160),0,1));
  const x=s.phoneWorldX-mazeDot.scroll,y=s.phoneY,landing=youboughtRobotLanding(s);
  // Grow the actual existing Youbot artwork out of the shattered phone
@@ -300,7 +354,8 @@ function updateYouBought(dt,now){
  }
  // Older builds scheduled the departure when the phone erupted. On a
  // resumed active fight, delay that route until victory instead.
- if(['eruption','combat'].includes(s.phase)&&s.couple&&!Number.isFinite(s.couple.walkMs)){
+ if(['eruption','combat'].includes(s.phase)&&s.couple&&
+   (!Number.isFinite(s.couple.walkMs)||s.couple.doorWorldX<=s.gazerWorld||Number.isFinite(s.couple.walkAt))){
   s.couple=youboughtCoupleRoute(s);i.sinceOffer=0;
  }
  if(s.phase==='eruption'){
@@ -321,8 +376,10 @@ function updateYouBought(dt,now){
    return true;
   }
   if(s.phase==='combat'){s.phase='departure';s.victoryAt=now;startYouBoughtDeparture(s,now)}
+  if(!Number.isFinite(s.victoryAt))s.victoryAt=s.couple?.walkAt!=null?s.couple.walkAt-YOUBOUGHT_COUPLE_DELAY:now;
   // Recover a departure saved before its route was initialized.
   if(!Number.isFinite(s.couple?.closeAt))startYouBoughtDeparture(s,now);
+  updateYouBoughtDepartureCamera(s,dt);
   // Even a very fast robot defeat cannot cut off the shop-entry animation.
   if(now<(s.couple?.closeAt??0)||bcbProtected()||mazeDot.auraStart!=null)return true;
   s.phase='done';s.completedAt=now;mazeDot.walking=true;mazeDot.stride=0;
