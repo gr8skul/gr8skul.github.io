@@ -15,6 +15,7 @@ const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRA
 const RECORD_HANG_FLASH_MS=550,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
 // One hundred times an ordinary spider's health. Only successful note
 // impacts earn this optional victory; the existing Barbie route remains.
+const RECORD_TWO_GUARDIAN_HITS=24,RECORD_TWO_WAVE_CAP=7;
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
 // indefinitely. A concurrent limit (not a wave-size limit) protects phones.
@@ -28,7 +29,34 @@ function recordWaveActive(){return recordState()?.phase==='wave'}
 function recordRescueActive(){return ['help','defense'].includes(recordState()?.phase)}
 function recordCameraLocked(){return recordWaveActive()||recordRescueActive()||['webIntro','webTarget','webHit','guardianWin'].includes(recordState()?.phase)}
 function recordCutsceneActive(){return recordApproachActive()||recordRescueActive()||['webIntro','webHit','guardianWin'].includes(recordState()?.phase)}
-function recordShopOverride(index){return recordState()?.shopIndex===index?'records':null}
+function recordShopOverride(index){return recordState()?.shopIndex===index||mazeWave?.recordShopHistory?.includes(index)?'records':null}
+function recordSecond(r=recordState()){return r?.chapter===2}
+function recordGuardianMax(r){return recordSecond(r)?RECORD_TWO_GUARDIAN_HITS:RECORD_GUARDIAN_MAX_HITS}
+function queueRecordTwo(now){
+ if(!recordStoryEnabled()||recordSecond()||mazeWave.interludeThree)return false;
+ const old=recordState();if(old?.phase!=='done')return false;
+ mazeWave.recordShopHistory??=[];mazeWave.recordShopHistory.push(old.shopIndex);
+ const b=mazeDot,shopIndex=Math.max(old.shopIndex+1,Math.floor((b.scroll+W-1)/BCB_SHOP_WIDTH)+1);
+ const r=mazeWave.recordEncounter={chapter:2,phase:'waiting',shopIndex,start:now};
+ r.doorWorld=shopDoor(shopIndex).x+b.scroll;r.saxWorld=recordTwoSaxWorld(r);
+ r.midWorld=shopIndex*BCB_SHOP_WIDTH+BCB_SHOP_WIDTH/2;
+ delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
+ captureStoryRoundCheckpoint('spodder-die-2',now);return true;
+}
+function recordTwoSaxWorld(r){
+ const right=r.doorWorld+98-recordLockScroll(r);
+ return right<=W-65?r.doorWorld+98:r.doorWorld-92;
+}
+function lockRecordTwo(r,now){
+ const b=mazeDot,oldScroll=b.scroll,heroWorld=hero.x+oldScroll;
+ b.scroll=recordLockScroll(r);hero.x=recordClamp(heroWorld-b.scroll,27,W-27);
+ r.saxWorld=recordTwoSaxWorld(r);
+ b.worldX=r.doorWorld-142;b.x=b.worldX-b.scroll;b.y=bcbWalkY();
+ stopBarbieWalk();hero.phase=0;setFacing(0,1);restoreBonusJoy();
+ hurtUntil=whiteFlashUntil=0;nextDamageAt=now+1200;notes.length=0;clearInputs();
+ b.sequenceStart=now;r.wave=0;startRecordWebIntro(r,now);
+ captureStoryRoundCheckpoint('spodder-die-2-fight',now);
+}
 function recordLockScroll(r){return Math.max(0,r.shopIndex*BCB_SHOP_WIDTH+BCB_SHOP_WIDTH/2-W/2)}
 function recordEase(t){return t*t*(3-2*t)}
 function recordClamp(n,a,b){return Math.max(a,Math.min(b,n))}
@@ -68,7 +96,7 @@ function recordNextWaveSize(previous){
  return next;
 }
 function startRecordWave(r,now,carryOver=0){
- r.phase='wave';r.wave=recordNextWaveSize(r.wave||0);
+ r.phase='wave';r.wave=recordSecond(r)?Math.min(RECORD_TWO_WAVE_CAP,recordNextWaveSize(r.wave||0)):recordNextWaveSize(r.wave||0);
  // A cleared wave starts from zero. A timed escalation keeps every live
  // spider and adds only the difference to the new target, rather than
  // dumping a whole second wave on top of the old one.
@@ -131,13 +159,13 @@ function ensureRecordHangingSpider(r){
  let s=spiders.find(a=>a.recordSuspended&&a.id===r.hangingId);
  if(!s){
   s={id:nextSpiderId++,reinforcement:false,recordSpider:true,recordSuspended:true,
-   x:recordHangingWorld(r)-mazeDot.scroll,y:-70,hp:RECORD_GUARDIAN_MAX_HITS,guardianMaxHits:RECORD_GUARDIAN_MAX_HITS,radius:39.375,
+   x:recordHangingWorld(r)-mazeDot.scroll,y:-70,hp:recordGuardianMax(r),guardianMaxHits:recordGuardianMax(r),radius:39.375,
    flashUntil:0,phase:0,walking:false};
   spiders.push(s);r.hangingId=s.id;
- }else if(s.guardianMaxHits!==RECORD_GUARDIAN_MAX_HITS){
+ }else if(s.guardianMaxHits!==recordGuardianMax(r)){
   // Older saves treated the guardian as invulnerable with ordinary HP.
   // Upgrade them once, without resetting damage in current-version saves.
-  s.guardianMaxHits=RECORD_GUARDIAN_MAX_HITS;s.hp=RECORD_GUARDIAN_MAX_HITS;
+  s.guardianMaxHits=recordGuardianMax(r);s.hp=recordGuardianMax(r);
  }
  return s;
 }
@@ -210,9 +238,17 @@ function updateRecordGuardianVictory(r,now){
  restoreBonusJoy();
  mazeDot.walking=true;mazeDot.stride=0;
  r.phase='done';r.completedAt=now;
- delete mazeWave.sweepLoot;delete mazeWave.childEvacuation;
+ if(!mazeWave.sweepLoot?.items?.length)delete mazeWave.sweepLoot;delete mazeWave.childEvacuation;
  clearInputs();hurtUntil=whiteFlashUntil=0;nextDamageAt=now+850;
+ if(recordSecond(r))startInterludeThree(now);
  if(typeof saveRunProgress==='function')saveRunProgress(true);
+}
+function startInterludeThree(now){
+ if(mazeWave.interludeThree)return;
+ mazeWave.interludeThree={startedAt:now,kids:0,cyclists:0};
+ const i=initInterludeOne(now);if(i){i.rider=null;i.flurry=null;scheduleCyclist(i,now,true)}
+ delete mazeWave.sidewalkChild;scheduleSidewalkChild(now,true);
+ captureStoryRoundCheckpoint('interlude-3',now);
 }
 function recordDoorEvent(index,now){
  const r=recordState();
@@ -251,7 +287,7 @@ function spawnRecordSpider(r,now){
 function updateRecordWave(r,now){
  // Restore the guardian for older in-progress wave saves, too.
  r.saxCaptured=true;positionRecordGuardian(r,now);
- if(r.floodAt==null&&life<=RECORD_FLOOD_JOY){
+ if(!recordSecond(r)&&r.floodAt==null&&life<=RECORD_FLOOD_JOY){
   r.floodFromOpen=recordDoorEvent(r.shopIndex,now)?.openness||0;
   r.floodAt=now;r.nextSpawnAt=now;delete r.nextWaveAt;delete r.pressureAt;
  }
@@ -280,7 +316,7 @@ function updateRecordWave(r,now){
  // idle-pressure clock. Existing saves get a fresh grace window on load.
  const readyAt=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS;
  r.pressureAt=Math.max(r.pressureAt??Math.max(now,readyAt)+RECORD_IDLE_PRESSURE_MS,readyAt+RECORD_IDLE_PRESSURE_MS);
- if(now>=r.pressureAt)startRecordWave(r,now,live);
+ if(now>=r.pressureAt&&(!recordSecond(r)||r.wave<RECORD_TWO_WAVE_CAP))startRecordWave(r,now,live);
 }
 function recordSpiderIngress(s,now){
  const e=s.recordIngress;if(!e)return false;
@@ -371,9 +407,9 @@ function updateRecordSpiders(dt,now){
  }
  return true;
 }
-function beginRecordRescue(now,attacker){
+function beginRecordRescue(now,attacker,manual=false){
  const r=recordState();
- if(r?.phase!=='wave')return false;
+ if(r?.phase!=='wave'||(recordSecond(r)&&!manual))return false;
  // Collect visible children before switching to the protected rescue phase.
  if(typeof beginChildEvacuation==='function')beginChildEvacuation(now);
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);
@@ -387,7 +423,7 @@ function beginRecordRescue(now,attacker){
  notes.length=0;clearInputs();hero.phase=0;
  // GS remains alive but in his existing struck PNG. No shirt, game-over
  // transition, high-score submission, or checkpoint reset takes place.
- life=0;hurtUntil=now+1000;whiteFlashUntil=0;nextDamageAt=now+12000;
+ if(!manual)life=0;hurtUntil=now+1000;whiteFlashUntil=0;nextDamageAt=now+12000;
  updateLifeDisplay();
  return true;
 }
@@ -410,7 +446,7 @@ function startRecordDefense(r,now){
  r.phase='defense';r.defenseAt=now;
  r.rescueGoalWorld=recordRescueCenterWorld();
  const b=mazeDot;
- b.bonusHitAt=now;b.stage=0;b.lowerAt=0;b.crossing='out';b.walkAt=now;b.walkStep=0;
+ b.bonusHitAt=now;b.stage=0;b.lowerAt=0;b.crossing='out';b.walkAt=now+1100;b.walkStep=0;
  // Part the crowd away from the path between her sidewalk mark and
  // her fixed center-stage reveal, irrespective of GS’s frozen position.
  const low=Math.min(r.rescueFromWorld,r.rescueGoalWorld)-mazeDot.scroll;
@@ -439,11 +475,16 @@ function updateRecordRescue(r,dt,now){
  // perform the rescue at center stage, never next to the player.
  positionRecordRescueBarbie(r,now);
  updateMazeAura(now);
- if(r.saxReleaseAt==null&&b.boomUntil&&spiders.length===0)r.saxReleaseAt=now;
+ if(!recordSecond(r)&&r.saxReleaseAt==null&&b.boomUntil&&spiders.length===0)r.saxReleaseAt=now;
  updateBcbCycle(dt,now);
  if(b.walking&&!b.crossing&&b.revealAt==null&&!b.boomUntil&&b.reverseAt==null&&life===MAX_LIFE){
-  r.phase='done';r.completedAt=now;
-  delete mazeWave.sweepLoot;delete mazeWave.childEvacuation;
+  if(recordSecond(r)){
+   r.phase='wave';r.doorStart=now;r.nextSpawnAt=now+RECORD_JIGGLE_MS+RECORD_OPEN_MS;
+   delete r.nextWaveAt;delete r.pressureAt;delete r.frozenDoor;
+   b.worldX=r.rescueFromWorld;b.x=b.worldX-b.scroll;stopBarbieWalk();
+   for(const s of spiders)delete s.recordPart;
+  }else{r.phase='done';r.completedAt=now;}
+  delete mazeWave.childEvacuation;
   notes.length=0;clearInputs();hurtUntil=whiteFlashUntil=0;nextDamageAt=now+850;
   b.rescueUntil=0;
   if(typeof saveRunProgress==='function')saveRunProgress(true);
@@ -453,7 +494,8 @@ function updateRecordEncounter(dt,now){
  if(!recordStoryEnabled())return false;
  if(!recordState())startRecordEncounter(now);
  const r=recordState();
- if(r.phase==='approach')updateRecordApproach(r,dt,now);
+ if(r.phase==='waiting'){if(hero.x+mazeDot.scroll<r.midWorld)return false;lockRecordTwo(r,now)}
+ else if(r.phase==='approach')updateRecordApproach(r,dt,now);
  else if(['webIntro','webTarget','webHit'].includes(r.phase))updateRecordWebIntro(r,now);
  else if(r.phase==='wave')updateRecordWave(r,now);
  else if(r.phase==='guardianWin')updateRecordGuardianVictory(r,now);
@@ -464,7 +506,9 @@ function updateRecordEncounter(dt,now){
 function resizeRecordEncounter(ratio){
  const r=recordState();
  if(!r||r.phase==='done')return false;
+ if(r.phase==='waiting'){if(recordSecond(r))r.saxWorld=recordTwoSaxWorld(r);return false}
  if(ratio===1)return true;
+ if(recordSecond(r))r.saxWorld=recordTwoSaxWorld(r);
  const b=mazeDot,oldScroll=b.scroll,heroWorld=hero.x+oldScroll;
  if(r.phase==='approach'){
   const p=recordEase(recordClamp((r.elapsed||0)/r.duration,0,1)),target=recordLockScroll(r);
@@ -475,7 +519,7 @@ function resizeRecordEncounter(ratio){
  const delta=b.scroll-oldScroll;
  b.x=b.worldX-b.scroll;hero.x=recordClamp(heroWorld-b.scroll,27,W-27);
  if(recordRescueActive())positionRecordRescueBarbie(r,gameNow());
- for(const s of spiders){s.x-=delta;if(!s.recordIngress&&!s.recordSuspended)recordClampSpider(s)}
+ for(const s of spiders){s.x=s.recordSuspended&&recordSecond(r)?recordHangingWorld(r)-b.scroll:s.x-delta;if(!s.recordIngress&&!s.recordSuspended)recordClampSpider(s)}
  for(const note of notes)for(const key of ['x','startX','targetX'])if(Number.isFinite(note[key]))note[key]-=delta;
  if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x-=delta;
  return true;
@@ -518,7 +562,7 @@ function hideRecordHelpCaption(){
 }
 function syncRecordHelp(now){
  if(!recordHelpCaption||!recordHelpArena)return;
- const r=recordState();
+ const r=(typeof streetDefenseState==='function'?streetDefenseState():null)??recordState();
  if(r?.phase!=='help'||!gameActive){
   if(!recordHelpCaption.hidden)hideRecordHelpCaption();
   return;
@@ -558,7 +602,7 @@ function recordSaxView(now){
     if(lift>=1)feet=recordSaxSuspendedFeet(now,r);
    }
   }
- }else if(r.phase!=='approach'&&r.phase!=='done'){
+ }else if(r.phase!=='approach'&&r.phase!=='waiting'&&r.phase!=='done'){
   if(r.saxReleaseAt==null){
    playing=false;frame=3;thread=1;wrap=1;feet=recordSaxSuspendedFeet(now,r);
   }else if(now-r.saxReleaseAt<RECORD_SAX_LOWER_MS){
@@ -651,7 +695,7 @@ function drawRecordWebAndHanging(now){
  ctx.drawImage(art,-w/2,-h/2,w,h);
  ctx.restore();
  if(['webTarget','webHit','wave'].includes(r.phase)){
-  const max=s.guardianMaxHits||RECORD_GUARDIAN_MAX_HITS;
+  const max=s.guardianMaxHits||recordGuardianMax(r);
   drawEnemyHealthBar(x,Math.max(5,y-h/2-12),s.hp/max,76,'#ff9b62');
  }
 }
