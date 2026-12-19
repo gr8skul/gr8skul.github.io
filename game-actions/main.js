@@ -13,7 +13,7 @@ function frame(realNow){
  const dt=last?Math.min(.04,(now-last)/1000):0;last=now;
  updateRoundTempo(now);
  updateMazeDot(dt,now);
- if(mazeActive&&fireStickState.id!==null)hero.phase=0;
+ if(mazeActive&&fireStickState.id!==null&&!(typeof recordApproachActive==='function'&&recordApproachActive()))hero.phase=0;
  else move(dt);
  updateFireStick(now);
  if(mazeActive&&mazeMode===WALK_SELECTION)resolveBcbPayoutHit(dt,now);

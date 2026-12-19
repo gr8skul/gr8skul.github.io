@@ -196,7 +196,7 @@ function visibleStreetMusicians(now){
   // The seven personalities remain in their original world-space slots.
   // After the victory, scrolling clips them naturally instead of
   // generating repeating groups of the same children further down the road.
-  if(bcbGentleStreet()&&bcbProtected()&&!mazeWave.childEvacuation)return [];
+  if(bcbGentleStreet()&&bcbProtected()&&!mazeWave.childEvacuation&&!(typeof recordApproachActive==='function'&&recordApproachActive()))return [];
   if(mazeWave.childEvacuation){
    for(const a of mazeWave.childEvacuation.actors)indexes.add(a.index);
   }else{
