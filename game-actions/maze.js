@@ -564,6 +564,7 @@ function scrollBom(oldX){
  if(typeof recordCameraLocked==='function'&&recordCameraLocked())return;
  if(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())return;
  if(typeof roadCarLocked==='function'&&roadCarLocked())return;
+ if(typeof streetDefenseActive==='function'&&streetDefenseActive())return;
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
  const dx=hero.x-oldX;
@@ -944,6 +945,7 @@ muzzlePoint=function(){
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
  if(playerDead){hero.phase=0;return}
+ if(typeof streetDefenseActive==='function'&&streetDefenseActive()){hero.phase=0;return}
  if(typeof recordCutsceneActive==='function'&&recordCutsceneActive())return;
  if(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())return;
  if((typeof badAppleControlsLocked==='function'&&badAppleControlsLocked())||mazeWave?.childEvacuation){hero.phase=0;return}
@@ -974,6 +976,7 @@ move=function(dt){
  if(touchAimPointer!==null&&mouseFirePoint)facePoint(mouseFirePoint);
 };
 updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt,now);
+ if(typeof streetDefenseActive==='function'&&streetDefenseActive()){updateRecordBurstEffects(dt,now);return}
  if(typeof updateRecordSpiders==='function'&&updateRecordSpiders(dt,now))return;
  const old=new Map(spiders.map(s=>[s,{x:s.x,y:s.y}]));
  mazeOriginal.updateSpider(dt,now);
@@ -1016,6 +1019,7 @@ function retreatGoblin(dt,now){
  }
 }
 updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt,now);
+ if(typeof streetDefenseActive==='function'&&streetDefenseActive())return;
  if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){
   const point=mazeRespawnPoint();
   if(!point){goblinRespawnAt=now+250;return}
@@ -1044,7 +1048,7 @@ function mazeGoblinMouth(){
  return streetPoint(goblin,goblin.x+(mouth.x-goblin.x)*scale,goblin.y+(mouth.y-goblin.y)*scale);
 }
 function updateMazeGoblinSmoke(dt,now){
- if(!mazeActive||playerDead)return;
+ if(!mazeActive||playerDead||(typeof streetDefenseActive==='function'&&streetDefenseActive()))return;
  if(goblin&&!goblin.retreat&&now>=mazeNextSmokeAt){
   const origin=mazeGoblinMouth(),targetX=hero.x,targetY=streetY(hero);
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
@@ -1234,7 +1238,6 @@ function holdBcbSpawns(){
 }
 // Collectibles stay in world space, never attached to the camera.
 function dropBcbReward(kind,a,now){
- if(typeof recordRescueActive==='function'&&recordRescueActive())return;
  if(!bcbRewardMode()||!mazeWave?.sweepLoot)return;
  const feet=Math.max(BCB_SHOP_HEIGHT+8,Math.min(H-7,streetFeet(a)));
  mazeWave.sweepLoot.items.push({kind,worldX:a.x+mazeDot.scroll,feet,
@@ -1586,7 +1589,7 @@ function updateMazeAura(now){
  const {x,y,gap,t,r}=mazeAuraGeometry(now);
  const reached=a=>(mazeMode!==WALK_SELECTION||a.sweepAt===mazeDot.auraStart)&&
   (t>=1||Math.hypot(Math.abs(a.x-x)-gap,a.y-y)<=r);
- for(const s of [...spiders])if(reached(s)){dropBcbReward('record',s,now);burstSpider(s,now)}
+ for(const s of [...spiders])if(reached(s)&&!(s.recordSuspended&&typeof recordSecond==='function'&&recordSecond())){dropBcbReward('record',s,now);burstSpider(s,now)}
  const sweepPair=()=>{
   if(robot&&!isYouBoughtRobot(robot)&&reached(robot)){dropBcbReward('book',robot,now);hitRobot(now)}
   if(goblin&&reached(goblin)){dropBcbReward('computer',goblin,now);boomGoblin(now)}
@@ -1648,7 +1651,7 @@ function restoreBonusJoy(){
 }
 function bcbProtected(){
  return barbieStreetPresent()&&mazeActive&&mazeMode===WALK_SELECTION&&
-  ((typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
+  ((typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
 function liftMazeGirl(now){
  if(!barbieStreetPresent())return;
@@ -1656,7 +1659,7 @@ function liftMazeGirl(now){
  if(playerDead||bcbProtected()||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){
   if(life!==1)b.rescueUntil=0;
-  if(life<1||life>=7||(life===1&&typeof recordWaveActive==='function'&&recordWaveActive()))return;
+  if(life<1||life>=7||(life===1&&typeof recordWaveActive==='function'&&recordWaveActive()&&!(typeof recordSecond==='function'&&recordSecond())))return;
   if(life>1){
    const damage=life>=5 ? .5:life>=3?1:2;
    b.rings.push({start:now,duration:820,worldX:b.worldX});
@@ -1666,6 +1669,8 @@ function liftMazeGirl(now){
    b.rings.push({start:now,duration:820,worldX:b.worldX});
   }else{
    b.rescueUntil=0;
+   if(typeof recordSecond==='function'&&recordSecond()&&recordWaveActive()){beginRecordRescue(now,null,true);return}
+   if(typeof startStreetDefense==='function'&&startStreetDefense(now))return;
    stopBarbieWalk();
    b.bonusHitAt=now;b.stage=0;b.lowerAt=0;
    // Let everyone already on the sidewalk leave before the full reveal.
@@ -1740,6 +1745,7 @@ function updateMazeDot(dt,now){
  if(typeof badAppleOpening==='function'&&badAppleOpening()){
   clearPausedBcbEnemies();updateBadAppleOpening(dt,now);return;
  }
+ if(typeof updateStreetDefense==='function'&&updateStreetDefense(dt,now))return;
  if(typeof updateRecordEncounter==='function'&&updateRecordEncounter(dt,now))return;
  if(typeof updateYouBought==='function'&&updateYouBought(dt,now))return;
  if(typeof updateRoadCar==='function'&&updateRoadCar(dt,now))return;
@@ -1753,7 +1759,7 @@ function updateMazeDot(dt,now){
  updateMazeAura(now);
  if(mazeMode===WALK_SELECTION){
   if(bcbSpawnsLocked()){holdBcbSpawns();return updateBcbCycle(dt,now)}
-  if(bcbGentleStreet()&&typeof updateSidewalkChild==='function')updateSidewalkChild(now);
+  if(bcbGentleStreet()&&!(typeof recordState==='function'&&recordState()?.phase==='waiting')&&typeof updateSidewalkChild==='function')updateSidewalkChild(now);
   if(!robot&&robotRespawnAt&&now>=robotRespawnAt-400){robotRespawnAt=0;requestDoor('robot')}
   if(!goblin&&goblinRespawnAt&&now>=goblinRespawnAt-400){goblinRespawnAt=0;requestDoor('goblin')}
   stepDoors(now);

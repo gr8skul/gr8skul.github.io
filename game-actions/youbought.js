@@ -32,6 +32,7 @@ function youboughtInterludeCounts(now){
 }
 function recordInterludeSave(now,kind){
  if(!youboughtEnabled()||!['kid','cyclist'].includes(kind))return;
+ if(mazeWave.interludeThree){const s=mazeWave.interludeThree;if(kind==='kid')s.kids++;else s.cyclists++;return}
  if(mazeWave.interludeTwo){recordInterludeTwoSave(now,kind);return}
  const existing=youboughtState();
  if(!youboughtStreetOpen())return;

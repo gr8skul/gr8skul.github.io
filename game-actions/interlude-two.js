@@ -65,7 +65,8 @@ function resolveRoadCarNote(n,x0,y0,now){
  return false;
 }
 function updateRoadCar(dt,now){
- const c=roadCarState();if(!c||c.phase==='done')return false;
+ const c=roadCarState();if(!c)return false;
+ if(c.phase==='done'){if(typeof queueRecordTwo==='function')queueRecordTwo(now);return false}
  if(c.phase==='crash')return true; // death animation advances the departing car
  if(bcbProtected()||mazeDot.auraStart!=null){updateMazeAura(now);updateBcbCycle(dt,now);return true}
  const a=roadCarView(now),oldX=c.x;
@@ -80,7 +81,7 @@ function updateRoadCar(dt,now){
   if((c.dir<0&&c.x<-a.w*.62)||(c.dir>0&&c.x>W+a.w*.62)){c.dir*=-1;c.passAt=now;c.depth=roadDepth()}
  }else{
   c.x+=c.dir*98*a.depth*dt;roadParticles(c,dt);
-  if((c.dir<0&&c.x<-a.w*.6)||(c.dir>0&&c.x>W+a.w*.6)){c.phase='done';mazeDot.walking=true;mazeDot.stride=0;captureStoryRoundCheckpoint('interlude-2-complete',now);saveRunProgress(true);return false}
+  if((c.dir<0&&c.x<-a.w*.6)||(c.dir>0&&c.x>W+a.w*.6)){c.phase='done';mazeDot.walking=true;mazeDot.stride=0;if(typeof queueRecordTwo==='function')queueRecordTwo(now);saveRunProgress(true);return false}
  }
  return true;
 }

@@ -34,13 +34,17 @@ function enterYouBought(now){
 }
 function enterInterludeTwo(now){enterInterludeOne(now,false);startInterludeTwo(now)}
 function enterCar(now){enterInterludeTwo(now);startRoadCar(now)}
+function enterSpodderDieTwo(now){enterInterludeTwo(now);queueRecordTwo(now);const r=recordState();hero.x=r.midWorld-mazeDot.scroll;lockRecordTwo(r,now)}
+function enterInterludeThree(now){enterSpodderDieTwo(now);const r=recordState();r.phase='done';r.saxReleaseAt=now-2000;mazeDot.walking=true;startInterludeThree(now)}
 const STORY_LEVELS=[
  {id:'bad-apple',label:'Bad Apple',enter:null},
  {id:'spodder-die',label:'Spodder Die',enter:enterSpodderDie},
  {id:'interlude-1',label:'Interlude 1',enter:enterInterludeOne},
  {id:'youbought',label:'YouBought',enter:enterYouBought},
  {id:'interlude-2',label:'Interlude 2',enter:enterInterludeTwo},
- {id:'car',label:'Car encounter',enter:enterCar}
+ {id:'car',label:'Car encounter',enter:enterCar},
+ {id:'spodder-die-2',label:'Spodder Die 2',enter:enterSpodderDieTwo},
+ {id:'interlude-3',label:'Interlude 3',enter:enterInterludeThree}
 ];
 const storyLevelSelect=document.getElementById('storyLevel');
 if(storyLevelSelect&&gameShell.hasAttribute('data-bad-apple-intro')){
