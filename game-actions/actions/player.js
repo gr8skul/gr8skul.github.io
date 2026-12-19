@@ -5,6 +5,10 @@ const playerSprite=new Image();
 playerSprite.src='assets/characters/player/guitarist.webp?v=06ef83330888';
 const selloutShirtSprite=new Image();
 selloutShirtSprite.src='assets/characters/player/sellout-shirt.webp?v=1';
+const monetizedBurstArt=new Image(),monetizedBillArt=new Image();
+monetizedBurstArt.src='assets/effects/monetized-burst.png?v=1';
+monetizedBillArt.src='assets/effects/monetized-bill.png?v=1';
+let monetizedDeath=null;
 const playerHitSprite=new Image();
 playerHitSprite.src='assets/characters/player/guitarist-hit.webp';
 // Atlas rows are first step, opposite step, strum follow-through, and passing step.
@@ -169,14 +173,18 @@ function killPlayer(now,cause='contact'){
  if(playerDead)return;
  clearRunSave();
  playerDead=true;playerDeathAt=now;playerDeathCause=cause;clearInputs();
- playerFragments=[];playerShirt=null;
+ playerFragments=[];playerShirt=null;monetizedDeath=null;
  if(cause==='car'){return}
  if(cause==='spider'){
   playerShirt={x:hero.x,y:hero.y-(mazeActive?0:76),vx:(Math.random()-.5)*45,vy:-80,angle:0,spin:(Math.random()-.5)*1.4,life:SELLOUT_SHIRT_FADE_SECONDS};
  }else if(cause==='youbot'){
-  for(let i=0;i<34;i++){
-   const a=Math.random()*Math.PI*2,speed=75+Math.random()*260;
-   playerFragments.push({kind:'bill',x:hero.x,y:hero.y-(mazeActive?0:76),vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-115,width:22+Math.random()*12,height:11+Math.random()*6,life:.9+Math.random()*.8,angle:Math.random()*6,spin:(Math.random()-.5)*15});
+  const walking=mazeActive&&mazeMode===WALK_SELECTION;
+  const depth=walking?streetDepth(hero):1;
+  const x=hero.x,y=walking?streetY(hero):hero.y-(mazeActive?0:76);
+  monetizedDeath={x,y,depth};
+  for(let i=0;i<52;i++){
+   const a=i*2.39996+Math.random()*.32,speed=(105+Math.random()*290)*depth;
+   playerFragments.push({kind:'bill',x,y,vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-145*depth,width:(25+Math.random()*18)*depth,life:1.1+Math.random()*1.0,angle:Math.random()*6,spin:(Math.random()-.5)*15});
   }
  }else{
   const colors=['#ffda73','#f66d58','#e7b66e','#f4f0df','#79c6bd'];
@@ -238,8 +246,8 @@ function updatePlayerDeath(dt,now){
   if(playerShirt.life<=0||(age>=3.2&&shirtOffscreen))showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
   return;
  }
- for(const p of playerFragments){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=200*dt;p.angle+=p.spin*dt;p.life-=dt}
- if(age>1.2)showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
+ for(const p of playerFragments){p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=200*dt*(playerDeathCause==='youbot'?(monetizedDeath?.depth??1):1);p.angle+=p.spin*dt;p.life-=dt}
+ if(age>(playerDeathCause==='youbot'?2.2:1.2))showGameMenu('Game over',levelSelection(freePlay,roundNumber),true);
 }
 function drawSelloutShirt(){
  if(!playerShirt||playerShirt.life<=0||!selloutShirtSprite.complete||!selloutShirtSprite.naturalWidth)return;
@@ -260,23 +268,25 @@ function drawPlayerDeath(now){
   return;
  }
  if(playerDeathCause==='spider'){drawSelloutShirt();return}
+ if(playerDeathCause==='youbot'&&monetizedDeath&&age<1.15&&monetizedBurstArt.complete&&monetizedBurstArt.naturalWidth){
+  const {x,y,depth}=monetizedDeath,scale=.4+.72*Math.min(1,age/.18)+Math.max(0,age-.18)*.24;
+  const w=248*depth*scale,h=w*monetizedBurstArt.naturalHeight/monetizedBurstArt.naturalWidth;
+  ctx.save();ctx.globalAlpha=Math.min(1,(1.15-age)/.28);
+  ctx.drawImage(monetizedBurstArt,x-w/2,y-h/2,w,h);ctx.restore();
+ }
  for(const p of playerFragments){
   if(p.life<=0)continue;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.translate(p.x,p.y);ctx.rotate(p.angle);
   if(playerDeathCause==='youbot'){
-   const w=p.width,h=p.height;ctx.fillStyle='#dce9c5';ctx.strokeStyle='#326343';ctx.lineWidth=1.4;ctx.fillRect(-w/2,-h/2,w,h);ctx.strokeRect(-w/2,-h/2,w,h);
-   ctx.beginPath();ctx.ellipse(0,0,w*.27,h*.38,0,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#275c39';ctx.font='bold 11px Georgia';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('$',0,0);ctx.font='bold 5px system-ui';ctx.fillText('1',-w*.39,-h*.2);ctx.fillText('1',w*.39,h*.2);
+   if(monetizedBillArt.complete&&monetizedBillArt.naturalWidth){
+    const w=p.width*Math.max(.27,Math.abs(Math.cos(p.angle*1.8))),h=p.width*monetizedBillArt.naturalHeight/monetizedBillArt.naturalWidth;
+    ctx.drawImage(monetizedBillArt,-w/2,-h/2,w,h);
+   }
   }else{ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size)}
   ctx.restore();
  }
- if(age<.78&&playerDeathCause==='youbot'){
-  const scale=1+age*.22,label='MONOTIZED';ctx.save();ctx.translate(hero.x,hero.y-(mazeActive?0:78));ctx.scale(scale,scale);ctx.beginPath();
-  const outer=70,inner=56;
-  for(let i=0;i<20;i++){const a=i*Math.PI/10,r=i%2?inner:outer,x=Math.cos(a)*r,y=Math.sin(a)*r;if(i===0)ctx.moveTo(x,y);else ctx.lineTo(x,y)}
-  ctx.closePath();ctx.fillStyle='#f4c34d';ctx.strokeStyle='#59242a';ctx.lineWidth=4;ctx.fill();ctx.stroke();ctx.font='bold 20px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.lineWidth=4;ctx.strokeText(label,0,1);ctx.fillStyle='#fff5d0';ctx.fillText(label,0,1);ctx.restore();
- }
 }
 function resetPlayer(keepRun=false){
- playerDead=false;playerConsumed=false;playerDeathCause='contact';playerSmoke=[];playerSwallow=null;playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;lastShot=0;nextAllowedShotAt=0;fireStickState.firedAt=null;currentNote=0;playerFragments=[];
+ playerDead=false;playerConsumed=false;playerDeathCause='contact';monetizedDeath=null;playerSmoke=[];playerSwallow=null;playerShirt=null;hurtUntil=0;whiteFlashUntil=0;nextDamageAt=0;lastFireInput=0;lastShot=0;nextAllowedShotAt=0;fireStickState.firedAt=null;currentNote=0;playerFragments=[];
  hero.x=W/2;hero.y=H/2;hero.dx=0;hero.dy=1;hero.frame=0;hero.yaw=0;hero.phase=0;strumUntil=0;autoStrumThrough=0;
  if(!keepRun){
   life=MAX_LIFE;creativity=MAX_CREATIVITY;

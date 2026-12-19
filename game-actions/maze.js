@@ -834,9 +834,15 @@ function bomPulse(now,damage){
  bomHeavyPulse(now,damage);
  withBcbExtras(()=>bomHeavyPulse(now,damage));
 }
+function chargeYouBoughtFromBreast(a,now){
+ if(!isYouBoughtRobot(a))return false;
+ if(robotBossGrowth(a)<YOUBOUGHT_MAX_SIZE){setYouBoughtBossSize(a,YOUBOUGHT_MAX_SIZE);showHeavyEnemyHitPose(a,now)}
+ return true;
+}
 function bomHeavyPulse(now,damage){
  for(const a of [robot,goblin]){
-  if(!a||isYouBoughtRobot(a)||a.sumonsterGoblin)continue; // Boss loses power only to direct whole notes.
+  if(!a||a.sumonsterGoblin)continue;
+  if(chargeYouBoughtFromBreast(a,now))continue; // Rings charge the boss, never remove HP.
   a.hits=Math.max(0,a.hits-damage);showHeavyEnemyHitPose(a,now);
   if(!a.hits){if(a===robot)hitRobot(now);else boomGoblin(now)}
  }
@@ -1606,7 +1612,7 @@ function updateMazeAura(now){
   (t>=1||Math.hypot(Math.abs(a.x-x)-gap,a.y-y)<=r);
  for(const s of [...spiders])if(reached(s)&&!(s.recordSuspended&&typeof recordSecond==='function'&&recordSecond())){dropBcbReward('record',s,now);burstSpider(s,now)}
  const sweepPair=()=>{
-  if(robot&&!isYouBoughtRobot(robot)&&reached(robot)){dropBcbReward('book',robot,now);hitRobot(now)}
+  if(robot&&reached(robot)&&!chargeYouBoughtFromBreast(robot,now)){dropBcbReward('book',robot,now);hitRobot(now)}
   if(goblin&&!goblin.sumonsterGoblin&&reached(goblin)){dropBcbReward('computer',goblin,now);boomGoblin(now)}
  };
  sweepPair();withBcbExtras(sweepPair);
@@ -1684,6 +1690,7 @@ function liftMazeGirl(now){
   }else if(!(now<b.rescueUntil)){
    b.rescueUntil=now+BCB_RESCUE_MS;
    b.rings.push({start:now,duration:820,worldX:b.worldX});
+   chargeYouBoughtFromBreast(robot,now);
   }else{
    b.rescueUntil=0;
    if(typeof recordSecond==='function'&&recordSecond()&&recordWaveActive()){beginRecordRescue(now,null,true);return}
