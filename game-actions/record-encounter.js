@@ -15,7 +15,7 @@ const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRA
 const RECORD_HANG_FLASH_MS=550,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
 // One hundred times an ordinary spider's health. Only successful note
 // impacts earn this optional victory; the existing Barbie route remains.
-const RECORD_TWO_GUARDIAN_HITS=24,RECORD_TWO_WAVE_CAP=7;
+const RECORD_TWO_GUARDIAN_HITS=24,RECORD_TWO_HEALTH_STEPS=8;
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
 // indefinitely. A concurrent limit (not a wave-size limit) protects phones.
@@ -96,7 +96,12 @@ function recordNextWaveSize(previous){
  return next;
 }
 function startRecordWave(r,now,carryOver=0){
- r.phase='wave';r.wave=recordSecond(r)?Math.min(RECORD_TWO_WAVE_CAP,recordNextWaveSize(r.wave||0)):recordNextWaveSize(r.wave||0);
+ r.phase='wave';
+ if(recordSecond(r)){
+  // The second guardian sets the challenge, not elapsed time or kill count.
+  r.wave=recordTwoPressureTarget(ensureRecordHangingSpider(r));
+  r.healthDoorActive=true;
+ }else r.wave=recordNextWaveSize(r.wave||0);
  // A cleared wave starts from zero. A timed escalation keeps every live
  // spider and adds only the difference to the new target, rather than
  // dumping a whole second wave on top of the old one.
@@ -106,7 +111,7 @@ function startRecordWave(r,now,carryOver=0){
 }
 function noteRecordGroundEngagement(s,now){
  const r=recordState();
- if(r?.phase==='wave'&&r.floodAt==null&&s?.recordSpider&&!s.recordSuspended){
+ if(r?.phase==='wave'&&!recordSecond(r)&&r.floodAt==null&&s?.recordSpider&&!s.recordSuspended){
   // Ground hits and kills reset the inactivity clock; guardian hits never
   // do. A player who goes back to simply running can be pressured again.
   r.pressureAt=now+RECORD_IDLE_PRESSURE_MS;
@@ -222,7 +227,7 @@ burstSpider=function(s,now){
 function startRecordGuardianVictory(r,now){
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);
  r.phase='guardianWin';r.guardianWinAt=now;r.victory='guardian';
- delete r.nextWaveAt;delete r.nextSpawnAt;delete r.pressureAt;
+ delete r.nextWaveAt;delete r.nextSpawnAt;delete r.pressureAt;delete r.healthDoorActive;
  // Every remaining actor explodes exactly once, including the guardian.
  // Stop the flood before bursting the roster, not after the next frame.
  for(const s of [...spiders])recordOriginalSpiderBurst(s,now);
@@ -267,7 +272,8 @@ function recordDoorEvent(index,now){
  if(age<0)return null;
  if(age<RECORD_JIGGLE_MS)return {start:r.doorStart,jiggle:Math.sin(age/28)*3.5*Math.sin(Math.PI*age/RECORD_JIGGLE_MS),openness:0};
  const opening=recordClamp((age-RECORD_JIGGLE_MS)/RECORD_OPEN_MS,0,1);
- if(r.spawned<r.wave||r.lastSpawnAt==null)return {start:r.doorStart,openness:opening};
+ if(recordSecond(r)?r.healthDoorActive:(r.spawned<r.wave||r.lastSpawnAt==null))return {start:r.doorStart,openness:opening};
+ if(r.lastSpawnAt==null)return null;
  const close=recordClamp(1-(now-r.lastSpawnAt-RECORD_ENTRY_MS)/350,0,1);
  return close>0?{start:r.doorStart,openness:Math.min(close,opening)}:null;
 }
@@ -284,10 +290,40 @@ function spawnRecordSpider(r,now){
   toY:BCB_SHOP_HEIGHT+46+(i%3)*18-streetOffset(s)};
  spiders.push(s);r.spawned++;r.lastSpawnAt=now;
 }
+function recordTwoPressureTarget(guardian){
+ const max=guardian.guardianMaxHits||RECORD_TWO_GUARDIAN_HITS;
+ const lost=recordClamp(max-guardian.hp,0,max);
+ return Math.min(RECORD_TWO_HEALTH_STEPS,1+Math.floor(lost*RECORD_TWO_HEALTH_STEPS/max));
+}
+function updateRecordTwoWave(r,now,guardian){
+ // Every eighth of the hanging guardian's life unlocks one additional
+ // ground spider. Count ingress spiders too, and retain all survivors.
+ r.wave=recordTwoPressureTarget(guardian);
+ let live=recordGroundCount();
+ if(r.healthDoorActive!==true){
+  if(live>=r.wave)return;
+  // Give the last group time to get out and the door time to close.
+  // At a health threshold, the next batch fills only missing places.
+  if(r.lastSpawnAt!=null&&now<r.lastSpawnAt+RECORD_ENTRY_MS+350)return;
+  r.healthDoorActive=true;
+  r.doorStart=now;r.nextSpawnAt=now+RECORD_JIGGLE_MS+RECORD_OPEN_MS;
+  delete r.lastSpawnAt;
+ }
+ r.spawned=live;
+ if(live>=r.wave){
+  r.healthDoorActive=false;delete r.nextSpawnAt;return;
+ }
+ if(now>=r.nextSpawnAt){
+  spawnRecordSpider(r,now);
+  if(r.spawned>=r.wave){r.healthDoorActive=false;delete r.nextSpawnAt}
+  else r.nextSpawnAt=now+RECORD_SPAWN_MS;
+ }
+}
 function updateRecordWave(r,now){
  // Restore the guardian for older in-progress wave saves, too.
- r.saxCaptured=true;positionRecordGuardian(r,now);
- if(!recordSecond(r)&&r.floodAt==null&&life<=RECORD_FLOOD_JOY){
+ r.saxCaptured=true;const guardian=positionRecordGuardian(r,now);
+ if(recordSecond(r)){updateRecordTwoWave(r,now,guardian);return}
+ if(r.floodAt==null&&life<=RECORD_FLOOD_JOY){
   r.floodFromOpen=recordDoorEvent(r.shopIndex,now)?.openness||0;
   r.floodAt=now;r.nextSpawnAt=now;delete r.nextWaveAt;delete r.pressureAt;
  }
@@ -316,7 +352,7 @@ function updateRecordWave(r,now){
  // idle-pressure clock. Existing saves get a fresh grace window on load.
  const readyAt=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS;
  r.pressureAt=Math.max(r.pressureAt??Math.max(now,readyAt)+RECORD_IDLE_PRESSURE_MS,readyAt+RECORD_IDLE_PRESSURE_MS);
- if(now>=r.pressureAt&&(!recordSecond(r)||r.wave<RECORD_TWO_WAVE_CAP))startRecordWave(r,now,live);
+ if(now>=r.pressureAt)startRecordWave(r,now,live);
 }
 function recordSpiderIngress(s,now){
  const e=s.recordIngress;if(!e)return false;
@@ -479,7 +515,8 @@ function updateRecordRescue(r,dt,now){
  updateBcbCycle(dt,now);
  if(b.walking&&!b.crossing&&b.revealAt==null&&!b.boomUntil&&b.reverseAt==null&&life===MAX_LIFE){
   if(recordSecond(r)){
-   r.phase='wave';r.doorStart=now;r.nextSpawnAt=now+RECORD_JIGGLE_MS+RECORD_OPEN_MS;
+   r.phase='wave';r.healthDoorActive=false;
+   delete r.doorStart;delete r.nextSpawnAt;delete r.lastSpawnAt;
    delete r.nextWaveAt;delete r.pressureAt;delete r.frozenDoor;
    b.worldX=r.rescueFromWorld;b.x=b.worldX-b.scroll;stopBarbieWalk();
    for(const s of spiders)delete s.recordPart;
