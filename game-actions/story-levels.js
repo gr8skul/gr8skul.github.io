@@ -36,6 +36,8 @@ function enterInterludeTwo(now){enterInterludeOne(now,false);startInterludeTwo(n
 function enterCar(now){enterInterludeTwo(now);startRoadCar(now)}
 function enterSpodderDieTwo(now){enterInterludeTwo(now);queueRecordTwo(now);const r=recordState();hero.x=r.midWorld-mazeDot.scroll;lockRecordTwo(r,now)}
 function enterInterludeThree(now){enterSpodderDieTwo(now);const r=recordState();r.phase='done';r.saxReleaseAt=now-2000;mazeDot.walking=true;startInterludeThree(now)}
+function enterSumonster(now){enterInterludeThree(now);queueSumonster(now);const s=sumonsterState();hero.x=s.midWorld-mazeDot.scroll;startSumonster(s,now)}
+function enterPreludeFour(now){enterSumonster(now);const s=sumonsterState();s.phase='done';s.victoryAt=now;mazeWave.preludeFour={startedAt:now,kids:0,cyclists:0};mazeDot.walking=true;captureStoryRoundCheckpoint('prelude-4',now)}
 const STORY_LEVELS=[
  {id:'bad-apple',label:'Bad Apple',enter:null},
  {id:'spodder-die',label:'Spodder Die',enter:enterSpodderDie},
@@ -44,7 +46,9 @@ const STORY_LEVELS=[
  {id:'interlude-2',label:'Interlude 2',enter:enterInterludeTwo},
  {id:'car',label:'Car encounter',enter:enterCar},
  {id:'spodder-die-2',label:'Spodder Die 2',enter:enterSpodderDieTwo},
- {id:'interlude-3',label:'Interlude 3',enter:enterInterludeThree}
+ {id:'interlude-3',label:'Interlude 3',enter:enterInterludeThree},
+ {id:'sumonster',label:'Sumonster',enter:enterSumonster},
+ {id:'prelude-4',label:'Prelude 4',enter:enterPreludeFour}
 ];
 const storyLevelSelect=document.getElementById('storyLevel');
 if(storyLevelSelect&&gameShell.hasAttribute('data-bad-apple-intro')){

@@ -218,7 +218,7 @@ function updateGoblin(dt,now){
 // Draw the goblin and stolen notes
 function drawGoblin(){
  if(!goblin)return;
- const x=goblin.x,y=goblin.y+Math.sin(goblin.phase)*GOBLIN_BOB,flipped=hero.x<goblin.x;
+ const x=goblin.x,y=goblin.y+Math.sin(goblin.phase)*GOBLIN_BOB,flipped=goblin.retreatFacing!=null?goblin.retreatFacing<0:hero.x<goblin.x;
  ctx.save();ctx.globalAlpha=.36;ctx.fillStyle='#160d10';ctx.beginPath();ctx.ellipse(x,goblin.y+49,46,11,0,0,Math.PI*2);ctx.fill();ctx.restore();
  const now=gameNow();
  if(!drawEnemyContactStrike(goblinContactSprite,goblin,now,x,y,114,15)){
@@ -383,3 +383,4 @@ function drawGoblinBurst(){
  if(!goblinBurst)return;
  for(const p of goblinBurst.pieces){if(p.life<=0)continue;ctx.save();ctx.globalAlpha=Math.max(0,Math.min(1,p.life));ctx.translate(p.x,p.y);ctx.rotate(p.angle);ctx.fillStyle=p.color;ctx.fillRect(-p.size/2,-p.size/2,p.size,p.size);ctx.restore()}
 }
+
