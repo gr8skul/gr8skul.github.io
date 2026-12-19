@@ -32,6 +32,7 @@ function youboughtInterludeCounts(now){
 }
 function recordInterludeSave(now,kind){
  if(!youboughtEnabled()||!['kid','cyclist'].includes(kind))return;
+ if(mazeWave.interludeTwo){recordInterludeTwoSave(now,kind);return}
  const existing=youboughtState();
  if(!youboughtStreetOpen())return;
  const i=youboughtInterludeCounts(now);if(!i)return;
@@ -261,6 +262,7 @@ function startYouBoughtEruption(now){
  const landing=recordClamp(s.gazerWorld-s.lockScroll-160,100,W-100);
  s.robotWorldX=s.lockScroll+(Math.abs(s.lockScroll+landing-s.heroWorld)>95?landing:recordClamp(s.gazerWorld-s.lockScroll+155,100,W-100));
  hero.phase=0;clearInputs();robotRespawnAt=0;
+ if(typeof captureStoryRoundCheckpoint==='function')captureStoryRoundCheckpoint('youbought',now);
  return true;
 }
 function resolveYouBoughtNoteHit(n,x0,y0,now){
@@ -344,6 +346,7 @@ function updateYouBought(dt,now){
   s.phase='offered';s.offerId??=++i.offerSerial;i.offerSerial=Math.max(i.offerSerial,s.offerId);
   mazeDot.walking=true;
  }
+ if(s.phase==='done'){if(typeof startInterludeTwo==='function')startInterludeTwo(now);return false}
  if(s.phase==='offered')return false;
  // A pre-update mid-fight save gets a real door destination without
  // rerunning the encounter or counting another salvation.
@@ -383,6 +386,7 @@ function updateYouBought(dt,now){
   // Even a very fast robot defeat cannot cut off the shop-entry animation.
   if(now<(s.couple?.closeAt??0)||bcbProtected()||mazeDot.auraStart!=null)return true;
   s.phase='done';s.completedAt=now;mazeDot.walking=true;mazeDot.stride=0;
+  if(typeof startInterludeTwo==='function')startInterludeTwo(now);
   if(typeof saveRunProgress==='function')saveRunProgress(true);
   return false;
  }

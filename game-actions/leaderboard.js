@@ -55,7 +55,10 @@ async function moderateHiScore(client,entry,remove){
  }
 }
 
+let hiScoreOwnerAuthorized=false;
+function setHiScoreOwnerAuthorized(value){hiScoreOwnerAuthorized=value===true;const row=document.getElementById('storyLevelRow');if(row)row.hidden=!hiScoreOwnerAuthorized}
 async function loadHiScores(){
+ setHiScoreOwnerAuthorized(false);
  const request=++leaderboardLoad;
  hiScoreStatus.textContent='Loading scores…';
  try{
@@ -67,6 +70,7 @@ async function loadHiScores(){
    session?leaderboardRpc(client,'game_hi_score_is_owner').catch(()=>false):false
   ]);
   if(request!==leaderboardLoad)return;
+  setHiScoreOwnerAuthorized(Boolean(session)&&owner===true);
   hiScoreList.replaceChildren();
   hiScoreSignOut.hidden=!session;
   hiScoreOwnerLogin.hidden=Boolean(session);
@@ -154,6 +158,7 @@ hiScoreOwner.addEventListener('submit',async event=>{
  }
 });
 hiScoreSignOut.addEventListener('click',async()=>{
+ setHiScoreOwnerAuthorized(false);
  try{
   const client=await leaderboardClient();
   const {error}=await client.auth.signOut();
@@ -163,3 +168,4 @@ hiScoreSignOut.addEventListener('click',async()=>{
   hiScoreStatus.textContent='Could not sign out.';
  }
 });
+

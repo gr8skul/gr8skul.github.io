@@ -30,13 +30,17 @@ function enterInterludeOne(now,checkpoint=true){
 function enterYouBought(now){
  enterInterludeOne(now,false);
  prepareYouBoughtEncounter(now);
- captureBarbieCheckpoint(now);
+ captureStoryRoundCheckpoint('youbought-offer',now);
 }
+function enterInterludeTwo(now){enterInterludeOne(now,false);startInterludeTwo(now)}
+function enterCar(now){enterInterludeTwo(now);startRoadCar(now)}
 const STORY_LEVELS=[
  {id:'bad-apple',label:'Bad Apple',enter:null},
  {id:'spodder-die',label:'Spodder Die',enter:enterSpodderDie},
  {id:'interlude-1',label:'Interlude 1',enter:enterInterludeOne},
- {id:'youbought',label:'YouBought',enter:enterYouBought}
+ {id:'youbought',label:'YouBought',enter:enterYouBought},
+ {id:'interlude-2',label:'Interlude 2',enter:enterInterludeTwo},
+ {id:'car',label:'Car encounter',enter:enterCar}
 ];
 const storyLevelSelect=document.getElementById('storyLevel');
 if(storyLevelSelect&&gameShell.hasAttribute('data-bad-apple-intro')){
@@ -48,7 +52,7 @@ if(storyLevelSelect&&gameShell.hasAttribute('data-bad-apple-intro')){
   const stage=STORY_LEVELS.find(item=>item.id===storyLevelSelect.value);
   // Reset to the prompt so the player can also replay the current stage.
   storyLevelSelect.value='';
-  if(!stage||!gameActive||pausedAt===null||playerDead)return;
+  if(!hiScoreOwnerAuthorized||!stage||!gameActive||pausedAt===null||playerDead)return;
   beginLevel(WALK_SELECTION,false,stage.enter);
  });
 }

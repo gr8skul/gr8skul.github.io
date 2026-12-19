@@ -148,7 +148,8 @@ function showGameMenu(message,level,finished=false){
  gameShell.classList.add('aa-hud');
  const saved=!finished?readMazeRun(WALK_SELECTION):null;
  const checkpoint=!saved&&typeof readBarbieCheckpoint==='function'?readBarbieCheckpoint(WALK_SELECTION):null;
- startButton.textContent=saved?'Resume':checkpoint?'Continue':'Start';
+ startButton.textContent=finished?'Retry Round':saved?'Resume':checkpoint?'Continue':'Start';
+ const endQuit=document.getElementById('endQuit');if(endQuit)endQuit.hidden=!finished;
  syncGameplayPanel((saved??checkpoint)?.mazeWave??null);
  if(!finished)chooseTitleStreet();
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
@@ -184,6 +185,7 @@ function openPauseMenu(){
  if(gameplayPanel){gameplayPanel.open=false;pauseMenu.append(gameplayPanel)}
  pauseMenu.append(hiScores,suggestionPanel);
  pauseMenu.showModal();
+ if(typeof loadHiScores==='function')loadHiScores();
 }
 function resumePlay(){
  closePauseMenu();setPaused(false);canvas.focus({preventScroll:true});
@@ -208,11 +210,13 @@ quitResume.addEventListener('click',()=>{
  pauseButton.disabled=false;quitButton.disabled=false;
  resumePlay();
 });
-document.getElementById('quitConfirm').addEventListener('click',()=>{
+function quitToStart(){
  if(mazeActive){try{localStorage.removeItem(arenaSaveKey())}catch{};if(typeof clearBarbieCheckpoint==='function')clearBarbieCheckpoint(mazeMode)}
  else clearRunSave();
  showGameMenu(startMessage,WALK_SELECTION);
-});
+}
+document.getElementById('quitConfirm').addEventListener('click',quitToStart);
+document.getElementById('endQuit')?.addEventListener('click',quitToStart);
 
 const titleStreet=document.getElementById('titleStreet');
 startButton.addEventListener('click',()=>{
