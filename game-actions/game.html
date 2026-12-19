@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-record-flood1">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-story-levels1">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -176,6 +176,10 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #pauseTitle{margin:0;font-size:22px}
 #pauseMenu[open]{align-items:center;text-align:center;overflow:auto;gap:14px}
 #pauseMenu button{padding:0 16px}
+#storyLevelRow{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:6px 9px;color:#5e6d73;font-size:14px}
+#storyLevelRow select{font:inherit;min-height:36px;background:#f1eee8;box-shadow:none;border:1px solid #b6ada1;border-radius:7px;padding:0 8px;max-width:180px}
+#storyLevelRow small{font-size:11px;color:#706d67}
+@media(any-pointer:coarse){#storyLevelRow select{min-height:44px;font-size:16px}}
 #liveLevel{max-width:100%}
 #gameMenu{overflow:auto;align-content:safe center;grid-template-columns:minmax(0,1fr)}
 #hiScores{max-width:100%;text-align:center}
@@ -398,6 +402,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <dialog id="pauseMenu" aria-labelledby="pauseTitle">
  <h2 id="pauseTitle">Paused</h2>
  <div class="menu-controls"><button id="pauseResume" type="button" autofocus>Resume</button><button id="quit" type="button" disabled>Quit</button></div>
+ <div id="storyLevelRow"><label for="storyLevel">Level</label><select id="storyLevel" aria-describedby="storyLevelNote"><option value="" selected disabled>Jump to…</option></select><small id="storyLevelNote">Starts a new run</small></div>
 </dialog>
 <div class="controls">
 <div id="joystick" role="group" aria-label="Movement joystick"><span class="joystick-knob" aria-hidden="true"></span></div>
@@ -435,7 +440,8 @@ window.addEventListener('error',event=>{
 <script src="musicians.js?v=gr8-record-waves1"></script>
 <script src="bad-apple.js?v=gr8-apple-five1"></script>
 <script src="record-encounter.js?v=gr8-record-flood1"></script>
-<script src="maze.js?v=gr8-record-sax1"></script>
+<script src="maze.js?v=gr8-story-levels1"></script>
+<script src="story-levels.js?v=gr8-story-levels1"></script>
 <script src="targeting.js?v=gr8-reticle1"></script>
 </body>
 </html>

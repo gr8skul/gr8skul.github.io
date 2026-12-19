@@ -1467,12 +1467,17 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin can drop spiders until three are on the field.'
 ]};
-beginLevel=function(selection,keepRun=false){
+beginLevel=function(selection,keepRun=false,storyEntry=null){
  if(!isArenaMode(selection)){mazeActive=false;mazeMode=MAZE_SELECTION;fitArena();return mazeOriginal.beginLevel(selection,keepRun)}
  mazeMode=selection;
  clearBarbieCheckpoint(selection);
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
- clearRunSave();try{localStorage.removeItem(arenaSaveKey())}catch{}hiScoreRunId=null;resetPlayer(false);mazeActive=true;mazeStartRound(gameNow());
+ clearRunSave();try{localStorage.removeItem(arenaSaveKey())}catch{}hiScoreRunId=null;resetPlayer(false);mazeActive=true;
+ const now=gameNow();mazeStartRound(now);
+ // The pause-only chapter selector may supply a main-story entry point.
+ // Build the normal field first, then initialize that chapter before the
+ // very first paint, checkpoint, or autosave of the new run.
+ if(selection===WALK_SELECTION&&gameShell.hasAttribute('data-bad-apple-intro')&&typeof storyEntry==='function')storyEntry(now);
  enterPlay();saveRunProgress(true);
 };
 // Draw after the HUD clear, above the header and controls, without intercepting input.
