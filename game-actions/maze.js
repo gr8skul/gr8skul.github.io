@@ -51,7 +51,7 @@ function scaleMazePositions(ratio){
  if(typeof resizeYouBoughtArena==='function'&&resizeYouBoughtArena(ratio))return;
  if(typeof resizeSumonsterArena==='function'&&resizeSumonsterArena(ratio))return;
  const oldScroll=mazeDot.scroll;resizeWalkingTarget(ratio);
- if(typeof roadCarLocked==='function'&&roadCarLocked()){const car=roadCarState(),delta=mazeDot.scroll-oldScroll;car.x-=delta;for(const p of car.particles)p.x-=delta;}
+ if(typeof shiftRoadCarCamera==='function')shiftRoadCarCamera(mazeDot.scroll-oldScroll,true);
  for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[])]){
   if(!obj||(mazeMode===WALK_SELECTION&&(obj===hero||obj===robot||obj===goblin||spiders.includes(obj))))continue;
   for(const key of ['x','startX','targetX'])if(Number.isFinite(obj[key]))obj[key]*=ratio;
@@ -251,6 +251,7 @@ function bcbCounterattack(direction,now){
  if(!bcbRewardMode()||bcbEnemySpawnsPaused()||playerDead||bcbSpawnsLocked()||!mazeDot.walking)return;
  direction=Math.sign(direction);
  if(!direction)return;
+ if(typeof gauntletCounterattack==='function')gauntletCounterattack(direction);
  const right=direction>0,margin=110,actors=mazeEnemyActors();
  const behind=a=>right?a.x < -margin:a.x > W+margin;
  // Project into the approaching street at GS's real ground-contact depth.
@@ -591,6 +592,7 @@ function scrollBom(oldX){
  b.scroll+=d;
  b.x=b.worldX-b.scroll;
  shiftBcbEnemies(d);
+ if(typeof shiftRoadCarCamera==='function')shiftRoadCarCamera(d);
  // Use GS's actual travel, not the joystick-clearance camera correction.
  if(dx)bcbCounterattack(dx,gameNow());
  for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[]),...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
