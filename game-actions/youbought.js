@@ -32,7 +32,8 @@ function youboughtInterludeCounts(now){
 }
 function recordInterludeSave(now,kind){
  if(!youboughtEnabled()||!['kid','cyclist'].includes(kind))return;
- if(mazeWave.interludeThree){const s=mazeWave.interludeThree;if(kind==='kid')s.kids++;else s.cyclists++;return}
+ if(mazeWave.preludeFour){const s=mazeWave.preludeFour;if(kind==='kid')s.kids++;else s.cyclists++;return}
+ if(mazeWave.interludeThree){recordInterludeThreeSave(now,kind);return}
  if(mazeWave.interludeTwo){recordInterludeTwoSave(now,kind);return}
  const existing=youboughtState();
  if(!youboughtStreetOpen())return;
@@ -140,6 +141,19 @@ function youboughtCoupleRoute(s){
  const walkMs=Math.max(650,Math.abs(targetX-s.gazerWorld)/(83*depth)*1000);
  return {doorIndex:door.index,doorWorldX:door.worldX,doorWidth:door.w,facing,targetX,walkMs,base};
 }
+function startYouBoughtRobotRetreat(a,now){
+ const s=youboughtState();if(!s||s.phase!=='combat'||!isYouBoughtRobot(a)||typeof createStoreRetreat!=='function')return;
+ const route=createStoreRetreat(a,now,s.couple?.doorIndex);if(!route)return;
+ const actor={...a,hits:0,flashUntil:now+400};delete actor.contactStrike;
+ s.robotRetreat={actor,route};
+}
+function youboughtRetreatView(){
+ const r=youboughtState()?.robotRetreat;return r&&!r.inside?r.actor:null;
+}
+function drawYouBoughtRetreatRobot(a){
+ const r=youboughtState()?.robotRetreat;if(!r||r.inside)return;
+ const live=robot;try{robot=a;ctx.save();ctx.globalAlpha*=r.route.alpha??1;drawRobot();ctx.restore()}finally{robot=live}
+}
 function startYouBoughtDeparture(s,now){
  let c=s.couple??=youboughtCoupleRoute(s);
  if(Number.isFinite(c.walkAt))return;
@@ -150,14 +164,21 @@ function startYouBoughtDeparture(s,now){
 function updateYouBoughtDepartureCamera(s,dt){
  const b=mazeDot,c=s.couple;
  if(!c||!Number.isFinite(c.doorWorldX))return;
- const required=Math.max(0,c.doorWorldX-W+95),delta=Math.min(Math.max(0,required-b.scroll),185*Math.max(0,dt));
+ const r=s.robotRetreat,door=r&&!r.inside?r.route.doorWorldX:null;
+ let required=Math.max(0,c.doorWorldX-W+95,b.scroll);
+ if(door!=null){
+  const low=Math.max(0,Math.max(door,c.doorWorldX)-W+75),high=Math.max(0,Math.min(door,c.doorWorldX)-75);
+  required=low<=high?recordClamp(b.scroll,low,high):Math.max(0,door-W/2);
+ }
+ const delta=recordClamp(required-b.scroll,-185*Math.max(0,dt),185*Math.max(0,dt));
  if(!delta)return;
  b.scroll+=delta;b.x=b.worldX-b.scroll;
  hero.x=recordClamp(hero.x-delta,27,W-27);
  shiftYouBoughtCamera(delta);
 }
 function youboughtDoorEvent(index,now){
- const c=youboughtState()?.couple;
+ const s=youboughtState(),retreat=typeof retreatDoorEvent==='function'?retreatDoorEvent(s?.robotRetreat?.route,index,now):null;if(retreat)return retreat;
+ const c=s?.couple;
  if(!c||!Number.isFinite(c.doorAt)||c.doorIndex!==index||now<c.doorAt||now>=c.closeAt)return null;
  return {start:c.doorAt,openness:recordClamp(Math.min((now-c.doorAt)/390,(c.closeAt-now)/YOUBOUGHT_CLOSE_MS),0,1)};
 }
@@ -384,8 +405,9 @@ function updateYouBought(dt,now){
   // Recover a departure saved before its route was initialized.
   if(!Number.isFinite(s.couple?.closeAt))startYouBoughtDeparture(s,now);
   updateYouBoughtDepartureCamera(s,dt);
+  if(s.robotRetreat&&!s.robotRetreat.inside)s.robotRetreat.inside=updateStoreRetreat(s.robotRetreat.actor,s.robotRetreat.route,now,dt);
   // Even a very fast robot defeat cannot cut off the shop-entry animation.
-  if(now<(s.couple?.closeAt??0)||bcbProtected()||mazeDot.auraStart!=null)return true;
+  if(now<Math.max(s.couple?.closeAt??0,s.robotRetreat?.route.closeAt??0)||bcbProtected()||mazeDot.auraStart!=null)return true;
   s.phase='done';s.completedAt=now;mazeDot.walking=true;mazeDot.stride=0;
   if(typeof startInterludeTwo==='function')startInterludeTwo(now);
   if(typeof saveRunProgress==='function')saveRunProgress(true);

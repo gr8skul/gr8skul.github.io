@@ -42,7 +42,7 @@ function selectBcbHomingEnemy(point){
  const extra=bcbExtras();
  let selected=null,best=Infinity;
  for(const actor of mazeEnemyActors()){
-  if(isYouBoughtRobot(actor))continue; // Boss notes remain manually aimed, so evasion matters.
+  if(isYouBoughtRobot(actor)||actor.sumonsterGoblin)continue; // Boss notes remain manually aimed, so evasion matters.
   const radius=spiders.includes(actor)?actor.radius:
    actor===robot||actor===extra?.robot?arenaRobotRadius(actor):43.5;
   if(!(radius>0))continue;
@@ -55,7 +55,7 @@ function advanceBcbHomingNote(n,dt,now){
  // If the original enemy has been destroyed (or a saved mid-flight note
  // was restored), retire the shot; never transfer it to a different target.
  const actor=bcbHomingTargets.get(n);
- if(!bcbRewardMode()||!actor||!mazeEnemyActors().includes(actor))return true;
+ if(!bcbRewardMode()||!actor||actor.sumonsterGoblin||!mazeEnemyActors().includes(actor))return true;
  const extra=bcbExtras(),spider=spiders.includes(actor);
  const radius=spider?actor.radius:actor===robot||actor===extra?.robot?arenaRobotRadius(actor):43.5;
  const dx=actor.x-n.x,dy=streetY(actor)-n.y,d=Math.hypot(dx,dy),step=420*dt;
@@ -201,6 +201,7 @@ function updateAndDrawNotes(dt,now){
     advanceGameNote(n,dt);
     if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){retireGameNote(i);continue}
     if(typeof resolveOpeningNoteHit==='function'&&resolveOpeningNoteHit(n,startX,startY,now)){retireGameNote(i);continue}
+    if(typeof resolveSumonsterNote==='function'&&resolveSumonsterNote(n,startX,startY,now)){retireGameNote(i);continue}
     if(mazeActive&&n.type===0&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
      retireGameNote(i);
      liftMazeGirl(now);
@@ -240,6 +241,6 @@ function updateAndDrawNotes(dt,now){
 
 function noteHitsPair(n,startX,startY,now){
    if(robot&&(!isYouBoughtRobot(robot)||n.type===0||n.type===1)&&noteHitsActor(n,robot,mazeActive?arenaRobotRadius(robot):60,startX,startY)){return applyRobotNoteDamage(n,now)}
-   if(goblin&&noteHitsActor(n,goblin,mazeActive?43.5:58,startX,startY)){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);return true}
+   if(goblin&&!goblin.sumonsterGoblin&&noteHitsActor(n,goblin,mazeActive?43.5:58,startX,startY)){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);return true}
  return false;
 }

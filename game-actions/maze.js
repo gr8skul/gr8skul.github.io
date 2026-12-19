@@ -49,6 +49,7 @@ function scaleMazePositions(ratio){
  if(typeof resizeBadAppleArena==='function'&&resizeBadAppleArena())return;
  if(typeof resizeRecordEncounter==='function'&&resizeRecordEncounter(ratio))return;
  if(typeof resizeYouBoughtArena==='function'&&resizeYouBoughtArena(ratio))return;
+ if(typeof resizeSumonsterArena==='function'&&resizeSumonsterArena(ratio))return;
  const oldScroll=mazeDot.scroll;resizeWalkingTarget(ratio);
  if(typeof roadCarLocked==='function'&&roadCarLocked()){const car=roadCarState(),delta=mazeDot.scroll-oldScroll;car.x-=delta;for(const p of car.particles)p.x-=delta;}
  for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[])]){
@@ -564,6 +565,7 @@ function scrollBom(oldX){
  if(typeof recordCameraLocked==='function'&&recordCameraLocked())return;
  if(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())return;
  if(typeof roadCarLocked==='function'&&roadCarLocked())return;
+ if(typeof sumonsterLocked==='function'&&sumonsterLocked())return;
  if(typeof streetDefenseActive==='function'&&streetDefenseActive())return;
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
@@ -623,7 +625,7 @@ function bcbShopOrder(seed,block){
  return order;
 }
 function bcbShopAt(seed,index){
- const forced=typeof recordShopOverride==='function'?recordShopOverride(index):null;
+ const forced=(typeof sumonsterShopOverride==='function'?sumonsterShopOverride(index):null)||(typeof recordShopOverride==='function'?recordShopOverride(index):null);
  if(forced)return forced;
  const n=bcbShopNames.length,block=Math.floor(index/n),order=bcbShopOrder(seed,block);
  // The first electronics shop is a fixed story landmark. The other
@@ -657,7 +659,7 @@ function shopDoor(index){
  return {index,tile,x:index*BCB_SHOP_WIDTH+(left+width/2)*k-mazeDot.scroll,y:top*k,w:width*k,h:height*k};
 }
 function drawShopDoor(i,art,shopX,now){
- const event=(typeof youboughtDoorEvent==='function'?youboughtDoorEvent(i,now):null)||(typeof recordDoorEvent==='function'?recordDoorEvent(i,now):null)||mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
+ const event=(typeof sumonsterDoorEvent==='function'?sumonsterDoorEvent(i,now):null)||(typeof youboughtDoorEvent==='function'?youboughtDoorEvent(i,now):null)||(typeof recordDoorEvent==='function'?recordDoorEvent(i,now):null)||mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
  if(!event)return;
  const t=now-event.start;
  if(event.jiggle!=null){
@@ -829,7 +831,7 @@ function bomPulse(now,damage){
 }
 function bomHeavyPulse(now,damage){
  for(const a of [robot,goblin]){
-  if(!a||isYouBoughtRobot(a))continue; // Boss loses power only to direct whole notes.
+  if(!a||isYouBoughtRobot(a)||a.sumonsterGoblin)continue; // Boss loses power only to direct whole notes.
   a.hits=Math.max(0,a.hits-damage);showHeavyEnemyHitPose(a,now);
   if(!a.hits){if(a===robot)hitRobot(now);else boomGoblin(now)}
  }
@@ -960,7 +962,7 @@ move=function(dt){
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
  const startEdge=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
- const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked())||(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())||(typeof roadCarLocked==='function'&&roadCarLocked());
+ const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked())||(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())||(typeof roadCarLocked==='function'&&roadCarLocked())||(typeof sumonsterLocked==='function'&&sumonsterLocked());
  const leftEdge=mazeMode===WALK_SELECTION&&!locked?startEdge-Math.min(0,mazeDot.scroll):27;
  const gate=typeof badAppleIntroGateX==='function'?badAppleIntroGateX():Infinity;
  const rightEdge=mazeMode===WALK_SELECTION?Math.max(leftEdge,Math.min(W-27,gate-mazeDot.scroll)):W-27;
@@ -1020,6 +1022,7 @@ function retreatGoblin(dt,now){
 }
 updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt,now);
  if(typeof streetDefenseActive==='function'&&streetDefenseActive())return;
+ if(typeof sumonsterLocked==='function'&&sumonsterLocked())return;
  if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){
   const point=mazeRespawnPoint();
   if(!point){goblinRespawnAt=now+250;return}
@@ -1049,7 +1052,7 @@ function mazeGoblinMouth(){
 }
 function updateMazeGoblinSmoke(dt,now){
  if(!mazeActive||playerDead||(typeof streetDefenseActive==='function'&&streetDefenseActive()))return;
- if(goblin&&!goblin.retreat&&now>=mazeNextSmokeAt){
+ if(goblin&&!goblin.retreat&&!(goblin.sumonsterGoblin&&typeof sumonsterCombat==='function'&&!sumonsterCombat())&&now>=mazeNextSmokeAt){
   const origin=mazeGoblinMouth(),targetX=hero.x,targetY=streetY(hero);
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
@@ -1118,6 +1121,8 @@ function drawBomCast(now){
  drawBcbRewardShadows();
  // Use stable floor contacts, not bobbing, recoil or raised arms.
  const cast=[];
+ const trio=typeof sumTrioView==='function'?sumTrioView(now):null;if(trio)cast.push({feet:trio.feet,draw:()=>drawSumTrio(trio)});
+ const computer=typeof sumComputerView==='function'?sumComputerView(now):null;if(computer)cast.push({feet:computer.feet,draw:()=>drawSumComputer(computer,now)});
  const car=typeof roadCarView==='function'?roadCarView(now):null;if(car)cast.push({feet:car.feet,draw:()=>drawRoadCar(car)});
  if(typeof drawRecordWebAndHanging==='function')drawRecordWebAndHanging(now);
  const sax=typeof recordSaxView==='function'?recordSaxView(now):null;
@@ -1141,6 +1146,7 @@ function drawBomCast(now){
   drawBadAppleShadow(apple);cast.push({feet:apple.feet,draw:()=>drawBadApple(apple,now)});
  }
  const add=(a,draw)=>{if(a)cast.push({a,feet:streetFeet(a),draw})};
+ const retreat=typeof youboughtRetreatView==='function'?youboughtRetreatView():null;if(retreat)add(retreat,()=>drawYouBoughtRetreatRobot(retreat));
  const victory=typeof badAppleVictoryView==='function'?badAppleVictoryView(now):null;
  if(victory?.visible&&!victory.pair)cast.push({feet:victory.feet,draw:()=>drawBadAppleVictory(victory,now)});
  const gsPhone=typeof badAppleZombieView==='function'?badAppleZombieView(now):null;
@@ -1148,7 +1154,7 @@ function drawBomCast(now){
  else if(!victory?.pair){if(typeof roadCarState==='function'&&roadCarState()?.flat)add(hero,drawRoadFlattened);else add(hero,drawHero);}
  for(const s of spiders)if(!s.recordSuspended)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
  add(robot,()=>drawBcbEnemy(robot,drawRobot));
- add(goblin,()=>drawBcbEnemy(goblin,drawGoblin));
+ add(goblin,()=>{ctx.save();if(goblin.sumonsterGoblin&&typeof sumonsterState==='function')ctx.globalAlpha*=sumonsterState()?.retreat?.alpha??1;drawBcbEnemy(goblin,drawGoblin);ctx.restore()});
  const e=bcbExtras();
  add(e?.robot,()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot)));
  add(e?.goblin,()=>withBcbExtras(()=>drawBcbEnemy(goblin,drawGoblin)));
@@ -1168,6 +1174,7 @@ function drawBomCast(now){
  if(typeof drawCyclistReward==='function')drawCyclistReward(now);
  if(typeof drawYouBoughtEruption==='function')drawYouBoughtEruption(now);
  if(typeof drawRoadParticles==='function')drawRoadParticles();
+ if(typeof drawSumonsterEffects==='function')drawSumonsterEffects();
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
  if(typeof drawBadAppleHealth==='function')drawBadAppleHealth();
@@ -1592,7 +1599,7 @@ function updateMazeAura(now){
  for(const s of [...spiders])if(reached(s)&&!(s.recordSuspended&&typeof recordSecond==='function'&&recordSecond())){dropBcbReward('record',s,now);burstSpider(s,now)}
  const sweepPair=()=>{
   if(robot&&!isYouBoughtRobot(robot)&&reached(robot)){dropBcbReward('book',robot,now);hitRobot(now)}
-  if(goblin&&reached(goblin)){dropBcbReward('computer',goblin,now);boomGoblin(now)}
+  if(goblin&&!goblin.sumonsterGoblin&&reached(goblin)){dropBcbReward('computer',goblin,now);boomGoblin(now)}
  };
  sweepPair();withBcbExtras(sweepPair);
  if(t>=1){
@@ -1748,8 +1755,10 @@ function updateMazeDot(dt,now){
  if(typeof updateStreetDefense==='function'&&updateStreetDefense(dt,now))return;
  if(typeof updateRecordEncounter==='function'&&updateRecordEncounter(dt,now))return;
  if(typeof updateYouBought==='function'&&updateYouBought(dt,now))return;
+ if(typeof updateSumonster==='function'&&updateSumonster(dt,now))return;
+ if(typeof updateInterludeThree==='function')updateInterludeThree(now);
  if(typeof updateRoadCar==='function'&&updateRoadCar(dt,now))return;
- if(typeof updateInterludeOne==='function')updateInterludeOne(now);
+ if(typeof updateInterludeOne==='function'&&!(typeof sumonsterState==='function'&&sumonsterState()?.phase==='waiting'))updateInterludeOne(now);
  if(bcbEnemySpawnsPaused()){
   clearPausedBcbEnemies();updateMazeAura(now);return updateBcbCycle(dt,now);
  }
@@ -1759,7 +1768,7 @@ function updateMazeDot(dt,now){
  updateMazeAura(now);
  if(mazeMode===WALK_SELECTION){
   if(bcbSpawnsLocked()){holdBcbSpawns();return updateBcbCycle(dt,now)}
-  if(bcbGentleStreet()&&!(typeof recordState==='function'&&recordState()?.phase==='waiting')&&typeof updateSidewalkChild==='function')updateSidewalkChild(now);
+  if(bcbGentleStreet()&&!(typeof sumonsterState==='function'&&sumonsterState()?.phase==='waiting')&&!(typeof recordState==='function'&&recordState()?.phase==='waiting')&&typeof updateSidewalkChild==='function')updateSidewalkChild(now);
   if(!robot&&robotRespawnAt&&now>=robotRespawnAt-400){robotRespawnAt=0;requestDoor('robot')}
   if(!goblin&&goblinRespawnAt&&now>=goblinRespawnAt-400){goblinRespawnAt=0;requestDoor('goblin')}
   stepDoors(now);

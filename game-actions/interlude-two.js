@@ -5,7 +5,8 @@ const carFrames=['angry-1','angry-2','happy-1','happy-2'].map(name=>{
 });
 const ROAD_CAR_WIDTH=330,ROAD_CAR_HITS=4;
 function interludeTwoState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.interludeTwo:null}
-function roadCarState(){return interludeTwoState()?.car}
+function roadCarOwner(){return (typeof interludeThreeState==='function'?interludeThreeState():null)??interludeTwoState()}
+function roadCarState(){return roadCarOwner()?.car}
 function roadCarLocked(){return ['attack','happy','crash'].includes(roadCarState()?.phase)}
 function startInterludeTwo(now){
  if(!interludeOneActive()||mazeWave.interludeTwo)return;
@@ -21,9 +22,9 @@ function recordInterludeTwoSave(now,kind){
 }
 function roadDepth(){return Math.max(.12,Math.min(.94,(streetFeet(hero)-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT)))}
 function startRoadCar(now){
- const s=interludeTwoState();if(!s||s.car)return;
+ const s=roadCarOwner();if(!s||s.car)return;
  s.car={phase:'attack',hits:0,dir:-1,x:W+ROAD_CAR_WIDTH*.7,depth:roadDepth(),bornAt:now,passAt:now,particles:[]};
- mazeDot.walking=false;captureStoryRoundCheckpoint('car',now);
+ mazeDot.walking=false;captureStoryRoundCheckpoint(typeof interludeThreeState==='function'&&interludeThreeState()?'car-2':'car',now);
 }
 function roadCarView(now){
  const c=roadCarState();if(!c||c.phase==='done')return null;
@@ -66,7 +67,7 @@ function resolveRoadCarNote(n,x0,y0,now){
 }
 function updateRoadCar(dt,now){
  const c=roadCarState();if(!c)return false;
- if(c.phase==='done'){if(typeof queueRecordTwo==='function')queueRecordTwo(now);return false}
+ if(c.phase==='done'){if(!(typeof interludeThreeState==='function'&&interludeThreeState())&&typeof queueRecordTwo==='function')queueRecordTwo(now);return false}
  if(c.phase==='crash')return true; // death animation advances the departing car
  if(bcbProtected()||mazeDot.auraStart!=null){updateMazeAura(now);updateBcbCycle(dt,now);return true}
  const a=roadCarView(now),oldX=c.x;
@@ -81,7 +82,7 @@ function updateRoadCar(dt,now){
   if((c.dir<0&&c.x<-a.w*.62)||(c.dir>0&&c.x>W+a.w*.62)){c.dir*=-1;c.passAt=now;c.depth=roadDepth()}
  }else{
   c.x+=c.dir*98*a.depth*dt;roadParticles(c,dt);
-  if((c.dir<0&&c.x<-a.w*.6)||(c.dir>0&&c.x>W+a.w*.6)){c.phase='done';mazeDot.walking=true;mazeDot.stride=0;if(typeof queueRecordTwo==='function')queueRecordTwo(now);saveRunProgress(true);return false}
+  if((c.dir<0&&c.x<-a.w*.6)||(c.dir>0&&c.x>W+a.w*.6)){c.phase='done';mazeDot.walking=true;mazeDot.stride=0;if(typeof interludeThreeState==='function'&&interludeThreeState()){interludeThreeState().afterCar=0;captureStoryRoundCheckpoint('interlude-3-after-car',now)}else if(typeof queueRecordTwo==='function')queueRecordTwo(now);saveRunProgress(true);return false}
  }
  return true;
 }
