@@ -1117,6 +1117,11 @@ function drawBomCast(now){
   drawStreetMusicianShadows(performers);
   for(const a of performers)cast.push({feet:a.feet,draw:()=>drawStreetMusician(a,now)});
  }
+ const cyclist=typeof cyclistView==='function'?cyclistView(now):null;
+ if(cyclist&&cyclistVisible(cyclist)){
+  drawCyclistShadow(cyclist);
+  cast.push({feet:cyclist.feet,draw:()=>drawCyclist(cyclist)});
+ }
  const apple=typeof badAppleView==='function'?badAppleView(now):null;
  if(apple&&apple.x>=-apple.size&&apple.x<=W+apple.size){
   drawBadAppleShadow(apple);cast.push({feet:apple.feet,draw:()=>drawBadApple(apple,now)});
@@ -1146,6 +1151,7 @@ function drawBomCast(now){
  if(victory&&typeof drawBadAppleVictoryLogo==='function')drawBadAppleVictoryLogo(victory,now);
  if(typeof drawBadAppleShots==='function')drawBadAppleShots(now);
  if(typeof drawBadAppleZaps==='function')drawBadAppleZaps(now);
+ if(typeof drawCyclistReward==='function')drawCyclistReward(now);
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
  if(typeof drawBadAppleHealth==='function')drawBadAppleHealth();
@@ -1723,6 +1729,7 @@ function updateMazeDot(dt,now){
   clearPausedBcbEnemies();updateBadAppleOpening(dt,now);return;
  }
  if(typeof updateRecordEncounter==='function'&&updateRecordEncounter(dt,now))return;
+ if(typeof updateInterludeOne==='function')updateInterludeOne(now);
  if(bcbEnemySpawnsPaused()){
   clearPausedBcbEnemies();updateMazeAura(now);return updateBcbCycle(dt,now);
  }
@@ -1805,7 +1812,7 @@ function captureBarbieCheckpoint(now=gameNow(),legacy=false){
     for(const name of ['crossing','auraStart','bonusHitAt','rockstarUntil','refillAfterSweep','nextBoostAt'])delete saved.mazeDot[name];
     saved.mazeWave.doors=[];saved.mazeWave.arrivals=[];saved.mazeWave.nextDoor=0;saved.mazeWave.nextSpiderAt=0;
     delete saved.mazeWave.sweepLoot;delete saved.mazeWave.extra;
-    for(const name of ['gentleSpiderAt','gentleSpiderStarted','sidewalkChild','nextSidewalkChildAt','nextSidewalkChildIndex','childEvacuation','dismissedMusicians','recordEncounter'])delete saved.mazeWave[name];
+    for(const name of ['gentleSpiderAt','gentleSpiderStarted','sidewalkChild','nextSidewalkChildAt','nextSidewalkChildIndex','childEvacuation','dismissedMusicians','recordEncounter','interludeOne'])delete saved.mazeWave[name];
     saved.spiders=[];saved.robot=null;saved.goblin=null;saved.robotBolts=[];saved.mazeGoblinSmokeShots=[];
     saved.spiderBursts=[];saved.robotBurst=null;saved.goblinBurst=null;
     saved.robotRespawnAt=0;saved.goblinRespawnAt=0;saved.goblinEatenNotes=[];

@@ -1,7 +1,7 @@
 'use strict';
 // Only loaded by the main GR8SKUL game. Add future story entries here;
 // labels, entry points, and pause menu options share this single catalog.
-function enterSpodderDie(now){
+function enterSpodderDie(now,checkpoint=true){
  const apple=mazeWave.appleIntro;
  // Direct chapter entry is not an Apple victory or a scored kiss. Keep
  // the seven original musician slots, but don't give rescue points for
@@ -16,11 +16,21 @@ function enterSpodderDie(now){
  startRecordEncounter(now);
  const record=recordState();
  updateRecordApproach(record,record.duration,now);
+ if(checkpoint)captureBarbieCheckpoint(now);
+}
+function enterInterludeOne(now){
+ enterSpodderDie(now,false);
+ const record=recordState();
+ record.phase='done';record.completedAt=now;record.saxReleaseAt=now-2000;
+ mazeDot.walking=true;mazeDot.stride=0;
+ restoreBonusJoy();hero.phase=0;
+ initInterludeOne(now);
  captureBarbieCheckpoint(now);
 }
 const STORY_LEVELS=[
  {id:'bad-apple',label:'Bad Apple',enter:null},
- {id:'spodder-die',label:'Spodder Die',enter:enterSpodderDie}
+ {id:'spodder-die',label:'Spodder Die',enter:enterSpodderDie},
+ {id:'interlude-1',label:'Interlude 1',enter:enterInterludeOne}
 ];
 const storyLevelSelect=document.getElementById('storyLevel');
 if(storyLevelSelect&&gameShell.hasAttribute('data-bad-apple-intro')){
