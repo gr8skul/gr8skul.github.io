@@ -135,6 +135,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
    }
   }
  }
+ trackYouBoughtBossShot(shot);
  notes.push(shot);
  const cooldown=noteTypes[fireLocked?autoNoteIndex():allowedNoteIndex()].interval;
  playStrum(now,stickTier===null?cooldown:noteTypes[currentNote].interval,automatic);
@@ -162,6 +163,12 @@ function advanceGameNote(n,dt){
      else if(distance>0){n.x+=dx/distance*step;n.y+=dy/distance*step}
    }else{n.x+=n.dx*420*dt;n.y+=n.dy*420*dt}
 }
+// Resolve completed boss attempts exactly once, independently of normal note scoring.
+function retireGameNote(i){
+ const n=notes[i];
+ if(n)resolveYouBoughtBossMiss(n);
+ notes.splice(i,1);
+}
 // Resolve the winning note before enemy collisions on the same frame.
 function resolveBcbPayoutHit(dt,now){
  if(life!==1||playerDead||bcbProtected())return;
@@ -171,7 +178,7 @@ function resolveBcbPayoutHit(dt,now){
   const end={...n};
   advanceGameNote(end,dt);
   if(!mazeTraceClear(n.x,n.y,end.x,end.y)||!mazeSegmentHitsDot(n.x,n.y,end.x,end.y))continue;
-  notes.splice(i,1);
+  retireGameNote(i);
   liftMazeGirl(now);
   if(bcbProtected())return;
  }
@@ -181,33 +188,34 @@ function updateAndDrawNotes(dt,now){
  for(let i=notes.length-1;i>=0;i--){
    const n=notes[i],startX=n.x,startY=n.y;n.age+=dt;
    if(n.musicianRestore){
-    if(typeof advanceMusicianRestore!=='function'||advanceMusicianRestore(n,dt,now)){notes.splice(i,1);continue}
+    if(typeof advanceMusicianRestore!=='function'||advanceMusicianRestore(n,dt,now)){retireGameNote(i);continue}
    }else if(n.cyclistLock){
-    if(typeof advanceCyclistLock!=='function'||advanceCyclistLock(n,dt,now)){notes.splice(i,1);continue}
+    if(typeof advanceCyclistLock!=='function'||advanceCyclistLock(n,dt,now)){retireGameNote(i);continue}
    }else if(n.youboughtLock){
-    if(typeof advanceYouBoughtLock!=='function'||advanceYouBoughtLock(n,dt,now)){if(bcbProtected()){notes.length=0;return}notes.splice(i,1);continue}
+    if(typeof advanceYouBoughtLock!=='function'||advanceYouBoughtLock(n,dt,now)){if(bcbProtected()){notes.length=0;return}retireGameNote(i);continue}
    }else if(n.appleLock){
-    if(typeof advanceBadAppleLock!=='function'||advanceBadAppleLock(n,dt,now)){notes.splice(i,1);continue}
+    if(typeof advanceBadAppleLock!=='function'||advanceBadAppleLock(n,dt,now)){retireGameNote(i);continue}
    }else if(n.homing){
-    if(advanceBcbHomingNote(n,dt,now)){notes.splice(i,1);continue}
+    if(advanceBcbHomingNote(n,dt,now)){retireGameNote(i);continue}
    }else{
     advanceGameNote(n,dt);
-    if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){notes.splice(i,1);continue}
-    if(typeof resolveOpeningNoteHit==='function'&&resolveOpeningNoteHit(n,startX,startY,now)){notes.splice(i,1);continue}
+    if(mazeActive&&!mazeTraceClear(startX,startY,n.x,n.y)){retireGameNote(i);continue}
+    if(typeof resolveOpeningNoteHit==='function'&&resolveOpeningNoteHit(n,startX,startY,now)){retireGameNote(i);continue}
     if(mazeActive&&n.type===0&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
+     retireGameNote(i);
      liftMazeGirl(now);
      if(bcbProtected()){notes.length=0;return}
-     notes.splice(i,1);continue
+     continue
     }
-    if(typeof resolveYouBoughtNoteHit==='function'&&resolveYouBoughtNoteHit(n,startX,startY,now)){if(bcbProtected()){notes.length=0;return}notes.splice(i,1);continue}
-    if(typeof resolveCyclistNoteHit==='function'&&resolveCyclistNoteHit(n,startX,startY,now)){notes.splice(i,1);continue}
+    if(typeof resolveYouBoughtNoteHit==='function'&&resolveYouBoughtNoteHit(n,startX,startY,now)){if(bcbProtected()){notes.length=0;return}retireGameNote(i);continue}
+    if(typeof resolveCyclistNoteHit==='function'&&resolveCyclistNoteHit(n,startX,startY,now)){retireGameNote(i);continue}
     if(!mazeActive&&freePlay)shrinkFartCloud(n,startX,startY,now);
-    let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(noteHitsActor(n,spider,spider.radius,startX,startY)){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;showSpiderHitPose(spider,now);if(spider.hp<=0)burstSpider(spider,now);notes.splice(i,1);hitSpider=true;break}}if(hitSpider)continue
+    let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(noteHitsActor(n,spider,spider.radius,startX,startY)){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;showSpiderHitPose(spider,now);if(spider.hp<=0)burstSpider(spider,now);retireGameNote(i);hitSpider=true;break}}if(hitSpider)continue
     if(noteHitsPair(n,startX,startY,now)||(mazeActive&&mazeMode===WALK_SELECTION&&withBcbExtras(()=>noteHitsPair(n,startX,startY,now)))){
-     notes.splice(i,1);continue;
+     retireGameNote(i);continue;
     }
-    if(!(mazeActive&&mazeMode===WALK_SELECTION)&&restoreSheetNote(n,now)){notes.splice(i,1);continue}
-    if(n.age>(n.life||2.4)||n.x<-100||n.y<-100||n.x>W+100||n.y>H+100){notes.splice(i,1);continue}
+    if(!(mazeActive&&mazeMode===WALK_SELECTION)&&restoreSheetNote(n,now)){retireGameNote(i);continue}
+    if(n.age>(n.life||2.4)||n.x<-100||n.y<-100||n.x>W+100||n.y>H+100){retireGameNote(i);continue}
    }
    ctx.save();ctx.textAlign='center';ctx.textBaseline='middle';
    ctx.shadowColor='#ffe39b';ctx.shadowBlur=15;ctx.fillStyle='#fff0b9';
@@ -224,13 +232,13 @@ function updateAndDrawNotes(dt,now){
    if(!n.homing&&n.reached){
     if(mazeActive&&n.type!==0&&mazeSegmentHitsDot(n.x,n.y,n.x,n.y)){
      delete n.targetX;delete n.targetY;n.reached=false;n.life=n.age+3;
-    }else notes.splice(i,1);
+    }else retireGameNote(i);
    }
  }
 }
 
 function noteHitsPair(n,startX,startY,now){
-   if(robot&&(!isYouBoughtRobot(robot)||n.type===0)&&noteHitsActor(n,robot,mazeActive?arenaRobotRadius(robot):60,startX,startY)){return applyRobotNoteDamage(n,now)}
+   if(robot&&(!isYouBoughtRobot(robot)||n.type===0||n.type===1)&&noteHitsActor(n,robot,mazeActive?arenaRobotRadius(robot):60,startX,startY)){return applyRobotNoteDamage(n,now)}
    if(goblin&&noteHitsActor(n,goblin,mazeActive?43.5:58,startX,startY)){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);return true}
  return false;
 }
