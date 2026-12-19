@@ -170,6 +170,7 @@ function killPlayer(now,cause='contact'){
  clearRunSave();
  playerDead=true;playerDeathAt=now;playerDeathCause=cause;clearInputs();
  playerFragments=[];playerShirt=null;
+ if(cause==='car'){return}
  if(cause==='spider'){
   playerShirt={x:hero.x,y:hero.y-(mazeActive?0:76),vx:(Math.random()-.5)*45,vy:-80,angle:0,spin:(Math.random()-.5)*1.4,life:SELLOUT_SHIRT_FADE_SECONDS};
  }else if(cause==='youbot'){
@@ -222,6 +223,7 @@ function checkEnemyContact(now){
 }
 function updatePlayerDeath(dt,now){
  if(!playerDead)return;
+ if(playerDeathCause==='car'){updateRoadCarDeath(dt,now);return}
  const age=(now-playerDeathAt)/1000;
  if(playerConsumed){
   updateSwallowPull(now);
@@ -360,3 +362,4 @@ function move(dt){
  hero.x=x;hero.y=y;
  if(touchAimPointer!==null&&mouseFirePoint)facePoint(mouseFirePoint);
 }
+

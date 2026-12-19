@@ -12,12 +12,13 @@ function interludeOneActive(){
   mazeWave?.recordEncounter?.phase==='done'&&!!mazeWave.appleIntro?.barbieUnlocked;
 }
 function interludeOneState(){return interludeOneActive()?mazeWave.interludeOne:null}
-function scheduleCyclist(s,now,first=false){s.nextAt=now+(first?3000+Math.random()*3500:12000+Math.random()*14000)}
+function scheduleCyclist(s,now,first=false){s.nextAt=now+(mazeWave.interludeTwo?(first?500+Math.random()*500:1200+Math.random()*1000):(first?1000+Math.random()*1000:2400+Math.random()*1600))}
 function initInterludeOne(now){
  if(!interludeOneActive())return null;
  if(!mazeWave.interludeOne){
   mazeWave.interludeOne={startedAt:now,serial:0,rider:null,flurry:null,savedPeople:0,savedKids:0,savedCyclists:0,sinceOffer:0,offerSerial:0};
   scheduleCyclist(mazeWave.interludeOne,now,true);
+  if(typeof captureStoryRoundCheckpoint==='function')captureStoryRoundCheckpoint('interlude-1',now);
  }
  return mazeWave.interludeOne;
 }
@@ -55,7 +56,7 @@ function updateInterludeOne(now){
  if(now<s.nextAt||bcbProtected()||bcbSpawnsLocked())return;
  const facing=mazeWave.runDir<0&&mazeDot.scroll>90?1:-1;
  const depthFraction=.30+Math.random()*.48,depth=streetScaleAt(depthFraction,false);
- const margin=CYCLIST_HEIGHT*depth+20;
+ const margin=CYCLIST_HEIGHT*depth*.28+12;
  const id=++s.serial;
  s.rider={id,facing,depthFraction,happy:false,bornAt:now,changedAt:now,
   startX:mazeDot.scroll+(facing<0?W+margin:-margin),seen:false};

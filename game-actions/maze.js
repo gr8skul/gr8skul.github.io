@@ -49,7 +49,8 @@ function scaleMazePositions(ratio){
  if(typeof resizeBadAppleArena==='function'&&resizeBadAppleArena())return;
  if(typeof resizeRecordEncounter==='function'&&resizeRecordEncounter(ratio))return;
  if(typeof resizeYouBoughtArena==='function'&&resizeYouBoughtArena(ratio))return;
- resizeWalkingTarget(ratio);
+ const oldScroll=mazeDot.scroll;resizeWalkingTarget(ratio);
+ if(typeof roadCarLocked==='function'&&roadCarLocked()){const car=roadCarState(),delta=mazeDot.scroll-oldScroll;car.x-=delta;for(const p of car.particles)p.x-=delta;}
  for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[])]){
   if(!obj||(mazeMode===WALK_SELECTION&&(obj===hero||obj===robot||obj===goblin||spiders.includes(obj))))continue;
   for(const key of ['x','startX','targetX'])if(Number.isFinite(obj[key]))obj[key]*=ratio;
@@ -562,6 +563,7 @@ function scrollBom(oldX){
  if(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())return;
  if(typeof recordCameraLocked==='function'&&recordCameraLocked())return;
  if(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())return;
+ if(typeof roadCarLocked==='function'&&roadCarLocked())return;
  const b=mazeDot;
  // Follow either edge of a central window, independently of Barbie.
  const dx=hero.x-oldX;
@@ -956,7 +958,7 @@ move=function(dt){
  hero.yaw+=diff*Math.min(1,dt*19);
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
  const startEdge=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
- const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked())||(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked());
+ const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked())||(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())||(typeof roadCarLocked==='function'&&roadCarLocked());
  const leftEdge=mazeMode===WALK_SELECTION&&!locked?startEdge-Math.min(0,mazeDot.scroll):27;
  const gate=typeof badAppleIntroGateX==='function'?badAppleIntroGateX():Infinity;
  const rightEdge=mazeMode===WALK_SELECTION?Math.max(leftEdge,Math.min(W-27,gate-mazeDot.scroll)):W-27;
@@ -1112,6 +1114,7 @@ function drawBomCast(now){
  drawBcbRewardShadows();
  // Use stable floor contacts, not bobbing, recoil or raised arms.
  const cast=[];
+ const car=typeof roadCarView==='function'?roadCarView(now):null;if(car)cast.push({feet:car.feet,draw:()=>drawRoadCar(car)});
  if(typeof drawRecordWebAndHanging==='function')drawRecordWebAndHanging(now);
  const sax=typeof recordSaxView==='function'?recordSaxView(now):null;
  if(sax)cast.push({feet:sax.feet,draw:()=>drawRecordSaxophone(sax,now)});
@@ -1138,7 +1141,7 @@ function drawBomCast(now){
  if(victory?.visible&&!victory.pair)cast.push({feet:victory.feet,draw:()=>drawBadAppleVictory(victory,now)});
  const gsPhone=typeof badAppleZombieView==='function'?badAppleZombieView(now):null;
  if(gsPhone)cast.push({feet:gsPhone.feet,draw:()=>drawBadAppleZombie(gsPhone)});
- else if(!victory?.pair)add(hero,drawHero);
+ else if(!victory?.pair){if(typeof roadCarState==='function'&&roadCarState()?.flat)add(hero,drawRoadFlattened);else add(hero,drawHero);}
  for(const s of spiders)if(!s.recordSuspended)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
  add(robot,()=>drawBcbEnemy(robot,drawRobot));
  add(goblin,()=>drawBcbEnemy(goblin,drawGoblin));
@@ -1160,6 +1163,7 @@ function drawBomCast(now){
  if(typeof drawBadAppleZaps==='function')drawBadAppleZaps(now);
  if(typeof drawCyclistReward==='function')drawCyclistReward(now);
  if(typeof drawYouBoughtEruption==='function')drawYouBoughtEruption(now);
+ if(typeof drawRoadParticles==='function')drawRoadParticles();
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
  if(typeof drawBadAppleHealth==='function')drawBadAppleHealth();
@@ -1738,6 +1742,7 @@ function updateMazeDot(dt,now){
  }
  if(typeof updateRecordEncounter==='function'&&updateRecordEncounter(dt,now))return;
  if(typeof updateYouBought==='function'&&updateYouBought(dt,now))return;
+ if(typeof updateRoadCar==='function'&&updateRoadCar(dt,now))return;
  if(typeof updateInterludeOne==='function')updateInterludeOne(now);
  if(bcbEnemySpawnsPaused()){
   clearPausedBcbEnemies();updateMazeAura(now);return updateBcbCycle(dt,now);
@@ -1829,6 +1834,15 @@ function captureBarbieCheckpoint(now=gameNow(),legacy=false){
   }
   localStorage.setItem(key,JSON.stringify(saved));
   return true;
+ }catch{return false}
+}
+function captureStoryRoundCheckpoint(id,now=gameNow()){
+ const key=barbieCheckpointKey(mazeMode);if(!key||!mazeActive||!mazeWave?.appleIntro?.barbieUnlocked)return false;
+ try{
+  if(readBarbieCheckpoint(mazeMode)?.storyRound===id)return false;
+  const saved=JSON.parse(JSON.stringify(mazeRunSnapshot(now)));
+  Object.assign(saved,{storyRound:id,life:MAX_LIFE,hiScoreRunId:null,notes:[],currentNote:0,lastFireInput:0,lastShot:0,firePace:0,nextAllowedShotAt:0,hurtUntil:0,whiteFlashUntil:0,nextDamageAt:0});
+  localStorage.setItem(key,JSON.stringify(saved));return true;
  }catch{return false}
 }
 function prepareBarbieCheckpointRetry(){

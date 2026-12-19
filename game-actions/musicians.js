@@ -56,7 +56,8 @@ function sidewalkChildView(seed,c,now,scroll){
  const type=streetMusicianTypes.find(t=>t.id===c.typeId)||streetMusicianTypes[0];
  const feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*c.depthFraction;
  const depth=streetScaleAt(c.depthFraction,false),size=type.size*depth;
- const frameMs=c.phone?300:175;
+ const interlude=mazeWave?.recordEncounter?.phase==='done';
+ const frameMs=interlude?(mazeWave.interludeTwo?(c.phone?125:90):(c.phone?160:105)):(c.phone?300:175);
  const stride=(c.phone?.17:type.stride)*size;
  const worldX=c.startX+c.facing*Math.max(0,now-c.changedAt)*stride/(4*frameMs);
  return childExitView({type,index:c.index,seed,phone:c.phone,worldX,x:worldX-scroll,feet,depth,size,
@@ -67,7 +68,8 @@ function activeStoryMusician(index){
   (bcbGentleStreet()&&mazeWave?.sidewalkChild?.index===index);
 }
 function scheduleSidewalkChild(now,first=false){
- mazeWave.nextSidewalkChildAt=now+(first?9000+Math.random()*7000:15000+Math.random()*12000);
+ const fast=mazeWave.recordEncounter?.phase==='done';
+ mazeWave.nextSidewalkChildAt=now+(fast?(mazeWave.interludeTwo?(first?400:800)+Math.random()*700:(first?800:1500)+Math.random()*1000):(first?9000+Math.random()*7000:15000+Math.random()*12000));
 }
 function updateSidewalkChild(now){
  if(!bcbGentleStreet()||bcbSpawnsLocked())return;
@@ -91,7 +93,7 @@ function updateSidewalkChild(now){
  const type=streetMusicianTypes[Math.floor(Math.random()*5)];
  w.musicianSeed??=Math.floor(Math.random()*4294967296);
  w.sidewalkChild={index,typeId:type.id,phone:true,facing,changedAt:now,bornAt:now,
-  startX:mazeDot.scroll+(facing<0?W+65:-65),depthFraction:.08+Math.random()*.08,seen:false};
+  startX:mazeDot.scroll+(facing<0?W+30:-30),depthFraction:.08+Math.random()*.08,seen:false};
  delete w.nextSidewalkChildAt;
 }
 // A full Breast Defense activation freezes the camera and fires no new

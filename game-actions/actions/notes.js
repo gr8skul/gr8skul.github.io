@@ -208,6 +208,7 @@ function updateAndDrawNotes(dt,now){
      continue
     }
     if(typeof resolveYouBoughtNoteHit==='function'&&resolveYouBoughtNoteHit(n,startX,startY,now)){if(bcbProtected()){notes.length=0;return}retireGameNote(i);continue}
+    if(typeof resolveRoadCarNote==='function'&&resolveRoadCarNote(n,startX,startY,now)){retireGameNote(i);continue}
     if(typeof resolveCyclistNoteHit==='function'&&resolveCyclistNoteHit(n,startX,startY,now)){retireGameNote(i);continue}
     if(!mazeActive&&freePlay)shrinkFartCloud(n,startX,startY,now);
     let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(noteHitsActor(n,spider,spider.radius,startX,startY)){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;showSpiderHitPose(spider,now);if(spider.hp<=0)burstSpider(spider,now);retireGameNote(i);hitSpider=true;break}}if(hitSpider)continue

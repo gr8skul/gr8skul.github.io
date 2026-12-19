@@ -58,6 +58,7 @@ function startRecordEncounter(now){
  for(const key of ['crossing','walkAt','walkStep','revealAt','reverseAt','auraStart','bonusHitAt','rockstarUntil','refillAfterSweep'])delete b[key];
  b.boomUntil=0;b.stage=0;b.rings=[];b.rescueUntil=0;b.walking=true;b.y=bcbWalkY();b.facing=1;
  notes.length=0;hurtUntil=whiteFlashUntil=0;clearInputs();
+ if(typeof captureStoryRoundCheckpoint==='function')captureStoryRoundCheckpoint('spodder-die',now);
 }
 function recordNextWaveSize(previous){
  if(previous<7)return previous+1;
@@ -654,3 +655,4 @@ function drawRecordWebAndHanging(now){
   drawEnemyHealthBar(x,Math.max(5,y-h/2-12),s.hp/max,76,'#ff9b62');
  }
 }
+
