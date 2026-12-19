@@ -2,7 +2,7 @@
   "id": "/game-actions/",
   "name": "gr8skul",
   "short_name": "gr8skul",
-  "start_url": "/game-actions/game.html?v=gr8-gauntlet-run1",
+  "start_url": "/game-actions/game.html?v=gr8-gauntlet-intensity1",
   "scope": "/game-actions/",
   "display": "standalone",
   "background_color": "#ffffff",
