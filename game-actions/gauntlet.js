@@ -1,7 +1,7 @@
 'use strict';
 // The final street barrage reuses the existing door queues, normal actors,
 // dodge/punch/laser/smoke behavior and full Breast Defense reward sweep.
-const GAUNTLET_DEFENSES=7,GAUNTLET_INTENSITY_MS=30000;
+const GAUNTLET_DEFENSES=7,GAUNTLET_INTENSITY_MS=7000;
 const rotaryPhoneArt=new Image();rotaryPhoneArt.src='assets/trophies/rotary-phone.png?v=gr8-gauntlet1';
 trophyArtwork.phone={name:'Rotary phone',width:142,height:104,image:rotaryPhoneArt};
 trophyPoints.phone=100;trophyCounts.phone=0;trophyTallyIds.phone='totalScore';trophyKinds.push('phone');
@@ -187,11 +187,12 @@ function updateGauntlet(dt,now){
  updateBcbCycle(dt,now);
  if(mazeWave.sweepLoot)return true;
  if(g.defenses>=GAUNTLET_DEFENSES){startGauntletWalkout(g,now);return true}
- // Preserve the original wave-start timestamp for a resumed pre-timer save.
- if(g.wave>0&&g.wave<7&&g.intensityAt==null){
-  g.intensityAt=(Number.isFinite(g.refillAt)?g.refillAt-1800:now)+GAUNTLET_INTENSITY_MS;
+ // Shorten any deadline saved by the earlier, slower intensity build.
+ if(g.wave>0&&g.wave<7){
+  const deadline=(Number.isFinite(g.refillAt)?g.refillAt-1800:now)+GAUNTLET_INTENSITY_MS;
+  g.intensityAt=Math.min(g.intensityAt??Infinity,deadline);
  }
- // Destruction or 30 seconds of game time, whichever comes first. Never
+ // Destruction or seven seconds of game time, whichever comes first. Never
  // replace living foes: gauntletFill adds only the missing roster members.
  if((g.nextWaveAt!=null&&now>=g.nextWaveAt)||(g.wave>0&&g.wave<7&&now>=g.intensityAt)){
   startGauntletWave(g,now);
