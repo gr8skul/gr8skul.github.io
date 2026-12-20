@@ -10,7 +10,9 @@ let gauntletLeaving=false;
 function gauntletState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.gauntlet:null}
 function gauntletCombat(){return gauntletState()?.phase==='combat'}
 function gauntletLocked(){return false} // the barrage is a scrolling chase, not an arena
-function gauntletCutscene(){return ['walkout','handoff'].includes(gauntletState()?.phase)}
+function gauntletKissActive(){return !!gauntletState()?.kiss}
+function gauntletCutscene(){return gauntletKissActive()||['walkout','handoff'].includes(gauntletState()?.phase)}
+function gauntletAutoBoost(now=gameNow()){return gauntletCombat()&&now<(gauntletState().autoUntil||0)}
 function roadPreludeFourState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.preludeFour:null}
 function recordPreludeFourSave(now,kind){
  const p=roadPreludeFourState();if(!p||p.car||gauntletState())return;
@@ -22,28 +24,98 @@ function startGauntlet(now){
  mazeWave.gauntlet={phase:'combat',startedAt:now,wave:0,defenses:0,shots:[],bursts:[],nextWaveAt:now+500};
  delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;
  if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
- mazeWave.arrivals=[];mazeWave.doors=[];mazeWave.nextDoor=0;
+ mazeWave.arrivals=[];mazeWave.doors=[];mazeWave.nextDoor=0;delete mazeWave.extra;
  spiders=[];robot=goblin=null;robotRespawnAt=goblinRespawnAt=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;
  // Preserve the actual street position, pace, input, Joy, and notes.
  mazeDot.walking=true;mazeDot.facing=1;
  captureStoryRoundCheckpoint('gauntlet',now);return true;
 }
 function gauntletRoster(wave){
- return {spiders:wave<=3?wave:2*SPIDER_LIMIT,robot:wave>=5,goblin:wave>=6,apple:wave>=7};
+ return {spiders:Math.min(wave,SPIDER_LIMIT),robot:wave>=5,goblin:wave>=6,apple:wave>=7};
 }
 function gauntletQueued(kind,extra=false){
  return [...(mazeWave.arrivals||[]),...(mazeWave.doors||[]).filter(d=>!d.done)].filter(d=>d.kind===kind&&!!d.extra===extra).length;
 }
 function gauntletFill(g,now){
  const roster=gauntletRoster(g.wave);
- for(const extra of [false,true]){
-  const target=extra?Math.max(0,roster.spiders-SPIDER_LIMIT):Math.min(SPIDER_LIMIT,roster.spiders);
-  const live=spiders.filter(s=>!!s.reinforcement===extra).length;
-  for(let i=live+gauntletQueued('spider',extra);i<target;i++)requestDoor('spider',extra);
- }
+ const live=spiders.filter(s=>!s.gauntletRetreat).length;
+ for(let i=live+gauntletQueued('spider')+gauntletQueued('spider',true);i<roster.spiders;i++)requestDoor('spider');
  if(roster.robot&&!robot&&!gauntletQueued('robot'))requestDoor('robot');
  if(roster.goblin&&!goblin&&!gauntletQueued('goblin'))requestDoor('goblin');
  if(roster.apple&&!g.apple&&g.appleAt==null)g.appleAt=now+1200;
+}
+// Keep the closest three attackers. Excess spiders from old saves/door
+// queues visibly retreat; no wrapping or attacking while they withdraw.
+function gauntletLimitSpiders(){
+ if(!gauntletCombat())return;
+ const active=spiders.filter(s=>!s.gauntletRetreat).sort((a,b)=>Math.hypot(a.x-hero.x,a.y-hero.y)-Math.hypot(b.x-hero.x,b.y-hero.y));
+ for(const s of active.slice(SPIDER_LIMIT)){
+  s.gauntletRetreat=s.x<hero.x?-1:1;delete s.bcbApproach;delete s.contactStrike;delete s.evade;
+ }
+ const remaining=SPIDER_LIMIT-Math.min(SPIDER_LIMIT,active.length);
+ let slots=remaining;
+ mazeWave.arrivals=(mazeWave.arrivals||[]).filter(q=>q.kind!=='spider'||slots-->0);
+ mazeWave.doors=(mazeWave.doors||[]).filter(q=>q.done||q.kind!=='spider'||slots-->0);
+}
+function gauntletRetreatSpider(s,dt){
+ if(!s.gauntletRetreat)return false;
+ const old=s.x;s.x+=s.gauntletRetreat*185*dt;s.walking=true;advanceEnemyWalk(s,old,s.y);
+ if(s.x < -120||s.x>W+120)spiders=spiders.filter(a=>a!==s);
+ return true;
+}
+// An attack turn remains exclusive through the Apple wind-up and the entire
+// projectile flight. A short random quiet interval separates attacks.
+function gauntletShotBusy(g){return robotBolts.length||mazeGoblinSmokeShots.length||g.shots.length}
+function gauntletCanFire(kind){const g=gauntletState();return !gauntletCombat()||g.fireTurn===kind&&!gauntletShotBusy(g)}
+function gauntletFired(kind,now){const g=gauntletState();if(!gauntletCombat()||g.fireTurn!==kind)return;delete g.fireTurn;g.fireWaiting=true;g.nextAttackAt=now+500+Math.random()*650}
+function gauntletScheduleFire(g,now){
+ if(gauntletShotBusy(g)){
+  // Migrate an older save with simultaneous shots, retaining just one.
+  if(robotBolts.length){robotBolts.length=1;mazeGoblinSmokeShots.length=0;g.shots.length=0}
+  else if(mazeGoblinSmokeShots.length){mazeGoblinSmokeShots.length=1;g.shots.length=0}
+  else g.shots.length=1;
+  if(g.apple?.fireAt!=null)delete g.apple.fireAt;
+  g.fireWaiting=true;return;
+ }
+ if(g.fireWaiting){delete g.fireWaiting;delete g.fireTurn;g.nextAttackAt=now+450+Math.random()*750}
+ if(g.fireTurn){
+  if(g.fireTurn==='apple'&&g.apple?.fireAt!=null)return;
+  if(now<(g.turnUntil||0))return;
+  delete g.fireTurn;
+ }
+ if(now<(g.nextAttackAt||0))return;
+ const visible=a=>a&&a.x>=0&&a.x<=W,ready=[];
+ if(visible(robot)&&now>=robot.nextShot)ready.push('robot');
+ if(visible(goblin)&&now>=mazeNextSmokeAt)ready.push('goblin');
+ if(g.apple?.entranceDone&&visible({x:g.apple.worldX-mazeDot.scroll})&&!g.apple.punch&&!g.apple.approach&&now>=g.apple.nextAttackAt&&now>=(g.apple.attackUntil||0))ready.push('apple');
+ if(ready.length){g.fireTurn=ready[Math.floor(Math.random()*ready.length)];g.turnUntil=now+900}
+}
+function gauntletKissHit(now){
+ const g=gauntletState();if(!gauntletCombat()||life!==2||g.kiss)return false;
+ if(g.kissPrimedAt==null||now-g.kissPrimedAt>BCB_RESCUE_MS){g.kissPrimedAt=now;return false}
+ delete g.kissPrimedAt;
+ const b=mazeDot,feet=streetFeet(hero),world=hero.x+b.scroll;
+ g.kiss={phase:'approach',worldX:recordClamp(b.worldX,b.scroll-100,b.scroll+W+100),feet:b.y+85,walkClock:0,facing:1,
+  heroGoalFeet:feet,barbieGoalX:world-victoryBarbieGap(feet),endX:b.scroll+recordClamp(hero.x+100,75,W-75)};
+ b.rings=[];notes.length=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;g.shots=[];delete g.fireTurn;delete g.apple?.fireAt;
+ clearInputs();hero.phase=0;hurtUntil=whiteFlashUntil=0;stopBarbieWalk();return true;
+}
+function updateGauntletKiss(g,dt,now){
+ const k=g.kiss;
+ if(k.phase==='approach'){
+  if(moveVictoryBarbie(k,k.barbieGoalX,k.heroGoalFeet,dt,210)){k.phase='kiss';k.kissAt=now;setFacing(0,1)}
+ }else if(k.phase==='kiss'){
+  if(now-k.kissAt>=VICTORY_KISS_ENDS.at(-1))k.phase='departure';
+ }else if(moveVictoryBarbie(k,k.endX,bcbWalkY()+85,dt,210)){
+  Object.assign(mazeDot,{worldX:k.worldX,x:k.worldX-mazeDot.scroll,y:bcbWalkY(),walking:true,facing:1,stride:0});
+  delete g.kiss;life=Math.min(MAX_LIFE,life+1);g.autoUntil=now+6000;g.nextAttackAt=now+700;
+  nextDamageAt=now+650;nextAllowedShotAt=now;updateLifeDisplay();clearInputs();saveRunProgress(true);
+ }
+}
+function gauntletKissView(){
+ const k=gauntletState()?.kiss;if(!k)return null;
+ const depth=badAppleDepth(k.feet);
+ return {...k,x:k.worldX-mazeDot.scroll,depth,size:VICTORY_GS_HEIGHT*depth,pair:k.phase==='kiss'&&victoryKissArt.complete&&victoryKissArt.naturalWidth>0,visible:true};
 }
 function startGauntletWave(g,now){
  g.wave=Math.min(7,g.wave+1);g.nextWaveAt=null;g.refillAt=now+1800;
@@ -140,11 +212,11 @@ function updateGauntletApple(g,dt,now){
    const recoil=advanceBadAppleRecoil(a,now)||now<a.hitUntil,punch=!recoil&&updateBadApplePunch(a,now);
    if(playerDead)return;
    if(!recoil&&!punch)steerBadApple(a,dt,now);
-   if(!recoil&&a.fireAt!=null&&now>=a.fireAt){
+   if(!recoil&&a.fireAt!=null&&now>=a.fireAt&&gauntletCanFire('apple')){
     const v=gauntletAppleView(now),origin=badAppleWandPoint(v),dx=hero.x+mazeDot.scroll-origin.worldX,dy=streetY(hero)-origin.y,d=Math.hypot(dx,dy)||1;
-    g.shots.push({worldX:origin.worldX,y:origin.y,depth:v.depth,startDepth:v.depth,targetDepth:streetDepth(hero),angle:Math.atan2(dy,dx),dx:dx/d,dy:dy/d,distance:d,travel:0,start:now});delete a.fireAt;
+    g.shots.push({worldX:origin.worldX,y:origin.y,depth:v.depth,startDepth:v.depth,targetDepth:streetDepth(hero),angle:Math.atan2(dy,dx),dx:dx/d,dy:dy/d,distance:d,travel:0,start:now});delete a.fireAt;gauntletFired('apple',now);
    }
-   if(!recoil&&!punch&&a.fireAt==null&&now>=a.nextAttackAt&&now>=(a.attackUntil||0)){
+   if(!recoil&&!punch&&a.fireAt==null&&gauntletCanFire('apple')&&now>=a.nextAttackAt&&now>=(a.attackUntil||0)){
     a.facing=hero.x+mazeDot.scroll<a.worldX?-1:1;a.fireAt=now+285;a.attackUntil=now+560;a.nextAttackAt=now+1600+Math.random()*300;
    }
   }
@@ -186,6 +258,9 @@ function updateGauntlet(dt,now){
   return true;
  }
  if(g.phase!=='combat')return false;
+ if(g.kiss){updateGauntletKiss(g,dt,now);return true}
+ if(life!==2)delete g.kissPrimedAt;
+ delete mazeWave.extra;
  robotRespawnAt=goblinRespawnAt=0;
  if(bcbProtected()||mazeDot.auraStart!=null){updateMazeAura(now);updateBcbCycle(dt,now);return true}
  // Barbie's normal gait and world position advance even while the player
@@ -203,9 +278,9 @@ function updateGauntlet(dt,now){
  if((g.nextWaveAt!=null&&now>=g.nextWaveAt)||(g.wave>0&&g.wave<7&&now>=g.intensityAt)){
   startGauntletWave(g,now);
  }
- stepDoors(now);
+ gauntletLimitSpiders();stepDoors(now);gauntletLimitSpiders();
  if(g.appleAt!=null&&now>=g.appleAt&&g.wave>=7&&!g.apple)spawnGauntletApple(g,now);
- updateGauntletApple(g,dt,now);
+ gauntletScheduleFire(g,now);updateGauntletApple(g,dt,now);
  if(playerDead)return true;
  const pending=mazeWave.arrivals.length||mazeWave.doors.some(d=>!d.done)||g.appleAt!=null;
  if(g.wave<7&&!pending&&!spiders.length&&!robot&&!goblin&&!g.apple&&g.nextWaveAt==null)g.nextWaveAt=now+850;

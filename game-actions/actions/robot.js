@@ -180,7 +180,7 @@ function applyRobotBoltHit(now){
  updateLifeDisplay();syncFireCadence();if(life===0)killPlayer(now,'youbot');
 }
 function updateRobot(dt,now){
- if(typeof streetDefenseActive==='function'&&streetDefenseActive())return;
+ if((typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof gauntletKissActive==='function'&&gauntletKissActive()))return;
  if(!roundWon&&!robot&&robotRespawnAt&&now>=robotRespawnAt){
   const point=mazeActive?mazeRespawnPoint():null;
   if(mazeActive&&!point)robotRespawnAt=now+250;
@@ -196,7 +196,7 @@ function updateRobot(dt,now){
    const speed=(robot.x<0||robot.x>W||robot.y>H)?38:13;robot.x=Math.max(-82,Math.min(W+82,robot.x+dx/d*speed*dt));robot.y=Math.max(35,Math.min(H+82,robot.y+dy/d*speed*dt));
    advanceEnemyWalk(robot,x,y);
    }
-   if(!robotBolts.length&&robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon&&(!isYouBoughtRobot(robot)||(!bcbProtected()&&(!robot.contactStrike||now>=robot.contactStrike.start+360)))){
+   if(!robotBolts.length&&robot.x>=0&&robot.x<=W&&robot.y<=H&&now>=robot.nextShot&&!playerDead&&!roundWon&&!(typeof gauntletCanFire==='function'&&!gauntletCanFire('robot'))&&(!isYouBoughtRobot(robot)||(!bcbProtected()&&(!robot.contactStrike||now>=robot.contactStrike.start+360)))){
     const side=robotFacing(),arm=robotLaserArm(side,now);
     if(mazeActive){
      const angle=Math.atan2(streetY(hero)-arm.y,hero.x-arm.x);
@@ -206,6 +206,7 @@ function updateRobot(dt,now){
      targetX:hero.x,targetY:robotTargetY()});
     if(mazeActive&&!robotBolts.length)robot.nextShot=now+120;
     else{
+    if(typeof gauntletFired==='function')gauntletFired('robot',now);
     robot.shotDelayBase=isYouBoughtRobot(robot)?youboughtBossShotDelay(robot):ROBOT_SHOT_DELAY_MS+Math.random()*500;
     robot.nextShot=now+(isYouBoughtRobot(robot)?robot.shotDelayBase:robotShotInterval(robot.shotDelayBase));
     }
