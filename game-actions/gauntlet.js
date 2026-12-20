@@ -1,7 +1,7 @@
 'use strict';
 // The final street barrage reuses the existing door queues, normal actors,
 // dodge/punch/laser/smoke behavior and full Breast Defense reward sweep.
-const GAUNTLET_DEFENSES=7,GAUNTLET_INTENSITY_MS=7000;
+const GAUNTLET_RESCUES=7,GAUNTLET_INTENSITY_MS=7000;
 const rotaryPhoneArt=new Image();rotaryPhoneArt.src='assets/trophies/rotary-phone.png?v=gr8-gauntlet1';
 trophyArtwork.phone={name:'Rotary phone',width:142,height:104,image:rotaryPhoneArt};
 trophyPoints.phone=100;trophyCounts.phone=0;trophyTallyIds.phone='totalScore';trophyKinds.push('phone');
@@ -21,7 +21,7 @@ function recordPreludeFourSave(now,kind){
 }
 function startGauntlet(now){
  if(gauntletState())return false;
- mazeWave.gauntlet={phase:'combat',startedAt:now,wave:0,defenses:0,shots:[],bursts:[],nextWaveAt:now+500};
+ mazeWave.gauntlet={phase:'combat',startedAt:now,wave:0,defenses:0,kissRescues:0,shots:[],bursts:[],nextWaveAt:now+500};
  delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;
  if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
  mazeWave.arrivals=[];mazeWave.doors=[];mazeWave.nextDoor=0;delete mazeWave.extra;
@@ -108,7 +108,7 @@ function updateGauntletKiss(g,dt,now){
   if(now-k.kissAt>=VICTORY_KISS_ENDS.at(-1))k.phase='departure';
  }else if(moveVictoryBarbie(k,k.endX,bcbWalkY()+85,dt,210)){
   Object.assign(mazeDot,{worldX:k.worldX,x:k.worldX-mazeDot.scroll,y:bcbWalkY(),walking:true,facing:1,stride:0});
-  delete g.kiss;life=Math.min(MAX_LIFE,life+1);g.autoUntil=now+6000;g.nextAttackAt=now+700;
+  delete g.kiss;gauntletRescueAwarded(g,'kissRescues');life=Math.min(MAX_LIFE,life+1);g.autoUntil=now+6000;g.nextAttackAt=now+700;
   nextDamageAt=now+650;nextAllowedShotAt=now;updateLifeDisplay();clearInputs();saveRunProgress(true);
  }
 }
@@ -182,9 +182,15 @@ function gauntletSweepApple(reached,now){
  const a=gauntletState()?.apple;if(!a)return;
  if(reached({x:a.worldX-mazeDot.scroll,y:a.feet-20*MAZE_SPIDER_SCALE,sweepAt:a.sweepAt}))gauntletDamageApple(now,Infinity,true);
 }
+// Older saves already have a defense count; a missing kiss count is zero.
+function gauntletRescueCount(g=gauntletState()){return (g?.defenses??0)+(g?.kissRescues??0)}
+function gauntletRescueAwarded(g,kind){
+ if(!g||g.phase!=='combat'||gauntletRescueCount(g)>=GAUNTLET_RESCUES)return false;
+ g[kind]=(g[kind]??0)+1;return true;
+}
 function gauntletDefenseAwarded(now){
  const g=gauntletState();if(!g||g.phase!=='combat'||g.lastDefenseAt===now)return;
- g.lastDefenseAt=now;g.defenses=Math.min(GAUNTLET_DEFENSES,g.defenses+1);
+ g.lastDefenseAt=now;gauntletRescueAwarded(g,'defenses');
 }
 function damageGauntletApplePlayer(now){
  if(playerDead||bcbProtected()||now<nextDamageAt)return false;
@@ -267,7 +273,7 @@ function updateGauntlet(dt,now){
  // collects trophies or the next enemy group is waiting to enter.
  updateBcbCycle(dt,now);
  if(mazeWave.sweepLoot)return true;
- if(g.defenses>=GAUNTLET_DEFENSES){startGauntletWalkout(g,now);return true}
+ if(gauntletRescueCount(g)>=GAUNTLET_RESCUES){startGauntletWalkout(g,now);return true}
  // Shorten any deadline saved by the earlier, slower intensity build.
  if(g.wave>0&&g.wave<7){
   const deadline=(Number.isFinite(g.refillAt)?g.refillAt-1800:now)+GAUNTLET_INTENSITY_MS;
