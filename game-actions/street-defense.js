@@ -5,6 +5,7 @@ function streetDefenseState(){
  return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.streetDefense:null;
 }
 function streetDefenseActive(){return !!streetDefenseState()}
+function streetDefenseAllowsMove(){return streetDefenseActive()&&mazeDot.crossing==='back'}
 function startStreetDefense(now){
  if(streetDefenseActive())return false;
  if(!gameShell.hasAttribute('data-bad-apple-intro'))return false;
@@ -18,7 +19,7 @@ function startStreetDefense(now){
  return true;
 }
 function streetDefensePart(d,now){
- const mid=W/2,from=d.fromWorld-mazeDot.scroll,low=Math.min(from,mid),high=Math.max(from,mid);
+ const mid=W/2,low=mid,high=mid;
  const actors=mazeEnemyActors().filter(a=>!a.recordSuspended);
  for(let i=0;i<actors.length;i++){
   const a=actors[i],side=a.x<(low+high)/2?-1:1;
@@ -28,12 +29,15 @@ function streetDefensePart(d,now){
  }
  if(typeof gauntletPartApple==='function')gauntletPartApple(now);
  d.phase='defense';d.defenseAt=now;
- const b=mazeDot;b.crossing='out';b.walkAt=now+1100;b.walkStep=0;
+ // Move GS aside and Barbie along the sidewalk before the downstage walk.
+ const b=mazeDot,side=hero.x<mid?-1:1;
+ d.centerFrom=b.worldX;d.heroFrom=hero.x;d.heroTo=recordClamp(side<0?Math.min(hero.x,mid-125):Math.max(hero.x,mid+125),40,W-40);
+ b.walking=true;b.facing=mid>=b.x?1:-1;b.walkAt=now+1100;b.walkStep=0;
 }
 function updateStreetDefense(dt,now){
  const d=streetDefenseState();if(!d)return false;
  const b=mazeDot;
- hurtUntil=now+500;hero.phase=0;
+ if(!streetDefenseAllowsMove()){hurtUntil=now+500;hero.phase=0}else hurtUntil=0;
  if(d.phase==='help'){
   const clear=!mazeWave.childEvacuation||advanceChildEvacuation(now);
   if(clear&&now-d.helpAt>=1550)streetDefensePart(d,now);
@@ -48,17 +52,24 @@ function updateStreetDefense(dt,now){
   advanceEnemyWalk(a,oldX,oldY);a.phase=(a.phase||0)+dt*9;
  }
  const center=mazeDot.scroll+W/2;
- if(b.crossing){
-  const p=recordEase(recordClamp((now-b.walkAt)/BCB_CROSS_MS,0,1));
-  b.worldX=b.crossing==='back'?center+(d.fromWorld-center)*p:d.fromWorld+(center-d.fromWorld)*p;
- }else if(!b.walking)b.worldX=center;
- b.x=b.worldX-b.scroll;
+ // Backward compatibility for saves taken during the older animation.
+ if(!d.centerReady&&d.centerFrom!=null){
+  const old=hero.x,oldBarbie=b.worldX;
+  b.worldX=d.centerFrom+(center-d.centerFrom)*t;b.x=b.worldX-b.scroll;
+  b.stride=(b.stride+Math.abs(b.worldX-oldBarbie)*8)%1040;
+  hero.x=d.heroFrom+(d.heroTo-d.heroFrom)*t;hurtUntil=0;
+  if(Math.abs(hero.x-old)>.01){setFacing(hero.x>old?1:-1,0);hero.phase+=Math.abs(hero.x-old)*15/215}
+  if(t<1)return true;
+  d.centerReady=true;b.walking=false;b.crossing='out';b.walkAt=now;b.walkStep=0;hero.phase=0;
+ }
+ b.worldX=center;b.x=W/2;
  updateMazeAura(now);updateBcbCycle(dt,now);
+ if(streetDefenseAllowsMove())hurtUntil=0;
  if(b.walking&&!b.crossing&&b.revealAt==null&&!b.boomUntil&&b.reverseAt==null&&life===MAX_LIFE){
-  b.worldX=d.fromWorld;b.x=b.worldX-b.scroll;b.walking=d.wasWalking;b.stride=0;
+  b.worldX=d.wasWalking?center:d.fromWorld;b.x=b.worldX-b.scroll;b.walking=d.wasWalking;b.stride=0;
   for(const a of mazeEnemyActors())delete a.defensePart;
   delete mazeWave.streetDefense;delete mazeWave.childEvacuation;
-  clearInputs();hurtUntil=whiteFlashUntil=0;nextDamageAt=now+850;
+  hurtUntil=whiteFlashUntil=0;nextDamageAt=now+850;
   b.rescueUntil=0;notes.length=0;saveRunProgress(true);
  }
  return true;
