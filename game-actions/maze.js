@@ -1878,6 +1878,24 @@ function captureStoryRoundCheckpoint(id,now=gameNow()){
   localStorage.setItem(key,JSON.stringify(saved));return true;
  }catch{return false}
 }
+// A checkpoint records world coordinates, including a Barbie who has
+// already walked beyond the viewport. On retry (not an ordinary resume),
+// put her back on the visible sidewalk without moving GS or the camera.
+function restoreRetryBarbie(){
+ if(mazeMode!==WALK_SELECTION||!mazeWave?.appleIntro?.barbieUnlocked)return false;
+ const b=mazeDot,r=mazeWave.recordEncounter,y=mazeWave.youbought;
+ // Preserve the intentional entrance and reveal choreography.
+ if(y?.phase==='eruption'||b.crossing||b.revealAt!=null||b.boomUntil||b.reverseAt!=null||
+    mazeWave.streetDefense||['help','defense'].includes(r?.phase))return false;
+ const x=b.worldX-b.scroll,margin=Math.min(84,W*.18);
+ if(Number.isFinite(x)&&x>=margin&&x<=W-margin){b.x=x;return false}
+ const ahead=hero.x+155,behind=hero.x-155;
+ b.x=Math.max(margin,Math.min(W-margin,ahead<=W-margin?ahead:behind));
+ b.worldX=b.scroll+b.x;b.y=bcbWalkY();b.stride=0;
+ // The record intro interpolates from the checkpoint's original position.
+ if(r?.phase==='approach'&&!r.elapsed)r.fromBarbie=b.worldX;
+ return true;
+}
 function prepareBarbieCheckpointRetry(){
  if(!barbieCheckpointKey(mazeMode)||!mazeActive||!mazeWave?.appleIntro?.barbieUnlocked)return;
  // Remove the street autosave as soon as the death starts, not only
