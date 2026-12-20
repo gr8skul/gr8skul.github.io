@@ -220,12 +220,14 @@ document.getElementById('endQuit')?.addEventListener('click',quitToStart);
 
 const titleStreet=document.getElementById('titleStreet');
 startButton.addEventListener('click',()=>{
- const active=readMazeRun(WALK_SELECTION);
+ const retry=startButton.textContent==='Retry Round';
+ const active=retry?null:readMazeRun(WALK_SELECTION);
  const checkpoint=!active&&typeof readBarbieCheckpoint==='function'?readBarbieCheckpoint(WALK_SELECTION):null;
  const saved=active??checkpoint;
  if(!saved){beginLevel(WALK_SELECTION);return}
- if(!active&&checkpoint){clearInputs();hudBolts=[];pointAwards.length=0}
+ if(checkpoint){clearInputs();hudBolts=[];pointAwards.length=0}
  resetPlayer(false);restoreRunProgress(saved);
+ if(checkpoint&&typeof restoreRetryBarbie==='function')restoreRetryBarbie();
  if(saved.restartRound)startRound(gameNow());
  enterPlay();saveRunProgress(true);
 });
