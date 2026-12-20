@@ -705,32 +705,38 @@ function updateBadAppleOpening(dt,now){
   shot.angle=Math.atan2(dy,dx);shot.worldX+=dx/d*step;shot.y+=dy/d*step;
  }
 }
-function addAppleZap(worldX,y,depth,size,now){
- const s=mazeWave.appleIntro;(s.zaps??=[]).push({worldX,y,depth,size,start:now});
+function addAppleZap(worldX,y,depth,size,now,s=mazeWave.appleIntro){
+ (s.zaps??=[]).push({worldX,y,depth,size,start:now});
 }
 function damageGsWithApple(now,kind='beam'){
  if(typeof gauntletCombat==='function'&&gauntletCombat())return damageGauntletApplePlayer(now);
  if(playerDead||now<nextDamageAt)return false;
- const s=mazeWave.appleIntro,depth=streetDepth(hero),feet=streetFeet(hero);
+ const s=mazeWave.appleIntro,depth=streetDepth(hero);
  if(kind!=='punch'||life===1)addAppleZap(hero.x+mazeDot.scroll,streetY(hero),depth,frameHeight*SPRITE_SCALE*arenaHeroScale()*depth*.95,now);
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
  if(life>0)return true;
- const apple=s.apple;
+ return startGsPhoneDeath(s,now);
+}
+// Identical fatal corruption in the opening and in the scrolling Gauntlet.
+function startGsPhoneDeath(s,now){
+ const apple=s.apple,depth=streetDepth(hero),feet=streetFeet(hero);
  const facing=hero.x<W*.2?1:hero.x>W*.8?-1:hero.x+mazeDot.scroll<(apple?.worldX??Infinity)?-1:1;
  s.gsPhone={worldX:hero.x+mazeDot.scroll,feet,depth,facing,start:now};
- s.shots.length=0;notes.length=0;
+ (s.shots??=[]).length=0;notes.length=0;
  killPlayer(now,'badapple');
  // Substitute the specific phone-zombie finale for generic debris.
  playerFragments.length=0;
  return true;
 }
 function badAppleZombieView(now){
- if(!playerDead||playerDeathCause!=='badapple'||!badAppleOpening())return null;
- const z=mazeWave.appleIntro?.gsPhone;if(!z)return null;
+ if(!playerDead||playerDeathCause!=='badapple')return null;
+ const gauntlet=typeof gauntletCombat==='function'&&gauntletCombat();
+ const z=(gauntlet?gauntletState():badAppleOpening()?mazeWave.appleIntro:null)?.gsPhone;if(!z)return null;
  const t=Math.max(0,now-z.start-170),frameMs=260;
  const size=frameHeight*SPRITE_SCALE*arenaHeroScale()*z.depth*1.04;
  const stride=size*.17,stepSpeed=stride/(4*frameMs);
- const worldX=Math.max(BAD_APPLE_LEFT_EDGE,Math.min(mazeDot.scroll+W-40,z.worldX+z.facing*t*stepSpeed));
+ const left=gauntlet?Math.max(BAD_APPLE_LEFT_EDGE,mazeDot.scroll+40):BAD_APPLE_LEFT_EDGE;
+ const worldX=Math.max(left,Math.min(mazeDot.scroll+W-40,z.worldX+z.facing*t*stepSpeed));
  return {...z,worldX,x:worldX-mazeDot.scroll,size,frame:APPLE_PHONE_FRAMES[Math.floor(t/frameMs)%4]};
 }
 function drawBadAppleZombie(z){
@@ -740,7 +746,7 @@ function drawBadAppleZombie(z){
  ctx.save();ctx.translate(z.x,z.feet);ctx.scale(z.facing,1);
  ctx.drawImage(gsPhoneArt,z.frame*fw,0,fw,fh,-z.size/2,-z.size*.965,z.size,z.size);ctx.restore();
 }
-// Extend only this opening's death sequence; every existing death cause
+// Use the same phone transformation for Bad Apple in both encounters; every other death cause
 // (and the separately loaded Diddler/Assault) keeps its original timing.
 const badAppleOriginalDeathUpdate=updatePlayerDeath;
 updatePlayerDeath=function(dt,now){
@@ -869,8 +875,9 @@ function drawBadAppleBurst(now){
 }
 function drawBadAppleZaps(now){
  drawBadAppleBurst(now);
- if(!badAppleOpening()||!badAppleZapArt.complete||!badAppleZapArt.naturalWidth)return;
- for(const z of mazeWave.appleIntro?.zaps||[]){
+ const s=typeof gauntletCombat==='function'&&gauntletCombat()?gauntletState():badAppleOpening()?mazeWave.appleIntro:null;
+ if(!s||!badAppleZapArt.complete||!badAppleZapArt.naturalWidth)return;
+ for(const z of s.zaps||[]){
   const t=(now-z.start)/APPLE_ZAP_MS;if(t<0||t>=1)continue;
   const size=z.size*(.7+.48*Math.sin(t*Math.PI/2));
   const x=z.worldX-mazeDot.scroll;

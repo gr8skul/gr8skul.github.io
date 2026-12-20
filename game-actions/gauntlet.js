@@ -116,9 +116,14 @@ function gauntletDefenseAwarded(now){
 }
 function damageGauntletApplePlayer(now){
  if(playerDead||bcbProtected()||now<nextDamageAt)return false;
- loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();if(life<=0)killPlayer(now,'contact');return true;
+ loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
+ if(life>0)return true;
+ const g=gauntletState(),depth=streetDepth(hero);
+ addAppleZap(hero.x+mazeDot.scroll,streetY(hero),depth,frameHeight*SPRITE_SCALE*arenaHeroScale()*depth*.95,now,g);
+ return startGsPhoneDeath(g,now);
 }
 function updateGauntletApple(g,dt,now){
+ if(g.zaps)g.zaps=g.zaps.filter(z=>now-z.start<APPLE_ZAP_MS);
  const a=g.apple;
  if(a){
   if(!a.entranceDone){
@@ -133,6 +138,7 @@ function updateGauntletApple(g,dt,now){
    if(Math.abs(dx)<=step){delete a.approach;a.nextAttackAt=now+800}
   }else{
    const recoil=advanceBadAppleRecoil(a,now)||now<a.hitUntil,punch=!recoil&&updateBadApplePunch(a,now);
+   if(playerDead)return;
    if(!recoil&&!punch)steerBadApple(a,dt,now);
    if(!recoil&&a.fireAt!=null&&now>=a.fireAt){
     const v=gauntletAppleView(now),origin=badAppleWandPoint(v),dx=hero.x+mazeDot.scroll-origin.worldX,dy=streetY(hero)-origin.y,d=Math.hypot(dx,dy)||1;
@@ -147,7 +153,7 @@ function updateGauntletApple(g,dt,now){
   const p=g.shots[i],x=p.worldX-mazeDot.scroll,y=p.y,step=APPLE_BEAM_SPEED*dt;
   p.worldX+=p.dx*step;p.y+=p.dy*step;p.travel+=step;p.depth=p.startDepth+(p.targetDepth-p.startDepth)*Math.min(1,p.travel/p.distance);
   const depth=streetDepth(hero);
-  if(openingSegmentHit(x,y,p.worldX-mazeDot.scroll,p.y,hero.x,streetY(hero),22*depth+6*p.depth,61*depth+6*p.depth)<Infinity){g.shots.splice(i,1);damageGauntletApplePlayer(now);continue}
+  if(openingSegmentHit(x,y,p.worldX-mazeDot.scroll,p.y,hero.x,streetY(hero),22*depth+6*p.depth,61*depth+6*p.depth)<Infinity){g.shots.splice(i,1);damageGauntletApplePlayer(now);if(playerDead)return;continue}
   if(now-p.start>4000||p.worldX-mazeDot.scroll<-100||p.worldX-mazeDot.scroll>W+100||p.y<-100||p.y>H+100)g.shots.splice(i,1);
  }
 }
@@ -200,6 +206,7 @@ function updateGauntlet(dt,now){
  stepDoors(now);
  if(g.appleAt!=null&&now>=g.appleAt&&g.wave>=7&&!g.apple)spawnGauntletApple(g,now);
  updateGauntletApple(g,dt,now);
+ if(playerDead)return true;
  const pending=mazeWave.arrivals.length||mazeWave.doors.some(d=>!d.done)||g.appleAt!=null;
  if(g.wave<7&&!pending&&!spiders.length&&!robot&&!goblin&&!g.apple&&g.nextWaveAt==null)g.nextWaveAt=now+850;
  if(g.wave===7&&now>=g.refillAt){gauntletFill(g,now);g.refillAt=now+1800}
