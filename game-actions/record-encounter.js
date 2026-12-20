@@ -31,6 +31,9 @@ function recordCameraLocked(){return recordWaveActive()||recordRescueActive()||[
 function recordCutsceneActive(){return recordApproachActive()||recordRescueActive()||['webIntro','webHit','guardianWin'].includes(recordState()?.phase)}
 function recordShopOverride(index){return recordState()?.shopIndex===index||mazeWave?.recordShopHistory?.includes(index)?'records':null}
 function recordSecond(r=recordState()){return r?.chapter===2}
+// During chapter two Barbie watches from the wall-side edge of the sidewalk.
+function recordTwoObserverActive(r=recordState()){return recordSecond(r)&&['webIntro','webTarget','webHit','wave','guardianWin'].includes(r.phase)}
+function recordTwoWatchY(){return BCB_SHOP_HEIGHT+4-85}
 function recordGuardianMax(r){return recordSecond(r)?RECORD_TWO_GUARDIAN_HITS:RECORD_GUARDIAN_MAX_HITS}
 function queueRecordTwo(now){
  if(!recordStoryEnabled()||recordSecond()||mazeWave.interludeThree)return false;
@@ -51,7 +54,7 @@ function lockRecordTwo(r,now){
  const b=mazeDot,oldScroll=b.scroll,heroWorld=hero.x+oldScroll;
  b.scroll=recordLockScroll(r);hero.x=recordClamp(heroWorld-b.scroll,27,W-27);
  r.saxWorld=recordTwoSaxWorld(r);
- b.worldX=r.doorWorld-142;b.x=b.worldX-b.scroll;b.y=bcbWalkY();
+ b.worldX=r.doorWorld-142;b.x=b.worldX-b.scroll;b.y=recordTwoWatchY();
  stopBarbieWalk();hero.phase=0;setFacing(0,1);restoreBonusJoy();
  hurtUntil=whiteFlashUntil=0;nextDamageAt=now+1200;notes.length=0;clearInputs();
  b.sequenceStart=now;r.wave=0;startRecordWebIntro(r,now);
@@ -245,7 +248,7 @@ function updateRecordGuardianVictory(r,now){
  r.phase='done';r.completedAt=now;
  if(!mazeWave.sweepLoot?.items?.length)delete mazeWave.sweepLoot;delete mazeWave.childEvacuation;
  clearInputs();hurtUntil=whiteFlashUntil=0;nextDamageAt=now+850;
- if(recordSecond(r))startInterludeThree(now);
+ if(recordSecond(r)){mazeDot.y=bcbWalkY();startInterludeThree(now)}
  if(typeof saveRunProgress==='function')saveRunProgress(true);
 }
 function startInterludeThree(now){
@@ -518,7 +521,7 @@ function updateRecordRescue(r,dt,now){
    r.phase='wave';r.healthDoorActive=false;
    delete r.doorStart;delete r.nextSpawnAt;delete r.lastSpawnAt;
    delete r.nextWaveAt;delete r.pressureAt;delete r.frozenDoor;
-   b.worldX=r.rescueFromWorld;b.x=b.worldX-b.scroll;stopBarbieWalk();
+   b.worldX=r.rescueFromWorld;b.x=b.worldX-b.scroll;b.y=recordTwoWatchY();stopBarbieWalk();
    for(const s of spiders)delete s.recordPart;
   }else{r.phase='done';r.completedAt=now;}
   delete mazeWave.childEvacuation;
@@ -531,6 +534,7 @@ function updateRecordEncounter(dt,now){
  if(!recordStoryEnabled())return false;
  if(!recordState())startRecordEncounter(now);
  const r=recordState();
+ if(recordTwoObserverActive(r))mazeDot.y=recordTwoWatchY();
  if(r.phase==='waiting'){if(hero.x+mazeDot.scroll<r.midWorld)return false;lockRecordTwo(r,now)}
  else if(r.phase==='approach')updateRecordApproach(r,dt,now);
  else if(['webIntro','webTarget','webHit'].includes(r.phase))updateRecordWebIntro(r,now);

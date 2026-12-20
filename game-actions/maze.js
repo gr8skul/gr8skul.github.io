@@ -1157,7 +1157,7 @@ function drawBomCast(now){
  if(apple&&apple.x>=-apple.size&&apple.x<=W+apple.size){
   drawBadAppleShadow(apple);cast.push({feet:apple.feet,draw:()=>drawBadApple(apple,now)});
  }
- const add=(a,draw)=>{if(a)cast.push({a,feet:streetFeet(a),draw})};
+ const add=(a,draw,sortFeet)=>{if(a)cast.push({a,feet:streetFeet(a),sortFeet,draw})};
  const retreat=typeof youboughtRetreatView==='function'?youboughtRetreatView():null;if(retreat)add(retreat,()=>drawYouBoughtRetreatRobot(retreat));
  const victory=typeof badAppleVictoryView==='function'?badAppleVictoryView(now):null;
  if(victory?.visible&&!victory.pair)cast.push({feet:victory.feet,draw:()=>drawBadAppleVictory(victory,now)});
@@ -1170,8 +1170,12 @@ function drawBomCast(now){
  const e=bcbExtras();
  add(e?.robot,()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot)));
  add(e?.goblin,()=>withBcbExtras(()=>drawBcbEnemy(goblin,drawGoblin)));
- if(barbieStreetPresent()&&!bcbForegroundBarbie()&&mazeDot.x>=-100&&mazeDot.x<=W+100)add(mazeDot,()=>drawMazeGirl(now));
- cast.sort((a,b)=>a.feet-b.feet);
+ if(barbieStreetPresent()&&!bcbForegroundBarbie()&&mazeDot.x>=-100&&mazeDot.x<=W+100){
+  // The second record-shop fight's observer is behind the ground cast.
+  // Separate draw order from the actual feet anchor used by perspective.
+  add(mazeDot,()=>drawMazeGirl(now),typeof recordTwoObserverActive==='function'&&recordTwoObserverActive()?BCB_SHOP_HEIGHT-15:undefined);
+ }
+ cast.sort((a,b)=>(a.sortFeet??a.feet)-(b.sortFeet??b.feet));
  for(const {a,feet,draw} of cast){
   if(!a){draw();continue}
   const k=streetDepth(a);
@@ -1358,7 +1362,7 @@ const bcbOriginalRewardUpdate=updateRoundClearEffects,bcbOriginalRewardDraw=draw
 updateRoundClearEffects=function(dt,now){bcbOriginalRewardUpdate(dt,now);updateBcbRewards(now)};
 // The celebration is a foreground performance, not a normal depth-sorted
 // pedestrian. Render her once, after all world trophies and combat effects.
-function bcbForegroundBarbie(){return bcbRewardMode()&&bcbProtected()&&!(typeof recordApproachActive==='function'&&recordApproachActive())&&!(typeof youboughtApproachActive==='function'&&youboughtApproachActive())}
+function bcbForegroundBarbie(){return bcbRewardMode()&&bcbProtected()&&!(typeof recordTwoObserverActive==='function'&&recordTwoObserverActive())&&!(typeof recordApproachActive==='function'&&recordApproachActive())&&!(typeof youboughtApproachActive==='function'&&youboughtApproachActive())}
 function drawBcbForegroundBarbie(now){
  if(!bcbForegroundBarbie()||mazeDot.x < -100||mazeDot.x > W+100)return;
  const feet=streetFeet(mazeDot),k=streetDepth(mazeDot);
@@ -1891,7 +1895,7 @@ function restoreRetryBarbie(){
  if(Number.isFinite(x)&&x>=margin&&x<=W-margin){b.x=x;return false}
  const ahead=hero.x+155,behind=hero.x-155;
  b.x=Math.max(margin,Math.min(W-margin,ahead<=W-margin?ahead:behind));
- b.worldX=b.scroll+b.x;b.y=bcbWalkY();b.stride=0;
+ b.worldX=b.scroll+b.x;b.y=typeof recordTwoObserverActive==='function'&&recordTwoObserverActive()?recordTwoWatchY():bcbWalkY();b.stride=0;
  // The record intro interpolates from the checkpoint's original position.
  if(r?.phase==='approach'&&!r.elapsed)r.fromBarbie=b.worldX;
  return true;
@@ -1940,7 +1944,7 @@ restoreRunProgress=function(saved){
  }
  if(saved.mazeDot){
   Object.assign(mazeDot,saved.mazeDot);
-  if(mazeMode===WALK_SELECTION&&mazeDot.bonusHitAt==null)mazeDot.y=bcbWalkY();
+  if(mazeMode===WALK_SELECTION&&mazeDot.bonusHitAt==null)mazeDot.y=typeof recordTwoObserverActive==='function'&&recordTwoObserverActive()?recordTwoWatchY():bcbWalkY();
   if(mazeMode===WALK_SELECTION){
    // Older saves stored only the last screen position and camera offset.
    mazeDot.worldX=saved.mazeDot.worldX??(mazeDot.scroll+mazeDot.x);

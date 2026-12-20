@@ -5,7 +5,8 @@
  const marker=new Image();
  marker.alt='';marker.setAttribute('aria-hidden','true');
  Object.assign(marker.style,{position:'fixed',display:'none',pointerEvents:'none',
-  transform:'translate(-50%,-50%)',opacity:'.68',zIndex:'1001',maxWidth:'none',maxHeight:'none'});
+  transform:'translate(-50%,-50%)',opacity:'.95',zIndex:'1001',maxWidth:'none',maxHeight:'none',
+  filter:'drop-shadow(0 0 2px #ff1493) drop-shadow(0 0 5px #ff007f) drop-shadow(0 0 8px #ff1493)'});
  marker.src='assets/ui/targeting.png?v=gr8-reticle1';
  gameShell.appendChild(marker);
  let point=null,visible=false;
@@ -41,3 +42,4 @@
  function tick(){if(point||visible)refresh();requestAnimationFrame(tick)}
  requestAnimationFrame(tick);
 })();
+
