@@ -42,7 +42,7 @@ function selectBcbHomingEnemy(point){
  const extra=bcbExtras();
  let selected=null,best=Infinity;
  for(const actor of mazeEnemyActors()){
-  if(isYouBoughtRobot(actor)||actor.sumonsterGoblin)continue; // Boss notes remain manually aimed, so evasion matters.
+  if(isYouBoughtRobot(actor)||actor.sumonsterGoblin||actor.recordWithdrawn)continue; // Boss notes remain manually aimed, so evasion matters.
   const radius=spiders.includes(actor)?actor.radius:
    actor===robot||actor===extra?.robot?arenaRobotRadius(actor):43.5;
   if(!(radius>0))continue;
@@ -53,7 +53,7 @@ function selectBcbHomingEnemy(point){
 }
 function applySpiderNoteDamage(s,n,now){
  const damage=typeof recordSpiderNoteDamage==='function'?recordSpiderNoteDamage(s,n.spiderDamage,now):n.spiderDamage;
- if(!(damage>0))return; // A shielded guardian consumes the note without taking damage.
+ if(!(damage>0))return; // An expired guardian window cannot take another hit.
  s.hp=Math.max(0,s.hp-damage);if(s.hp<1e-6)s.hp=0;
  showSpiderHitPose(s,now);if(s.hp<=0)burstSpider(s,now,true);
 }
@@ -61,7 +61,7 @@ function advanceBcbHomingNote(n,dt,now){
  // If the original enemy has been destroyed (or a saved mid-flight note
  // was restored), retire the shot; never transfer it to a different target.
  const actor=bcbHomingTargets.get(n);
- if(!bcbRewardMode()||!actor||actor.sumonsterGoblin||!mazeEnemyActors().includes(actor))return true;
+ if(!bcbRewardMode()||!actor||actor.sumonsterGoblin||actor.recordWithdrawn||!mazeEnemyActors().includes(actor))return true;
  const extra=bcbExtras(),spider=spiders.includes(actor);
  const radius=spider?actor.radius:actor===robot||actor===extra?.robot?arenaRobotRadius(actor):43.5;
  const dx=actor.x-n.x,dy=streetY(actor)-n.y,d=Math.hypot(dx,dy),step=420*dt;
@@ -217,7 +217,7 @@ function updateAndDrawNotes(dt,now){
     if(typeof resolveRoadCarNote==='function'&&resolveRoadCarNote(n,startX,startY,now)){retireGameNote(i);continue}
     if(typeof resolveCyclistNoteHit==='function'&&resolveCyclistNoteHit(n,startX,startY,now)){retireGameNote(i);continue}
     if(!mazeActive&&freePlay)shrinkFartCloud(n,startX,startY,now);
-    let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(noteHitsActor(n,spider,spider.radius,startX,startY)){applySpiderNoteDamage(spider,n,now);retireGameNote(i);hitSpider=true;break}}if(hitSpider)continue
+    let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(!spider.recordWithdrawn&&noteHitsActor(n,spider,spider.radius,startX,startY)){applySpiderNoteDamage(spider,n,now);retireGameNote(i);hitSpider=true;break}}if(hitSpider)continue
     if(noteHitsPair(n,startX,startY,now)||(mazeActive&&mazeMode===WALK_SELECTION&&withBcbExtras(()=>noteHitsPair(n,startX,startY,now)))){
      retireGameNote(i);continue;
     }

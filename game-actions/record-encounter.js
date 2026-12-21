@@ -17,6 +17,7 @@ const RECORD_HANG_FLASH_MS=550,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
 // impacts earn this optional victory; the existing Barbie route remains.
 const RECORD_TWO_GUARDIAN_HITS=300,RECORD_TWO_HEALTH_STEPS=8;
 const RECORD_TWO_MAX_DAMAGE_MULTIPLIER=8,RECORD_TWO_COUNTERATTACK_MS=8000,RECORD_TWO_COUNTERATTACK_HITS=10;
+const RECORD_TWO_RETREAT_MS=650,RECORD_TWO_HIDDEN_MS=350,RECORD_TWO_RETURN_MS=750,RECORD_TWO_OFFSCREEN_Y=-105;
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
 // indefinitely. A concurrent limit (not a wave-size limit) protects phones.
@@ -108,10 +109,14 @@ function startRecordWave(r,now,carryOver=0){
  r.phase='wave';r.wave=recordNextWaveSize(r.wave||0);
  if(recordSecond(r)){
   const floor=recordTwoPressureTarget(ensureRecordHangingSpider(r));
-  r.healthFloor=floor;r.wave=Math.max(r.wave,floor);r.sharedWaveRules=true;
-  delete r.healthDoorActive;
+  r.healthFloor=floor;r.wave=Math.min(RECORD_LIVE_LIMIT,Math.max(r.wave,floor));r.sharedWaveRules=true;
+  delete r.healthDoorActive;delete r.retreatWavePending;
+  r.guardianCycle??={phase:'ascending',at:now};
+  if(!r.counterattackHits)delete r.counterattackUntil;
  }
- resetRecordWaveBatch(r,now,carryOver);
+ // In chapter two each door opening releases the full next batch;
+ // surviving spiders are not subtracted from the new arrivals.
+ resetRecordWaveBatch(r,now,recordSecond(r)?0:carryOver);
 }
 function noteRecordGroundEngagement(s,now){
  const r=recordState();
@@ -192,7 +197,41 @@ function recordGroundCount(){return spiders.reduce((n,s)=>n+!s.recordSuspended,0
 function positionRecordGuardian(r,now){
  const s=ensureRecordHangingSpider(r);
  s.x=recordHangingWorld(r)-mazeDot.scroll;s.y=recordHangTargetY(now,r);s.phase=now/95;
+ if(recordSecond(r)&&(r.phase==='wave'||r.guardianCycle))updateRecordTwoGuardian(r,s,now);
  return s;
+}
+// The captive sax stays in his own web; only the guardian climbs.
+// A kill earned while it is climbing is queued until it has fully
+// disappeared and returned, so the entire attack window is playable.
+function updateRecordTwoGuardian(r,s,now){
+ const target=recordHangTargetY(now,r),hidden=RECORD_TWO_OFFSCREEN_Y;
+ if(!r.guardianCycle){
+  const exposed=r.counterattackHits>0&&now<r.counterattackUntil;
+  r.guardianCycle={phase:exposed?'exposed':'ascending',at:now};
+  if(!exposed){delete r.counterattackHits;delete r.counterattackUntil;}
+ }
+ const c=r.guardianCycle;
+ if(c.phase==='exposed'&&!(r.counterattackHits>0&&now<r.counterattackUntil&&r.phase==='wave')){
+  c.phase='ascending';c.at=now;delete r.counterattackHits;delete r.counterattackUntil;
+  r.retreatWavePending=true;
+ }
+ if(c.phase==='ascending'&&now>=c.at+RECORD_TWO_RETREAT_MS){
+  c.at+=RECORD_TWO_RETREAT_MS;c.phase='hidden';
+ }
+ if(c.phase==='hidden'&&r.phase==='wave'&&r.counterattackHits>0&&now>=c.at+RECORD_TWO_HIDDEN_MS){
+  c.phase='descending';c.at=now;
+ }
+ if(c.phase==='descending'&&now>=c.at+RECORD_TWO_RETURN_MS){
+  if(r.counterattackHits>0&&r.phase==='wave'){
+   c.phase='exposed';c.at=now;r.counterattackUntil=now+RECORD_TWO_COUNTERATTACK_MS;
+  }else{c.phase='ascending';c.at=now;}
+ }
+ let lift=0;
+ if(c.phase==='ascending')lift=recordEase(recordClamp((now-c.at)/RECORD_TWO_RETREAT_MS,0,1));
+ else if(c.phase==='hidden')lift=1;
+ else if(c.phase==='descending')lift=1-recordEase(recordClamp((now-c.at)/RECORD_TWO_RETURN_MS,0,1));
+ s.y=target+(hidden-target)*lift;
+ s.recordWithdrawn=c.phase!=='exposed';
 }
 function ensureRecordHangingSpider(r){
  let s=spiders.find(a=>a.recordSuspended&&a.id===r.hangingId);
@@ -265,8 +304,11 @@ burstSpider=function(s,now,noteKill=false){
  if(noteKill&&recordSecond(r)&&r.phase==='wave'&&s?.recordSpider&&!s.recordSuspended&&s.hp<=0){
   // A direct kill, not a Breast Defense sweep, opens a counterattack
   // window. Ignoring the ground spiders never earns the damage bonus.
-  r.counterattackUntil=now+RECORD_TWO_COUNTERATTACK_MS;
-  r.counterattackHits=RECORD_TWO_COUNTERATTACK_HITS;
+  // Kills while the guardian is already exposed do not extend its stay.
+  // A new ground kill during the climb/hidden phase queues its return.
+  if(r.guardianCycle?.phase!=='exposed'){
+   r.counterattackHits=RECORD_TWO_COUNTERATTACK_HITS;delete r.counterattackUntil;
+  }
  }
  return recordOriginalSpiderBurst(s,now);
 };
@@ -357,19 +399,16 @@ function updateRecordTwoPressure(r,now,guardian){
  }
  if(floor<=(r.healthFloor??0))return;
  r.healthFloor=floor;
+ // Enforce the eighth-health population floor without interrupting a
+ // door animation. If the current batch cannot supply it, schedule the
+ // next, strictly larger batch after the door closes.
  const pending=Math.max(0,r.wave-r.spawned);
- r.wave=Math.max(r.wave,floor);
- // A threshold adds only missing spiders, not another complete wave.
- const due=Math.max(pending,floor-live,0);
- if(!due)return;
- if(!pending||!Number.isFinite(r.nextSpawnAt))resetRecordWaveBatch(r,now,r.wave-due);
- else r.spawned=Math.max(0,r.wave-due);
+ if(live+pending<floor)r.retreatWavePending=true;
 }
-// Only Spodder Die 2 has a renewable web shield. The first hit
-// triggers the original encounter, but thereafter a ground-spider note
-// kill exposes the guardian for at most ten impacts or eight seconds.
+// Only Spodder Die 2 uses physical retreats. The opening hit still
+// triggers the fight; each ground-spider kill earns a return window.
 function recordTwoVulnerable(r,now){
- return r.phase==='wave'&&now<r.counterattackUntil&&r.counterattackHits>0;
+ return r.phase==='wave'&&r.guardianCycle?.phase==='exposed'&&now<r.counterattackUntil&&r.counterattackHits>0;
 }
 function recordSpiderNoteDamage(s,base,now){
  const r=recordState();
@@ -378,6 +417,10 @@ function recordSpiderNoteDamage(s,base,now){
  if(!recordTwoVulnerable(r,now))return 0;
  if(!(base>0))return 0;
  r.counterattackHits--;
+ if(r.counterattackHits===0){
+  r.guardianCycle={phase:'ascending',at:now};r.retreatWavePending=true;
+  delete r.counterattackUntil;s.recordWithdrawn=true;
+ }
  const visible=spiders.filter(a=>a!==s&&a.recordSpider&&!a.recordSuspended&&!a.recordIngress&&a.hp>0&&a.x>=0&&a.x<=W&&a.y>=0&&a.y<=H).length;
  return base*Math.min(RECORD_TWO_MAX_DAMAGE_MULTIPLIER,1+Math.floor(visible/2));
 }
@@ -404,6 +447,9 @@ function updateRecordWave(r,now){
  }
  if(r.spawned<r.wave)return;
  const live=recordGroundCount();
+ if(recordSecond(r)&&r.retreatWavePending&&now>=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS+350){
+  startRecordWave(r,now,live);return;
+ }
  if(live===0){
   delete r.pressureAt;
   r.nextWaveAt??=Math.max(now+650,(r.lastSpawnAt||now)+RECORD_ENTRY_MS+400);
@@ -565,6 +611,7 @@ function startRecordDefense(r,now){
 function updateRecordRescue(r,dt,now){
  // Keep GS frozen in the hit pose until the entire defense is over.
  hurtUntil=now+500;hero.phase=0;
+ if(recordSecond(r))positionRecordGuardian(r,now);
  if(r.phase==='help'){
   const kidsDone=!mazeWave.childEvacuation||advanceChildEvacuation(now);
   if(kidsDone&&now-r.helpAt>=1550)startRecordDefense(r,now);
@@ -580,7 +627,7 @@ function updateRecordRescue(r,dt,now){
  if(b.walking&&!b.crossing&&b.revealAt==null&&!b.boomUntil&&b.reverseAt==null&&life===MAX_LIFE){
   if(recordSecond(r)){
    r.phase='wave';delete r.healthDoorActive;delete r.frozenDoor;
-   resetRecordWaveBatch(r,now,recordGroundCount());
+   startRecordWave(r,now,recordGroundCount());
    b.worldX=r.rescueFromWorld;b.x=b.worldX-b.scroll;b.y=recordTwoWatchY();stopBarbieWalk();
    for(const s of spiders)delete s.recordPart;
   }else{r.phase='done';r.completedAt=now;}
@@ -792,18 +839,9 @@ function drawRecordWebAndHanging(now){
  if(!flashing&&Math.floor(now/155)%4===3)ctx.scale(-1,1);
  ctx.drawImage(art,-w/2,-h/2,w,h);
  ctx.restore();
- // Existing web art doubles as a visible guard; the health bar turns
- // gray while protected, and orange during the earned damage window.
- const shielded=recordSecond(r)&&r.phase==='wave'&&!recordTwoVulnerable(r,now);
- if(shielded){
-  for(const [u,v] of [[-.43,.43],[-.43,-.43],[0,0]]){
-   drawRecordSilk(x+u*w,y-h*.42,x+v*w,y+h*.42,3,.85,2);
-  }
-  for(const v of [-.24,0,.24])drawRecordSilk(x-w*.43,y+h*v,x+w*.43,y+h*v,5,.8,2);
- }
- if(['webTarget','webHit','wave'].includes(r.phase)){
+ if(['webTarget','webHit','wave'].includes(r.phase)&&!s.recordWithdrawn){
   const max=s.guardianMaxHits||recordGuardianMax(r);
-  drawEnemyHealthBar(x,Math.max(5,y-h/2-12),s.hp/max,76,shielded?'#aeb0bb':'#ff9b62');
+  drawEnemyHealthBar(x,Math.max(5,y-h/2-12),s.hp/max,76,'#ff9b62');
  }
 }
 
