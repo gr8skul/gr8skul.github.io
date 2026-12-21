@@ -31,11 +31,14 @@ function queueSumonster(now){
  if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
  captureStoryRoundCheckpoint('sumonster-approach',now);return true;
 }
-function startSumonster(s,now){
+function sumonsterObserverWalking(){return !!sumonsterState()?.observerWalk}
+function sumonsterLockScroll(s){return Math.max(0,s.midWorld-W*(s.lockFraction??.5))}
+function startSumonster(s,now,direct=false){
  const b=mazeDot,old=b.scroll,world=hero.x+old;
- b.scroll=Math.max(0,s.midWorld-W/2);hero.x=recordClamp(world-b.scroll,27,W-27);shiftYouBoughtCamera(b.scroll-old);
+ if(direct){b.scroll=sumonsterLockScroll(s);hero.x=recordClamp(world-b.scroll,27,W-27);shiftYouBoughtCamera(b.scroll-old)}
+ s.lockFraction=(s.midWorld-b.scroll)/W;
  s.phase='fight';s.fightAt=now;s.nextMusicAt=now+250;
- b.worldX=s.midWorld+310;b.x=b.worldX-b.scroll;b.y=bcbWalkY();stopBarbieWalk();
+ beginStreetObserverWalk(s,b.scroll+recordClamp(s.midWorld+310-b.scroll,68,W-68),bcbWalkY(),direct);
  restoreBonusJoy();clearInputs();notes.length=0;nextDamageAt=now+1000;
  captureStoryRoundCheckpoint('sumonster',now);
 }
@@ -156,7 +159,7 @@ function updateStoreRetreat(a,r,now,dt){
 }
 function resizeSumonsterArena(ratio){
  const s=sumonsterState();if(!s||!sumonsterLocked())return false;if(ratio===1)return true;
- const b=mazeDot,old=b.scroll,world=hero.x+old;b.scroll=Math.max(0,s.midWorld-W/2);b.x=b.worldX-b.scroll;hero.x=recordClamp(world-b.scroll,27,W-27);shiftYouBoughtCamera(b.scroll-old);return true;
+ const b=mazeDot,old=b.scroll,world=hero.x+old;b.scroll=sumonsterLockScroll(s);b.x=b.worldX-b.scroll;hero.x=recordClamp(world-b.scroll,27,W-27);shiftYouBoughtCamera(b.scroll-old);return true;
 }
 function sumonsterDoorEvent(index,now){return retreatDoorEvent(sumonsterState()?.retreat,index,now)}
 function startSumGoblin(s,now){
@@ -219,11 +222,12 @@ function updateSumonster(dt,now){
   const a=sumTrioView(now);if(a.x>-a.size&&a.x<W+a.size)updateSumMusic(s,dt,now);else{s.music=[];s.particles=[]}
   return false;
  }
+ if(s.observerWalk&&sumonsterLocked()&&!bcbProtected())updateStreetObserverWalk(s,dt);
  if(s.clearNotes){notes.length=0;delete s.clearNotes}
  if(s.phase==='glitch'&&now-s.glitchAt>=850)startSumGoblin(s,now);
  updateSumMusic(s,dt,now);updateSumGoblin(s,dt,now);
  if(s.phase==='victory'&&!goblin&&now>=Math.max(s.victoryAt+1800,s.retreat?.closeAt??0)){
-  s.phase='done';mazeWave.preludeFour={startedAt:now,kids:0,cyclists:0};
+  delete s.observerWalk;s.phase='done';mazeWave.preludeFour={startedAt:now,kids:0,cyclists:0};
   mazeDot.walking=true;mazeDot.stride=0;delete mazeWave.sidewalkChild;scheduleSidewalkChild(now,true);
   if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;scheduleCyclist(mazeWave.interludeOne,now,true)}
   captureStoryRoundCheckpoint('prelude-4',now);saveRunProgress(true);return false;

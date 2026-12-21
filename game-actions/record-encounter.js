@@ -24,11 +24,11 @@ function recordStoryEnabled(){
  return RECORD_ENCOUNTER_ENABLED&&mazeActive&&mazeMode===WALK_SELECTION&&!!mazeWave?.appleIntro?.barbieUnlocked;
 }
 function recordState(){return recordStoryEnabled()?mazeWave.recordEncounter:null}
-function recordApproachActive(){return recordState()?.phase==='approach'}
+function recordApproachActive(){return false} // legacy callers: there is no scripted approach
 function recordWaveActive(){return recordState()?.phase==='wave'}
 function recordRescueActive(){return ['help','defense'].includes(recordState()?.phase)}
 function recordCameraLocked(){return recordWaveActive()||recordRescueActive()||['webIntro','webTarget','webHit','guardianWin'].includes(recordState()?.phase)}
-function recordCutsceneActive(){return recordApproachActive()||recordRescueActive()||['webIntro','webHit','guardianWin'].includes(recordState()?.phase)}
+function recordCutsceneActive(){return recordRescueActive()||['webIntro','webHit','guardianWin'].includes(recordState()?.phase)}
 function recordShopOverride(index){return recordState()?.shopIndex===index||mazeWave?.recordShopHistory?.includes(index)?'records':null}
 function recordSecond(r=recordState()){return r?.chapter===2}
 // During chapter two Barbie watches from the wall-side edge of the sidewalk.
@@ -50,17 +50,19 @@ function recordTwoSaxWorld(r){
  const right=r.doorWorld+98-recordLockScroll(r);
  return right<=W-65?r.doorWorld+98:r.doorWorld-92;
 }
-function lockRecordTwo(r,now){
+function lockRecordTwo(r,now,direct=false){
  const b=mazeDot,oldScroll=b.scroll,heroWorld=hero.x+oldScroll;
- b.scroll=recordLockScroll(r);hero.x=recordClamp(heroWorld-b.scroll,27,W-27);
+ if(direct){b.scroll=recordLockScroll(r);hero.x=recordClamp(heroWorld-b.scroll,27,W-27)}
+ r.lockFraction=(r.midWorld-b.scroll)/W;
  r.saxWorld=recordTwoSaxWorld(r);
- b.worldX=r.doorWorld-142;b.x=b.worldX-b.scroll;b.y=recordTwoWatchY();
- stopBarbieWalk();hero.phase=0;setFacing(0,1);restoreBonusJoy();
+ const mark=b.scroll+recordClamp(r.doorWorld-142-b.scroll,68,W-68);
+ beginStreetObserverWalk(r,mark,recordTwoWatchY(),direct);
+ hero.phase=0;restoreBonusJoy();
  hurtUntil=whiteFlashUntil=0;nextDamageAt=now+1200;notes.length=0;clearInputs();
  b.sequenceStart=now;r.wave=0;startRecordWebIntro(r,now);
  captureStoryRoundCheckpoint('spodder-die-2-fight',now);
 }
-function recordLockScroll(r){return Math.max(0,r.shopIndex*BCB_SHOP_WIDTH+BCB_SHOP_WIDTH/2-W/2)}
+function recordLockScroll(r){return Math.max(0,(r.midWorld??(r.shopIndex+.5)*BCB_SHOP_WIDTH)-W*(r.lockFraction??.5))}
 function recordEase(t){return t*t*(3-2*t)}
 function recordClamp(n,a,b){return Math.max(a,Math.min(b,n))}
 function startRecordEncounter(now){
@@ -69,15 +71,11 @@ function startRecordEncounter(now){
  // Only overwrite a storefront beyond the already-visible shop art.
  // The electronics shop and Barbie's randomly selected exit stay unchanged.
  const shopIndex=Math.max(2,Math.ceil((b.scroll+W)/BCB_SHOP_WIDTH));
- const startHero=hero.x+b.scroll,heroStartY=hero.y;
- const r=mazeWave.recordEncounter={phase:'approach',shopIndex,start:now,elapsed:0,
-  fromBarbie:b.worldX,fromHero:startHero,fromHeroY:heroStartY,fromScroll:b.scroll};
+ const r=mazeWave.recordEncounter={phase:'waiting',shopIndex,start:now,midWorld:(shopIndex+.5)*BCB_SHOP_WIDTH};
  const door=shopDoor(shopIndex),doorWorld=door.x+b.scroll;
  r.doorWorld=doorWorld;r.saxWorld=doorWorld+98;
  r.goalBarbie=doorWorld-142;
- r.goalHero=doorWorld-270;
- r.goalHeroY=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.46-streetOffset(hero);
- r.duration=Math.max(1.65,Math.abs(r.goalBarbie-r.fromBarbie)/145,Math.abs(r.goalHero-r.fromHero)/160);
+
  // Migration of older post-Apple street saves: clear the superseded
  // ambient enemies/door queues, not earned score or the Apple checkpoint.
  spiders.length=0;spiderBursts.length=0;robot=goblin=null;robotBurst=goblinBurst=null;
@@ -87,8 +85,8 @@ function startRecordEncounter(now){
  delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;
  delete mazeWave.sweepLoot;delete mazeWave.childEvacuation;
  for(const key of ['crossing','walkAt','walkStep','revealAt','reverseAt','auraStart','bonusHitAt','rockstarUntil','refillAfterSweep'])delete b[key];
- b.boomUntil=0;b.stage=0;b.rings=[];b.rescueUntil=0;b.walking=true;b.y=bcbWalkY();b.facing=1;
- notes.length=0;hurtUntil=whiteFlashUntil=0;clearInputs();
+ b.boomUntil=0;b.stage=0;b.rings=[];b.rescueUntil=0;b.walking=true;b.y=bcbWalkY();
+ hurtUntil=whiteFlashUntil=0;
  if(typeof captureStoryRoundCheckpoint==='function')captureStoryRoundCheckpoint('spodder-die',now);
 }
 function recordNextWaveSize(previous){
@@ -120,24 +118,54 @@ function noteRecordGroundEngagement(s,now){
   r.pressureAt=now+RECORD_IDLE_PRESSURE_MS;
  }
 }
-function updateRecordApproach(r,dt,now){
+// Convert an in-flight saved approach at its actual position. Never replay
+// or finish the old interpolation, even if it was saved mid-walk.
+function migrateRecordApproach(r){
+ if(r.phase!=='approach')return;
+ r.phase='waiting';r.midWorld=(r.shopIndex+.5)*BCB_SHOP_WIDTH;r.goalBarbie??=r.doorWorld-142;
+ for(const key of ['duration','elapsed','fromBarbie','fromHero','fromHeroY','fromScroll','goalHero','goalHeroY'])delete r[key];
+}
+function recordObserverWalking(r=recordState()){return !!r?.observerWalk}
+function beginStreetObserverWalk(r,worldX,y,direct=false){
  const b=mazeDot;
- r.elapsed=Math.min(r.duration,(r.elapsed||0)+Math.max(0,dt));
- const t=recordEase(recordClamp(r.elapsed/r.duration,0,1));
- const oldBarbie=b.worldX,oldHero=hero.x+b.scroll;
- b.worldX=r.fromBarbie+(r.goalBarbie-r.fromBarbie)*t;
- const heroWorld=r.fromHero+(r.goalHero-r.fromHero)*t;
- b.scroll=r.fromScroll+(recordLockScroll(r)-r.fromScroll)*t;
- b.x=b.worldX-b.scroll;hero.x=heroWorld-b.scroll;
- hero.y=r.fromHeroY+(r.goalHeroY-r.fromHeroY)*t;
- b.walking=true;b.facing=1;b.stride=(b.stride+Math.abs(b.worldX-oldBarbie)*8)%1040;
- setFacing(heroWorld>=oldHero?1:-1,0);hero.phase+=Math.abs(heroWorld-oldHero)*15/215;
- if(r.elapsed<r.duration)return;
- b.scroll=recordLockScroll(r);b.worldX=r.goalBarbie;b.x=b.worldX-b.scroll;b.y=bcbWalkY();
- hero.x=r.goalHero-b.scroll;hero.y=r.goalHeroY;hero.phase=0;
- stopBarbieWalk();setFacing(0,1);restoreBonusJoy();
- hurtUntil=whiteFlashUntil=0;nextDamageAt=now+1200;notes.length=0;clearInputs();
+ if(direct){b.worldX=worldX;b.x=worldX-b.scroll;b.y=y;stopBarbieWalk();return}
+ r.observerWalk={worldX,y};b.walking=true;
+}
+// A bounded-speed walk that brakes before the mark and turns according
+// to actual travel, retaining the existing sidewalk stride and depth.
+function updateStreetObserverWalk(r,dt){
+ const mark=r.observerWalk;if(!mark)return;
+ const b=mazeDot,dx=mark.worldX-b.worldX,dy=mark.y-b.y,d=Math.hypot(dx,dy);
+ const old=Number.isFinite(b.walkVelocity)?b.walkVelocity:0;
+ if(d<=.5){b.worldX=mark.worldX;b.x=b.worldX-b.scroll;b.y=mark.y;stopBarbieWalk();delete r.observerWalk;return}
+ const maxSpeed=150+Math.min(120,Math.max(0,d-220)*.7);
+ const speed=Math.min(maxSpeed,Math.sqrt(2*480*d));
+ const target=Math.abs(dx)>.5?Math.sign(dx)*speed*Math.abs(dx)/d:0;
+ const change=480*Math.max(0,dt),v=old+recordClamp(target-old,-change,change);
+ const raw=(old+v)*.5*Math.max(0,dt);
+ const travel=Math.abs(dx)<=.5?dx:Math.sign(raw)===Math.sign(dx)?Math.sign(dx)*Math.min(Math.abs(raw),Math.abs(dx)):raw;
+ const vertical=Math.abs(dy)<=.5?dy:Math.sign(dy)*Math.min(Math.abs(dy),speed*Math.abs(dy)/d*Math.max(0,dt));
+ const nextX=Math.max(0,b.worldX+travel),actual=nextX-b.worldX;
+ b.worldX=nextX;b.x=b.worldX-b.scroll;b.y+=vertical;
+ b.walkVelocity=nextX===0&&v<0?0:v;b.walking=true;
+ if(Math.abs(actual)>1e-5)b.facing=actual<0?-1:1;
+ b.stride=((b.stride||0)+Math.hypot(actual,vertical)*8)%1040;
+ if(Math.hypot(mark.worldX-b.worldX,mark.y-b.y)<=.5){b.worldX=mark.worldX;b.x=b.worldX-b.scroll;b.y=mark.y;stopBarbieWalk();delete r.observerWalk}
+}
+function lockRecordOne(r,now,direct=false){
+ const b=mazeDot;
+ if(direct){
+  b.scroll=recordLockScroll(r);hero.x=recordClamp(r.doorWorld-270-b.scroll,27,W-27);
+  hero.y=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.46-streetOffset(hero);
+ }
+ // Lock the exact view the player reached, not a new centered camera.
+ r.lockFraction=(r.midWorld-b.scroll)/W;
+ const mark=b.scroll+recordClamp(r.goalBarbie-b.scroll,68,W-68);
+ beginStreetObserverWalk(r,mark,bcbWalkY(),direct);
+ hero.phase=0;restoreBonusJoy();hurtUntil=whiteFlashUntil=0;
+ nextDamageAt=now+1200;notes.length=0;clearInputs();
  b.sequenceStart=now;r.wave=0;startRecordWebIntro(r,now);
+ captureStoryRoundCheckpoint('spodder-die-fight',now);
 }
 function startRecordWebIntro(r,now){
  r.phase='webIntro';r.webAt=now;r.saxCaptured=false;r.saxWorld??=r.doorWorld+98;
@@ -229,7 +257,7 @@ burstSpider=function(s,now){
 };
 function startRecordGuardianVictory(r,now){
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);
- r.phase='guardianWin';r.guardianWinAt=now;r.victory='guardian';
+ delete r.observerWalk;r.phase='guardianWin';r.guardianWinAt=now;r.victory='guardian';
  delete r.nextWaveAt;delete r.nextSpawnAt;delete r.pressureAt;delete r.healthDoorActive;
  // Every remaining actor explodes exactly once, including the guardian.
  // Stop the flood before bursting the roster, not after the next frame.
@@ -449,6 +477,7 @@ function updateRecordSpiders(dt,now){
 function beginRecordRescue(now,attacker,manual=false){
  const r=recordState();
  if(r?.phase!=='wave'||(recordSecond(r)&&!manual))return false;
+ delete r.observerWalk;
  // Collect visible children before switching to the protected rescue phase.
  if(typeof beginChildEvacuation==='function')beginChildEvacuation(now);
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);
@@ -534,9 +563,10 @@ function updateRecordEncounter(dt,now){
  if(!recordStoryEnabled())return false;
  if(!recordState())startRecordEncounter(now);
  const r=recordState();
- if(recordTwoObserverActive(r))mazeDot.y=recordTwoWatchY();
- if(r.phase==='waiting'){if(hero.x+mazeDot.scroll<r.midWorld)return false;lockRecordTwo(r,now)}
- else if(r.phase==='approach')updateRecordApproach(r,dt,now);
+ migrateRecordApproach(r);
+ if(recordTwoObserverActive(r)&&!r.observerWalk)mazeDot.y=recordTwoWatchY();
+ if(r.observerWalk&&['webIntro','webTarget','webHit','wave'].includes(r.phase))updateStreetObserverWalk(r,dt);
+ if(r.phase==='waiting'){if(hero.x+mazeDot.scroll<r.midWorld)return false;recordSecond(r)?lockRecordTwo(r,now):lockRecordOne(r,now)}
  else if(['webIntro','webTarget','webHit'].includes(r.phase))updateRecordWebIntro(r,now);
  else if(r.phase==='wave')updateRecordWave(r,now);
  else if(r.phase==='guardianWin')updateRecordGuardianVictory(r,now);
@@ -547,16 +577,12 @@ function updateRecordEncounter(dt,now){
 function resizeRecordEncounter(ratio){
  const r=recordState();
  if(!r||r.phase==='done')return false;
+ migrateRecordApproach(r);
  if(r.phase==='waiting'){if(recordSecond(r))r.saxWorld=recordTwoSaxWorld(r);return false}
  if(ratio===1)return true;
  if(recordSecond(r))r.saxWorld=recordTwoSaxWorld(r);
  const b=mazeDot,oldScroll=b.scroll,heroWorld=hero.x+oldScroll;
- if(r.phase==='approach'){
-  const p=recordEase(recordClamp((r.elapsed||0)/r.duration,0,1)),target=recordLockScroll(r);
-  const current=recordClamp(heroWorld-W*.5,0,Math.max(0,heroWorld-27));
-  r.fromScroll=p<.999?(current-target*p)/(1-p):target;
-  b.scroll=current;
- }else b.scroll=recordLockScroll(r);
+ b.scroll=recordLockScroll(r);
  const delta=b.scroll-oldScroll;
  b.x=b.worldX-b.scroll;hero.x=recordClamp(heroWorld-b.scroll,27,W-27);
  if(recordRescueActive())positionRecordRescueBarbie(r,gameNow());
