@@ -34,6 +34,7 @@ function finishFullscreenChange(){
  syncFullscreenLayout();
  if(gameActive)canvas.focus({preventScroll:true});
 }
+document.getElementById('mobileExitFullscreen')?.addEventListener('click',()=>fullscreenToggle.click());
 fullscreenToggle.addEventListener('click',async()=>{
  if(embeddedGame&&setHostFullscreen(!hostFullscreen)){if(gameActive)canvas.focus({preventScroll:true});return}
  if(document.fullscreenElement===gameShell){try{await document.exitFullscreen()}catch{}}
@@ -190,6 +191,7 @@ function recordScore(category,x,y,now){
 function updateLifeDisplay(){
  const bar=document.getElementById('lifeBar'),count=document.getElementById('lifeCount');
  bar.value=life;count.textContent=life+' / '+MAX_LIFE;
+ const mobileJoy=document.getElementById('mobileJoyLabel');if(mobileJoy)mobileJoy.textContent='Joy '+life+'/'+MAX_LIFE;
  bar.style.accentColor=life<=5?'#f35b88':life<=10?'#f278af':'#ef82bd';
  if(mazeActive)return;
  const cbar=document.getElementById('creativityBar'),ccount=document.getElementById('creativityCount');cbar.max=MAX_CREATIVITY;cbar.value=creativity;ccount.textContent=creativity+' / '+cbar.max;cbar.style.accentColor=creativity<=2?'#ee9fdf':'#8bd9ff';
@@ -200,3 +202,4 @@ function drawEnemyHealthBar(x,y,ratio,width=48,color='#ff9b62'){
  const left=x-width/2;ctx.fillStyle='rgba(15,10,12,.82)';ctx.fillRect(left,y,width,6);
  ctx.fillStyle=color;ctx.fillRect(left+2,y+1,(width-4)*Math.max(0,Math.min(1,ratio)),4);
 }
+

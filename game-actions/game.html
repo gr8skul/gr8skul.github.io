@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-spodder2-retreat1">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-mobile-hud1">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -62,6 +62,8 @@ button:focus-visible,select:focus-visible,#hiScores summary:focus-visible{outlin
  border:1px solid #777;border-radius:999px;background:#ddd
 }
 #lifeBar{--meter-color:#ef82bd;--meter-shade:#db589e}
+#joyHud,#gameHudActions{display:contents}
+#mobileJoyLabel,#mobileExitFullscreen{display:none}
 #gameShell.aa-hud :is(.creativity-part,#creativityBar,#creativityCount){display:none!important}
 #creativityBar{--meter-color:#8bd9ff;--meter-shade:#4caee5}
 .life-panel progress::-webkit-progress-bar{background:#ddd}
@@ -163,7 +165,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
  #gameShell.game-fullscreen .life-panel{
   inset:auto 4px 4px clamp(88px,28vh,117px);flex-wrap:nowrap;gap:8px;padding:0;background:transparent
  }
- #gameShell.game-fullscreen .life-panel > :not(:is(#lifeBar,#creativityBar,#pause)){display:none}
+ #gameShell.game-fullscreen .life-panel > :not(:is(#joyHud,#creativityBar,#gameHudActions)){display:none}
  #gameShell.game-fullscreen .life-panel progress{width:clamp(42px,13vw,105px);min-width:0}
  #gameShell.game-fullscreen .touch-instructions{display:none}
 }
@@ -228,10 +230,10 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #gameShell.city-desktop .life-panel{left:8px;padding:3px 8px;background:#140e22ad;border-radius:8px;max-width:calc(100% - 150px)}
 #gameShell.city-desktop .life-panel progress{width:min(12vw,160px)}
 
-/* Transparent in-scene cry for help, over the upper-left storefront. */
+/* Each word carries its own translucent backing and entrance animation. */
 #recordHelpCaption{position:absolute;display:flex;align-items:center;pointer-events:none;z-index:1002;background:transparent}
 #recordHelpCaption[hidden]{display:none}
-#recordHelpCaption img{height:100%;width:auto;flex:none;display:block;opacity:0;transform-origin:50% 50%}
+#recordHelpCaption img{height:100%;width:auto;flex:none;display:block;opacity:0;transform-origin:50% 50%;background:rgba(255,255,255,.68);border-radius:5px;box-shadow:0 0 0 2px rgba(255,255,255,.68)}
 #titleStreet[hidden]{display:none}
 #gameShell.intro{position:fixed;inset:0;width:100vw;height:100dvh;max-width:none;padding:0;background:#201422;overflow:hidden}
 #gameShell.intro #arenaSlot,#gameShell.intro #arena,#titleStreet{position:absolute;inset:0;width:100%;height:100%}
@@ -333,12 +335,33 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 @media(orientation:landscape) and (max-height:429px){
  #gameShell.intro #gameMenu:not(:has(details[open])){padding-inline:clamp(4px,1.5vw,14px)}
 }
+/* Mobile-only HUD: keep the Joy readout with its meter and the two
+   fullscreen actions together, even when the portrait HUD wraps. */
+@media(pointer:coarse){
+ #joyHud{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto;white-space:nowrap}
+ #joyHud :is(#joyLabel,#lifeCount){display:none}
+ #mobileJoyLabel{display:inline-block;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+ #gameShell.game-fullscreen:not(.intro) #gameHeader{display:none}
+ #gameShell.game-fullscreen:not(.intro) #gameHudActions{display:inline-flex;align-items:center;gap:6px;flex:0 0 auto}
+ #gameShell.game-fullscreen:not(.intro) #mobileExitFullscreen{display:inline-flex;align-items:center;justify-content:center}
+ #gameShell.game-fullscreen:not(.intro) #gameHudActions button{
+  box-sizing:border-box;width:clamp(76px,12vw,96px);min-height:36px;height:36px;
+  padding:2px 5px;font-size:12px;line-height:1.1;white-space:normal;flex:none;pointer-events:auto
+ }
+ #gameShell.game-fullscreen:not(.intro) #gameHudActions .title-text-visual{line-height:1.1}
+}
+@media(any-pointer:coarse) and (pointer:fine) and (max-width:1024px) and (orientation:landscape){
+ #gameShell.game-fullscreen #joyHud>:is(#joyLabel,#lifeCount){display:none}
+}
+@media(pointer:coarse) and (orientation:landscape) and (max-width:1024px){
+ #gameShell.game-fullscreen #mobileJoyLabel{color:#fff;text-shadow:0 1px 3px #000,0 0 4px #000}
+}
 </style>
 <body>
 <main id="gameShell" class="aa-hud intro" data-electronics-shop data-sweep-rewards data-musician-street data-bad-apple-intro data-enemy-population="0">
 <header id="gameHeader"><span class="keyboard">Arrows/WASD move · Space fires · Left-click/hold fires · Right-click moves</span><button id="fullscreenToggle" type="button" aria-label="Enter full screen">Full screen</button></header>
 <div class="life-panel">
-<span class="meter-label">Joy</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span><span class="creativity-part" aria-hidden="true">·</span><span class="meter-label creativity-part">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><button id="pause" type="button" disabled>Pause</button>
+<span id="joyHud"><span id="joyLabel" class="meter-label">Joy</span><span id="mobileJoyLabel">Joy 8/8</span><progress id="lifeBar" max="8" value="8" aria-label="Joy"></progress><span id="lifeCount">8 / 8</span></span><span class="creativity-part" aria-hidden="true">·</span><span class="meter-label creativity-part">Creativity</span><progress id="creativityBar" max="8" value="8" aria-label="Creativity"></progress><span id="creativityCount">8 / 8</span><strong id="totalScore">Score: 0</strong><span id="score"><span id="tallyNotes">Notes: 0</span><span id="tallySpiders">Spiders: 0</span><span id="tallyRobots">Robots: 0</span><span id="tallyGoblins">Goblins: 0</span></span><span id="gameHudActions"><button id="pause" type="button" disabled>Pause</button><button id="mobileExitFullscreen" type="button" aria-label="Exit full screen">Exit full screen</button></span>
 
 </div>
 <p id="startupStatus" role="status">Loading GR8SKUL…</p>
@@ -440,7 +463,7 @@ window.addEventListener('error',event=>{
 <script src="https://cdn.jsdelivr.net/npm/vexflow@4.2.5/build/cjs/vexflow-leland.js" integrity="sha384-X78pjbCrktZ08Cz2azKJ4n92B3wLDR0CHWbqcZBHh/INWcuypysA7kA9w5q9bUYV" crossorigin="anonymous"></script>
 <script src="state.js?v=clearfield4"></script>
 <script src="levels.js?v=gr8-seven-rescues1"></script>
-<script src="view.js?v=joyonly1"></script>
+<script src="view.js?v=gr8-mobile-hud1"></script>
 <script src="actions/player.js?v=gr8-monetized1"></script>
 <script src="actions/spider.js?v=bcb-safe6"></script>
 <script src="actions/robot.js?v=gr8-youbought-reset1"></script>
