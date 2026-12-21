@@ -180,7 +180,7 @@ function applyRobotBoltHit(now){
  updateLifeDisplay();syncFireCadence();if(life===0)killPlayer(now,'youbot');
 }
 function updateRobot(dt,now){
- if((typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof gauntletKissActive==='function'&&gauntletKissActive()))return;
+ if((typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
  if(!roundWon&&!robot&&robotRespawnAt&&now>=robotRespawnAt){
   const point=mazeActive?mazeRespawnPoint():null;
   if(mazeActive&&!point)robotRespawnAt=now+250;

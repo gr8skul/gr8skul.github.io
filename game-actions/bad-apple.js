@@ -196,7 +196,7 @@ function badAppleDoorEvent(index,now){
 }
 function badAppleDepth(feet){return streetScaleAt((feet-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT),false)}
 function badAppleView(now){
- if(typeof gauntletCombat==='function'&&gauntletCombat())return gauntletAppleView(now);
+ if((typeof gauntletCombat==='function'&&gauntletCombat())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return gauntletAppleView(now);
  const s=mazeWave?.appleIntro,a=s?.apple;
  if(!badAppleOpening()||!a)return null;
  const depth=badAppleDepth(a.feet);
