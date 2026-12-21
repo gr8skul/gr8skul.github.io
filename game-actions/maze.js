@@ -533,10 +533,34 @@ function bomScene(now){
 function updateBarbieWalk(dt,now){
  const b=mazeDot;
  b.walking=true;
- // Only walking changes distance along the route. The camera only projects it.
- b.worldX+=96*dt;
- b.x=b.worldX-b.scroll;
- b.stride=(b.stride+768*dt)%1040;
+ // Patrol a broad sidewalk band around GS, inside both screen edges.
+ // Latch the direction until she reaches the opposite end of the band:
+ // small camera motions cannot make her alternate direction every frame.
+ const reach=Math.max(165,Math.min(350,W*.35)),margin=Math.min(78,W*.16);
+ const left=Math.max(margin,Math.min(W-2*margin,hero.x-reach));
+ const right=Math.min(W-margin,Math.max(2*margin,hero.x+reach));
+ const x=b.worldX-b.scroll;
+ let dir=b.walkDirection===-1?-1:b.walkDirection===1?1:b.facing===-1?-1:1;
+ if(x<=left)dir=1;
+ else if(x>=right)dir=-1;
+ b.walkDirection=dir;
+ // Walk at the original pace on screen; catch up gently when scrolled
+ // behind (or ahead of) GS. The maximum exceeds GS's normal run speed.
+ const outside=dir>0?Math.max(0,left-x):Math.max(0,x-right);
+ const speed=96+Math.min(174,outside*1.65);
+ const old=Number.isFinite(b.walkVelocity)?b.walkVelocity:0;
+ // Brake to zero before reversing. Facing follows actual world movement,
+ // never just the screen projection or a leftover reveal-facing value.
+ const target=old*dir<0?0:dir*speed;
+ const change=Math.max(0,dt)*480;
+ const velocity=old+Math.sign(target-old)*Math.min(Math.abs(target-old),change);
+ const delta=(old+velocity)*.5*Math.max(0,dt);
+ const next=Math.max(0,b.worldX+delta),travel=next-b.worldX;
+ b.walkVelocity=next===0&&velocity<0?0:velocity;
+ b.worldX=next;b.x=next-b.scroll;
+ if(Math.abs(travel)>1e-6)b.facing=travel<0?-1:1;
+ else if(Math.abs(velocity)<1e-6)b.facing=dir;
+ b.stride=((b.stride||0)+Math.abs(travel)*8)%1040;
 }
 // Enemy x + camera scroll is the persistent street coordinate, including
 // when the actor is outside the viewport. Shift cached steering points too.
@@ -860,7 +884,7 @@ function drawBomRings(now){
  }
 }
 function stopBarbieWalk(){
- mazeDot.walking=false;mazeDot.path=null;mazeDot.stride=0;
+ mazeDot.walking=false;mazeDot.path=null;mazeDot.stride=0;delete mazeDot.walkVelocity;delete mazeDot.walkDirection;
 }
 function drawBarbieWalk(){
  const b=mazeDot,frame=barbieFrameEnds.findIndex(end=>b.stride<end);
@@ -1742,7 +1766,7 @@ function updateBcbCycle(dt,now){
   b.y=far;b.stage=0;b.hitCount=0;b.sequenceStart=now;b.lowerAt=0;
   delete b.bonusHitAt;
   restoreBonusJoy();
-  b.walking=true;b.stride=0;
+  b.walking=true;b.stride=0;delete b.walkVelocity;delete b.walkDirection;
   return;
  }
  if(b.revealAt!=null){
