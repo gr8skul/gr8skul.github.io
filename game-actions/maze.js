@@ -1393,7 +1393,7 @@ const bcbOriginalRewardUpdate=updateRoundClearEffects,bcbOriginalRewardDraw=draw
 updateRoundClearEffects=function(dt,now){bcbOriginalRewardUpdate(dt,now);updateBcbRewards(now)};
 // The celebration is a foreground performance, not a normal depth-sorted
 // pedestrian. Render her once, after all world trophies and combat effects.
-function bcbForegroundBarbie(){return !(typeof gauntletState==='function'&&gauntletState()?.phase==='diddler')&&bcbRewardMode()&&bcbProtected()&&!(typeof gauntletKissActive==='function'&&gauntletKissActive())&&!(typeof recordTwoObserverActive==='function'&&recordTwoObserverActive())&&!(typeof recordApproachActive==='function'&&recordApproachActive())&&!(typeof youboughtApproachActive==='function'&&youboughtApproachActive())}
+function bcbForegroundBarbie(){return !(typeof gauntletState==='function'&&gauntletState()?.phase==='diddler')&&bcbRewardMode()&&bcbProtected()&&!(typeof gauntletKissActive==='function'&&gauntletKissActive())&&!(typeof recordTwoObserverActive==='function'&&recordTwoObserverActive())&&!(typeof recordObserverWalking==='function'&&recordObserverWalking())&&!(typeof sumonsterObserverWalking==='function'&&sumonsterObserverWalking())&&!(typeof recordApproachActive==='function'&&recordApproachActive())&&!(typeof youboughtApproachActive==='function'&&youboughtApproachActive())}
 function drawBcbForegroundBarbie(now){
  if(!bcbForegroundBarbie()||mazeDot.x < -100||mazeDot.x > W+100)return;
  const feet=streetFeet(mazeDot),k=streetDepth(mazeDot);
@@ -1976,7 +1976,7 @@ restoreRunProgress=function(saved){
  }
  if(saved.mazeDot){
   Object.assign(mazeDot,saved.mazeDot);
-  if(mazeMode===WALK_SELECTION&&mazeDot.bonusHitAt==null)mazeDot.y=typeof recordTwoObserverActive==='function'&&recordTwoObserverActive()?recordTwoWatchY():bcbWalkY();
+  if(mazeMode===WALK_SELECTION&&mazeDot.bonusHitAt==null&&!mazeWave.recordEncounter?.observerWalk&&!mazeWave.sumonster?.observerWalk)mazeDot.y=typeof recordTwoObserverActive==='function'&&recordTwoObserverActive()?recordTwoWatchY():bcbWalkY();
   if(mazeMode===WALK_SELECTION){
    // Older saves stored only the last screen position and camera offset.
    mazeDot.worldX=saved.mazeDot.worldX??(mazeDot.scroll+mazeDot.x);

@@ -15,7 +15,7 @@ function enterSpodderDie(now,checkpoint=true){
  // the preceding walk so the first frame is the locked saxophonist scene.
  startRecordEncounter(now);
  const record=recordState();
- updateRecordApproach(record,record.duration,now);
+ lockRecordOne(record,now,true);
  if(checkpoint)captureBarbieCheckpoint(now);
 }
 function enterInterludeOne(now,checkpoint=true){
@@ -33,9 +33,9 @@ function enterYouBought(now){
  captureStoryRoundCheckpoint('youbought-offer',now);
 }
 function enterInterludeTwo(now){enterInterludeOne(now,false);startInterludeTwo(now)}
-function enterSpodderDieTwo(now){enterInterludeTwo(now);queueRecordTwo(now);const r=recordState();hero.x=r.midWorld-mazeDot.scroll;lockRecordTwo(r,now)}
+function enterSpodderDieTwo(now){enterInterludeTwo(now);queueRecordTwo(now);const r=recordState();hero.x=r.midWorld-mazeDot.scroll;lockRecordTwo(r,now,true)}
 function enterInterludeThree(now){enterSpodderDieTwo(now);const r=recordState();r.phase='done';r.saxReleaseAt=now-2000;mazeDot.walking=true;startInterludeThree(now)}
-function enterSumonster(now){enterInterludeThree(now);queueSumonster(now);const s=sumonsterState();hero.x=s.midWorld-mazeDot.scroll;startSumonster(s,now)}
+function enterSumonster(now){enterInterludeThree(now);queueSumonster(now);const s=sumonsterState();hero.x=s.midWorld-mazeDot.scroll;startSumonster(s,now,true)}
 function enterPreludeFour(now){enterSumonster(now);const s=sumonsterState();s.phase='done';s.victoryAt=now;mazeWave.preludeFour={startedAt:now,kids:0,cyclists:0};mazeDot.walking=true;captureStoryRoundCheckpoint('prelude-4',now)}
 function enterGauntlet(now){enterPreludeFour(now);startGauntlet(now)}
 function enterDiddlerStory(now){enterGauntlet(now);startGauntletWalkout(gauntletState(),now)}
