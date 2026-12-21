@@ -13,6 +13,7 @@ function frame(realNow){
  const dt=last?Math.min(.04,(now-last)/1000):0;last=now;
  updateRoundTempo(now);
  updateMazeDot(dt,now);
+ if(!gameActive){requestAnimationFrame(frame);return}
  if(mazeActive&&fireStickState.id!==null&&!(typeof recordApproachActive==='function'&&recordApproachActive()))hero.phase=0;
  else move(dt);
  updateFireStick(now);
@@ -74,6 +75,7 @@ function syncGameplayPanel(wave){
  const withBarbie=!!stage?.appleIntro?.barbieUnlocked;
  apple.hidden=withBarbie;
  breast.hidden=!withBarbie;
+ if(typeof syncStoryFreePlayUI==='function')syncStoryFreePlayUI();
 }
 const suggestionForm=document.getElementById('suggestionForm');
 const suggestionText=document.getElementById('suggestionText');
@@ -146,11 +148,13 @@ function showGameMenu(message,level,finished=false){
  gameMessage.textContent=finished?message:startMessage;
  document.title=finished?gameTitle(WALK_SELECTION):startMessage;
  gameShell.classList.add('aa-hud');
- const saved=!finished?readMazeRun(WALK_SELECTION):null;
- const checkpoint=!saved&&typeof readBarbieCheckpoint==='function'?readBarbieCheckpoint(WALK_SELECTION):null;
- startButton.textContent=finished?'Retry Round':saved?'Resume':checkpoint?'Continue':'Start';
+ const practice=typeof storyFreePlayActive==='function'&&storyFreePlayActive();
+ const saved=!finished&&!practice?readMazeRun(WALK_SELECTION):null;
+ const checkpoint=!practice&&!saved&&typeof readBarbieCheckpoint==='function'?readBarbieCheckpoint(WALK_SELECTION):null;
+ if(practice&&finished&&!message)gameMessage.textContent='Level complete';
+ startButton.textContent=practice&&finished&&(!message||message==='Level complete')?'Play Again':finished?'Retry Round':saved?'Resume':checkpoint?'Continue':'Start';
  const endQuit=document.getElementById('endQuit');if(endQuit)endQuit.hidden=!finished;
- syncGameplayPanel((saved??checkpoint)?.mazeWave??null);
+ syncGameplayPanel(practice?mazeWave:(saved??checkpoint)?.mazeWave??null);
  if(!finished)chooseTitleStreet();
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
  showHiScoreEntry(finished);
@@ -211,6 +215,7 @@ quitResume.addEventListener('click',()=>{
  resumePlay();
 });
 function quitToStart(){
+ if(typeof leaveStoryFreePlay==='function'&&leaveStoryFreePlay())return;
  if(mazeActive){try{localStorage.removeItem(arenaSaveKey())}catch{};if(typeof clearBarbieCheckpoint==='function')clearBarbieCheckpoint(mazeMode)}
  else clearRunSave();
  showGameMenu(startMessage,WALK_SELECTION);
@@ -220,6 +225,7 @@ document.getElementById('endQuit')?.addEventListener('click',quitToStart);
 
 const titleStreet=document.getElementById('titleStreet');
 startButton.addEventListener('click',()=>{
+ if(typeof retryStoryFreePlay==='function'&&retryStoryFreePlay())return;
  const retry=startButton.textContent==='Retry Round';
  const active=retry?null:readMazeRun(WALK_SELECTION);
  const checkpoint=!active&&typeof readBarbieCheckpoint==='function'?readBarbieCheckpoint(WALK_SELECTION):null;

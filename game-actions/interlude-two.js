@@ -19,6 +19,7 @@ function shiftRoadCarCamera(dx,resize=false){
  for(const p of c.particles)p.x-=dx;
 }
 function startInterludeTwo(now){
+ if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())return false;
  if(!interludeOneActive()||mazeWave.interludeTwo)return;
  mazeWave.interludeTwo={startedAt:now,kids:0,cyclists:0};
  const i=initInterludeOne(now);i.rider=null;i.flurry=null;scheduleCyclist(i,now,true);
@@ -80,7 +81,7 @@ function resolveRoadCarNote(n,x0,y0,now){
 }
 function updateRoadCar(dt,now){
  const c=roadCarState();if(!c)return false;
- if(c.phase==='done'){if(roadCarAppearance()===3&&typeof startGauntlet==='function')startGauntlet(now);else if(roadCarAppearance()===1&&typeof queueRecordTwo==='function')queueRecordTwo(now);return false}
+ if(c.phase==='done'){if(typeof resetFreePlayCar==='function'&&resetFreePlayCar(roadCarOwner()))return false;if(roadCarAppearance()===3&&typeof startGauntlet==='function')startGauntlet(now);else if(roadCarAppearance()===1&&typeof queueRecordTwo==='function')queueRecordTwo(now);return false}
  if(c.phase==='crash')return true; // death animation advances the departing car
  if(bcbProtected()||mazeDot.auraStart!=null)return false;
  const a=roadCarView(now),oldX=c.x,appearance=c.appearance??roadCarAppearance();roadParticles(c,dt);
@@ -108,6 +109,7 @@ function updateRoadCar(dt,now){
    if(c.dir>0){c.happyPasses=1;c.dir=-1;c.x=W+a.w*.62;c.bornAt=now;return false}
    if(!c.happyPasses){c.dir=1;c.x=-a.w*.62;c.bornAt=now;return false}
    c.happyPasses=2;c.phase='done';c.particles=[];mazeDot.walking=true;
+   if(typeof resetFreePlayCar==='function'&&resetFreePlayCar(roadCarOwner())){saveRunProgress(true);return false}
    if(appearance===3&&typeof startGauntlet==='function'){startGauntlet(now);saveRunProgress(true);return true}
    if(appearance===2){interludeThreeState().afterCar=0;captureStoryRoundCheckpoint('interlude-3-after-car',now)}else if(typeof queueRecordTwo==='function')queueRecordTwo(now);saveRunProgress(true);return false
   }

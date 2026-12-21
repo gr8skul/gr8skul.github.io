@@ -62,7 +62,7 @@ if(storyLevelSelect&&gameShell.hasAttribute('data-bad-apple-intro')){
   const stage=STORY_LEVELS.find(item=>item.id===storyLevelSelect.value);
   // Reset to the prompt so the player can also replay the current stage.
   storyLevelSelect.value='';
-  if(!hiScoreOwnerAuthorized||!stage||!gameActive||pausedAt===null||playerDead)return;
+  if((typeof storyFreePlayActive==='function'&&storyFreePlayActive())||!hiScoreOwnerAuthorized||!stage||!gameActive||pausedAt===null||playerDead)return;
   beginLevel(WALK_SELECTION,false,stage.enter);
  });
 }

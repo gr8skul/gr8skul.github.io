@@ -21,6 +21,7 @@ function recordPreludeFourSave(now,kind){
  if(p.kids+p.cyclists>=4)startRoadCar(now);
 }
 function startGauntlet(now){
+ if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())return false;
  if(gauntletState())return false;
  mazeWave.gauntlet={phase:'combat',startedAt:now,wave:0,defenses:0,kissRescues:0,shots:[],bursts:[],nextWaveAt:now+500};
  delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;
@@ -186,7 +187,7 @@ function gauntletSweepApple(reached,now){
 // Older saves already have a defense count; a missing kiss count is zero.
 function gauntletRescueCount(g=gauntletState()){return (g?.defenses??0)+(g?.kissRescues??0)}
 function gauntletRescueAwarded(g,kind){
- if(!g||g.phase!=='combat'||gauntletRescueCount(g)>=GAUNTLET_RESCUES)return false;
+ if(!g||g.phase!=='combat'||(gauntletRescueCount(g)>=GAUNTLET_RESCUES&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())))return false;
  g[kind]=(g[kind]??0)+1;return true;
 }
 function gauntletDefenseAwarded(now){
@@ -279,7 +280,7 @@ function updateGauntlet(dt,now){
  // collects trophies or the next enemy group is waiting to enter.
  updateBcbCycle(dt,now);
  if(mazeWave.sweepLoot)return true;
- if(gauntletRescueCount(g)>=GAUNTLET_RESCUES){startGauntletWalkout(g,now);return true}
+ if(gauntletRescueCount(g)>=GAUNTLET_RESCUES&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())){startGauntletWalkout(g,now);return true}
  // Shorten any deadline saved by the earlier, slower intensity build.
  if(g.wave>0&&g.wave<7){
   const deadline=(Number.isFinite(g.refillAt)?g.refillAt-1800:now)+GAUNTLET_INTENSITY_MS;

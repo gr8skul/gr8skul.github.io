@@ -36,6 +36,7 @@ function recordTwoObserverActive(r=recordState()){return recordSecond(r)&&['webI
 function recordTwoWatchY(){return BCB_SHOP_HEIGHT+4-85}
 function recordGuardianMax(r){return recordSecond(r)?RECORD_TWO_GUARDIAN_HITS:RECORD_GUARDIAN_MAX_HITS}
 function queueRecordTwo(now){
+ if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())return false;
  if(!recordStoryEnabled()||recordSecond()||mazeWave.interludeThree)return false;
  const old=recordState();if(old?.phase!=='done')return false;
  mazeWave.recordShopHistory??=[];mazeWave.recordShopHistory.push(old.shopIndex);
@@ -280,6 +281,7 @@ function updateRecordGuardianVictory(r,now){
  if(typeof saveRunProgress==='function')saveRunProgress(true);
 }
 function startInterludeThree(now){
+ if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())return false;
  if(mazeWave.interludeThree)return;
  mazeWave.interludeThree={startedAt:now,kids:0,cyclists:0};
  const i=initInterludeOne(now);if(i){i.rider=null;i.flurry=null;scheduleCyclist(i,now,true)}

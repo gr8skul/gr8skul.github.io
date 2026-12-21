@@ -22,6 +22,7 @@ function updateInterludeThree(now){
 }
 function sumonsterShopOverride(index){return sumonsterState()?.shopIndex===index?'music':null}
 function queueSumonster(now){
+ if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())return false;
  if(sumonsterState())return false;
  const b=mazeDot,shopIndex=Math.max(0,Math.floor((b.scroll+W-1)/BCB_SHOP_WIDTH)+1);
  const s=mazeWave.sumonster={phase:'waiting',shopIndex,midWorld:(shopIndex+.5)*BCB_SHOP_WIDTH,start:now,hits:0,music:[],attacks:[],particles:[]};
@@ -227,7 +228,9 @@ function updateSumonster(dt,now){
  if(s.phase==='glitch'&&now-s.glitchAt>=850)startSumGoblin(s,now);
  updateSumMusic(s,dt,now);updateSumGoblin(s,dt,now);
  if(s.phase==='victory'&&!goblin&&now>=Math.max(s.victoryAt+1800,s.retreat?.closeAt??0)){
-  delete s.observerWalk;s.phase='done';mazeWave.preludeFour={startedAt:now,kids:0,cyclists:0};
+  delete s.observerWalk;s.phase='done';
+  if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress()){mazeDot.walking=true;saveRunProgress(true);return false}
+  mazeWave.preludeFour={startedAt:now,kids:0,cyclists:0};
   mazeDot.walking=true;mazeDot.stride=0;delete mazeWave.sidewalkChild;scheduleSidewalkChild(now,true);
   if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;scheduleCyclist(mazeWave.interludeOne,now,true)}
   captureStoryRoundCheckpoint('prelude-4',now);saveRunProgress(true);return false;
