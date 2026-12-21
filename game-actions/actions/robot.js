@@ -57,7 +57,12 @@ function applyRobotNoteDamage(n,now){
   n.bossResolved=true;
   const full=robotBossGrowth(robot)>=YOUBOUGHT_MAX_SIZE-1e-9;
   // The hit that finishes growing him is a charge hit, not damage.
-  if(full&&n.type===0)robot.hits=Math.max(0,robot.hits-1);
+  if(full&&n.type===0){
+   robot.hits=Math.max(0,robot.hits-1);
+   // Each damaging hit discharges the boss back to his smallest size.
+   // Keep his feet fixed so the sprite, hitbox and blaster shrink together.
+   setYouBoughtBossSize(robot,YOUBOUGHT_MIN_SIZE);
+  }
   else if(!full)setYouBoughtBossSize(robot,robotBossGrowth(robot)+YOUBOUGHT_SIZE_GAIN);
   showHeavyEnemyHitPose(robot,now);
   if(robot.hits<=0)hitRobot(now);
