@@ -16,7 +16,7 @@ const RECORD_HANG_FLASH_MS=550,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
 // One hundred times an ordinary spider's health. Only successful note
 // impacts earn this optional victory; the existing Barbie route remains.
 const RECORD_TWO_GUARDIAN_HITS=300,RECORD_TWO_HEALTH_STEPS=8;
-const RECORD_TWO_MAX_DAMAGE_MULTIPLIER=8,RECORD_TWO_COUNTERATTACK_MS=8000;
+const RECORD_TWO_MAX_DAMAGE_MULTIPLIER=8,RECORD_TWO_COUNTERATTACK_MS=8000,RECORD_TWO_COUNTERATTACK_HITS=10;
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
 // indefinitely. A concurrent limit (not a wave-size limit) protects phones.
@@ -256,16 +256,17 @@ showSpiderHitPose=function(s,now){
 // ending. Ordinary spiders and the full Breast Defense use the existing
 // burst routine; a final sweep in the defense phase cannot trigger this.
 const recordOriginalSpiderBurst=burstSpider;
-burstSpider=function(s,now){
+burstSpider=function(s,now,noteKill=false){
  const r=recordState();
  if(s?.recordSuspended&&s.id===r?.hangingId&&s.hp<=0&&['wave','webHit'].includes(r.phase)){
   startRecordGuardianVictory(r,now);return;
  }
  noteRecordGroundEngagement(s,now);
- if(recordSecond(r)&&r.phase==='wave'&&s?.recordSpider&&!s.recordSuspended&&s.hp<=0){
+ if(noteKill&&recordSecond(r)&&r.phase==='wave'&&s?.recordSpider&&!s.recordSuspended&&s.hp<=0){
   // A direct kill, not a Breast Defense sweep, opens a counterattack
   // window. Ignoring the ground spiders never earns the damage bonus.
   r.counterattackUntil=now+RECORD_TWO_COUNTERATTACK_MS;
+  r.counterattackHits=RECORD_TWO_COUNTERATTACK_HITS;
  }
  return recordOriginalSpiderBurst(s,now);
 };
@@ -364,13 +365,19 @@ function updateRecordTwoPressure(r,now,guardian){
  if(!pending||!Number.isFinite(r.nextSpawnAt))resetRecordWaveBatch(r,now,r.wave-due);
  else r.spawned=Math.max(0,r.wave-due);
 }
-// Spodder Die 2 rewards counterattacking as the original wave pressure
-// builds. After a ground spider is defeated, more live spiders means
-// fewer shots against the guardian, but the bonus is bounded.
+// Only Spodder Die 2 has a renewable web shield. The first hit
+// triggers the original encounter, but thereafter a ground-spider note
+// kill exposes the guardian for at most ten impacts or eight seconds.
+function recordTwoVulnerable(r,now){
+ return r.phase==='wave'&&now<r.counterattackUntil&&r.counterattackHits>0;
+}
 function recordSpiderNoteDamage(s,base,now){
  const r=recordState();
- if(!s?.recordSuspended||!recordSecond(r)||s.id!==r.hangingId||!['webTarget','webHit','wave'].includes(r.phase))return base;
- if(r.phase!=='wave'||!(now<r.counterattackUntil))return base;
+ if(!s?.recordSuspended||!recordSecond(r)||s.id!==r.hangingId)return base;
+ if(r.phase==='webTarget')return base; // same opening trigger as chapter one
+ if(!recordTwoVulnerable(r,now))return 0;
+ if(!(base>0))return 0;
+ r.counterattackHits--;
  const visible=spiders.filter(a=>a!==s&&a.recordSpider&&!a.recordSuspended&&!a.recordIngress&&a.hp>0&&a.x>=0&&a.x<=W&&a.y>=0&&a.y<=H).length;
  return base*Math.min(RECORD_TWO_MAX_DAMAGE_MULTIPLIER,1+Math.floor(visible/2));
 }
@@ -502,7 +509,7 @@ function beginRecordRescue(now,attacker,manual=false){
  const r=recordState();
  if(r?.phase!=='wave'||(recordSecond(r)&&!manual))return false;
  delete r.observerWalk;
- if(recordSecond(r))delete r.counterattackUntil;
+ if(recordSecond(r)){delete r.counterattackUntil;delete r.counterattackHits;}
  // Collect visible children before switching to the protected rescue phase.
  if(typeof beginChildEvacuation==='function')beginChildEvacuation(now);
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);
@@ -785,9 +792,18 @@ function drawRecordWebAndHanging(now){
  if(!flashing&&Math.floor(now/155)%4===3)ctx.scale(-1,1);
  ctx.drawImage(art,-w/2,-h/2,w,h);
  ctx.restore();
+ // Existing web art doubles as a visible guard; the health bar turns
+ // gray while protected, and orange during the earned damage window.
+ const shielded=recordSecond(r)&&r.phase==='wave'&&!recordTwoVulnerable(r,now);
+ if(shielded){
+  for(const [u,v] of [[-.43,.43],[-.43,-.43],[0,0]]){
+   drawRecordSilk(x+u*w,y-h*.42,x+v*w,y+h*.42,3,.85,2);
+  }
+  for(const v of [-.24,0,.24])drawRecordSilk(x-w*.43,y+h*v,x+w*.43,y+h*v,5,.8,2);
+ }
  if(['webTarget','webHit','wave'].includes(r.phase)){
   const max=s.guardianMaxHits||recordGuardianMax(r);
-  drawEnemyHealthBar(x,Math.max(5,y-h/2-12),s.hp/max,76,'#ff9b62');
+  drawEnemyHealthBar(x,Math.max(5,y-h/2-12),s.hp/max,76,shielded?'#aeb0bb':'#ff9b62');
  }
 }
 

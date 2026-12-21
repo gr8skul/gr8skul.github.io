@@ -53,8 +53,9 @@ function selectBcbHomingEnemy(point){
 }
 function applySpiderNoteDamage(s,n,now){
  const damage=typeof recordSpiderNoteDamage==='function'?recordSpiderNoteDamage(s,n.spiderDamage,now):n.spiderDamage;
+ if(!(damage>0))return; // A shielded guardian consumes the note without taking damage.
  s.hp=Math.max(0,s.hp-damage);if(s.hp<1e-6)s.hp=0;
- showSpiderHitPose(s,now);if(s.hp<=0)burstSpider(s,now);
+ showSpiderHitPose(s,now);if(s.hp<=0)burstSpider(s,now,true);
 }
 function advanceBcbHomingNote(n,dt,now){
  // If the original enemy has been destroyed (or a saved mid-flight note
