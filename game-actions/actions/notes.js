@@ -51,6 +51,11 @@ function selectBcbHomingEnemy(point){
  }
  return selected;
 }
+function applySpiderNoteDamage(s,n,now){
+ const damage=typeof recordSpiderNoteDamage==='function'?recordSpiderNoteDamage(s,n.spiderDamage):n.spiderDamage;
+ s.hp=Math.max(0,s.hp-damage);if(s.hp<1e-6)s.hp=0;
+ showSpiderHitPose(s,now);if(s.hp<=0)burstSpider(s,now);
+}
 function advanceBcbHomingNote(n,dt,now){
  // If the original enemy has been destroyed (or a saved mid-flight note
  // was restored), retire the shot; never transfer it to a different target.
@@ -67,9 +72,7 @@ function advanceBcbHomingNote(n,dt,now){
  // The lock changes guidance, not damage or score. Only its selected enemy
  // is eligible for the impact; Barbie and intervening enemies are untouched.
  if(spider){
-  actor.hp=Math.max(0,actor.hp-n.spiderDamage);
-  if(actor.hp<1e-6)actor.hp=0;
-  showSpiderHitPose(actor,now);if(actor.hp<=0)burstSpider(actor,now);
+  applySpiderNoteDamage(actor,n,now);
  }else{
   const impact=()=>{
    if(actor===robot){
@@ -213,7 +216,7 @@ function updateAndDrawNotes(dt,now){
     if(typeof resolveRoadCarNote==='function'&&resolveRoadCarNote(n,startX,startY,now)){retireGameNote(i);continue}
     if(typeof resolveCyclistNoteHit==='function'&&resolveCyclistNoteHit(n,startX,startY,now)){retireGameNote(i);continue}
     if(!mazeActive&&freePlay)shrinkFartCloud(n,startX,startY,now);
-    let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(noteHitsActor(n,spider,spider.radius,startX,startY)){spider.hp=Math.max(0,spider.hp-n.spiderDamage);if(spider.hp<1e-6)spider.hp=0;showSpiderHitPose(spider,now);if(spider.hp<=0)burstSpider(spider,now);retireGameNote(i);hitSpider=true;break}}if(hitSpider)continue
+    let hitSpider=false;for(let j=spiders.length-1;j>=0;j--){const spider=spiders[j];if(noteHitsActor(n,spider,spider.radius,startX,startY)){applySpiderNoteDamage(spider,n,now);retireGameNote(i);hitSpider=true;break}}if(hitSpider)continue
     if(noteHitsPair(n,startX,startY,now)||(mazeActive&&mazeMode===WALK_SELECTION&&withBcbExtras(()=>noteHitsPair(n,startX,startY,now)))){
      retireGameNote(i);continue;
     }
