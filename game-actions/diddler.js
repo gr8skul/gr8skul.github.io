@@ -1,5 +1,5 @@
 'use strict';
-// This adapter loads only on diddler.html, after the normal BCB scripts.
+// Preload the duel on the story street; install its adapter only at the encounter.
 (()=>{
 const rules={pause:950,gsGoal:8,bossGoal:4,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
@@ -8,19 +8,19 @@ const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed;
 const strikeMs=680;
-const redFlightMs=850,noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs,redExitMs=1050;
-const lastJoyGrowMs=220,lastJoyBurstMs=1050,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+lastJoyBurstMs;
 const bossHitWindow=3000,bossFlinchMs=240;
 const quarterHitWindow=noteTypes[1].interval;
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
 let elf,duel;
+const integrated=gameShell.hasAttribute('data-bad-apple-intro');
 const storyRoute=new URLSearchParams(location.search).get('story')==='1';
+let artReady=false,installed=false,inStreet=false,restoreAdapter=null;
 let storyCarry=null,storyIntroPlayed=false;
 if(storyRoute){try{storyCarry=JSON.parse(sessionStorage.getItem('gr8skul.diddler-story')||'null')}catch{}}
 if(storyRoute){score.StoryCarry=0;actionPoints.StoryCarry=1;}
 function quitDiddlerStory(event){
- if(!storyRoute)return;event.stopImmediatePropagation();
+ if(!storyRoute||integrated)return;event.stopImmediatePropagation();
  try{localStorage.removeItem('gr8skul.bad-apple-seven-rescues-run');localStorage.removeItem('gr8skul.bad-apple-seven-rescues-run.barbie-checkpoint');sessionStorage.removeItem('gr8skul.diddler-story')}catch{}
  location.assign('/game-actions/game.html');
 }
@@ -51,122 +51,9 @@ function loadArt(url,rows,pair=false){
   art.src=url;
  });
 }
-arenaSaveKey=()=> 'gr8skul.diddler.sandbox';
-readMazeRun=()=>null;
-saveRunProgress=()=>{};
-showHiScoreEntry=()=>{};
-gameTitle=()=>title;
-const normalMenu=showGameMenu;
-showGameMenu=function(message,level,finished=false){
- normalMenu('',WALK_SELECTION,finished);
- document.title=title;
- gameMessage.textContent='';
- gameMessage.hidden=true;
- startButton.textContent=storyRoute&&finished?'Retry Round':'Start';
- const endQuit=document.getElementById('endQuit');if(endQuit)endQuit.hidden=!(storyRoute&&finished);
- hint.textContent='';
- hint.hidden=true;
-};
-startButton.addEventListener('click',()=>{hint.hidden=true;gameMessage.hidden=false});
-document.getElementById('quit').addEventListener('click',()=>{if(!quitControls.hidden)gameMessage.hidden=false});
-document.getElementById('bossRetry').onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
-const musicShop=new Image();
-musicShop.src='assets/scenery/shops/music.webp';
-drawBcbShops=function(){
- ctx.fillStyle='#351e2b';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
- if(musicShop.naturalWidth){
-  const width=Math.max(675,W*.74);
-  for(let i=-1;i<=1;i++)ctx.drawImage(musicShop,(W-width)/2+i*width,0,width+1,BCB_SHOP_HEIGHT);
-  ctx.fillStyle='#1e112b75';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
- }
-};
-startMazeWave=function(number,now){
- mazeWave={number:1,doors:[],arrivals:[]};
- bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
- hero.x=W*.19;hero.y=438-streetOffset(hero);
- mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0,bossHitDeadline:0};
- initFlock(duel,now);
- if(storyRoute){
-  score.StoryCarry=Math.max(0,Number(storyCarry?.total)||0);
-  if(storyCarry?.runId)hiScoreRunId=storyCarry.runId;
-  updateScore();
-  if(!storyIntroPlayed){
-   duel.phase='intro';duel.introAt=now;
-   mazeDot.x=mazeDot.worldX=-100;hero.x=-145;
-   mazeDot.walking=true;mazeDot.facing=1;setFacing(1,0);
-  }
- }
-};
-function updateStoryIntro(d,dt,now){
- const pace=145*dt;
- mazeDot.x=mazeDot.worldX=Math.min(W*.36,mazeDot.x+pace);
- hero.x=Math.min(W*.19,hero.x+pace);
- mazeDot.stride=(mazeDot.stride+pace*8)%1040;hero.phase+=pace*15/215;
- mazeDot.walking=true;
- if(!d.introShot&&mazeDot.x>=W*.16){
-  const {gx,gy}=spots();d.introShot=true;
-  d.shots=[{lane:0,red:true,born:now,x:gx,y:gy,vx:0,vy:0,until:now+7000}];
- }
- const n=d.shots[0];if(!n)return;
- const dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y,dist=Math.hypot(dx,dy),step=310*dt;
- if(dist<=step+12){
-  d.phase='live';d.shots=[];d.since=now;d.next=now+1200;d.prize=0;
-  mazeDot.walking=false;mazeDot.x=mazeDot.worldX=W*.36;hero.x=W*.19;hero.phase=0;
-  storyIntroPlayed=true;clearInputs();return;
- }
- n.x+=dx/dist*step;n.y+=dy/dist*step;
-}
-function expireBossHits(d,now){
- if(d.bossHits&&now>d.bossHitDeadline){
-  d.bossHits=0;d.bossHitDeadline=0;
- }
-}
-function interrupt(d,now){
- // Both input modes use the same three-hit interruption and flock recall.
- expireBossHits(d,now);
- d.bossFlinchAt=now;
- if(!d.bossHits)d.bossHitDeadline=now+bossHitWindow;
- d.bossHits=(d.bossHits||0)+1;
- if(d.bossHits<3)return;
- d.bossHits=0;d.bossHitDeadline=0;
- if(d.guard!=null){
-  recallFlock(d,now);
- }
- const delay=now+rules.pause-Math.max(now,d.pauseUntil);
- d.pauseUntil=now+rules.pause;
- d.next+=delay;
- for(const shot of d.queue)shot.at+=delay;
-}
-function end(message){
- duel.phase='done';notes.length=0;duel.shots=[];duel.queue=[];
- showGameMenu(message,WALK_SELECTION,true);
-}
 function spots(){
- const bossX=W*.81;
+ const bossX=duel?.phase==='approach'&&Number.isFinite(duel.bossWorld)?duel.bossWorld-mazeDot.scroll:W*(duel?.bossFraction??.81);
  return {bossX,gx:bossX-13,gy:257};
-}
-// Fixed arena with the normal street movement, including thumb clearance.
-scrollBom=function(){hero.x=Math.max(hero.x,stickClearance())};
-resizeWalkingTarget=function(ratio){
- hero.x=Math.max(27,Math.min(W-27,hero.x*ratio));
- mazeDot.x=mazeDot.worldX=mazeDot.x*ratio;
- if(duel){for(const n of duel.shots){n.x*=ratio;if(duel.desktop&&n.route){if(Number.isFinite(n.px))n.px*=ratio;n.vx*=ratio}}duel.width=W}
-};
-updateBarbieWalk=()=>{mazeDot.walking=false};
-progressMazeWave=resolveBcbPayoutHit=()=>{};
-const normalMove=move;
-move=dt=>{if(duel?.phase!=='intro'&&!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
-// Only held repeats use the half-note interval. Taps retain their timing.
-const manualTier=allowedNoteIndex,repeatFire=updateFireStick,normalFire=fire;
-let repeating=false;
-allowedNoteIndex=()=>repeating?1:manualTier();
-updateFireStick=now=>{
- if(duel?.finale||duel?.phase==='intro')return;
- repeating=true;
- try{repeatFire(now)}finally{repeating=false}
-};
-function shotBearing(){
- return Math.atan2(streetY(hero)-streetY(mazeDot),hero.x-mazeDot.x);
 }
 function initFlock(d,now){
  const count=24;
@@ -251,6 +138,172 @@ function drawFlock(d,now){
  }
  ctx.restore();
 }
+function drawSprite(sheet,index,x,y,height,turn){
+ ctx.save();ctx.translate(x,y);
+ ctx.rotate(turn);
+ ctx.drawImage(sheet,index%4*384,Math.floor(index/4)*512,384,512,-height*.375,-height,height*.75,height);ctx.restore();
+}
+function makeDuel(now){
+ const d={pauseUntil:0,prize:0,phase:'approach',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0,bossHitDeadline:0};
+ initFlock(d,now);return d;
+}
+function previewStreetDiddler(g,now){
+ if(!integrated||!artReady||g.phase!=='walkout'||!Number.isFinite(g.diddlerWorld))return;
+ if(!g.duel)g.duel=makeDuel(now);
+ duel=g.duel;duel.bossWorld=g.diddlerWorld;
+ const {bossX}=spots();
+ if(bossX < -200||bossX>W+200)return;
+ const pose=[0,1,2,3,2,1][Math.floor(Math.max(0,now-duel.since)/420)%6];
+ drawSprite(elf,pose,bossX,449,328,0);drawFlock(duel,now);
+}
+window.drawStreetDiddlerPreview=previewStreetDiddler;
+window.startStreetDiddler=function(g,now){
+ if(!integrated||!artReady)return false;
+ if(installed)return true;
+ const priorPhase=g.phase;
+ duel=g.duel??makeDuel(now);g.duel=duel;
+ if(priorPhase!=='diddler'||duel.phase==='approach'){
+  duel.bossFraction=(g.diddlerWorld-mazeDot.scroll)/W;duel.phase='intro';duel.introAt=now;duel.shots=[];duel.queue=[];delete duel.introShot;
+  delete duel.bossWorld;notes.length=0;
+  // Retry from this exact street scene, not from a new title screen.
+  g.phase='walkout';g.faded=true;captureStoryRoundCheckpoint('diddler',now);
+ }
+ g.phase='diddler';inStreet=true;installDiddler(true);
+ return true;
+};
+function installDiddler(street=false){
+ if(installed)return;installed=true;inStreet=street;
+ // Retain every main-game function for retry, quit and chapter selection.
+ const original={arenaSaveKey,readMazeRun,saveRunProgress,showHiScoreEntry,gameTitle,showGameMenu,drawBcbShops,startMazeWave,scrollBom,resizeWalkingTarget,updateBarbieWalk,progressMazeWave,resolveBcbPayoutHit,move,allowedNoteIndex,updateFireStick,fire,updateMazeDot,checkEnemyContact,updateSpider,updateGoblin,updateRobot,updateGoblinEffects,updateBcbExtras,mazeSegmentHitsDot,noteHitsPair,drawBomCast,beginLevel};
+ restoreAdapter=()=>{
+  ({arenaSaveKey,readMazeRun,saveRunProgress,showHiScoreEntry,gameTitle,showGameMenu,drawBcbShops,startMazeWave,scrollBom,resizeWalkingTarget,updateBarbieWalk,progressMazeWave,resolveBcbPayoutHit,move,allowedNoteIndex,updateFireStick,fire,updateMazeDot,checkEnemyContact,updateSpider,updateGoblin,updateRobot,updateGoblinEffects,updateBcbExtras,mazeSegmentHitsDot,noteHitsPair,drawBomCast,beginLevel}=original);
+  installed=false;inStreet=false;duel=null;
+ };
+ if(!street){
+ arenaSaveKey=()=> 'gr8skul.diddler.sandbox';
+readMazeRun=()=>null;
+saveRunProgress=()=>{};
+showHiScoreEntry=()=>{};
+gameTitle=()=>title;
+const normalMenu=showGameMenu;
+showGameMenu=function(message,level,finished=false){
+ normalMenu('',WALK_SELECTION,finished);
+ document.title=title;
+ gameMessage.textContent='';
+ gameMessage.hidden=true;
+ startButton.textContent=storyRoute&&finished?'Retry Round':'Start';
+ const endQuit=document.getElementById('endQuit');if(endQuit)endQuit.hidden=!(storyRoute&&finished);
+ if(hint){hint.textContent='';hint.hidden=true;}
+};
+startButton.addEventListener('click',()=>{if(hint)hint.hidden=true;gameMessage.hidden=false});
+document.getElementById('quit').addEventListener('click',()=>{if(!quitControls.hidden)gameMessage.hidden=false});
+const retry=document.getElementById('bossRetry');if(retry)retry.onclick=()=>{closePauseMenu();beginLevel(WALK_SELECTION)};
+const musicShop=new Image();
+musicShop.src='assets/scenery/shops/music.webp';
+drawBcbShops=function(){
+ ctx.fillStyle='#351e2b';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
+ if(musicShop.naturalWidth){
+  const width=Math.max(675,W*.74);
+  for(let i=-1;i<=1;i++)ctx.drawImage(musicShop,(W-width)/2+i*width,0,width+1,BCB_SHOP_HEIGHT);
+  ctx.fillStyle='#1e112b75';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
+ }
+};
+startMazeWave=function(number,now){
+ mazeWave={number:1,doors:[],arrivals:[]};
+ bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
+ hero.x=W*.19;hero.y=438-streetOffset(hero);
+ mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0,bossHitDeadline:0};
+ initFlock(duel,now);
+ if(storyRoute){
+  score.StoryCarry=Math.max(0,Number(storyCarry?.total)||0);
+  if(storyCarry?.runId)hiScoreRunId=storyCarry.runId;
+  updateScore();
+  if(!storyIntroPlayed){
+   duel.phase='intro';duel.introAt=now;
+   mazeDot.walking=false;mazeDot.facing=1;
+  }
+ }
+};
+ }else{
+  // Keep the main game's score/save/menu behavior and storefront renderer.
+  showGameMenu=function(...args){const result=original.showGameMenu(...args);restoreAdapter();return result};
+  beginLevel=function(...args){restoreAdapter();return original.beginLevel(...args)};
+ }
+function updateStoryIntro(d,dt,now){
+ // GS remains under player control. Barbie walks only under her normal
+ // sidewalk AI in the same field; the first heart note starts the duel.
+ if(inStreet)original.updateBarbieWalk(dt,now);
+ if(!d.introShot&&mazeDot.x>=0&&mazeDot.x<=W){
+  const {gx,gy}=spots();d.introShot=true;
+  d.shots=[{lane:0,red:true,born:now,x:gx,y:gy,vx:0,vy:0,until:now+7000}];
+ }
+ const n=d.shots[0];if(!n)return;
+ const dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y,dist=Math.hypot(dx,dy),step=310*dt;
+ if(dist<=step+12){
+  d.phase='live';d.shots=[];d.since=now;d.next=now+1200;d.prize=0;
+  stopBarbieWalk();storyIntroPlayed=true;
+  return;
+ }
+ n.x+=dx/dist*step;n.y+=dy/dist*step;
+}
+function expireBossHits(d,now){
+ if(d.bossHits&&now>d.bossHitDeadline){
+  d.bossHits=0;d.bossHitDeadline=0;
+ }
+}
+function interrupt(d,now){
+ // Both input modes use the same three-hit interruption and flock recall.
+ expireBossHits(d,now);
+ d.bossFlinchAt=now;
+ if(!d.bossHits)d.bossHitDeadline=now+bossHitWindow;
+ d.bossHits=(d.bossHits||0)+1;
+ if(d.bossHits<3)return;
+ d.bossHits=0;d.bossHitDeadline=0;
+ if(d.guard!=null){
+  recallFlock(d,now);
+ }
+ const delay=now+rules.pause-Math.max(now,d.pauseUntil);
+ d.pauseUntil=now+rules.pause;
+ d.next+=delay;
+ for(const shot of d.queue)shot.at+=delay;
+}
+function end(message){
+ duel.phase='done';notes.length=0;duel.shots=[];duel.queue=[];
+ if(inStreet&&duel.lost)prepareBarbieCheckpointRetry();
+ showGameMenu(message,WALK_SELECTION,true);
+}
+
+// Fixed arena with the normal street movement, including thumb clearance.
+scrollBom=function(){hero.x=Math.max(hero.x,stickClearance())};
+resizeWalkingTarget=function(ratio){
+ hero.x=Math.max(27,Math.min(W-27,hero.x*ratio));
+ mazeDot.x=mazeDot.x*ratio;mazeDot.worldX=mazeDot.scroll+mazeDot.x;
+ if(duel){for(const n of duel.shots){n.x*=ratio;if(duel.desktop&&n.route){if(Number.isFinite(n.px))n.px*=ratio;n.vx*=ratio}}duel.width=W}
+};
+updateBarbieWalk=()=>{mazeDot.walking=false};
+progressMazeWave=resolveBcbPayoutHit=()=>{};
+const normalMove=move;
+move=dt=>{if(!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
+// Only held repeats use the half-note interval. Taps retain their timing.
+const manualTier=allowedNoteIndex,repeatFire=updateFireStick,normalFire=fire;
+let repeating=false;
+allowedNoteIndex=()=>repeating?1:manualTier();
+updateFireStick=now=>{
+ if(duel?.finale||duel?.phase==='intro')return;
+ repeating=true;
+ try{repeatFire(now)}finally{repeating=false}
+};
+function shotBearing(){
+ return Math.atan2(streetY(hero)-streetY(mazeDot),hero.x-mazeDot.x);
+}
+
+
+
+
+
+
+
+
 function guarded(d,bearing){
  return d.guard!=null;
 }
@@ -284,120 +337,6 @@ fire=(...args)=>{
  if(fired)notes[notes.length-1].bearing=shotBearing();
  return fired;
 };
-function finishVolley(d,now,shot,x,y){
- // The last Joy point is gone, but GS stays alive to witness Barbie's reveal.
- clearInputs();whiteFlashUntil=strumUntil=0;hero.phase=0;
- setFacing(shot.x-hero.x,shot.y-streetY(hero));
- notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;d.quarterGroup=null;
- d.lastJoy={at:now,x:x/W,y,size:72*.74*shotScale(y),burst:makeLastJoyBurst()};
- hurtUntil=now+lastJoyHoldMs+100;
- d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+lastJoyHoldMs+250;
-}
-function rapidFire(d,dt,now){
- if(d.lastJoy){
-  // The whole arena holds until the nonfatal impact animation has finished.
-  if(now-d.lastJoy.at<lastJoyHoldMs)return;
-  d.lastJoy=null;hurtUntil=0;d.next=now+250;
- }
- if(d.remaining>0&&now>=d.next){
-  const {gx,gy}=spots();
-  d.shots.push({x:gx,y:gy,born:now,lane:0,red:true});
-  d.remaining--;d.next=now+155;
- }
- for(let i=d.shots.length-1;i>=0;i--){
-  const n=d.shots[i],dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y;
-  const dist=Math.hypot(dx,dy),step=dt*950;
-  if(dist<=step+18){
-   d.shots.splice(i,1);pull(1,now);
-   if(d.lost)return;
-  }else{n.x+=step*dx/dist;n.y+=step*dy/dist}
- }
-}
-function finisherTarget(){
- const height=2*arenaHalfHeight()*1.05*streetDepth(hero);
- return {height,x:hero.x,y:streetFeet(hero)-height/2};
-}
-function impactTremor(age,duration,amplitude){
- if(age<0||age>=duration)return {x:0,y:0,angle:0};
- const strength=Math.min(1,age/26,(duration-age)/26);
- return {x:amplitude*strength*Math.sin(age*.107),
-  y:amplitude*.48*strength*Math.sin(age*.151),
-  angle:.06*strength*Math.sin(age*.125)};
-}
-function drawRedImpactGlyph(x,y,size,angle,alpha=1){
- // The visible glyph fills about three quarters of its source tile.
- const h=size/.74;
- ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;
- ctx.drawImage(redNote,-h*.375,-h*.47,h*.75,h);
- ctx.restore();
-}
-function drawHeldRed(target,age){
- const jitter=impactTremor(age,noteShakeMs,13);
- drawRedImpactGlyph(target.x+jitter.x,target.y+jitter.y,target.height,jitter.angle,
-  age>=noteShakeMs?.76:1);
-}
-function drawExitingRed(target,age){
- const t=Math.max(0,age/redExitMs);
- if(t>=1)return;
- const {height,x:tx,y:ty}=target;
- drawRedImpactGlyph(tx-(tx+H*2.15)*t*t,ty+H*.76*t,height+(H*2.4-height)*t*t,.24*t);
-}
-function makeLastJoyBurst(){
- // Hundreds of tiny copies of the original red note, with varied size,
- // direction and lifetime. GS himself survives this particle burst.
- return Array.from({length:240},(_,i)=>{
-  const angle=i*2.39996+(Math.random()-.5)*.22,speed=75+Math.random()*375;
-  return {vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:620+Math.random()*430,
-   size:4+Math.random()*9,x:Math.cos(angle)*(2+Math.random()*13),y:Math.sin(angle)*(2+Math.random()*13)};
- });
-}
-function drawLastJoyBurst(a,target,age){
- if(age<0||age>=lastJoyBurstMs)return;
- const t=age/1000;
- ctx.save();
- for(const p of a.burst){
-  if(age>=p.life)continue;
-  const alpha=Math.max(0,1-age/p.life),w=p.size*.75,h=p.size;
-  const x=target.x+p.x+p.vx*t*(1-t*.22),y=target.y+p.y+p.vy*t*(1-t*.22)+52*t*t;
-  ctx.globalAlpha=alpha;
-  ctx.drawImage(redNote,x-w/2,y-h/2,w,h);
- }
- ctx.restore();
-}
-function drawLastJoyNote(d,now){
- const a=d.lastJoy,age=now-a.at,target=finisherTarget();
- if(age<lastJoyGrowMs){
-  // Grow the actual incoming note from its contact point to GS's full size.
-  const t=Math.max(0,age/lastJoyGrowMs),u=t*(2-t);
-  drawRedImpactGlyph(a.x*W+(target.x-a.x*W)*u,a.y+(target.y-a.y)*u,
-   a.size+(target.height-a.size)*u,0);
- }else if(age<lastJoyGrowMs+impactHoldMs)drawHeldRed(target,age-lastJoyGrowMs);
- else drawLastJoyBurst(a,target,age-lastJoyGrowMs-impactHoldMs);
-}
-function drawFinisher(d,now){
- if(d.launchAt==null||now<d.launchAt)return;
- const {gx,gy}=spots(),target=finisherTarget();
- const {height,x:tx,y:ty}=target;
- if(d.hitAt!=null&&d.impactTime==null)drawHeldRed(target,now-d.hitAt);
- else if(d.impactTime==null){
-  const t=Math.min(1,(now-d.launchAt)/redFlightMs);
-  drawRedImpactGlyph(gx+(tx-gx)*t,gy+(ty-gy)*t-152*Math.sin(Math.PI*t),
-   38+(height-38)*t*t,-.55*Math.sin(Math.PI*t));
- }else drawExitingRed(target,now-d.impactTime);
-}
-function explodeDuelPlayer(now){
- const {x,y}=finisherTarget();
- killPlayer(now,'duel');
- // Use the standard loss/death renderer, with a bigger, centered confetti burst.
- playerFragments.length=0;
- const colors=['#ffda73','#ff526d','#ff91d4','#fff8e7','#79c6bd','#72b9ff','#b7ef69'];
- for(let i=0;i<56;i++){
-  const a=i*2.39996+(Math.random()-.5)*.24,speed=90+Math.random()*295;
-  playerFragments.push({kind:'debris',x:x+(Math.random()-.5)*18,y:y+(Math.random()-.5)*18,
-   vx:Math.cos(a)*speed,vy:Math.sin(a)*speed-65,size:5+Math.random()*9,
-   life:.82+Math.random()*.55,color:colors[i%colors.length],angle:Math.random()*6,spin:(Math.random()-.5)*18});
- }
-}
 function pull(side,now){
  const d=duel,b=mazeDot;
  d.startLift=strikeLift(d,now);
@@ -416,34 +355,10 @@ function pull(side,now){
    side:b.x>=hx*W?1:-1,followSide:hero.x<=b.x?-1:1,
    duration:Math.max(2350,Math.abs(b.x-hx*W)*3+1600)};
  }
- if(d.lost){clearInputs();hero.phase=0;strumUntil=0;d.followAt=now+900}
+ if(d.lost){clearInputs();hero.phase=0;strumUntil=0;d.lossFromX=b.x/W;d.lossFromY=b.y;}
  d.shots=[];d.queue=[];d.contact=0;
 
  hurtUntil=whiteFlashUntil=0;
-}
-function chaseBarbie(d,dt,now,t){
- const b=mazeDot;
- if(now<d.followAt){
-  setFacing(b.x-hero.x,streetFeet(b)-streetFeet(hero));
-  return false;
- }
- // Pursue her trailing shoulder, then peel off to the original viewing spot.
- const finishX=spots().bossX-Math.min(205,W*.32);
- const x=Math.min(finishX,b.x-Math.min(110,W*.13));
- const trail=streetFeet(b)-42;
- const feet=trail+(H-68-trail)*Math.max(0,(t-.85)/.15);
- const dx=x-hero.x,dy=feet-streetFeet(hero),dist=Math.hypot(dx,dy);
- const step=Math.min(dist,dt*Math.max(260,W*.39));
- if(dist>.001){
-  setFacing(dx,dy);
-  hero.x+=dx*step/dist;
-  hero.y+=dy*step/dist;
-  hero.phase+=step*19/215;
- }
- if(t<1||dist>step+.001)return false;
- hero.x=finishX;hero.y=H-68-streetOffset(hero);
- hero.phase=0;setFacing(1,0);
- return true;
 }
 function circleWinner(d,dt,now){
  const b=mazeDot,w=d.win;
@@ -459,7 +374,7 @@ function circleWinner(d,dt,now){
  const x=t<.48?w.bx*W+(hx+side*span-w.bx*W)*approach:hx+side*span*Math.cos(angle);
  const feet=t<.48?w.by+(w.feet-w.by)*approach:w.feet+(endY-w.feet)*Math.sin(angle);
  const dx=x-b.x,dy=feet-streetFeet(b);
- b.x=b.worldX=x;b.y=feet-streetOffset(b);
+ b.x=x;b.worldX=b.scroll+x;b.y=feet-streetOffset(b);
  const distance=Math.hypot(dx,dy);
  w.travel=(w.travel||0)+distance;
  b.stride=w.travel*5%1040;b.walkStep=Math.floor(w.travel/29)%20;
@@ -498,11 +413,11 @@ function sequence(dt,now){
  else if(d.lost&&b.crossing){
   if(now-b.walkAt<strikeMs)return;
   const t=Math.min(1,(now-b.walkAt-strikeMs)/BCB_CROSS_MS);
-  b.x=b.worldX=W*(.36+.45*Math.min(1,t/.9));
-  b.y=bcbWalkY()+(H-115-bcbWalkY())*t;
+  b.x=W*(d.lossFromX+(spots().bossX/W-d.lossFromX)*Math.min(1,t/.9));b.worldX=b.scroll+b.x;
+  b.y=d.lossFromY+(H-115-d.lossFromY)*t;
   b.facing=1;b.stride=(now-b.walkAt)%1040;
   b.walkStep=Math.floor(t*20);
-  const ready=chaseBarbie(d,dt,now,t);
+  const ready=true;
   if(t===1){
    d.turn=0;
    if(ready){delete b.crossing;b.revealAt=now}
@@ -513,8 +428,7 @@ function sequence(dt,now){
   d.turn=elapsed<310?Math.floor(elapsed/155):Math.min(5,2+Math.floor(Math.max(0,elapsed-610)/155));
   if(d.turn===5&&!d.burst){d.burst=true;if(d.win)awardMazeBonus(now,b.bonusHitAt);
    else{
-    d.contact=now;d.launchAt=now+480;
-    hurtUntil=d.launchAt+redFlightMs+impactHoldMs+100;
+    d.contact=now;hurtUntil=0;
    }}
  }else updateBcbCycle(dt,now);
  b.walking=false;
@@ -525,24 +439,14 @@ function sequence(dt,now){
 
  }
  updateMazeAura(now);
- if(d.lost&&d.launchAt!=null&&!playerDead&&now>=d.launchAt+redFlightMs){
-  if(d.hitAt==null){
-   d.hitAt=now;clearInputs();notes.length=0;d.shots=[];d.queue=[];
-   hero.phase=0;hurtUntil=now+impactHoldMs+100;
-  }
-  // Hold the action for the note's vibration, then GS's hit-pose vibration.
-  if(now>=d.hitAt+impactHoldMs){
-   d.impactTime=now;
-   explodeDuelPlayer(now);
-  }
- }
+
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
  const d=duel;d.dt=dt;if(d.phase==='intro'){updateStoryIntro(d,dt,now);return}expireBossHits(d,now);settleQuarterHits(d,now);
- if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
+
  sequence(dt,now);
- if(!d.lost&&d.contact&&now-d.contact>=1800){end('Gr8skul wins!');return}
+ if(d.contact&&now-d.contact>=1800){end(d.lost?'Game over':'');return}
  if(bcbProtected()||playerDead){
   d.shots=[];d.queue=[];d.since+=dt*1000;d.next=now+900;
   return;
@@ -556,7 +460,7 @@ function redRoutePoint(route,t){
 }
 function makeRedRoute(n,target,side){
  // Opposing high/low bows are recalculated per volley, not straight lines
- // to the recipients. The final leg can still home in on a moving GS.
+ // to Barbie. The final leg homes in on her if she moves.
  const endX=Math.max(20,Math.min(W-20,target.x)),endY=Math.max(135,Math.min(H-16,streetY(target)));
  const dx=endX-n.x,clamp=x=>Math.max(20,Math.min(W-20,x))/W;
  const upper=side<0;
@@ -589,21 +493,18 @@ function advanceRedRoute(n,dt){
 }
 function launch(d,now){
  if(now>=d.next&&!d.queue.length){
-  // Alternate which recipient takes the high route every volley.
   if(d.desktop)d.routeSide=d.routeSide==null?(Math.random()<.5?-1:1):-d.routeSide;
-  // Keep the two seekers separated by at least one blocker.
   const choices=[0,1,2,3,4].filter(i=>now+i*rules.spacing-(d.lastRed??-Infinity)>=1700);
   const slot=choices[Math.floor(Math.random()*choices.length)]??4;
-  const slots=[0,1,2,3,4].filter(i=>Math.abs(i-slot)>=2);
-  const playerSlot=slots[Math.floor(Math.random()*slots.length)];
-  const blocks=[1,3,4];
-  const lanes=Array.from({length:5},(_,i)=>i===slot?0:i===playerSlot?2:blocks.shift());
+  const blocks=[1,3,4,1];
+  const lanes=Array.from({length:5},(_,i)=>i===slot?0:blocks.shift());
   d.queue=lanes.map((lane,i)=>({lane,at:now+i*rules.spacing}));
   d.next=now+rules.interval;
  }
  if(!d.queue.length||now<d.queue[0].at)return;
  const {lane}=d.queue.shift(),{gx,gy}=spots();
- const target=lane===0?mazeDot:lane===2?hero:null;
+ if(lane===2)return; // Discard legacy GS-targeted shots after resume.
+ const target=lane===0?mazeDot:null;
  const a=target?Math.atan2(streetY(target)-gy,gx-target.x):[0,-.68,0,.64,1.04][lane]+.18*Math.sin(now/530);
  if(!lane)d.lastRed=now;
  const shot={lane,red:!!target,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200};
@@ -622,7 +523,7 @@ function steer(n,dt,now,claimed){
   n.vx=dx*speed;n.vy=dy*speed;return;
  }
  if(now-n.born<180)return;
- let x=hero.x,y=streetY(hero),target,nearest=480;
+ let x,y,target,nearest=480;
  if(!n.red){
   for(const p of notes){
    if(claimed.has(p))continue;
@@ -635,6 +536,7 @@ function steer(n,dt,now,claimed){
    x=target.x+(target.dx||0)*lead;y=target.y+(target.dy||0)*lead;
   }else return;
  }
+ if(!target)return;
  const angle=Math.atan2(n.vy,n.vx),delta=Math.atan2(y-n.y,x-n.x)-angle;
  const limit=dt*(target?5.2:2.45),turn=Math.atan2(Math.sin(delta),Math.cos(delta));
  const heading=angle+Math.max(-limit,Math.min(limit,turn));
@@ -645,21 +547,14 @@ checkEnemyContact=function(now){
  if(!duel||duel.finale||duel.phase!=='live'||playerDead||!gameActive||bcbProtected())return;
  const d=duel,dt=d.dt||0,claimed=new Set();
  for(let i=d.shots.length-1;i>=0;i--){
-  const n=d.shots[i];steer(n,dt,now,claimed);
+  const n=d.shots[i];if(n.lane===2){d.shots.splice(i,1);continue}steer(n,dt,now,claimed);
   const x=n.x+n.vx*dt,y=n.y+n.vy*dt;
   if(now>n.until||x<-28||x>W+28){d.shots.splice(i,1);continue}
   // The ring also screens non-red boss notes; his red seekers alone pass it.
   if(!n.red&&swarmBlocks(d,n.x,n.y,x,y)){
    d.shots.splice(i,1);d.deflect=now+240;continue;
   }
-  if(n.lane===2&&arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
-   d.shots.splice(i,1);
-   if(now>=nextDamageAt){
-    loseJoy();updateLifeDisplay();
-    if(!life){finishVolley(d,now,n,x,y);return}
-    hurtUntil=now+650;nextDamageAt=now+900;
-   }
-  }else if(!n.lane&&hitsBarbie(n.x,n.y,x,y)){
+  if(!n.lane&&hitsBarbie(n.x,n.y,x,y)){
    d.shots.splice(i,1);pull(1,now);if(d.lost)return;
   }else{
    n.px=n.x;n.py=n.y;n.x=x;n.y=y;
@@ -702,11 +597,7 @@ noteHitsPair=function(n,x,y,now){
  interrupt(d,now);
  return true;
 };
-function drawSprite(sheet,index,x,y,height,turn){
- ctx.save();ctx.translate(x,y);
- ctx.rotate(turn);
- ctx.drawImage(sheet,index%4*384,Math.floor(index/4)*512,384,512,-height*.375,-height,height*.75,height);ctx.restore();
-}
+
 // Each pair represents one point on the existing tug-of-war. Both tracks
 // begin empty, and the artwork follows the signed score without an offset.
 function tallyCounts(prize){
@@ -791,11 +682,7 @@ drawBomCast=function(now){
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
    ctx.save();
-   const heldSince=d.lastJoy?d.lastJoy.at+lastJoyGrowMs:d.hitAt;
-   const jolt=actor===hero&&heldSince!=null&&d.impactTime==null?
-    impactTremor(now-heldSince-noteShakeMs,heroShakeMs,12):null;
-   ctx.translate(actor.x+(jolt?.x||0),feet+(jolt?.y||0));
-   if(jolt)ctx.rotate(jolt.angle);
+   ctx.translate(actor.x,feet);
    const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
    if(actor===hero)drawHero();else if(drawStrike(d,now)){ctx.restore();return}
    else if(d.lost&&now-mazeDot.walkAt>=strikeMs&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
@@ -807,15 +694,13 @@ drawBomCast=function(now){
   }]);
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
- if(d.lastJoy)drawLastJoyNote(d,now);
- else if(d.lost)drawFinisher(d,now);else drawMazeAura(now);
+ if(!d.lost)drawMazeAura(now);
  if(bcbProtected()||d.phase==='done')return;
  if(!d.finale)drawFlock(d,now);
  for(const n of d.shots){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
   ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
-  // The heart-shaped pink note is reserved for Barbie, in regular and
-  // forced final volleys alike. GS's seeking notes retain the red artwork.
+  // The heart-shaped pink note seeks Barbie; green notes intercept GS’s notes only.
   if(n.lane===0){
    const pulse=1+.06*Math.sin((now-n.born)/74),w=82*pulse,h=w*heartNote.height/heartNote.width;
    ctx.shadowColor='#ff3da9aa';ctx.shadowBlur=7;
@@ -836,14 +721,14 @@ drawBomCast=function(now){
  if(d.finale||d.phase==='intro')return;
  drawTally(d,now);
 };
-showGameMenu(title,WALK_SELECTION);
-startButton.disabled=true;
+}
+if(!integrated){installDiddler(false);if(storyRoute){gameMenu.hidden=true;titleStreet.hidden=true}else showGameMenu(title,WALK_SELECTION);startButton.disabled=true;}
 Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale.webp',2),loadArt('assets/diddler/defeat.webp',1,true),loadPng('assets/diddler/pink-heart-note.png?v=duel25'),
  loadPng('assets/diddler/tally-board.png?v=duel27'),
  loadPng('assets/diddler/tally-pair-gold.png?v=duel27'),
  loadPng('assets/diddler/tally-pair-red.png?v=duel27'),
  loadPng('assets/diddler/green-note.png?v=gr8-note1'),loadPng('assets/diddler/red-note.png?v=gr8-note1')]).then(images=>{
- [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed,greenNote,redNote]=images;startButton.disabled=false;
- if(storyRoute)beginLevel(WALK_SELECTION);
-}).catch(()=>{hint.hidden=false;hint.textContent='Boss artwork failed to load. Refresh to retry.'});
+ [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed,greenNote,redNote]=images;artReady=true;
+ if(!integrated){startButton.disabled=false;if(storyRoute)beginLevel(WALK_SELECTION)}
+}).catch(()=>{const status=hint||document.getElementById('startupStatus');if(status){status.hidden=false;status.textContent='Boss artwork failed to load. Refresh to retry.'}});
 })();

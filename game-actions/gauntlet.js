@@ -6,12 +6,13 @@ const rotaryPhoneArt=new Image();rotaryPhoneArt.src='assets/trophies/rotary-phon
 trophyArtwork.phone={name:'Rotary phone',width:142,height:104,image:rotaryPhoneArt};
 trophyPoints.phone=100;trophyCounts.phone=0;trophyTallyIds.phone='totalScore';trophyKinds.push('phone');
 score.BadApples=0;actionPoints.BadApples=100;
-let gauntletLeaving=false;
 function gauntletState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.gauntlet:null}
 function gauntletCombat(){return gauntletState()?.phase==='combat'}
 function gauntletLocked(){return false} // the barrage is a scrolling chase, not an arena
 function gauntletKissActive(){return !!gauntletState()?.kiss}
-function gauntletCutscene(){return gauntletKissActive()||['walkout','handoff'].includes(gauntletState()?.phase)}
+function gauntletPeaceful(){return ['walkout','handoff'].includes(gauntletState()?.phase)}
+function gauntletCutscene(){return gauntletKissActive()}
+function gauntletEnemyFade(now){const g=gauntletState();return gauntletPeaceful()?Math.max(0,1-(now-(g.walkAt??now))/950):1}
 function gauntletAutoBoost(now=gameNow()){return gauntletCombat()&&now<(gauntletState().autoUntil||0)}
 function roadPreludeFourState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.preludeFour:null}
 function recordPreludeFourSave(now,kind){
@@ -127,7 +128,7 @@ function gauntletAppleView(now){
  const depth=badAppleDepth(a.feet),size=BAD_APPLE_SPRITE_SIZE*depth;
  const punch=a.punch&&now<a.punch.endAt?a.punch:null;
  const frame=now<(a.hitUntil||0)?5:now<(a.attackUntil||0)?4:a.walking?Math.floor(a.walkClock/150)%4:1;
- return {...a,x:a.worldX-mazeDot.scroll,depth,size,frame,punchFrame:punch?(now<punch.strikeAt?0:now<punch.strikeAt+APPLE_PUNCH_STRIKE?1:2):null,retreatAlpha:1};
+ return {...a,x:a.worldX-mazeDot.scroll,depth,size,frame,punchFrame:punch?(now<punch.strikeAt?0:now<punch.strikeAt+APPLE_PUNCH_STRIKE?1:2):null,retreatAlpha:typeof gauntletEnemyFade==='function'?gauntletEnemyFade(now):1};
 }
 function spawnGauntletApple(g,now){
  const doors=youboughtNearbyDoors(hero.x+mazeDot.scroll).filter(d=>d.x>=70&&d.x<=W-70);
@@ -239,30 +240,35 @@ function updateGauntletBursts(g,dt){for(let i=g.bursts.length-1;i>=0;i--){const 
 function drawGauntletEffects(){
  const g=gauntletState();if(!g)return;
  for(const p of g.bursts){ctx.save();ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x-mazeDot.scroll,p.y,p.size,p.size);ctx.restore()}
- const a=gauntletAppleView(gameNow());if(a){ctx.fillStyle='#302331';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6,6);ctx.fillStyle='#b5f34a';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6*a.hp/BAD_APPLE_MAX_HITS,6)}
+ const a=gauntletAppleView(gameNow());if(a&&!gauntletPeaceful()){ctx.fillStyle='#302331';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6,6);ctx.fillStyle='#b5f34a';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6*a.hp/BAD_APPLE_MAX_HITS,6)}
 }
 function startGauntletWalkout(g,now){
- g.phase='walkout';g.walkAt=now;g.walkElapsed=0;g.apple=null;g.shots=[];g.appleAt=null;
- spiders=[];goblin=robot=null;robotRespawnAt=goblinRespawnAt=0;mazeWave.arrivals=[];mazeWave.doors=[];robotBolts.length=0;mazeGoblinSmokeShots.length=0;notes.length=0;
- mazeDot.walking=true;mazeDot.facing=1;clearInputs();captureStoryRoundCheckpoint('gauntlet-cleared',now);
+ // No arena transition: finish spawning, fade remaining enemies, and put
+ // the Diddler at a real world coordinate further down the same street.
+ g.phase='walkout';g.walkAt=now;g.faded=false;g.shots=[];g.appleAt=null;
+ g.diddlerWorld=mazeDot.scroll+W+Math.max(210,W*.30);
+ robotRespawnAt=goblinRespawnAt=0;mazeWave.arrivals=[];mazeWave.doors=[];
+ robotBolts.length=0;mazeGoblinSmokeShots.length=0;notes.length=0;
+ mazeDot.walking=true;captureStoryRoundCheckpoint('gauntlet-cleared',now);
 }
-function handoffDiddler(g,now){
- if(gauntletLeaving)return true;gauntletLeaving=true;
- g.phase='handoff';saveRunProgress(true);
- try{sessionStorage.setItem('gr8skul.diddler-story',JSON.stringify({score:{...score},trophies:{...trophyCounts},total:totalGameScore(),runId:hiScoreRunId}))}catch{}
- location.assign('/game-actions/diddler.html?story=1');return true;
+function updateGauntletWalkout(g,dt,now){
+ // Migrate checkpoints from the old timed page transition.
+ if(g.phase==='handoff'||!Number.isFinite(g.diddlerWorld))startGauntletWalkout(g,now);
+ updateBarbieWalk(dt,now);
+ if(!g.faded&&gauntletEnemyFade(now)<=0){
+  spiders=[];goblin=robot=null;g.apple=null;g.faded=true;
+ }
+ const x=g.diddlerWorld-mazeDot.scroll;
+ if(g.faded&&x<=W*.81&&typeof startStreetDiddler==='function'){
+  startStreetDiddler(g,now);
+ }
+ return true;
 }
 function updateGauntlet(dt,now){
  const g=gauntletState();if(!g)return false;
  updateGauntletBursts(g,dt);
- if(g.phase==='handoff')return handoffDiddler(g,now);
- if(g.phase==='walkout'){
-  g.walkElapsed=(g.walkElapsed||0)+dt;const advance=108*dt;
-  mazeDot.scroll+=advance;mazeDot.worldX+=advance;mazeDot.x=mazeDot.worldX-mazeDot.scroll;mazeDot.stride=(mazeDot.stride+advance*8)%1040;mazeDot.walking=true;
-  setFacing(1,0);hero.phase+=advance*15/215;
-  if(g.walkElapsed>=2.3)return handoffDiddler(g,now);
-  return true;
- }
+ if(gauntletPeaceful())return updateGauntletWalkout(g,dt,now);
+ if(g.phase==='diddler'){if(typeof startStreetDiddler==='function')startStreetDiddler(g,now);return true}
  if(g.phase!=='combat')return false;
  if(g.kiss){updateGauntletKiss(g,dt,now);return true}
  if(life!==2)delete g.kissPrimedAt;
