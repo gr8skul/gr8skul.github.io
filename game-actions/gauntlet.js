@@ -8,7 +8,7 @@ trophyPoints.phone=100;trophyCounts.phone=0;trophyTallyIds.phone='totalScore';tr
 score.BadApples=0;actionPoints.BadApples=100;
 function gauntletState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.gauntlet:null}
 function gauntletCombat(){return gauntletState()?.phase==='combat'}
-function gauntletLocked(){return false} // the barrage is a scrolling chase, not an arena
+function gauntletLocked(){const g=gauntletState();return !!g?.directDuel&&g.phase==='walkout'} // only direct duel entry locks while art loads
 function gauntletKissActive(){return !!gauntletState()?.kiss}
 function gauntletPeaceful(){return ['walkout','handoff'].includes(gauntletState()?.phase)}
 function gauntletCutscene(){return gauntletKissActive()}
@@ -255,7 +255,7 @@ function startGauntletWalkout(g,now){
 function updateGauntletWalkout(g,dt,now){
  // Migrate checkpoints from the old timed page transition.
  if(g.phase==='handoff'||!Number.isFinite(g.diddlerWorld))startGauntletWalkout(g,now);
- updateBarbieWalk(dt,now);
+ if(!g.directDuel)updateBarbieWalk(dt,now);
  if(!g.faded&&gauntletEnemyFade(now)<=0){
   spiders=[];goblin=robot=null;g.apple=null;g.faded=true;
  }
