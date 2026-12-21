@@ -5,7 +5,7 @@
 const youboughtGazerArt=new Image(),youboughtBurstArt=new Image();
 youboughtGazerArt.src='assets/characters/youbought/phone-gazer-sprites.png?v=gr8-youbought1';
 youboughtBurstArt.src='assets/effects/phone-eruption.png?v=gr8-youbought1';
-const YOUBOUGHT_FIRST_KIDS=4,YOUBOUGHT_FIRST_CYCLISTS=1,YOUBOUGHT_REPEAT_SAVES=4;
+const YOUBOUGHT_FIRST_SAVES=4,YOUBOUGHT_REPEAT_SAVES=4;
 const YOUBOUGHT_ERUPT_MS=1150,YOUBOUGHT_TRANSFORM_MS=260,YOUBOUGHT_COUPLE_DELAY=650,YOUBOUGHT_ENTER_MS=740,YOUBOUGHT_CLOSE_MS=420;
 const YOUBOUGHT_RESCUE_BURST_MS=1250;
 const YOUBOUGHT_CELL=400,YOUBOUGHT_ANCHOR_X=134,YOUBOUGHT_GROUND_Y=382,YOUBOUGHT_SIZE=184;
@@ -20,13 +20,12 @@ function youboughtStreetOpen(){const s=youboughtState();return !s||s.phase==='do
 function youboughtApproachActive(){return youboughtState()?.phase==='eruption'&&!youboughtState()?.barbieReady}
 function youboughtCutsceneActive(){return youboughtState()?.phase==='eruption'}
 function youboughtCameraLocked(){return ['eruption','combat','departure'].includes(youboughtState()?.phase)}
-// Old saves contained only an aggregate number: do not pretend those
-// rescues were a known mix of children and cyclists. Preserve existing
-// offered/finished encounters, but count new typed rescues accurately.
+// Preserve both aggregate and typed counts from older saves; any mix
+// of four unique salvations now qualifies for the offer.
 function youboughtInterludeCounts(now){
  const i=initInterludeOne(now);
  if(!i)return null;
- i.savedKids??=0;i.savedCyclists??=0;i.sinceOffer??=0;i.offerSerial??=0;
+ i.savedKids??=0;i.savedCyclists??=0;i.savedPeople??=i.savedKids+i.savedCyclists;i.sinceOffer??=0;i.offerSerial??=0;
  delete i.nextRoundAt;
  return i;
 }
@@ -43,7 +42,7 @@ function recordInterludeSave(now,kind){
  i.savedPeople=(i.savedPeople||0)+1;
  if(existing||i.offerSerial>0){
   if(++i.sinceOffer>=YOUBOUGHT_REPEAT_SAVES)prepareYouBoughtEncounter(now);
- }else if(i.savedKids>=YOUBOUGHT_FIRST_KIDS&&i.savedCyclists>=YOUBOUGHT_FIRST_CYCLISTS){
+ }else if(i.savedPeople>=YOUBOUGHT_FIRST_SAVES){
   prepareYouBoughtEncounter(now);
  }
 }
@@ -64,27 +63,17 @@ function youboughtNearestDoor(worldX){
 function prepareYouBoughtEncounter(now){
  if(!youboughtEnabled()||!youboughtStreetOpen())return false;
  const i=youboughtInterludeCounts(now);if(!i)return false;
- const scroll=mazeDot.scroll,heroWorld=hero.x+scroll;
- // Place the entire stationary sprite beyond the right edge of the
- // current camera, so GS discovers him by walking along the street.
+ const scroll=mazeDot.scroll;
+ // Place the stationary gazer just beyond the frame, not another shop away.
  const depthFraction=.12,depth=streetScaleAt(depthFraction,false);
- const firstWorld=scroll+W+YOUBOUGHT_SIZE*depth*YOUBOUGHT_ANCHOR_X/YOUBOUGHT_CELL+40;
- const preferred=firstWorld+90,candidates=[];
- const neighbors=typeof visibleStreetMusicians==='function'?visibleStreetMusicians(now).map(a=>a.worldX):[];
- for(const door of youboughtNearbyDoors(preferred)){
-  for(const offset of [118,190,262]){
-   const x=door.worldX-offset;
-   if(x<firstWorld||x>firstWorld+BCB_SHOP_WIDTH)continue;
-   if(youboughtNearestDoor(x)?.index!==door.index)continue;
-   const avoidBarbie=Math.max(0,125-Math.abs(x-mazeDot.worldX))*4;
-   const avoidHero=Math.max(0,115-Math.abs(x-heroWorld))*2;
-   const old=youboughtState(),avoidOld=old&&Math.abs(x-old.gazerWorld)<55?180:0;
-   const avoidNeighbors=neighbors.reduce((cost,n)=>cost+Math.max(0,100-Math.abs(x-n))*2,0);
-   candidates.push({x,cost:Math.abs(x-preferred)+avoidBarbie+avoidHero+avoidOld+avoidNeighbors+(offset-118)*.25});
-  }
- }
- candidates.sort((a,b)=>a.cost-b.cost);
- const worldX=candidates[0]?.x??preferred;
+ const firstWorld=scroll+W+YOUBOUGHT_SIZE*depth*YOUBOUGHT_ANCHOR_X/YOUBOUGHT_CELL+8;
+ // Preserve a clear sidewalk approach, but limit any doorway/alignment
+ // adjustment to a few steps. The victory route still finds the next door.
+ const neighbors=typeof visibleStreetMusicians==='function'?visibleStreetMusicians(now):[];
+ const roomForCouple=x=>youboughtNearestDoor(x)?.worldX-x>=65;
+ const clear=x=>roomForCouple(x)&&neighbors.every(m=>Math.abs(x-m.worldX)>m.size/2+YOUBOUGHT_SIZE*depth*.5)&&Math.abs(x-mazeDot.worldX)>100;
+ const candidates=[firstWorld,firstWorld+28,firstWorld+56,firstWorld+84,firstWorld+112];
+ const worldX=candidates.find(clear)??candidates.find(roomForCouple)??firstWorld;
  const serial=++i.offerSerial;i.sinceOffer=0;
  mazeWave.youbought={phase:'offered',offerId:serial,startedAt:now,gazerWorld:worldX,depthFraction:.12};
  return true;
@@ -384,7 +373,11 @@ function drawYouBoughtEruption(now){
 function updateYouBought(dt,now){
  if(!youboughtEnabled())return false;
  const i=youboughtInterludeCounts(now),s=youboughtState();
- if(!s)return false;
+ if(!s){
+  // A resumed interlude that already earned four rescues needs no fifth.
+  if(!mazeWave.interludeTwo&&!mazeWave.interludeThree&&!mazeWave.preludeFour&&i?.savedPeople>=YOUBOUGHT_FIRST_SAVES&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress()))prepareYouBoughtEncounter(now);
+  return false;
+ }
  if(['gazer','approach'].includes(s.phase)){
   s.phase='offered';s.offerId??=++i.offerSerial;i.offerSerial=Math.max(i.offerSerial,s.offerId);
   mazeDot.walking=true;

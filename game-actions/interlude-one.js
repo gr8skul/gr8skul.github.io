@@ -12,7 +12,7 @@ function interludeOneActive(){
   mazeWave?.recordEncounter?.phase==='done'&&!!mazeWave.appleIntro?.barbieUnlocked;
 }
 function interludeOneState(){return interludeOneActive()?mazeWave.interludeOne:null}
-function scheduleCyclist(s,now,first=false){s.nextAt=now+(mazeWave.interludeTwo?(first?500+Math.random()*500:1200+Math.random()*1000):(first?1000+Math.random()*1000:2400+Math.random()*1600))}
+function scheduleCyclist(s,now,first=false){s.nextAt=now+(first?250:450)+Math.random()*350}
 function initInterludeOne(now){
  if(!interludeOneActive())return null;
  if(!mazeWave.interludeOne){
@@ -53,6 +53,7 @@ function updateInterludeOne(now){
   return;
  }
  if(mazeWave.youbought&&!(typeof youboughtStreetOpen==='function'&&youboughtStreetOpen()))return;
+ if(typeof roadCarActive==='function'&&roadCarActive())return;
  if(s.nextAt==null)scheduleCyclist(s,now,true);
  if(now<s.nextAt||bcbProtected()||bcbSpawnsLocked())return;
  const facing=mazeWave.runDir<0&&mazeDot.scroll>90?1:-1;

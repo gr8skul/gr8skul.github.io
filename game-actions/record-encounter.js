@@ -46,7 +46,7 @@ function queueRecordTwo(now){
  const r=mazeWave.recordEncounter={chapter:2,phase:'waiting',shopIndex,start:now};
  r.doorWorld=shopDoor(shopIndex).x+b.scroll;r.saxWorld=recordTwoSaxWorld(r);
  r.midWorld=shopIndex*BCB_SHOP_WIDTH+BCB_SHOP_WIDTH/2;
- delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
+ delete mazeWave.sidewalkChild;delete mazeWave.sidewalkDepartures;delete mazeWave.nextSidewalkChildAt;if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
  captureStoryRoundCheckpoint('spodder-die-2',now);return true;
 }
 function recordTwoSaxWorld(r){

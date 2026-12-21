@@ -11,13 +11,11 @@ function sumonsterCombat(){return ['fight','glitch'].includes(sumonsterState()?.
 function recordInterludeThreeSave(now,kind){
  const s=interludeThreeState();if(!s||mazeWave.preludeFour||sumonsterState())return;
  if(kind==='kid')s.kids++;else if(kind==='cyclist')s.cyclists++;else return;
- if(s.car?.phase==='done'){
-  s.afterCar=(s.afterCar||0)+1;
-  if(s.afterCar>=2)queueSumonster(now);
- }else if(!s.car&&s.kids+s.cyclists>=4&&s.carDue==null)s.carDue=now+1600+Math.random()*2400;
+ if(s.car?.phase==='done')queueSumonster(now);
+ else if(!s.car&&s.kids+s.cyclists>=4){s.carDue=now;startRoadCar(now)}
 }
 function updateInterludeThree(now){
- const s=interludeThreeState();if(!s||sumonsterState()||s.car||s.carDue==null||now<s.carDue||bcbProtected())return;
+ const s=interludeThreeState();if(!s||sumonsterState()||s.car||s.carDue==null||bcbProtected())return;
  startRoadCar(now);
 }
 function sumonsterShopOverride(index){return sumonsterState()?.shopIndex===index?'music':null}
@@ -28,7 +26,7 @@ function queueSumonster(now){
  const s=mazeWave.sumonster={phase:'waiting',shopIndex,midWorld:(shopIndex+.5)*BCB_SHOP_WIDTH,start:now,hits:0,music:[],attacks:[],particles:[]};
  const door=shopDoor(shopIndex);s.doorWorld=door.x+b.scroll;
  s.trioWorld=s.midWorld-180;s.computerWorld=s.midWorld+170;
- delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;
+ delete mazeWave.sidewalkChild;delete mazeWave.sidewalkDepartures;delete mazeWave.nextSidewalkChildAt;
  if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
  captureStoryRoundCheckpoint('sumonster-approach',now);return true;
 }
