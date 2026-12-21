@@ -1549,9 +1549,10 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
 beginLevel=function(selection,keepRun=false,storyEntry=null){
  if(!isArenaMode(selection)){mazeActive=false;mazeMode=MAZE_SELECTION;fitArena();return mazeOriginal.beginLevel(selection,keepRun)}
  mazeMode=selection;
- clearBarbieCheckpoint(selection);
+ const practice=typeof storyFreePlayActive==='function'&&storyFreePlayActive();
+ if(!practice)clearBarbieCheckpoint(selection);
  clearInputs();pausedAt=null;pausedDuration=0;last=0;hudBolts=[];pointAwards.length=0;
- clearRunSave();try{localStorage.removeItem(arenaSaveKey())}catch{}hiScoreRunId=null;resetPlayer(false);mazeActive=true;
+ if(!practice){clearRunSave();try{localStorage.removeItem(arenaSaveKey())}catch{}}hiScoreRunId=null;resetPlayer(false);mazeActive=true;
  const now=gameNow();mazeStartRound(now);
  // The pause-only chapter selector may supply a main-story entry point.
  // Build the normal field first, then initialize that chapter before the
@@ -1802,6 +1803,7 @@ function updateBcbCycle(dt,now){
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
+ if(typeof freePlayChapterCompleted==='function'&&freePlayChapterCompleted())return;
  if(typeof badAppleOpening==='function'&&badAppleOpening()){
   clearPausedBcbEnemies();updateBadAppleOpening(dt,now);return;
  }
@@ -1851,6 +1853,7 @@ function readMazeRun(mode=mazeMode){
 // Keep the regular autosave and the immutable post-Apple checkpoint
 // separate. A checkpoint is only available in the main story game.
 function barbieCheckpointKey(mode=WALK_SELECTION){
+ if(typeof storyFreePlayActive==='function'&&storyFreePlayActive())return null;
  return mode===WALK_SELECTION&&gameShell.hasAttribute('data-bad-apple-intro')?arenaSaveKey(mode)+'.barbie-checkpoint':null;
 }
 function readBarbieCheckpoint(mode=WALK_SELECTION){
@@ -1952,6 +1955,7 @@ consumePlayer=function(...args){
 saveRunProgress=function(...args){
  if(!mazeActive)return mazeOriginal.saveRunProgress(...args);
  if(!gameActive||playerDead)return;
+ if(typeof storyFreePlayActive==='function'&&storyFreePlayActive()){storeFreePlayScore();return}
  try{localStorage.setItem(arenaSaveKey(),JSON.stringify(mazeRunSnapshot()))}catch{}
 };
 restoreRunProgress=function(saved){
@@ -2037,7 +2041,7 @@ restoreRunProgress=function(saved){
 };
 const mazeOriginalShowGameMenu=showGameMenu;
 showGameMenu=function(message,level,finished=false){
- if(finished&&mazeActive){try{localStorage.removeItem(arenaSaveKey())}catch{}}
+ if(finished&&mazeActive){if(typeof storyFreePlayActive==='function'&&storyFreePlayActive())storeFreePlayScore();else try{localStorage.removeItem(arenaSaveKey())}catch{}}
  mazeOriginalShowGameMenu(message,mazeActive?mazeMode:level,finished);
 };
 

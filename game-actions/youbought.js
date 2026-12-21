@@ -35,6 +35,7 @@ function recordInterludeSave(now,kind){
  if(mazeWave.preludeFour){if(typeof recordPreludeFourSave==='function')recordPreludeFourSave(now,kind);return}
  if(mazeWave.interludeThree){recordInterludeThreeSave(now,kind);return}
  if(mazeWave.interludeTwo){recordInterludeTwoSave(now,kind);return}
+ if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())return;
  const existing=youboughtState();
  if(!youboughtStreetOpen())return;
  const i=youboughtInterludeCounts(now);if(!i)return;

@@ -56,7 +56,7 @@ async function moderateHiScore(client,entry,remove){
 }
 
 let hiScoreOwnerAuthorized=false;
-function setHiScoreOwnerAuthorized(value){hiScoreOwnerAuthorized=value===true;const row=document.getElementById('storyLevelRow');if(row)row.hidden=!hiScoreOwnerAuthorized}
+function setHiScoreOwnerAuthorized(value){hiScoreOwnerAuthorized=value===true;const row=document.getElementById('storyLevelRow');if(row)row.hidden=!hiScoreOwnerAuthorized||(typeof storyFreePlayActive==='function'&&storyFreePlayActive())}
 async function loadHiScores(){
  setHiScoreOwnerAuthorized(false);
  const request=++leaderboardLoad;
@@ -98,7 +98,8 @@ async function loadHiScores(){
 
 async function showHiScoreEntry(finished,onlyIfQualified=false){
  const score=totalGameScore();
- const run=finished&&(!onlyIfQualified||score>0)?{id:(hiScoreRunId??=crypto.randomUUID()),score}:null;
+ const practice=typeof storyFreePlayActive==='function'&&storyFreePlayActive();
+ const run=!practice&&finished&&(!onlyIfQualified||score>0)?{id:(hiScoreRunId??=crypto.randomUUID()),score}:null;
  finishedRun=run;
  hiScoreEntry.hidden=!run||onlyIfQualified;
  hiScoreResult.textContent='';
