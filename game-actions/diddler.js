@@ -355,7 +355,7 @@ function pull(side,now){
    side:b.x>=hx*W?1:-1,followSide:hero.x<=b.x?-1:1,
    duration:Math.max(2350,Math.abs(b.x-hx*W)*3+1600)};
  }
- if(d.lost){clearInputs();hero.phase=0;strumUntil=0;d.lossFromX=b.x/W;d.lossFromY=b.y;}
+ if(d.lost){d.finale=true;clearInputs();hero.phase=0;strumUntil=0;d.lossFromX=b.x/W;d.lossFromY=b.y;}
  d.shots=[];d.queue=[];d.contact=0;
 
  hurtUntil=whiteFlashUntil=0;
@@ -407,6 +407,51 @@ function circleWinner(d,dt,now){
   }
  }
 }
+// The final strike is separate from live combat and its projectile queue.
+// It can hit GS only after Barbie's losing reveal has finished.
+function startDiddlerLossStrike(d,now){
+ const {gx,gy}=spots(),distance=Math.hypot(hero.x-gx,streetY(hero)-gy);
+ d.contact=0;
+ d.lossStrike={born:now,travelMs:Math.max(500,Math.min(2000,distance/420*1000))};
+}
+function updateDiddlerLossStrike(d,now){
+ const s=d.lossStrike;if(!s||s.impactAt!=null||now<s.born+s.travelMs)return;
+ s.impactAt=now;d.contact=now;hero.phase=0;hurtUntil=0;
+ // Keep the duel's loss/checkpoint lifecycle, rather than invoking the
+ // ordinary player's death/sweep route. The burst is local to this scene.
+ const colors=['#ffda73','#f66d58','#ff4180','#e7b66e','#f4f0df','#79c6bd'];
+ s.fragments=Array.from({length:108},(_,i)=>{
+  const angle=i*2.39996+Math.random()*.35,speed=85+Math.random()*230;
+  return {vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-105,
+   size:4+Math.random()*11,life:.8+Math.random()*.85,angle:Math.random()*6,spin:(Math.random()-.5)*13,
+   color:colors[i%colors.length],note:i%3===0};
+ });
+}
+function drawDiddlerLossStrike(d,now){
+ const s=d.lossStrike;if(!s)return;
+ const {gx,gy}=spots(),x=hero.x,y=streetY(hero);
+ if(s.impactAt==null){
+  const t=Math.max(0,Math.min(1,(now-s.born)/s.travelMs)),px=gx+(x-gx)*t,py=gy+(y-gy)*t;
+  ctx.save();ctx.translate(px,py);const k=shotScale(py);ctx.scale(k,k);
+  ctx.shadowColor='#ff142e80';ctx.shadowBlur=12;
+  ctx.drawImage(redNote,-27,-36,54,72);ctx.restore();return;
+ }
+ const age=Math.max(0,(now-s.impactAt)/1000),depth=streetDepth(hero);
+ // GS is removed at impact; red-note fragments and confetti scatter
+ // from his exact depth-scaled location, with no slide or flattened pose.
+ if(age<.24){
+  ctx.save();ctx.globalAlpha=1-age/.24;ctx.strokeStyle='#ffd597';ctx.lineWidth=5*depth;ctx.beginPath();ctx.arc(x,y,(16+age*250)*depth,0,Math.PI*2);ctx.stroke();ctx.restore();
+ }
+ for(const p of s.fragments||[]){
+  if(age>=p.life)continue;
+  ctx.save();ctx.globalAlpha=Math.min(1,(p.life-age)*4);
+  ctx.translate(x+p.vx*age*depth,y+(p.vy*age+100*age*age)*depth);
+  ctx.rotate(p.angle+p.spin*age);const size=p.size*depth;
+  if(p.note)ctx.drawImage(redNote,-size/2,-size*.66,size,size*1.32);
+  else {ctx.fillStyle=p.color;ctx.fillRect(-size/2,-size/2,size,size*.6)}
+  ctx.restore();
+ }
+}
 function sequence(dt,now){
  const d=duel,b=mazeDot;
  if(d.win&&b.crossing)circleWinner(d,dt,now);
@@ -426,10 +471,10 @@ function sequence(dt,now){
   if(d.win)setFacing(0,1);else setFacing(1,0);
   const elapsed=now-b.revealAt;
   d.turn=elapsed<310?Math.floor(elapsed/155):Math.min(5,2+Math.floor(Math.max(0,elapsed-610)/155));
-  if(d.turn===5&&!d.burst){d.burst=true;if(d.win)awardMazeBonus(now,b.bonusHitAt);
-   else{
-    d.contact=now;hurtUntil=0;
-   }}
+  if(d.turn===5){
+   if(d.win&&!d.burst){d.burst=true;awardMazeBonus(now,b.bonusHitAt)}
+   else if(d.lost&&!d.lossStrike){d.burst=true;startDiddlerLossStrike(d,now)}
+  }
  }else updateBcbCycle(dt,now);
  b.walking=false;
  if(b.auraStart!=null){
@@ -446,8 +491,9 @@ updateMazeDot=function(dt,now){
  const d=duel;d.dt=dt;if(d.phase==='intro'){updateStoryIntro(d,dt,now);return}expireBossHits(d,now);settleQuarterHits(d,now);
 
  sequence(dt,now);
- if(d.contact&&now-d.contact>=1800){end(d.lost?'Game over':'');return}
- if(bcbProtected()||playerDead){
+ if(d.lost)updateDiddlerLossStrike(d,now);
+ if(d.contact&&now>=d.contact+1800){end(d.lost?'Game over':'');return}
+ if(d.lost||bcbProtected()||playerDead){
   d.shots=[];d.queue=[];d.since+=dt*1000;d.next=now+900;
   return;
  }
@@ -671,7 +717,7 @@ drawBomCast=function(now){
  const reacting=!d.contact&&hitAge>=0&&hitAge<bossFlinchMs;
  const cast=[
   [449,()=>{
-   if(d.lost&&d.contact)drawSprite(finale,6,bossX,449,328,0);
+   if(d.lost&&d.lossStrike)drawSprite(finale,6,bossX,449,328,0);
    else if(reacting){
     const kick=1-hitAge/bossFlinchMs;
     drawSprite(elf,hitAge<120?6:4,bossX+8*kick*Math.sin(hitAge*.08),449,328,-.055*kick);
@@ -679,6 +725,7 @@ drawBomCast=function(now){
   }],
  ];
  for(const actor of [hero,mazeDot]){
+  if(actor===hero&&d.lossStrike?.impactAt!=null)continue;
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
    ctx.save();
@@ -695,6 +742,7 @@ drawBomCast=function(now){
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
  if(!d.lost)drawMazeAura(now);
+ if(d.lost)drawDiddlerLossStrike(d,now);
  if(bcbProtected()||d.phase==='done')return;
  if(!d.finale)drawFlock(d,now);
  for(const n of d.shots){
