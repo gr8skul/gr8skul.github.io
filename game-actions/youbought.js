@@ -89,6 +89,29 @@ function prepareYouBoughtEncounter(now){
  mazeWave.youbought={phase:'offered',offerId:serial,startedAt:now,gazerWorld:worldX,depthFraction:.12};
  return true;
 }
+// Direct Free Play entry should reveal the gazer immediately if there is
+// space, without hiding the saxophonist or any other sidewalk performer.
+function placeFreePlayGazer(now){
+ const a=youboughtGazerView(now);if(!a)return;
+ const scroll=mazeDot.scroll,left=a.x-a.left,right=a.right-a.x,pad=16;
+ const sax=recordSaxView(now),blocked=[];
+ if(sax){
+  const ratio=recordSaxArt.naturalHeight?recordSaxArt.naturalWidth/recordSaxArt.naturalHeight:1.25;
+  blocked.push({x:sax.x,half:sax.size*Math.max(1,ratio)/2});
+ }
+ for(const m of visibleStreetMusicians(now))blocked.push({x:m.x,half:m.size/2});
+ // Also keep a comfortable distance from the two playable characters.
+ blocked.push({x:mazeDot.x,half:62},{x:hero.x,half:48});
+ const preferred=W*.72,lo=left+pad,hi=W-right-pad;
+ if(hi<lo)return;
+ const marks=[Math.max(lo,Math.min(hi,preferred)),hi];
+ for(let x=lo;x<=hi;x+=4)marks.push(x);
+ marks.sort((a,b)=>Math.abs(a-preferred)-Math.abs(b-preferred));
+ const clear=marks.find(x=>blocked.every(m=>x+right+pad<=m.x-m.half||x-left-pad>=m.x+m.half));
+ // On a crowded/narrow viewport, keep the original offscreen entrance
+ // rather than stacking actors. GS can discover him by walking forward.
+ if(clear!==undefined)a.s.gazerWorld=scroll+clear;
+}
 function shiftYouBoughtCamera(delta){
  if(!delta)return;
  shiftBcbEnemies(delta);

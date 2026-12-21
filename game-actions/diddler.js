@@ -163,7 +163,7 @@ window.startStreetDiddler=function(g,now){
  const priorPhase=g.phase;
  duel=g.duel??makeDuel(now);g.duel=duel;
  if(priorPhase!=='diddler'||duel.phase==='approach'){
-  duel.bossFraction=(g.diddlerWorld-mazeDot.scroll)/W;duel.phase='intro';duel.introAt=now;duel.shots=[];duel.queue=[];delete duel.introShot;
+  duel.bossFraction=(g.diddlerWorld-mazeDot.scroll)/W;duel.fixedIntroBarbie=!!g.directDuel;duel.phase='intro';duel.introAt=now;duel.shots=[];duel.queue=[];delete duel.introShot;
   delete duel.bossWorld;notes.length=0;
   // Retry from this exact street scene, not from a new title screen.
   g.phase='walkout';g.faded=true;captureStoryRoundCheckpoint('diddler',now);
@@ -232,7 +232,7 @@ startMazeWave=function(number,now){
 function updateStoryIntro(d,dt,now){
  // GS remains under player control. Barbie walks only under her normal
  // sidewalk AI in the same field; the first heart note starts the duel.
- if(inStreet)original.updateBarbieWalk(dt,now);
+ if(inStreet&&!d.fixedIntroBarbie)original.updateBarbieWalk(dt,now);
  if(!d.introShot&&mazeDot.x>=0&&mazeDot.x<=W){
   const {gx,gy}=spots();d.introShot=true;
   d.shots=[{lane:0,red:true,born:now,x:gx,y:gy,vx:0,vy:0,until:now+7000}];

@@ -42,8 +42,14 @@ function startStoryFreePlay(id){
    if(stage.enter)stage.enter(now);
    // Selecting these encounters skips the preceding rescue count/walk.
    // The phone strike and the opening love note remain actual gameplay.
-   if(id==='youbought'&&mazeWave.youbought)mazeWave.youbought.gazerWorld=mazeDot.scroll+W*.72;
-   if(id==='diddler'&&mazeWave.gauntlet){const g=mazeWave.gauntlet;g.diddlerWorld=mazeDot.scroll+W*.8;g.faded=true}
+   if(id==='youbought'&&mazeWave.youbought)placeFreePlayGazer(now);
+   if(id==='diddler'&&mazeWave.gauntlet){
+    const g=mazeWave.gauntlet;g.diddlerWorld=mazeDot.scroll+W*.8;g.faded=true;g.directDuel=true;
+    // Match the original standalone duel's visible starting marks.
+    hero.x=W*.19;hero.y=438-streetOffset(hero);hero.phase=0;
+    mazeDot.x=W*.36;mazeDot.worldX=mazeDot.scroll+mazeDot.x;
+    mazeDot.y=bcbWalkY();mazeDot.facing=1;stopBarbieWalk();
+   }
    updateScore();
   });
  }finally{freePlayInitializing=false}
