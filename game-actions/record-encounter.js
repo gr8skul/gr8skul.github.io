@@ -15,7 +15,8 @@ const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRA
 const RECORD_HANG_FLASH_MS=550,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
 // One hundred times an ordinary spider's health. Only successful note
 // impacts earn this optional victory; the existing Barbie route remains.
-const RECORD_TWO_GUARDIAN_HITS=24,RECORD_TWO_HEALTH_STEPS=8;
+const RECORD_TWO_GUARDIAN_HITS=300,RECORD_TWO_HEALTH_STEPS=8;
+const RECORD_TWO_MAX_DAMAGE_MULTIPLIER=8,RECORD_TWO_COUNTERATTACK_MS=8000;
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
 // indefinitely. A concurrent limit (not a wave-size limit) protects phones.
@@ -203,7 +204,13 @@ function ensureRecordHangingSpider(r){
  }else if(s.guardianMaxHits!==recordGuardianMax(r)){
   // Older saves treated the guardian as invulnerable with ordinary HP.
   // Upgrade them once, without resetting damage in current-version saves.
-  s.guardianMaxHits=recordGuardianMax(r);s.hp=recordGuardianMax(r);
+  const max=recordGuardianMax(r);
+  // Only chapter two's previous 24-HP version needs proportional migration.
+  // The chapter-one legacy upgrade is intentionally unchanged.
+  if(recordSecond(r)&&s.guardianMaxHits===24&&Number.isFinite(s.hp)){
+   s.hp=recordClamp(s.hp/24,0,1)*max;
+  }else s.hp=max;
+  s.guardianMaxHits=max;
  }
  return s;
 }
@@ -255,6 +262,11 @@ burstSpider=function(s,now){
   startRecordGuardianVictory(r,now);return;
  }
  noteRecordGroundEngagement(s,now);
+ if(recordSecond(r)&&r.phase==='wave'&&s?.recordSpider&&!s.recordSuspended&&s.hp<=0){
+  // A direct kill, not a Breast Defense sweep, opens a counterattack
+  // window. Ignoring the ground spiders never earns the damage bonus.
+  r.counterattackUntil=now+RECORD_TWO_COUNTERATTACK_MS;
+ }
  return recordOriginalSpiderBurst(s,now);
 };
 function startRecordGuardianVictory(r,now){
@@ -352,14 +364,15 @@ function updateRecordTwoPressure(r,now,guardian){
  if(!pending||!Number.isFinite(r.nextSpawnAt))resetRecordWaveBatch(r,now,r.wave-due);
  else r.spawned=Math.max(0,r.wave-due);
 }
-// More active spiders means fewer actual shots needed against the guardian.
-// Only note impacts in chapter two use this multiplier; pulses, ordinary
-// spiders and the original chapter-one guardian retain their damage rules.
-function recordSpiderNoteDamage(s,base){
+// Spodder Die 2 rewards counterattacking as the original wave pressure
+// builds. After a ground spider is defeated, more live spiders means
+// fewer shots against the guardian, but the bonus is bounded.
+function recordSpiderNoteDamage(s,base,now){
  const r=recordState();
  if(!s?.recordSuspended||!recordSecond(r)||s.id!==r.hangingId||!['webTarget','webHit','wave'].includes(r.phase))return base;
- const visible=spiders.filter(a=>a!==s&&!a.recordSuspended&&a.hp>0&&a.x>=0&&a.x<=W&&a.y>=0&&a.y<=H).length;
- return base*(1+visible);
+ if(r.phase!=='wave'||!(now<r.counterattackUntil))return base;
+ const visible=spiders.filter(a=>a!==s&&a.recordSpider&&!a.recordSuspended&&!a.recordIngress&&a.hp>0&&a.x>=0&&a.x<=W&&a.y>=0&&a.y<=H).length;
+ return base*Math.min(RECORD_TWO_MAX_DAMAGE_MULTIPLIER,1+Math.floor(visible/2));
 }
 function updateRecordWave(r,now){
  // Restore the guardian for older in-progress wave saves, too.
@@ -489,6 +502,7 @@ function beginRecordRescue(now,attacker,manual=false){
  const r=recordState();
  if(r?.phase!=='wave'||(recordSecond(r)&&!manual))return false;
  delete r.observerWalk;
+ if(recordSecond(r))delete r.counterattackUntil;
  // Collect visible children before switching to the protected rescue phase.
  if(typeof beginChildEvacuation==='function')beginChildEvacuation(now);
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);

@@ -52,7 +52,7 @@ function selectBcbHomingEnemy(point){
  return selected;
 }
 function applySpiderNoteDamage(s,n,now){
- const damage=typeof recordSpiderNoteDamage==='function'?recordSpiderNoteDamage(s,n.spiderDamage):n.spiderDamage;
+ const damage=typeof recordSpiderNoteDamage==='function'?recordSpiderNoteDamage(s,n.spiderDamage,now):n.spiderDamage;
  s.hp=Math.max(0,s.hp-damage);if(s.hp<1e-6)s.hp=0;
  showSpiderHitPose(s,now);if(s.hp<=0)burstSpider(s,now);
 }
