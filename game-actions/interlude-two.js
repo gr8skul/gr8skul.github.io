@@ -13,9 +13,8 @@ function roadCarOnRun(){return roadCarActive()}
 function roadCarLocked(){return false}
 function shiftRoadCarCamera(dx,resize=false){
  const c=roadCarState();if(!c||!roadCarActive())return;
- // Keep road-space coordinates while chasing. The friendly car keeps a
- // steady visible pass even when GS runs faster than its cruising speed.
- if(resize||c.phase!=='happy'||c.dir*dx<=0)c.x-=dx;
+ // Both versions travel through road space; a restored car is not held in view.
+ c.x-=dx;
  for(const p of c.particles)p.x-=dx;
 }
 function startInterludeTwo(now){
@@ -29,13 +28,13 @@ function startInterludeTwo(now){
 function recordInterludeTwoSave(now,kind){
  const s=interludeTwoState();if(!s||s.car)return;
  if(kind==='kid')s.kids++;else if(kind==='cyclist')s.cyclists++;else return;
- if(s.kids>=3&&s.cyclists>=1)startRoadCar(now);
+ if(s.kids+s.cyclists>=4)startRoadCar(now);
 }
 function roadDepth(){return Math.max(.12,Math.min(.94,(streetFeet(hero)-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT)))}
 function startRoadCar(now){
  const s=roadCarOwner();if(!s||s.car)return;
  const appearance=roadCarAppearance();
- s.car={phase:'attack',appearance,hits:0,happyPasses:0,dir:-1,x:W+ROAD_CAR_WIDTH*.7,depth:roadDepth(),bornAt:now,passAt:now,particles:[]};
+ s.car={phase:'attack',appearance,hits:0,happyPasses:0,dir:-1,x:W+ROAD_CAR_WIDTH*streetScaleAt(roadDepth(),false)*.5+8,depth:roadDepth(),bornAt:now,passAt:now,particles:[]};
  // Keep the interlude's existing checkpoint, world position and gait.
  saveRunProgress(true);
 }
@@ -74,14 +73,19 @@ function resolveRoadCarNote(n,x0,y0,now){
   const x=x0+dx*j/steps,y=y0+dy*j/steps;
   if(Math.abs(x-a.x)>a.w*.46||y<a.feet-a.h*.72||y>a.feet-a.h*.035)continue;
   a.c.hitAt=now;roadBurst(a.c,now,true,{x,y});
-  if(++a.c.hits>=ROAD_CAR_HITS){a.c.phase='happy';a.c.bornAt=now;a.c.happyPasses=0;roadBurst(a.c,now,true)}
+  if(++a.c.hits>=ROAD_CAR_HITS){a.c.phase='happy';a.c.bornAt=now;a.c.dir=-1;a.c.happyPasses=0;roadBurst(a.c,now,true)}
   return true;
  }
  return false;
 }
 function updateRoadCar(dt,now){
- const c=roadCarState();if(!c)return false;
- if(c.phase==='done'){if(typeof resetFreePlayCar==='function'&&resetFreePlayCar(roadCarOwner()))return false;if(roadCarAppearance()===3&&typeof startGauntlet==='function')startGauntlet(now);else if(roadCarAppearance()===1&&typeof queueRecordTwo==='function')queueRecordTwo(now);return false}
+ const c=roadCarState();if(!c){
+  // Earlier saves may already have four rescues but lack the former
+  // required child/cyclist mix. Do not demand another rescue on resume.
+  const owner=roadCarOwner();if(owner&&(owner.kids||0)+(owner.cyclists||0)>=4&&!bcbProtected())startRoadCar(now);
+  return false;
+ }
+ if(c.phase==='done'){if(typeof resetFreePlayCar==='function'&&resetFreePlayCar(roadCarOwner()))return false;if(roadCarAppearance()===3&&typeof startGauntlet==='function')startGauntlet(now);else if(roadCarAppearance()===2&&typeof queueSumonster==='function')queueSumonster(now);else if(roadCarAppearance()===1&&typeof queueRecordTwo==='function')queueRecordTwo(now);return false}
  if(c.phase==='crash')return true; // death animation advances the departing car
  if(bcbProtected()||mazeDot.auraStart!=null)return false;
  const a=roadCarView(now),oldX=c.x,appearance=c.appearance??roadCarAppearance();roadParticles(c,dt);
@@ -102,16 +106,14 @@ function updateRoadCar(dt,now){
    c.dir=1;c.x=-a.w*.7;c.passAt=now;c.depth=roadDepth();
   }
  }else{
-  c.x+=c.dir*98*a.depth*dt;
-  if((c.dir<0&&c.x<-a.w*.6)||(c.dir>0&&c.x>W+a.w*.6)){
-   // If conversion happened while traveling left, finish that partial
-   // approach, then do the two celebratory passes: right and finally left.
-   if(c.dir>0){c.happyPasses=1;c.dir=-1;c.x=W+a.w*.62;c.bornAt=now;return false}
-   if(!c.happyPasses){c.dir=1;c.x=-a.w*.62;c.bornAt=now;return false}
-   c.happyPasses=2;c.phase='done';c.particles=[];mazeDot.walking=true;
+  // Conversion is the payoff, not another chase. Immediately drive left
+  // out of the scene, including an old save mid-celebratory pass.
+  c.dir=-1;c.x-=Math.max(400*a.depth,W*.65)*dt;
+  if(c.x<-a.w*.6){
+   c.happyPasses=1;c.phase='done';c.particles=[];mazeDot.walking=true;
    if(typeof resetFreePlayCar==='function'&&resetFreePlayCar(roadCarOwner())){saveRunProgress(true);return false}
    if(appearance===3&&typeof startGauntlet==='function'){startGauntlet(now);saveRunProgress(true);return true}
-   if(appearance===2){interludeThreeState().afterCar=0;captureStoryRoundCheckpoint('interlude-3-after-car',now)}else if(typeof queueRecordTwo==='function')queueRecordTwo(now);saveRunProgress(true);return false
+   if(appearance===2&&typeof queueSumonster==='function')queueSumonster(now);else if(appearance===1&&typeof queueRecordTwo==='function')queueRecordTwo(now);saveRunProgress(true);return false
   }
  }
  return false;

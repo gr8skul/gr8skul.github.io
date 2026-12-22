@@ -57,9 +57,9 @@ function sidewalkChildView(seed,c,now,scroll){
  const feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*c.depthFraction;
  const depth=streetScaleAt(c.depthFraction,false),size=type.size*depth;
  const interlude=mazeWave?.recordEncounter?.phase==='done';
- const frameMs=interlude?(mazeWave.interludeTwo?(c.phone?125:90):(c.phone?160:105)):(c.phone?300:175);
+ const frameMs=interlude?(c.phone?110:90):(c.phone?300:175);
  const stride=(c.phone?.17:type.stride)*size;
- const worldX=c.startX+c.facing*Math.max(0,now-c.changedAt)*stride/(4*frameMs);
+ const worldX=c.startX+c.facing*Math.max(0,now-c.changedAt)*(interlude&&c.phone?Math.max(stride/(4*frameMs),.10*depth):stride/(4*frameMs));
  return childExitView({type,index:c.index,seed,phone:c.phone,worldX,x:worldX-scroll,feet,depth,size,
   frameMs,phase:-c.changedAt,notePeriod:850,notePhase:c.index*179,facing:c.facing,changedAt:c.changedAt},now,scroll);
 }
@@ -69,12 +69,18 @@ function activeStoryMusician(index){
 }
 function scheduleSidewalkChild(now,first=false){
  const fast=mazeWave.recordEncounter?.phase==='done';
- mazeWave.nextSidewalkChildAt=now+(fast?(mazeWave.interludeTwo?(first?400:800)+Math.random()*700:(first?800:1500)+Math.random()*1000):(first?9000+Math.random()*7000:15000+Math.random()*12000));
+ if(first)delete mazeWave.sidewalkDepartures;
+ mazeWave.nextSidewalkChildAt=now+(fast?(first?150:250)+Math.random()*250:(first?9000+Math.random()*7000:15000+Math.random()*12000));
 }
 function updateSidewalkChild(now){
  if(!bcbGentleStreet()||bcbSpawnsLocked())return;
  const w=mazeWave,c=w.sidewalkChild;
+ if(w.sidewalkDepartures)w.sidewalkDepartures=w.sidewalkDepartures.filter(child=>{const a=sidewalkChildView(w.musicianSeed,child,now,mazeDot.scroll);return a.x+a.size/2>=-24&&a.x-a.size/2<=W+24});
  if(c){
+  // A rescued child keeps walking and playing, without holding up the next rescue.
+  if(!c.phone&&w.recordEncounter?.phase==='done'){
+   (w.sidewalkDepartures??=[]).push(c);delete w.sidewalkChild;scheduleSidewalkChild(now);return;
+  }
   const a=sidewalkChildView(w.musicianSeed,c,now,mazeDot.scroll);
   const visible=a.x+a.size/2>=0&&a.x-a.size/2<=W;
   if(visible)c.seen=true;
@@ -83,6 +89,7 @@ function updateSidewalkChild(now){
   }
   return;
  }
+ if(typeof roadCarActive==='function'&&roadCarActive())return;
  if(w.nextSidewalkChildAt==null)scheduleSidewalkChild(now,true);
  if(now<w.nextSidewalkChildAt)return;
  // Start ahead of the prevailing travel direction, outside the frame.
@@ -127,13 +134,14 @@ function advanceChildEvacuation(now){
  for(const a of phase.actors){
   if(a.index<APPLE_ARENA_LAST)mazeWave.dismissedMusicians[a.index]=true;
   else if(mazeWave.sidewalkChild?.index===a.index){delete mazeWave.sidewalkChild;scheduleSidewalkChild(now)}
+  else if(mazeWave.sidewalkDepartures)mazeWave.sidewalkDepartures=mazeWave.sidewalkDepartures.filter(c=>c.index!==a.index);
  }
  delete mazeWave.childEvacuation;
  return true;
 }
 function streetMusicianAt(seed,index,now,scroll){
- const child=mazeWave?.sidewalkChild;
- if(child?.index===index)return sidewalkChildView(seed,child,now,scroll);
+ const child=mazeWave?.sidewalkChild?.index===index?mazeWave.sidewalkChild:mazeWave?.sidewalkDepartures?.find(c=>c.index===index);
+ if(child)return sidewalkChildView(seed,child,now,scroll);
  const r=musicianRandom(musicianMix(seed,index+1009));
  const type=musicianTypeForSlot(seed,index);
  const layout=typeof badAppleStreetEnabled==='function'&&badAppleStreetEnabled();
@@ -205,6 +213,7 @@ function visibleStreetMusicians(now){
   }else{
    for(let i=APPLE_ARENA_FIRST;i<APPLE_ARENA_LAST;i++)if(!mazeWave.dismissedMusicians?.[i])indexes.add(i);
    if(bcbGentleStreet()&&mazeWave.sidewalkChild)indexes.add(mazeWave.sidewalkChild.index);
+   if(bcbGentleStreet()&&mazeWave.recordEncounter?.phase==='done')for(const child of mazeWave.sidewalkDepartures??[])indexes.add(child.index);
   }
  }else{
   const first=Math.max(0,Math.floor((scroll-190)/STREET_MUSICIAN_SPACING)-1);

@@ -25,7 +25,7 @@ function startGauntlet(now){
  if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())return false;
  if(gauntletState())return false;
  mazeWave.gauntlet={phase:'combat',startedAt:now,wave:0,defenses:0,kissRescues:0,shots:[],bursts:[],nextWaveAt:now+500};
- delete mazeWave.sidewalkChild;delete mazeWave.nextSidewalkChildAt;
+ delete mazeWave.sidewalkChild;delete mazeWave.sidewalkDepartures;delete mazeWave.nextSidewalkChildAt;
  if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
  mazeWave.arrivals=[];mazeWave.doors=[];mazeWave.nextDoor=0;delete mazeWave.extra;
  spiders=[];robot=goblin=null;robotRespawnAt=goblinRespawnAt=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;
