@@ -50,6 +50,7 @@ function scaleMazePositions(ratio){
  if(typeof resizeRecordEncounter==='function'&&resizeRecordEncounter(ratio))return;
  if(typeof resizeYouBoughtArena==='function'&&resizeYouBoughtArena(ratio))return;
  if(typeof resizeSumonsterArena==='function'&&resizeSumonsterArena(ratio))return;
+ if(typeof resizeFactoryArena==='function'&&resizeFactoryArena(ratio))return;
  const oldScroll=mazeDot.scroll;resizeWalkingTarget(ratio);
  if(typeof shiftRoadCarCamera==='function')shiftRoadCarCamera(mazeDot.scroll-oldScroll,true);
  for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[])]){
@@ -1218,7 +1219,7 @@ function drawBomCast(now){
  if(!kiss&&barbieStreetPresent()&&!bcbForegroundBarbie()&&mazeDot.x>=-100&&mazeDot.x<=W+100){
   // The second record-shop fight's observer is behind the ground cast.
   // Separate draw order from the actual feet anchor used by perspective.
-  add(mazeDot,()=>drawMazeGirl(now),typeof recordTwoObserverActive==='function'&&recordTwoObserverActive()?BCB_SHOP_HEIGHT-15:undefined);
+  add(mazeDot,()=>drawMazeGirl(now),typeof recordObserverActive==='function'&&recordObserverActive()?BCB_SHOP_HEIGHT-15:undefined);
  }
  cast.sort((a,b)=>(a.sortFeet??a.feet)-(b.sortFeet??b.feet));
  for(const {a,feet,draw} of cast){
@@ -1408,7 +1409,7 @@ const bcbOriginalRewardUpdate=updateRoundClearEffects,bcbOriginalRewardDraw=draw
 updateRoundClearEffects=function(dt,now){bcbOriginalRewardUpdate(dt,now);updateBcbRewards(now)};
 // The celebration is a foreground performance, not a normal depth-sorted
 // pedestrian. Render her once, after all world trophies and combat effects.
-function bcbForegroundBarbie(){return !(typeof gauntletState==='function'&&gauntletState()?.phase==='diddler')&&bcbRewardMode()&&bcbProtected()&&!(typeof gauntletKissActive==='function'&&gauntletKissActive())&&!(typeof recordTwoObserverActive==='function'&&recordTwoObserverActive())&&!(typeof recordObserverWalking==='function'&&recordObserverWalking())&&!(typeof sumonsterObserverWalking==='function'&&sumonsterObserverWalking())&&!(typeof recordApproachActive==='function'&&recordApproachActive())&&!(typeof youboughtApproachActive==='function'&&youboughtApproachActive())}
+function bcbForegroundBarbie(){return !(typeof gauntletState==='function'&&gauntletState()?.phase==='diddler')&&bcbRewardMode()&&bcbProtected()&&!(typeof gauntletKissActive==='function'&&gauntletKissActive())&&!(typeof recordObserverActive==='function'&&recordObserverActive())&&!(typeof recordObserverWalking==='function'&&recordObserverWalking())&&!(typeof sumonsterObserverWalking==='function'&&sumonsterObserverWalking())&&!(typeof recordApproachActive==='function'&&recordApproachActive())&&!(typeof youboughtApproachActive==='function'&&youboughtApproachActive())}
 function drawBcbForegroundBarbie(now){
  if(!bcbForegroundBarbie()||mazeDot.x < -100||mazeDot.x > W+100)return;
  const feet=streetFeet(mazeDot),k=streetDepth(mazeDot);
@@ -1733,6 +1734,11 @@ function liftMazeGirl(now){
  if(playerDead||bcbProtected()||(typeof gauntletKissActive==='function'&&gauntletKissActive())||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){
   if(life!==1)b.rescueUntil=0;
+  // YouBought's charge mechanic must work from the first shot, even at
+  // full Joy. The special ring charges growth, not robot HP.
+  if(life>=1&&chargeYouBoughtFromBreast(robot,now)&&life>=7){
+   b.rings.push({start:now,duration:820,worldX:b.worldX});return;
+  }
   if(life<1||life>=7||(life===1&&typeof recordWaveActive==='function'&&recordWaveActive()&&!(typeof recordSecond==='function'&&recordSecond())))return;
   if(life===1&&typeof factoryActive==='function'&&factoryActive())return;
   if(life>1){

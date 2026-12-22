@@ -33,11 +33,12 @@ function recordApproachActive(){return false} // legacy callers: there is no scr
 function recordWaveActive(){return recordState()?.phase==='wave'}
 function recordRescueActive(){return ['help','defense'].includes(recordState()?.phase)}
 function recordCameraLocked(){return recordWaveActive()||recordRescueActive()||['webIntro','webTarget','webHit','guardianWin'].includes(recordState()?.phase)}
-function recordCutsceneActive(){return recordRescueActive()||['webIntro','webHit','guardianWin'].includes(recordState()?.phase)}
+function recordCutsceneActive(){return recordRescueActive()||['webIntro','guardianWin'].includes(recordState()?.phase)}
 function recordShopOverride(index){return recordState()?.shopIndex===index||mazeWave?.recordShopHistory?.includes(index)?'records':null}
 function recordSecond(r=recordState()){return r?.chapter===2}
 // During chapter two Barbie watches from the wall-side edge of the sidewalk.
-function recordTwoObserverActive(r=recordState()){return recordSecond(r)&&['webIntro','webTarget','webHit','wave','guardianWin'].includes(r.phase)}
+function recordObserverActive(r=recordState()){return !!r&&['webIntro','webTarget','webHit','wave','guardianWin'].includes(r.phase)}
+function recordTwoObserverActive(r=recordState()){return recordSecond(r)&&recordObserverActive(r)}
 function recordTwoAutoBoost(){const r=recordState();return recordSecond(r)&&r.phase==='wave'&&!!r.kissBoost}
 function recordTwoFlowDelay(r,ms){return ms/(r.kissBoost?RECORD_TWO_FLOW_MULTIPLIER:1)}
 function recordTwoFrozenNow(r,now){return r.kiss?.startedAt??now}
@@ -285,7 +286,7 @@ function updateRecordWebIntro(r,now){
   const s=ensureRecordHangingSpider(r);
   const t=recordEase(recordClamp((age-RECORD_SAX_CAPTURE_MS)/RECORD_HANG_DESCENT_MS,0,1));
   s.x=recordHangingWorld(r)-mazeDot.scroll;s.y=-75+(targetY+75)*t;s.phase=age/95;
-  if(t>=1){r.phase='webTarget';r.targetAt=now;notes.length=0;clearInputs()}
+  if(t>=1){r.phase='webTarget';r.targetAt=now;notes.length=0}
   return;
  }
  positionRecordGuardian(r,now);
@@ -301,7 +302,7 @@ function triggerRecordHangingSpiderHit(s,now){
  if(!s?.recordSuspended||!r||r.hangingId!==s.id)return false;
  if(r.phase==='webTarget'){
   r.phase='webHit';r.hangingHitAt=now;s.flashUntil=now+RECORD_HANG_FLASH_MS;
-  clearInputs();hero.phase=0;
+  // Keep GS responsive while the hit flashes and the first door opens.
  }else if(r.phase==='wave'&&now>=s.flashUntil)s.flashUntil=now+SPIDER_HIT_FRAME_MS*3;
  // Regular and desktop guided notes both keep their actual HP damage.
  // The shared burst hook below resolves the alternate victory.
