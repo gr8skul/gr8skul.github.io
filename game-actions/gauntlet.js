@@ -322,7 +322,7 @@ function updateGauntletWalkout(g,dt,now){
  if(g.phase==='handoff'||!Number.isFinite(g.diddlerWorld))startGauntletWalkout(g,now);
  if(!g.directDuel)updateBarbieWalk(dt,now);
  const x=g.diddlerWorld-mazeDot.scroll;
- if(x<=W*.81&&typeof startStreetDiddler==='function')startStreetDiddler(g,now);
+ if((g.directDuel||x<=W*.65)&&typeof startStreetDiddler==='function')startStreetDiddler(g,now);
  return true;
 }
 // Use elapsed gameplay-clock time at normal and low frame rates. A
