@@ -16,8 +16,9 @@ const APPLE_HIT_RECOIL_MS=300,APPLE_HIT_RECOIL_DISTANCE=64,APPLE_HIT_SHOT_DELAY=
 const APPLE_BLOCK_RECOIL_MS=165,APPLE_BLOCK_RECOIL_DISTANCE=24,APPLE_BLOCK_SHOT_DELAY=215;
 // Slow only active arena locomotion; leave recoil, entrance, retreat and weapon timing intact.
 const APPLE_MOVE_SCALE=.75,APPLE_DODGE_SPEED=260*APPLE_MOVE_SCALE,APPLE_DODGE_TRAVEL=APPLE_DODGE_SPEED*.23;
-const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Image();
+const badAppleBeamArt=new Image(),badAppleBeamAltArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Image();
 badAppleBeamArt.src='assets/effects/apple-flaming-phone.png?v=gr8-phone-flame1';
+badAppleBeamAltArt.src='assets/effects/apple-flaming-phone-2.png?v=gr8-factory-eruption1';
 badAppleZapArt.src='assets/effects/apple-zap.png?v=gr8-apple2';
 gsPhoneArt.src='assets/characters/player/guitarist-phone.png?v=gr8-apple2';
 const victoryEntranceArt=new Image(),victoryKissArt=new Image(),victoryLogoArt=new Image();
@@ -831,7 +832,9 @@ function drawBadAppleShots(now){
   ctx.save();ctx.translate(x,shot.y);ctx.rotate(shot.angle);
   ctx.globalAlpha=.88+.12*pulse;ctx.shadowColor='#bfff47';ctx.shadowBlur=(15+8*pulse)*shot.depth;
   // The phone leads the green flame trail; its center follows the existing hit point.
-  ctx.drawImage(badAppleBeamArt,-w*.73,-h/2,w,h);
+  const alternate=Math.floor(Math.max(0,now-shot.start)/100)%2===1;
+  const art=alternate&&badAppleBeamAltArt.complete&&badAppleBeamAltArt.naturalWidth?badAppleBeamAltArt:badAppleBeamArt;
+  ctx.drawImage(art,-w*.73,-h/2,w,h);
   ctx.restore();
  }
 }

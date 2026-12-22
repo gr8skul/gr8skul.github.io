@@ -1,6 +1,7 @@
 'use strict';
 // One scripted street rescue, separate from the ordinary Gauntlet roster.
-const FACTORY_AT_MS=180000,FACTORY_FLOOD_MS=14500,FACTORY_FLOOD_LIMIT=16,FACTORY_SWEEP_MS=4500;
+const FACTORY_AT_MS=120000,FACTORY_FLOOD_MS=14500,FACTORY_FLOOD_LIMIT=34,FACTORY_SWEEP_MS=5200;
+const FACTORY_SPAWN_MS=170,FACTORY_DOOR_BATCH=3,FACTORY_NOTE_MS=75;
 function factoryState(){return typeof gauntletState==='function'?gauntletState()?.factory:null}
 function factoryActive(){return ['flood','sweep','heal'].includes(factoryState()?.phase)}
 function factoryJoyFloor(){return factoryActive()?1:0}
@@ -63,17 +64,29 @@ function factoryFlood(g,f,dt,now){
  for(const d of f.doors){
   if(d.spawned||now<d.start+380)continue;
   d.spawned=true;
-  if(spiders.length<FACTORY_FLOOD_LIMIT&&!factoryIsShop(d.index))factorySpawnSpider(shopDoor(d.index).x,BCB_SHOP_HEIGHT+8-19);
+  if(!factoryIsShop(d.index)){
+   const x=shopDoor(d.index).x;
+   for(let j=0;j<(d.count??1)&&spiders.length<FACTORY_FLOOD_LIMIT;j++)
+    factorySpawnSpider(x+(j-1)*18,BCB_SHOP_HEIGHT-11+j*19);
+  }
  }
  f.doors=f.doors.filter(d=>now<d.start+1200);
  if(now>=f.nextSpawnAt){
-  f.nextSpawnAt=now+420;
+  f.nextSpawnAt=now+FACTORY_SPAWN_MS;
   const i=f.spawnSerial++,side=i%2?1:-1;
-  const pending=f.doors.filter(d=>!d.spawned).length;
+  const pending=f.doors.filter(d=>!d.spawned).reduce((n,d)=>n+(d.count??1),0);
   if(spiders.length+pending<FACTORY_FLOOD_LIMIT){
    const candidates=factoryEnemyDoors(f).filter(d=>!f.doors.some(q=>q.index===d.index));
-   if(i%3===0&&candidates.length)f.doors.push({index:candidates[0].index,start:now,spawned:false});
-   else factorySpawnSpider(side>0?W+45:-45,BCB_SHOP_HEIGHT+20+(i%5)*35,side);
+   let slots=FACTORY_FLOOD_LIMIT-spiders.length-pending;
+   if(i%2===0&&candidates.length){
+    const count=Math.min(FACTORY_DOOR_BATCH,slots);
+    f.doors.push({index:candidates[0].index,start:now,spawned:false,count});slots-=count;
+   }
+   // Both edges keep spilling spiders into the street even while doors open.
+   for(let j=0;j<Math.min(2,slots);j++){
+    const edge=j===0?side:-side;
+    factorySpawnSpider(edge>0?W+45:-45,BCB_SHOP_HEIGHT+20+((i+j*2)%5)*35,edge);
+   }
   }
   // The other normal enemies join again if GS defeats them in the flood.
   if(i%3===1&&!robot)factorySpawnHeavy(g,now,'robot',side>0?W+75:-75,BCB_SHOP_HEIGHT+55,side);
@@ -82,7 +95,7 @@ function factoryFlood(g,f,dt,now){
  }
  gauntletScheduleFire(g,now);updateGauntletApple(g,dt,now);
  if(now-f.floodAt>=FACTORY_FLOOD_MS){
-  f.phase='sweep';f.sweepAt=now;f.nextNoteAt=now+220;f.doors=[];f.notes=[];
+  f.phase='sweep';f.sweepAt=now;f.nextNoteAt=now+70;f.doors=[];f.notes=[];
  }
 }
 function factoryTargets(g){
@@ -111,13 +124,15 @@ function factoryKill(g,n,now){
 function factoryNewNote(f,now,target,delay=0){
  const origin=factoryDoorOrigin(f);
  return {...target,originX:origin.worldX,originY:origin.y,worldX:origin.worldX,y:origin.y,depth:streetScaleAt(0,false),
-  start:now+delay,duration:target.kind==='hero'?790:950+Math.random()*450,type:1+Math.floor(Math.random()*4),angle:Math.random()*Math.PI*2,
-  turns:1.2+Math.random()*.8,spread:36+Math.random()*100};
+  start:now+delay,duration:target.kind==='hero'?790:1100+Math.random()*650,type:1+Math.floor(Math.random()*4),angle:Math.random()*Math.PI*2,
+  turns:1.3+Math.random()*1.3,spread:60+Math.random()*130};
 }
 function factoryAdvanceNotes(g,f,now){
  for(let i=f.notes.length-1;i>=0;i--){
   const n=f.notes[i];if(now<n.start)continue;
-  const target=factoryTarget(g,n)||n.destination;
+  const live=factoryTarget(g,n);
+  if(live&&n.kind!=='hero')n.destination={worldX:live.worldX,y:live.y,depth:live.depth};
+  const target=live||n.destination;
   if(!target){f.notes.splice(i,1);continue}
   const t=Math.min(1,(now-n.start)/n.duration),a=n.angle+t*Math.PI*2*n.turns,swirl=Math.sin(t*Math.PI)*n.spread;
   n.worldX=n.originX+(target.worldX-n.originX)*t+Math.cos(a)*swirl;
@@ -131,15 +146,20 @@ function factoryAdvanceNotes(g,f,now){
 }
 function factorySweep(g,f,dt,now){
  if(now>=f.nextNoteAt){
-  f.nextNoteAt=now+115;
+  f.nextNoteAt=now+FACTORY_NOTE_MS;
   const targets=factoryTargets(g);
   // Each live foe gets a tracking stream, interleaved with the wide swirl.
   for(const [i,t] of targets.entries()){
-   if(!f.notes.some(n=>n.kind===t.kind&&n.id===t.id))for(let j=0;j<3;j++)f.notes.push(factoryNewNote(f,now,t,i*105+j*95));
+   if(!f.notes.some(n=>n.kind===t.kind&&n.id===t.id)){
+    const live=factoryTarget(g,t);
+    if(!live)continue;
+    const destination={worldX:live.worldX,y:live.y,depth:live.depth};
+    for(let j=0;j<5;j++)f.notes.push(factoryNewNote(f,now,{...t,destination},(i%8)*65+j*85));
+   }
   }
-  for(let j=0;j<3;j++){
+  for(let j=0;j<9;j++){
    const destination={worldX:mazeDot.scroll+Math.random()*W,y:BCB_SHOP_HEIGHT+Math.random()*(H-BCB_SHOP_HEIGHT),depth:streetScaleAt(Math.random(),false)};
-   f.notes.push(factoryNewNote(f,now,{kind:'decorative',destination}));
+   f.notes.push(factoryNewNote(f,now,{kind:'decorative',destination},j*8));
   }
  }
  factoryAdvanceNotes(g,f,now);
@@ -153,14 +173,9 @@ function factorySweep(g,f,dt,now){
 }
 function updateMusicFactory(g,dt,now){
  if(g.phase!=='combat')return false;
- const previous=g.factoryLastAt;
- g.factoryLastAt=now;
- g.factoryElapsedMs??=Math.max(0,now-(g.startedAt??now)); // migrate older live saves
- if(!g.factory&&!(typeof document!=='undefined'&&document.hidden)){
-  const elapsed=now-previous;
-  g.factoryElapsedMs+=Number.isFinite(elapsed)&&elapsed>=0&&elapsed<=250?elapsed:Math.max(0,dt)*1000;
- }
- if(!g.factory&&g.factoryElapsedMs>=FACTORY_AT_MS){
+ // Use the very same active full-assault timer as the Gauntlet victory.
+ // The escalation and inactive/paused time never count toward the rescue.
+ if(!g.factory&&g.wave===7&&(g.fullAssaultMs??0)>=FACTORY_AT_MS){
   // Set aside the next unseen facade; never replace a building in view.
   const shopIndex=Math.max(2,Math.floor((mazeDot.scroll+W-1)/BCB_SHOP_WIDTH)+1);
   g.factory={phase:'queued',shopIndex};
@@ -191,11 +206,29 @@ function updateMusicFactory(g,dt,now){
 }
 function drawMusicFactoryNotes(now){
  const f=factoryState();if(!f||!['sweep','heal'].includes(f.phase))return;
+ if(f.phase==='sweep'){
+  const elapsed=now-f.sweepAt;
+  // Localized, overlapping golden-white ignition flashes at the actual door.
+  // Keep them off GS and the HUD: this is a door eruption, not a global flash.
+  if(elapsed>=0&&elapsed<1750){
+   const origin=factoryDoorOrigin(f),x=origin.worldX-mazeDot.scroll,y=origin.y;
+   const pulse=Math.max(...[40,340,740,1190].map(at=>Math.max(0,1-Math.abs(elapsed-at)/210)));
+   if(pulse>0){
+    const radius=65+105*pulse;
+    ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=.24+.56*pulse;
+    const glow=ctx.createRadialGradient(x,y,2,x,y,radius);
+    glow.addColorStop(0,'#fffef1');glow.addColorStop(.17,'#fffac6');glow.addColorStop(.48,'#ffbc33aa');glow.addColorStop(1,'#ffbc3300');
+    ctx.fillStyle=glow;ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+    ctx.restore();
+   }
+  }
+ }
  for(const n of f.notes){
   if(now<n.start)continue;
   const sprite=noteSprites[n.type];if(!sprite?.naturalWidth)continue;
   const x=n.worldX-mazeDot.scroll,y=n.y,k=n.depth*1.02,w=sprite.naturalWidth/3*k,h=sprite.naturalHeight/3*k;
   ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(n.angle+(now-n.start)/160)*.38);
-  ctx.shadowColor='#ffda65';ctx.shadowBlur=18*k;ctx.drawImage(sprite,-w/2,-h/2,w,h);ctx.restore();
+  ctx.shadowColor='#ffda65';ctx.shadowBlur=n.type===1||n.kind==='hero'?18*k:0;
+  ctx.drawImage(sprite,-w/2,-h/2,w,h);ctx.restore();
  }
 }
