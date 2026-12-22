@@ -607,7 +607,8 @@ function scrollBom(oldX){
  const follow=bcbProtected()?0:dx>0?Math.min(dx,Math.max(0,hero.x-.60*W)):
   Math.max(dx,Math.min(0,-b.scroll),Math.min(0,hero.x-.34*W));
  // Look beyond the first storefront without moving the world's left boundary.
- const d=Math.min(hero.x-safe,Math.max(follow,-b.scroll-Math.max(0,safe-leftBoundary)));
+ let d=Math.min(hero.x-safe,Math.max(follow,-b.scroll-Math.max(0,safe-leftBoundary)));
+ if(typeof factoryCameraDelta==='function')d=factoryCameraDelta(d);
  if(!d){
   if(dx)bcbCounterattack(dx,gameNow());
   return;
@@ -653,6 +654,9 @@ function bcbShopOrder(seed,block){
  return order;
 }
 function bcbShopAt(seed,index){
+ // The factory is a fixed opening landmark and a single later story insertion,
+ // never part of the randomized storefront pool.
+ if(typeof factoryIsShop==='function'&&factoryIsShop(index))return 'factory';
  const forced=(typeof sumonsterShopOverride==='function'?sumonsterShopOverride(index):null)||(typeof recordShopOverride==='function'?recordShopOverride(index):null);
  if(forced)return forced;
  const n=bcbShopNames.length,block=Math.floor(index/n),order=bcbShopOrder(seed,block);
@@ -672,7 +676,7 @@ function bcbShopAt(seed,index){
  return order[index%n];
 }
 // Door rectangles in each 420 x 168 storefront. The first seven use the original atlas.
-const bcbJambs=[[183,76,55,91],[186,76,49,91],[206,79,82,88],[189,82,39,85],[182,55,55,112],[285,79,42,88],[186,82,49,85],[184,55,51,113],[183,57,53,111],[177,54,55,114]];
+const bcbJambs=[[183,76,55,91],[186,76,49,91],[206,79,82,88],[189,82,39,85],[182,55,55,112],[285,79,42,88],[186,82,49,85],[184,55,51,113],[183,57,53,111],[177,54,55,114],[184,55,51,113]];
 const bcbInteriors=new Image();
 bcbInteriors.src='assets/scenery/shops/doors.webp';
 const bcbExtraInteriors=new Map();
@@ -682,12 +686,12 @@ for(const name of bcbShopNames.slice(7)){
 }
 function shopDoor(index){
  const seed=mazeDot.shopSeed??=Math.floor(Math.random()*4294967296);
- const tile=bcbShopNames.indexOf(bcbShopAt(seed,index));
+ const name=bcbShopAt(seed,index),tile=name==='factory'?bcbJambs.length-1:bcbShopNames.indexOf(name);
  const [left,top,width,height]=bcbJambs[tile],k=BCB_SHOP_WIDTH/420;
  return {index,tile,x:index*BCB_SHOP_WIDTH+(left+width/2)*k-mazeDot.scroll,y:top*k,w:width*k,h:height*k};
 }
 function drawShopDoor(i,art,shopX,now){
- const event=(typeof gauntletDoorEvent==='function'?gauntletDoorEvent(i,now):null)||(typeof sumonsterDoorEvent==='function'?sumonsterDoorEvent(i,now):null)||(typeof youboughtDoorEvent==='function'?youboughtDoorEvent(i,now):null)||(typeof recordDoorEvent==='function'?recordDoorEvent(i,now):null)||mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
+ const event=(typeof factoryDoorEvent==='function'?factoryDoorEvent(i,now):null)||(typeof gauntletDoorEvent==='function'?gauntletDoorEvent(i,now):null)||(typeof sumonsterDoorEvent==='function'?sumonsterDoorEvent(i,now):null)||(typeof youboughtDoorEvent==='function'?youboughtDoorEvent(i,now):null)||(typeof recordDoorEvent==='function'?recordDoorEvent(i,now):null)||mazeWave?.doors?.find(d=>d.index===i)||(typeof badAppleDoorEvent==='function'?badAppleDoorEvent(i,now):null);
  if(!event)return;
  const t=now-event.start;
  if(event.jiggle!=null){
@@ -701,11 +705,17 @@ function drawShopDoor(i,art,shopX,now){
  const a=event.openness??Math.max(0,Math.min(1,t/390,(1100-t)/350));
  if(!a)return;
  const {tile,y,w,h}=shopDoor(i),[left,top,width,height]=bcbJambs[tile];
+ const factory=tile===bcbJambs.length-1&&typeof factoryIsShop==='function'&&factoryIsShop(i);
  const separate=bcbExtraInteriors.get(bcbShopNames[tile]),interior=separate||bcbInteriors;
- if(!interior.naturalWidth)return;
+ if(!factory&&!interior.naturalWidth)return;
  const x=shopX+left*BCB_SHOP_WIDTH/420;
  const u=art.naturalWidth/420,v=art.naturalHeight/168;
- if(separate)ctx.drawImage(interior,x,y,w,h);
+ if(factory){
+  // The workshop already visible through the display window continues
+  // behind the open door, rather than borrowing another shop interior.
+  ctx.drawImage(art,45*u,58*v,85*u,105*v,x,y,w,h);
+  ctx.fillStyle='rgba(25,12,36,.30)';ctx.fillRect(x,y,w,h);
+ }else if(separate)ctx.drawImage(interior,x,y,w,h);
  else ctx.drawImage(interior,tile%4*192+2,Math.floor(tile/4)*384+2,188,380,x,y,w,h);
  // Project the actual door panels onto their hinges as they swing inward.
  const span=w*Math.cos(a*Math.PI/2);
@@ -744,6 +754,7 @@ function stepDoors(now){
  for(const d of w.doors){
   if(d.done||now-d.start<400)continue;
   d.done=true;
+  if(typeof factoryIsShop==='function'&&factoryIsShop(d.index)){requestDoor(d.kind,d.extra,d.direction);continue}
   const {x}=shopDoor(d.index),{kind,extra}=d;
   const y=BCB_SHOP_HEIGHT+10-(kind==='robot'?40*arenaRobotScale():kind==='goblin'?49*MAZE_GOBLIN_SCALE:18);
   if(Math.hypot(hero.x-x,hero.y-y)<135||mazeEnemyActors().some(a=>Math.hypot(a.x-x,a.y-y)<90)){
@@ -765,6 +776,7 @@ function stepDoors(now){
  const first=Math.max(0,Math.floor(mazeDot.scroll/BCB_SHOP_WIDTH)-1);
  const candidates=[];
  for(let i=first;i<=Math.ceil((mazeDot.scroll+W)/BCB_SHOP_WIDTH)+1;i++){
+  if(typeof factoryIsShop==='function'&&factoryIsShop(i))continue;
   const {x}=shopDoor(i);
   if(w.doors.some(d=>d.index===i)||Math.hypot(hero.x-x,hero.y-245)<155)continue;
   if(mazeEnemyActors().some(a=>Math.hypot(a.x-x,a.y-245)<105))continue;
@@ -1224,6 +1236,7 @@ function drawBomCast(now){
  if(typeof drawYouBoughtEruption==='function')drawYouBoughtEruption(now);
  if(typeof drawRoadParticles==='function')drawRoadParticles();
  if(typeof drawGauntletEffects==='function')drawGauntletEffects();
+ if(typeof drawMusicFactoryNotes==='function')drawMusicFactoryNotes(now);
  if(typeof drawSumonsterEffects==='function')drawSumonsterEffects();
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
@@ -1721,6 +1734,7 @@ function liftMazeGirl(now){
  if(mazeMode===WALK_SELECTION){
   if(life!==1)b.rescueUntil=0;
   if(life<1||life>=7||(life===1&&typeof recordWaveActive==='function'&&recordWaveActive()&&!(typeof recordSecond==='function'&&recordSecond())))return;
+  if(life===1&&typeof factoryActive==='function'&&factoryActive())return;
   if(life>1){
    if(life===2&&typeof gauntletKissHit==='function'&&gauntletKissHit(now))return;
    const damage=life>=5 ? .5:life>=3?1:2;

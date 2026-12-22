@@ -25,7 +25,7 @@ function recordPreludeFourSave(now,kind){
 function startGauntlet(now){
  if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())return false;
  if(gauntletState())return false;
- mazeWave.gauntlet={phase:'combat',startedAt:now,wave:0,defenses:0,kissRescues:0,shots:[],bursts:[],nextWaveAt:now+500};
+ mazeWave.gauntlet={phase:'combat',startedAt:now,factoryElapsedMs:0,factoryLastAt:now,wave:0,defenses:0,kissRescues:0,shots:[],bursts:[],nextWaveAt:now+500};
  delete mazeWave.sidewalkChild;delete mazeWave.sidewalkDepartures;delete mazeWave.nextSidewalkChildAt;
  if(mazeWave.interludeOne){mazeWave.interludeOne.rider=null;mazeWave.interludeOne.flurry=null}
  mazeWave.arrivals=[];mazeWave.doors=[];mazeWave.nextDoor=0;delete mazeWave.extra;
@@ -52,7 +52,7 @@ function gauntletFill(g,now){
 // Keep the closest three attackers. Excess spiders from old saves/door
 // queues visibly retreat; no wrapping or attacking while they withdraw.
 function gauntletLimitSpiders(){
- if(!gauntletCombat())return;
+ if(!gauntletCombat()||(typeof factoryActive==='function'&&factoryActive()))return;
  const active=spiders.filter(s=>!s.gauntletRetreat).sort((a,b)=>Math.hypot(a.x-hero.x,a.y-hero.y)-Math.hypot(b.x-hero.x,b.y-hero.y));
  for(const s of active.slice(SPIDER_LIMIT)){
   s.gauntletRetreat=s.x<hero.x?-1:1;delete s.bcbApproach;delete s.contactStrike;delete s.evade;
@@ -120,7 +120,7 @@ function gauntletScheduleFire(g,now){
  }
 }
 function gauntletKissHit(now){
- const g=gauntletState();if(!gauntletCombat()||life!==2||g.kiss)return false;
+ const g=gauntletState();if(!gauntletCombat()||life!==2||g.kiss||(typeof factoryActive==='function'&&factoryActive()))return false;
  if(g.kissPrimedAt==null||now-g.kissPrimedAt>BCB_RESCUE_MS){g.kissPrimedAt=now;return false}
  delete g.kissPrimedAt;
  const b=mazeDot,feet=streetFeet(hero),world=hero.x+b.scroll;
@@ -160,7 +160,7 @@ function gauntletAppleView(now){
  return {...a,x:a.worldX-mazeDot.scroll,depth,size,frame,punchFrame:punch?(now<punch.strikeAt?0:now<punch.strikeAt+APPLE_PUNCH_STRIKE?1:2):null,retreatAlpha:typeof gauntletEnemyFade==='function'?gauntletEnemyFade(now):1};
 }
 function spawnGauntletApple(g,now){
- const doors=youboughtNearbyDoors(hero.x+mazeDot.scroll).filter(d=>d.x>=70&&d.x<=W-70);
+ const doors=youboughtNearbyDoors(hero.x+mazeDot.scroll).filter(d=>d.x>=70&&d.x<=W-70&&!(typeof factoryIsShop==='function'&&factoryIsShop(d.index)));
  const d=doors.sort((a,b)=>Math.abs(b.x-hero.x)-Math.abs(a.x-hero.x))[0];
  const x=d?.x??(hero.x<W/2?W-100:100);
  g.apple={worldX:x+mazeDot.scroll,feet:BCB_SHOP_HEIGHT+4,enterAt:now,entranceDone:false,walkClock:0,walking:true,facing:hero.x<x?-1:1,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:now+1900};
@@ -318,8 +318,8 @@ function updateGauntlet(dt,now){
  if(g.phase==='diddler'){if(typeof startStreetDiddler==='function')startStreetDiddler(g,now);return true}
  if(!gauntletCombat())return false;
  if(g.phase==='combat'){
-  gauntletSurvivalTick(g,dt,now,!g.kiss&&!bcbProtected()&&mazeDot.auraStart==null&&!mazeWave.sweepLoot);
-  if((gauntletRescueCount(g)>=GAUNTLET_RESCUES||(g.wave===7&&(g.fullAssaultMs??0)>=GAUNTLET_SURVIVAL_MS-1e-6))&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress()))startGauntletCleanup(g,now);
+  gauntletSurvivalTick(g,dt,now,!g.kiss&&!bcbProtected()&&mazeDot.auraStart==null&&!mazeWave.sweepLoot&&!['sweep','heal'].includes(g.factory?.phase));
+  if((gauntletRescueCount(g)>=GAUNTLET_RESCUES||(g.wave===7&&(g.fullAssaultMs??0)>=GAUNTLET_SURVIVAL_MS-1e-6))&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())&&!(typeof factoryActive==='function'&&factoryActive()))startGauntletCleanup(g,now);
  }
  if(g.kiss){updateGauntletKiss(g,dt,now);return true}
  if(life!==2)delete g.kissPrimedAt;
@@ -330,6 +330,7 @@ function updateGauntlet(dt,now){
  // collects trophies or the next enemy group is waiting to enter.
  updateBcbCycle(dt,now);
  if(mazeWave.sweepLoot)return true;
+ if(typeof updateMusicFactory==='function'&&updateMusicFactory(g,dt,now))return true;
  if(g.phase==='cleanup'){
   // Keep the same back-pressure and two-shooter rules while GS clears
   // the remaining attackers. No refills, no fade, no forced camera shift.
