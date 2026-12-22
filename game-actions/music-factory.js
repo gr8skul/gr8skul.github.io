@@ -4,11 +4,26 @@ const FACTORY_AT_MS=180000,FACTORY_FLOOD_MS=14500,FACTORY_FLOOD_LIMIT=16,FACTORY
 function factoryState(){return typeof gauntletState==='function'?gauntletState()?.factory:null}
 function factoryActive(){return ['flood','sweep','heal'].includes(factoryState()?.phase)}
 function factoryJoyFloor(){return factoryActive()?1:0}
-// Keep the source door visible without locking input or forcing GS to walk.
+// Center the actual facade (not its offset doorway) before the flood.
+// Movement/aiming remain live inside the screen for the full set piece.
+function factoryCenterScroll(f){return Math.max(0,(f.shopIndex+.5)*BCB_SHOP_WIDTH-W/2)}
 function factoryCameraDelta(delta){
- const f=factoryState();if(!factoryActive()||!f)return delta;
- const x=shopDoor(f.shopIndex).x;
- return delta>0?Math.min(delta,Math.max(0,x-W*.12)):Math.max(delta,Math.min(0,x-W*.88));
+ const f=factoryState();if(!f)return delta;
+ if(factoryActive())return 0;
+ if(f.phase==='queued'&&gauntletState()?.phase==='combat'&&delta>0)return Math.min(delta,Math.max(0,factoryCenterScroll(f)-mazeDot.scroll));
+ return delta;
+}
+function resizeFactoryArena(ratio){
+ const f=factoryState();if(!factoryActive()||!f)return false;
+ const b=mazeDot,oldScroll=b.scroll,heroWorld=b.scroll+hero.x;
+ b.scroll=factoryCenterScroll(f);const d=b.scroll-oldScroll;
+ hero.x=recordClamp(heroWorld-b.scroll,27,W-27);b.x=b.worldX-b.scroll;
+ shiftBcbEnemies(d);
+ for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
+  if(!a)continue;
+  for(const key of ['x','startX','targetX'])if(Number.isFinite(a[key]))a[key]-=d;
+ }
+ return true;
 }
 function factoryShopOverride(index){return factoryState()?.shopIndex===index?'factory':null}
 function factoryIsShop(index){return index===BAD_APPLE_SHOP_INDEX+1&&badAppleStreetEnabled()||factoryShopOverride(index)==='factory'}
@@ -153,8 +168,7 @@ function updateMusicFactory(g,dt,now){
  const f=g.factory;if(!f||f.phase==='done')return false;
  if(f.phase==='queued'){
   if(bcbProtected()||mazeWave.sweepLoot||g.kiss)return false;
-  const x=shopDoor(f.shopIndex).x;
-  if(x<W*.82&&x>W*.18){
+  if(mazeDot.scroll>=factoryCenterScroll(f)-.5){
    f.phase='flood';f.floodAt=now;f.nextSpawnAt=now;f.spawnSerial=0;f.doors=[];f.notes=[];
    // Cancel only pending entries. Existing enemies stay in their positions.
    mazeWave.arrivals=[];mazeWave.doors=[];g.appleAt=null;

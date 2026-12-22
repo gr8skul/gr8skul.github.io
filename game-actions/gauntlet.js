@@ -10,7 +10,7 @@ score.BadApples=0;actionPoints.BadApples=100;
 function gauntletState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.gauntlet:null}
 function gauntletCombat(){return ['combat','cleanup'].includes(gauntletState()?.phase)}
 function gauntletSpawnsStopped(){return ['cleanup','walkout','handoff','diddler'].includes(gauntletState()?.phase)}
-function gauntletLocked(){const g=gauntletState();return !!g?.directDuel&&g.phase==='walkout'} // only direct duel entry locks while art loads
+function gauntletLocked(){const g=gauntletState();return (!!g?.directDuel&&g.phase==='walkout')||(typeof factoryActive==='function'&&factoryActive())} // factory locks the view, not GS
 // Shared street kiss: only the approach and pair animation lock GS.
 function streetKissOwner(){
  const g=gauntletState();if(g?.kiss)return g;
