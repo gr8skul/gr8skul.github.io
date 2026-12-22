@@ -7,7 +7,7 @@
 
   <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C7qxGippi8zNDHvh8+iLr506V/J+ER4euhIBbwg5Ff4='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S1dA/nRGEXwQsqQeQ5E30a7vlGSCl6tTeIuuZkY18PY='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
 <title>Signature Dispatch — Local Edition</title>
 
   
@@ -8187,6 +8187,7 @@ function dispatchNoteStationBookmark(){
   status("Select only notebook rows, not any notes or customer records.");
  }
  function pick(){
+  if(pending||running){status("A transfer is pending. Finish or cancel it before picking notebooks.");return}
   clearPicker();choices.replaceChildren();status("Click a notebook name in the Note Station sidebar. Do not click a customer note.");
   for(const d of docs()){
    const handler=e=>{if(panel.contains(e.target))return;e.preventDefault();e.stopImmediatePropagation();clearPicker();presentCandidates(rowSet(e.target))};
@@ -8200,91 +8201,138 @@ function dispatchNoteStationBookmark(){
   }
   pick();
  }
- function globalRect(el){let r=el.getBoundingClientRect(),x=r.left,y=r.top,w=el.ownerDocument.defaultView;try{while(w!==window){const f=w.frameElement,fr=f.getBoundingClientRect();x+=fr.left;y+=fr.top;w=f.ownerDocument.defaultView}}catch(_){}return {x,y,width:r.width,height:r.height}}
+ function globalRect(el){
+  let r=el.getBoundingClientRect(),x=r.left,y=r.top,width=r.width,height=r.height,w=el.ownerDocument.defaultView;
+  try{
+   if(el===el.ownerDocument.body&&w!==window&&w.frameElement){const fr=w.frameElement.getBoundingClientRect();if(width<100||height<65){x=0;y=0;width=fr.width;height=fr.height}}
+   while(w!==window){const f=w.frameElement,fr=f.getBoundingClientRect();x+=fr.left;y+=fr.top;w=f.ownerDocument.defaultView}
+  }catch(_){}
+  return {x,y,width,height};
+ }
+ function normalized(v){return String(v||"").replace(/[\u200b\u200c\u200d\ufeff]/g,"").replace(/\s+/g," ").trim()}
+ function notebookLabel(v){return normalized(cleanName(normalized(v).replace(/[▾▼⌄▿]+\s*$/,"")))}
+ function fieldValue(el){return el.matches("input,textarea")?String(el.value||""):text(el)}
  function findExact(labels){
   const found=[];
   for(const d of docs())for(const el of d.querySelectorAll("button,[role=button],[role=menuitem],a,.x-btn,.x-menu-item,.x-menu-item-text,.x-btn-text")){
    if(!visible(el)||panel.contains(el))continue;
    const t=text(el).replace(/^\+\s*/,"").trim();if(labels.includes(t))found.push(el);
   }
-  // Nested button labels are one control. Discard duplicates from outer wrappers.
   return found.filter(e=>!found.some(o=>o!==e&&e.contains(o)));
  }
  function uniqueControl(labels){const a=findExact(labels);return a.length===1?a[0]:null}
  function pause(ms){return new Promise(r=>setTimeout(r,ms))}
- function noteTitleCandidate(){
+ function noteTitleCandidate(value="Untitled Note"){
   const out=[];
-  for(const d of docs()){
-   for(const el of d.querySelectorAll('input,textarea,[contenteditable="true"],h1,h2,h3,span,div')){
-    if(!visible(el)||panel.contains(el))continue;
-    const r=globalRect(el);if(r.x<window.innerWidth*.32||r.y>window.innerHeight*.55||r.height>85)continue;
-    const v=el.matches("input,textarea")?el.value:text(el);
-    if(v.trim()!=="Untitled Note")continue;
-    if(!el.matches('input,textarea,[contenteditable="true"]')&&[...el.children].some(c=>text(c)==="Untitled Note"))continue;
-    out.push(el);
-   }
+  for(const d of docs())for(const el of d.querySelectorAll('input,textarea,[contenteditable],h1,h2,h3,span,div,a,label')){
+   if(!visible(el)||panel.contains(el))continue;
+   const r=globalRect(el);if(r.x<0||r.y<0||r.y>window.innerHeight*.68||r.height>105)continue;
+   if(normalized(fieldValue(el))!==normalized(value))continue;
+   if(!el.matches('input,textarea,[contenteditable]')&&[...el.children].some(c=>normalized(text(c))===normalized(value)))continue;
+   out.push(el)
   }
-  out.sort((a,b)=>globalRect(b).x-globalRect(a).x);
+  // The editor title is to the right of the selected note's list label,
+  // regardless of whether the notebook sidebar is open or collapsed.
+  out.sort((a,b)=>globalRect(b).x-globalRect(a).x||
+   Number(b.matches('input,textarea,[contenteditable]'))-Number(a.matches('input,textarea,[contenteditable]')));
   return out[0]||null;
  }
- function blankBody(){
-  const out=[];
+ function editorVisible(el){
+  if(visible(el))return true;
+  try{return el===el.ownerDocument.body&&el.ownerDocument.defaultView!==window&&visible(el.ownerDocument.defaultView.frameElement)}catch(_){return false}
+ }
+ function isEditable(e){
+  return e.matches('textarea,input:not([type=hidden])')||e.isContentEditable||(e===e.ownerDocument.body&&String(e.ownerDocument.designMode).toLowerCase()==="on");
+ }
+ function blankBody(anchor){
+  let out=[];
   for(const d of docs()){
-   const els=[...d.querySelectorAll('[contenteditable="true"],textarea')];
-   if(d.body?.isContentEditable&&!els.includes(d.body))els.push(d.body);
+   const els=[...d.querySelectorAll('[contenteditable]:not([contenteditable="false"]),textarea,.mce-content-body,[role="textbox"]')];
+   if(d.body&&(d.body.isContentEditable||String(d.designMode).toLowerCase()==="on"||d.body.matches(".mce-content-body,[contenteditable=true]"))&&!els.includes(d.body))els.push(d.body);
    for(const e of els){
-    if(!visible(e)||panel.contains(e))continue;
-    const r=globalRect(e),v=e.matches("textarea")?e.value:text(e);
-    if(r.x<window.innerWidth*.30||r.width<180||r.height<65||v.trim())continue;
+    if(!editorVisible(e)||panel.contains(e)||!isEditable(e)||e.matches("input"))continue;
+    const r=globalRect(e);
+    if(r.x<anchor.x-50||r.y<anchor.y+30||r.width<160||r.height<45||normalized(fieldValue(e)))continue;
     if(e.querySelector("img,video,audio,table,object,embed"))continue;
     out.push(e);
    }
   }
+  // A nested contenteditable can be the same editor; use the innermost target.
+  out=out.filter(e=>!out.some(o=>o!==e&&e.ownerDocument===o.ownerDocument&&e.contains(o)));
   out.sort((a,b)=>globalRect(b).width*globalRect(b).height-globalRect(a).width*globalRect(a).height);
-  return out.length===1?out[0]:out[0]&&out[1]&&globalRect(out[0]).height>globalRect(out[1]).height*2?out[0]:null;
+  return out.length===1?out[0]:out[0]&&out[1]&&globalRect(out[0]).width*globalRect(out[0]).height>globalRect(out[1]).width*globalRect(out[1]).height*2?out[0]:null;
  }
- function notebookInEditor(name){
-  for(const d of docs())for(const e of d.querySelectorAll("span,div,a,button,[role=button]")){
-   if(!visible(e)||panel.contains(e)||cleanName(text(e))!==name)continue;
-   const r=globalRect(e);if(r.x>=window.innerWidth*.36&&r.y<window.innerHeight*.6&&r.height<60)return true;
+ function notebookInEditor(name,anchor=null){
+  const expected=notebookLabel(name);
+  if(!expected)return false;
+  for(const d of docs())for(const e of d.querySelectorAll("span,div,a,button,label,[role=button]")){
+   if(!visible(e)||panel.contains(e)||notebookLabel(text(e))!==expected)continue;
+   const r=globalRect(e);
+   if(r.height>85)continue;
+   if(anchor){
+    // The notebook selector is directly below the title/creation date.
+    // Use the title as the horizontal reference rather than screen-width percentages.
+    if(r.x>=anchor.x-25&&r.x<=anchor.x+500&&r.y>=anchor.y-15&&r.y<=anchor.y+205)return true;
+   }else if(r.x>=window.innerWidth*.15&&r.y<window.innerHeight*.62)return true;
   }return false
  }
  function writeField(el,value){
-  el.focus();
+  const doc=el.ownerDocument,w=doc.defaultView;el.focus();
   if(el.matches("input,textarea")){
-   const p=el.matches("input")?el.ownerDocument.defaultView.HTMLInputElement.prototype:el.ownerDocument.defaultView.HTMLTextAreaElement.prototype;
+   if(el.readOnly||el.disabled)return false;
+   const p=el.matches("input")?w.HTMLInputElement.prototype:w.HTMLTextAreaElement.prototype;
    Object.getOwnPropertyDescriptor(p,"value").set.call(el,value);
-  }else if(el.isContentEditable){
-   const doc=el.ownerDocument,sel=doc.getSelection(),range=doc.createRange();range.selectNodeContents(el);sel.removeAllRanges();sel.addRange(range);
-   if(!doc.execCommand("insertText",false,value)){el.textContent=value}
+  }else if(isEditable(el)){
+   const sel=doc.getSelection(),range=doc.createRange();range.selectNodeContents(el);sel.removeAllRanges();sel.addRange(range);
+   let inserted=false;try{inserted=doc.execCommand("insertText",false,value)}catch(_){}
+   if(!inserted)el.textContent=value;
   }else return false;
-  el.dispatchEvent(new el.ownerDocument.defaultView.Event("input",{bubbles:true}));
-  el.dispatchEvent(new el.ownerDocument.defaultView.Event("change",{bubbles:true}));
-  return true;
+  try{el.dispatchEvent(new w.InputEvent("input",{bubbles:true,inputType:"insertText",data:value}))}catch(_){el.dispatchEvent(new w.Event("input",{bubbles:true}))}
+  el.dispatchEvent(new w.Event("change",{bubbles:true}));
+  return normalized(fieldValue(el))===normalized(value);
  }
  async function fill(){
   if(!pending||running)return;
-  const work=pending;
-  running=true;
+  clearPicker();choices.replaceChildren();
+  const work=pending;running=true;
   try{
-   if(!notebookInEditor(work.name))throw Error("The selected notebook name is not visible in the editor. Open a blank note in “"+work.name+"” first.");
-   let title=noteTitleCandidate(),body=blankBody();
-   if(!title||!body)throw Error("Open a newly created blank Untitled Note in the selected notebook. The bridge will not edit an existing note.");
-   if(!title.matches("input,textarea")&&!title.isContentEditable){title.click();await pause(350);title=noteTitleCandidate()||title.ownerDocument.activeElement}
-   if(!title||!title.matches('input,textarea,[contenteditable="true"]')||(title.matches("input,textarea")?title.value:text(title)).trim()!=="Untitled Note")throw Error("Click the Untitled Note title to edit it, then press Fill blank note here.");
-   // Recheck the body after the title editor has opened before modifying either.
-   body=blankBody();if(!body)throw Error("A unique blank note editor was not detected.");
-   if(!writeField(title,work.title))throw Error("Title field not writable.");
-   title.blur();await pause(250);
-   if(!body.isConnected)body=blankBody();
-   if(!body||!writeField(body,work.body))throw Error("The title may have been filled, but the body could not be filled. Verify this note manually.");
+   // Wait briefly for the asynchronous note editor to be rendered.
+   let title=null,anchor=null,body=null;
+   for(let i=0;i<8;i++){
+    title=noteTitleCandidate();
+    if(title){anchor=globalRect(title);body=blankBody(anchor);if(notebookInEditor(work.name,anchor)&&body)break}
+    await pause(250);
+   }
+   if(!title||!anchor)throw Error("The blank Untitled Note title could not be identified. Leave the newly created note open.");
+   if(!notebookInEditor(work.name,anchor))throw Error("The selected notebook name could not be verified beside the blank title. Open a blank note in the selected notebook.");
+   if(!body)throw Error("A unique blank note body could not be detected. No information was entered.");
+   if(!title.matches("input,textarea")&&!title.isContentEditable){
+    const original=title;title.click();
+    for(let i=0;i<7;i++){
+     await pause(180);
+     const focus=original.ownerDocument.activeElement;
+     if(focus&&isEditable(focus)&&normalized(fieldValue(focus))==="Untitled Note"){title=focus;break}
+     const candidate=noteTitleCandidate();
+     if(candidate&&isEditable(candidate)&&globalRect(candidate).x>=anchor.x-30){title=candidate;break}
+    }
+   }
+   if(!title||!isEditable(title)||normalized(fieldValue(title))!=="Untitled Note")throw Error("Click the Untitled Note title to activate its editor, then press Fill blank note.");
+   // Check both target fields before changing either.
+   body=blankBody(anchor);
+   if(!body||!notebookInEditor(work.name,anchor))throw Error("Could not verify the selected notebook and a blank body. No information was entered.");
+   if(!writeField(title,work.title))throw Error("The title could not be verified after entry. Review this note before retrying.");
+   title.blur();await pause(350);
+   if(!body.isConnected)body=blankBody(anchor);
+   if(!body||normalized(fieldValue(body))||!notebookInEditor(work.name,anchor))throw Error("The title may have been filled, but the selected blank body changed. Review this note manually.");
+   if(!writeField(body,work.body))throw Error("The body could not be verified after entry. Review this note manually.");
    body.blur();
    report("filled",{request:work.request,notebook:work.name});
-   pending=null;status("Title and body were entered. Please verify the note in Note Station and allow its normal save/sync.");
+   pending=null;status("Title and body were entered. Review the note and allow Note Station's normal save/sync.");
   }catch(err){status(err.message+" No further automatic edits will be attempted. Review the selected note.");report("attention",{request:work.request,message:"Note Station needs your attention. Review the selected note before retrying."})}
   finally{running=false}
  }
  async function create(work){
+  clearPicker();choices.replaceChildren();
   if(pending||running){report("attention",{request:work.request,message:"A note transfer is already pending. Complete or cancel it in Note Station."});return}
   const row=notebookRows[Number(work.notebook)];
   if(!row||row.name!==work.notebookName||!row.node.isConnected){report("attention",{request:work.request,message:"Notebook list changed. Refresh and select it again."});return}
@@ -8302,11 +8350,11 @@ function dispatchNoteStationBookmark(){
   }catch(err){status("Could not create automatically. Create a blank note in the selected notebook, then click Fill blank note.");report("attention",{request:work.request,message:"Complete the new blank note in Note Station."})}
  }
  controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",fill),button("Cancel transfer",()=>{if(running)return;pending=null;status("Transfer cancelled.");report("cancelled")}),button("Hide",hide));
- status("Waiting for the local Dispatch tab.");
+ status("Bridge version 2 · Waiting for the local Dispatch tab.");
  window.addEventListener("message",evt=>{
   const m=evt.data;
   if(evt.source!==sender||!m||m.protocol!==protocol||evt.origin!=="null"&&evt.origin!=="file://")return;
-  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
+  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
   if(!nonce||m.nonce!==nonce)return;
   if(m.type==="refresh")refresh();
   if(m.type==="create")create(m);
@@ -8401,7 +8449,7 @@ function dsInit(){
   if(dsCompletedTickets.has(dsContext.ticketId)&&!confirm("A note was already filled for this ticket in this session. Create another note?"))return;
   const n=dsNotebooks.find(n=>n.id===dsEl("dsNotebook").value),p=dsReadPayload();
   if(!n||!p.title||!p.body){dsStatus("Choose a notebook and enter a title and body.",true);return}
-  const req=crypto.randomUUID();try{dsPost("create",{request:req,notebook:n.id,notebookName:n.name,title:p.title,body:p.body});dsPending=req;dsRefreshButtons();dsStatus("Transfer requested. Watch Note Station for confirmation or any requested manual step.");dsWindow.focus()}catch(e){dsPending=null;dsRefreshButtons();dsStatus(e.message,true)}
+  const req=crypto.randomUUID();try{dsPost("create",{request:req,notebook:n.id,notebookName:n.name,title:p.title,body:p.body});dsPending=req;dsRefreshButtons();dsStatus("Transfer requested. Waiting for Note Station to confirm title and body entry.")}catch(e){dsPending=null;dsRefreshButtons();dsStatus(e.message,true)}
  };
  // Copy setup code only (no customer data), or manually copy the preview.
  dsEl("dsBridgeCode").value="javascript:"+encodeURIComponent("("+dispatchNoteStationBookmark.toString()+")()");
