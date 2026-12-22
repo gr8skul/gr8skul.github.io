@@ -23,7 +23,7 @@ const noteSprites=[
 });
 
 // Creativity, note power, and automatic firing cadence
-function allowedNoteIndex(){if(mazeActive)return typeof gauntletAutoBoost==='function'&&gauntletAutoBoost()?4:2;return creativity>=7?4:creativity>=5?3:creativity>=3?2:creativity>=2?1:0}
+function allowedNoteIndex(){if(mazeActive)return ((typeof gauntletAutoBoost==='function'&&gauntletAutoBoost())||(typeof recordTwoAutoBoost==='function'&&recordTwoAutoBoost()))?4:2;return creativity>=7?4:creativity>=5?3:creativity>=3?2:creativity>=2?1:0}
 function autoNoteIndex(){return allowedNoteIndex()}
 function noteDamageForEnemy(baseHits,power=creativity){if(mazeActive)return 1;const loss=MAX_CREATIVITY-Math.max(0,Math.min(MAX_CREATIVITY,power));return baseHits/(baseHits+loss)}
 function noteTierLabel(){return ['whole notes only','half notes or slower','quarter notes or slower','eighth notes or slower','all note values'][allowedNoteIndex()]}
@@ -175,7 +175,7 @@ function retireGameNote(i){
 }
 // Resolve the winning note before enemy collisions on the same frame.
 function resolveBcbPayoutHit(dt,now){
- if((life!==1&&!(life===2&&typeof gauntletCombat==='function'&&gauntletCombat()))||playerDead||bcbProtected())return;
+ if((life!==1&&!(life===2&&typeof gauntletCombat==='function'&&gauntletCombat()))||playerDead||bcbProtected()||(typeof gauntletKissActive==='function'&&gauntletKissActive()))return;
  for(let i=notes.length-1;i>=0;i--){
   const n=notes[i];
   if(n.type!==0||n.homing||n.musicianRestore||n.appleLock||n.cyclistLock||n.youboughtLock)continue;

@@ -248,7 +248,7 @@ function withBcbExtras(fn){
 // A scrolling scene wraps the existing opposition, never clones it or
 // schedules a shop door. Project only fully departed actors and keep all HP.
 function bcbCounterattack(direction,now){
- if(!bcbRewardMode()||bcbEnemySpawnsPaused()||playerDead||bcbSpawnsLocked()||!mazeDot.walking||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
+ if(!bcbRewardMode()||bcbEnemySpawnsPaused()||playerDead||bcbSpawnsLocked()||!mazeDot.walking||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
  direction=Math.sign(direction);
  if(!direction)return;
  if(typeof gauntletCounterattack==='function')gauntletCounterattack(direction);
@@ -507,7 +507,7 @@ function mazeHeroDistance(ax,ay,bx=ax,by=ay){
 }
 function barbieStreetPresent(){return !(typeof badAppleOpening==='function'&&badAppleOpening())}
 function mazeSegmentHitsDot(x1,y1,x2,y2){
- if(!barbieStreetPresent())return false;
+ if(!barbieStreetPresent()||(typeof gauntletKissActive==='function'&&gauntletKissActive()))return false;
  const k=streetDepth(mazeDot);
  return mazeBodyDistance(mazeDot.x,streetY(mazeDot),56.25*k,x1,y1,x2,y2)<=MAZE_GIRL_HIT_RADIUS*k+8;
 }
@@ -1248,7 +1248,7 @@ drawGoblin=function(){if(!mazeActive)return mazeOriginal.drawGoblin();if(!goblin
 
 checkEnemyContact=function(now){
  if(!mazeActive)return mazeOriginal.checkEnemyContact(now);
- if(playerDead||bcbProtected()||now<nextDamageAt||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
+ if(playerDead||bcbProtected()||now<nextDamageAt||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
  const heroCenterY=hero.y;
  const spiderTouch=spiders.find(s=>!s.gauntletRetreat&&!s.recordIngress&&!s.recordSuspended&&spiderContact(s));
  const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&robotContact(a));
@@ -1725,12 +1725,12 @@ function restoreBonusJoy(){
 }
 function bcbProtected(){
  return barbieStreetPresent()&&mazeActive&&mazeMode===WALK_SELECTION&&
-  ((typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
+  ((typeof gauntletCutscene==='function'&&gauntletCutscene())||(typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
 function liftMazeGirl(now){
  if(!barbieStreetPresent())return;
  const b=mazeDot;
- if(playerDead||bcbProtected()||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
+ if(playerDead||bcbProtected()||(typeof gauntletKissActive==='function'&&gauntletKissActive())||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){
   if(life!==1)b.rescueUntil=0;
   if(life<1||life>=7||(life===1&&typeof recordWaveActive==='function'&&recordWaveActive()&&!(typeof recordSecond==='function'&&recordSecond())))return;

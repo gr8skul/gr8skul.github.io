@@ -19,6 +19,7 @@ const RECORD_TWO_GUARDIAN_HITS=300,RECORD_TWO_HEALTH_STEPS=8;
 const RECORD_TWO_MAX_DAMAGE_MULTIPLIER=8,RECORD_TWO_COUNTERATTACK_MS=8000,RECORD_TWO_COUNTERATTACK_HITS=10;
 // Chapter two gets a bounded crowd and real breathing room between door batches.
 const RECORD_TWO_LIVE_LIMIT=8,RECORD_TWO_SPAWN_MS=850,RECORD_TWO_BATCH_GAP_MS=4000,RECORD_TWO_IDLE_PRESSURE_MS=12000,RECORD_TWO_RESCUE_GRACE_MS=5500;
+const RECORD_TWO_KISS_MS=132000,RECORD_TWO_FLOW_MULTIPLIER=1.75;
 const RECORD_TWO_RETREAT_MS=650,RECORD_TWO_HIDDEN_MS=350,RECORD_TWO_RETURN_MS=750,RECORD_TWO_OFFSCREEN_Y=-105;
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
@@ -37,6 +38,22 @@ function recordShopOverride(index){return recordState()?.shopIndex===index||maze
 function recordSecond(r=recordState()){return r?.chapter===2}
 // During chapter two Barbie watches from the wall-side edge of the sidewalk.
 function recordTwoObserverActive(r=recordState()){return recordSecond(r)&&['webIntro','webTarget','webHit','wave','guardianWin'].includes(r.phase)}
+function recordTwoAutoBoost(){const r=recordState();return recordSecond(r)&&r.phase==='wave'&&!!r.kissBoost}
+function recordTwoFlowDelay(r,ms){return ms/(r.kissBoost?RECORD_TWO_FLOW_MULTIPLIER:1)}
+function recordTwoFrozenNow(r,now){return r.kiss?.startedAt??now}
+function recordTwoResumeAfterKiss(r,k,now){
+ // Freeze the existing door/guardian motion, then accelerate only arrival
+ // deadlines. Preserve the guardian's exposure windows and live-spider cap.
+ const freezeAt=k.startedAt??now,elapsed=now-freezeAt;
+ for(const key of ['doorStart','lastSpawnAt','counterattackUntil']){
+  if(Number.isFinite(r[key]))r[key]+=elapsed;
+ }
+ for(const key of ['nextSpawnAt','nextBatchAt','nextWaveAt','pressureAt']){
+  if(Number.isFinite(r[key]))r[key]=now+(r[key]-freezeAt)/RECORD_TWO_FLOW_MULTIPLIER;
+ }
+ if(r.guardianCycle&&Number.isFinite(r.guardianCycle.at))r.guardianCycle.at+=elapsed;
+ for(const s of spiders)if(s.recordIngress)s.recordIngress.start+=elapsed;
+}
 function recordTwoWatchY(){return BCB_SHOP_HEIGHT+4-85}
 function recordGuardianMax(r){return recordSecond(r)?RECORD_TWO_GUARDIAN_HITS:RECORD_GUARDIAN_MAX_HITS}
 function queueRecordTwo(now){
@@ -110,6 +127,7 @@ function resetRecordWaveBatch(r,now,carryOver=0){
 function startRecordWave(r,now,carryOver=0){
  r.phase='wave';
  if(recordSecond(r)){
+  r.waveStartedAt??=now;
   const floor=recordTwoPressureTarget(ensureRecordHangingSpider(r));
   // Grow one step per door, never add the full target on top of survivors.
   r.wave=Math.min(RECORD_TWO_LIVE_LIMIT,Math.max((r.wave||0)+1,floor));
@@ -118,7 +136,7 @@ function startRecordWave(r,now,carryOver=0){
   r.guardianCycle??={phase:'ascending',at:now};
   if(!r.counterattackHits)delete r.counterattackUntil;
   resetRecordWaveBatch(r,now,carryOver);
-  r.nextBatchAt=now+RECORD_TWO_BATCH_GAP_MS;
+  r.nextBatchAt=now+recordTwoFlowDelay(r,RECORD_TWO_BATCH_GAP_MS);
   return;
  }
  r.wave=recordNextWaveSize(r.wave||0);
@@ -129,7 +147,7 @@ function noteRecordGroundEngagement(s,now){
  if(r?.phase==='wave'&&r.floodAt==null&&s?.recordSpider&&!s.recordSuspended){
   // Ground hits and kills reset the inactivity clock; guardian hits never
   // do. A player who goes back to simply running can be pressured again.
-  r.pressureAt=now+(recordSecond(r)?RECORD_TWO_IDLE_PRESSURE_MS:RECORD_IDLE_PRESSURE_MS);
+  r.pressureAt=recordTwoFrozenNow(r,now)+(recordSecond(r)?(r.kiss?RECORD_TWO_IDLE_PRESSURE_MS:recordTwoFlowDelay(r,RECORD_TWO_IDLE_PRESSURE_MS)):RECORD_IDLE_PRESSURE_MS);
  }
 }
 // Convert an in-flight saved approach at its actual position. Never replay
@@ -320,6 +338,7 @@ burstSpider=function(s,now,noteKill=false){
 };
 function startRecordGuardianVictory(r,now){
  r.frozenDoor=recordDoorEvent(r.shopIndex,now);
+ if(r.kiss){mazeDot.worldX=r.kiss.endX;mazeDot.x=mazeDot.worldX-mazeDot.scroll;mazeDot.y=recordTwoWatchY();stopBarbieWalk();delete r.kiss}
  delete r.observerWalk;r.phase='guardianWin';r.guardianWinAt=now;r.victory='guardian';
  delete r.nextWaveAt;delete r.nextSpawnAt;delete r.pressureAt;delete r.healthDoorActive;
  // Every remaining actor explodes exactly once, including the guardian.
@@ -363,6 +382,7 @@ function recordDoorEvent(index,now){
   const t=recordClamp((now-r.floodAt)/200,0,1);
   return {start:r.doorStart,openness:(r.floodFromOpen||0)+(1-(r.floodFromOpen||0))*t};
  }
+ now=recordTwoFrozenNow(r,now);
  const age=now-r.doorStart;
  if(age<0)return null;
  if(age<RECORD_JIGGLE_MS)return {start:r.doorStart,jiggle:Math.sin(age/28)*3.5*Math.sin(Math.PI*age/RECORD_JIGGLE_MS),openness:0};
@@ -399,7 +419,7 @@ function updateRecordTwoPressure(r,now,guardian){
   r.wave=Math.min(RECORD_TWO_LIVE_LIMIT,Math.max(1,r.wave||0,floor,live));
   delete r.healthDoorActive;delete r.floodAt;delete r.retreatWavePending;
   resetRecordWaveBatch(r,now,live);
-  r.nextBatchAt=now+RECORD_TWO_BATCH_GAP_MS;
+  r.nextBatchAt=now+recordTwoFlowDelay(r,RECORD_TWO_BATCH_GAP_MS);
   if(r.spawned===r.wave){r.doorStart=now-RECORD_JIGGLE_MS-RECORD_OPEN_MS-RECORD_ENTRY_MS-351;r.lastSpawnAt=now-RECORD_ENTRY_MS-351}
   return;
  }
@@ -412,23 +432,23 @@ function updateRecordTwoWave(r,now,guardian){
  updateRecordTwoPressure(r,now,guardian);
  // An already-open batch is finite, and still cannot exceed the live cap.
  if(r.spawned<r.wave&&now>=r.nextSpawnAt&&recordGroundCount()<RECORD_TWO_LIVE_LIMIT){
-  spawnRecordSpider(r,now);r.nextSpawnAt=now+RECORD_TWO_SPAWN_MS;
-  r.nextBatchAt=Math.max(r.nextBatchAt||0,now+RECORD_TWO_BATCH_GAP_MS);
+  spawnRecordSpider(r,now);r.nextSpawnAt=now+recordTwoFlowDelay(r,RECORD_TWO_SPAWN_MS);
+  r.nextBatchAt=Math.max(r.nextBatchAt||0,now+recordTwoFlowDelay(r,RECORD_TWO_BATCH_GAP_MS));
  }
  if(r.spawned<r.wave)return;
  const live=recordGroundCount(),readyAt=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS;
  // Never open another door when there is no room for another spider.
  if(live>=RECORD_TWO_LIVE_LIMIT)return;
- if(live===0)r.nextWaveAt??=now+RECORD_TWO_BATCH_GAP_MS;
+ if(live===0)r.nextWaveAt??=now+recordTwoFlowDelay(r,RECORD_TWO_BATCH_GAP_MS);
  else delete r.nextWaveAt;
- r.pressureAt=Math.max(r.pressureAt??Math.max(now,readyAt)+RECORD_TWO_IDLE_PRESSURE_MS,readyAt+RECORD_TWO_IDLE_PRESSURE_MS);
+ r.pressureAt=Math.max(r.pressureAt??Math.max(now,readyAt)+recordTwoFlowDelay(r,RECORD_TWO_IDLE_PRESSURE_MS),readyAt+recordTwoFlowDelay(r,RECORD_TWO_IDLE_PRESSURE_MS));
  if(now<Math.max(r.nextBatchAt||0,readyAt+350))return;
  if(r.retreatWavePending||(live===0&&now>=r.nextWaveAt)||now>=r.pressureAt)startRecordWave(r,now,live);
 }
 // Only Spodder Die 2 uses physical retreats. The opening hit still
 // triggers the fight; each ground-spider kill earns a return window.
 function recordTwoVulnerable(r,now){
- return r.phase==='wave'&&r.guardianCycle?.phase==='exposed'&&now<r.counterattackUntil&&r.counterattackHits>0;
+ return r.phase==='wave'&&r.guardianCycle?.phase==='exposed'&&recordTwoFrozenNow(r,now)<r.counterattackUntil&&r.counterattackHits>0;
 }
 function recordSpiderNoteDamage(s,base,now){
  const r=recordState();
@@ -438,7 +458,7 @@ function recordSpiderNoteDamage(s,base,now){
  if(!(base>0))return 0;
  r.counterattackHits--;
  if(r.counterattackHits===0){
-  r.guardianCycle={phase:'ascending',at:now};r.retreatWavePending=true;
+  r.guardianCycle={phase:'ascending',at:recordTwoFrozenNow(r,now)};r.retreatWavePending=true;
   delete r.counterattackUntil;s.recordWithdrawn=true;
  }
  const visible=spiders.filter(a=>a!==s&&a.recordSpider&&!a.recordSuspended&&!a.recordIngress&&a.hp>0&&a.x>=0&&a.x<=W&&a.y>=0&&a.y<=H).length;
@@ -654,7 +674,7 @@ function updateRecordRescue(r,dt,now){
    r.boundedWaves=true;r.sharedWaveRules=true;
    r.healthFloor=recordTwoPressureTarget(ensureRecordHangingSpider(r));
    resetRecordWaveBatch(r,now+RECORD_TWO_RESCUE_GRACE_MS,recordGroundCount());
-   r.nextBatchAt=now+RECORD_TWO_RESCUE_GRACE_MS+RECORD_TWO_BATCH_GAP_MS;
+   r.nextBatchAt=now+RECORD_TWO_RESCUE_GRACE_MS+recordTwoFlowDelay(r,RECORD_TWO_BATCH_GAP_MS);
    delete r.retreatWavePending;
    b.worldX=r.rescueFromWorld;b.x=b.worldX-b.scroll;b.y=recordTwoWatchY();stopBarbieWalk();
    for(const s of spiders)delete s.recordPart;
@@ -670,6 +690,14 @@ function updateRecordEncounter(dt,now){
  if(!recordState())startRecordEncounter(now);
  const r=recordState();
  migrateRecordApproach(r);
+ if(r.kiss&&typeof updateGauntletKiss==='function'){updateGauntletKiss(r,dt,now);return true}
+ if(recordSecond(r)&&r.phase==='wave'&&!r.kissBoost){
+  r.waveStartedAt??=now;
+  if(now-r.waveStartedAt>=RECORD_TWO_KISS_MS&&typeof startStreetKiss==='function'){
+   delete r.observerWalk;
+   if(startStreetKiss(r,now,true))return true;
+  }
+ }
  if(recordTwoObserverActive(r)&&!r.observerWalk)mazeDot.y=recordTwoWatchY();
  if(r.observerWalk&&['webIntro','webTarget','webHit','wave'].includes(r.phase))updateStreetObserverWalk(r,dt);
  if(r.phase==='waiting'){if(hero.x+mazeDot.scroll<r.midWorld)return false;recordSecond(r)?lockRecordTwo(r,now):lockRecordOne(r,now)}
