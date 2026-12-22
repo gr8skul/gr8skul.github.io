@@ -3,7 +3,7 @@
 (()=>{
 const rules={pause:950,gsGoal:8,bossGoal:4,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
-// Desktop-only tuning remains limited to curved projectiles and grouped quarter-note scoring.
+// Desktop-only tuning remains limited to curved projectiles; quarter-note scoring works on both inputs.
 const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed,kissArt,sausageFest,kneelArt;
@@ -299,10 +299,10 @@ updateBarbieWalk=()=>{mazeDot.walking=false};
 progressMazeWave=resolveBcbPayoutHit=()=>{};
 const normalMove=move;
 move=dt=>{if(!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
-// Only held repeats use the half-note interval. Taps retain their timing.
+// Held repeats use the quarter-note interval. Taps retain their timing.
 const manualTier=allowedNoteIndex,repeatFire=updateFireStick,normalFire=fire;
 let repeating=false;
-allowedNoteIndex=()=>repeating?1:manualTier();
+allowedNoteIndex=()=>repeating?2:manualTier();
 updateFireStick=now=>{
  if(duel?.win||duel?.finale||duel?.phase==='intro')return;
  repeating=true;
@@ -333,7 +333,7 @@ function settleQuarterHits(d,now){
  d.quarterGroup=null;
  // Two or more landed quarters in one half-note window share exactly one
  // actual hit. Extra arrivals never carry over or score a second point.
- if(q.count>=2&&d.desktop&&!d.finale&&!d.win&&!d.lost&&
+ if(q.count>=2&&!d.finale&&!d.win&&!d.lost&&
     !playerDead&&!bcbProtected()&&!guarded(d,q.bearing))registerBarbieHit(d,q.bearing,now);
 }
 function collectQuarterHit(d,bearing,now){
@@ -827,14 +827,14 @@ noteHitsPair=function(n,x,y,now){
   // Intercepting a pink note protects Barbie but never recalls the flock.
   return true
  }
- if((n.type===0||n.type===1||(d.desktop&&n.type===2))&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
+ if((n.type===0||n.type===1||n.type===2)&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
   const bearing=n.bearing??shotBearing();
   if(guarded(d,bearing)){d.deflect=now+240;return true}
   if(n.type===2)collectQuarterHit(d,bearing,now);
   else{
    // A full-valued note already supplies this hit; do not double-count a
    // pending group of quarter notes in the same interval.
-   if(d.desktop)d.quarterGroup=null;
+   d.quarterGroup=null;
    registerBarbieHit(d,bearing,now);
   }
   return true
