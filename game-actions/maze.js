@@ -1300,7 +1300,8 @@ function bcbSpawnsLocked(){
 }
 function holdBcbSpawns(){
  if(!bcbRewardMode()||!mazeWave)return;
- mazeWave.sweepLoot??={items:[]};
+ if(typeof recordOneRoundActive==='function'&&recordOneRoundActive())delete mazeWave.sweepLoot;
+ else mazeWave.sweepLoot??={items:[]};
  // Reopen uncompleted doors only after the bonus and collection interval.
  (mazeWave.arrivals??=[]).length=0;
  (mazeWave.doors??=[]).length=0;
@@ -1309,6 +1310,7 @@ function holdBcbSpawns(){
 }
 // Collectibles stay in world space, never attached to the camera.
 function dropBcbReward(kind,a,now){
+ if(typeof recordOneRoundActive==='function'&&recordOneRoundActive())return;
  if(!bcbRewardMode()||!mazeWave?.sweepLoot)return;
  const feet=Math.max(BCB_SHOP_HEIGHT+8,Math.min(H-7,streetFeet(a)));
  mazeWave.sweepLoot.items.push({kind,worldX:a.x+mazeDot.scroll,feet,
