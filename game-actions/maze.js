@@ -1090,12 +1090,12 @@ function mazeGoblinMouth(){
 }
 function updateMazeGoblinSmoke(dt,now){
  if(!mazeActive||playerDead||(typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
- if(goblin&&!goblin.retreat&&!(goblin.sumonsterGoblin&&typeof sumonsterCombat==='function'&&!sumonsterCombat())&&now>=mazeNextSmokeAt&&!(typeof gauntletCanFire==='function'&&!gauntletCanFire('goblin'))){
+ if(goblin&&!goblin.retreat&&!(goblin.sumonsterGoblin&&typeof sumGoblinCanFire==='function'&&!sumGoblinCanFire(now))&&now>=mazeNextSmokeAt&&!(typeof gauntletCanFire==='function'&&!gauntletCanFire('goblin'))){
   const origin=mazeGoblinMouth(),targetX=hero.x,targetY=streetY(hero);
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
-  mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:275,radius:13.5,age:0});
-  mazeNextSmokeAt=now+2500;if(typeof gauntletFired==='function')gauntletFired('goblin',now);
+  mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:goblin.sumonsterGoblin?330:275,radius:13.5,age:0});
+  mazeNextSmokeAt=now+(goblin.sumonsterGoblin?950+Math.random()*400:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
   }else mazeNextSmokeAt=now+120;
  }
  for(let i=mazeGoblinSmokeShots.length-1;i>=0;i--){
@@ -1105,7 +1105,7 @@ function updateMazeGoblinSmoke(dt,now){
   if(!mazeTraceClear(x,y,nx,ny,shot.radius)){mazeGoblinSmokeShots.splice(i,1);continue}
   if(arenaShotHits(x,y,nx,ny,shot.radius)){
    mazeGoblinSmokeShots.splice(i,1);
-   if(bcbProtected()||now<nextSmokeDamageAt)return;
+   if(bcbProtected()||now<nextSmokeDamageAt||(goblin?.sumonsterGoblin&&now<nextDamageAt))return;
    nextSmokeDamageAt=now+850;
    loseJoy();
    hurtUntil=now+850;nextDamageAt=now+1050;
@@ -2002,7 +2002,7 @@ restoreRunProgress=function(saved){
  overtimeSteps=overtimeStepCount(saved.time);hiScoreRunId=saved.hiScoreRunId??null;
  spiders=(saved.spiders??[]).slice(0,(typeof recordCameraLocked==='function'&&recordCameraLocked())?Infinity:mazeMode===WALK_SELECTION?2*SPIDER_LIMIT:SPIDER_LIMIT);nextSpiderId=saved.nextSpiderId??1;spiderBursts=saved.spiderBursts??[];
  robot=saved.robot??null;if(robot&&!restoreYouBoughtRobot(robot))robot.hits=Math.min(3,mazeMode===WALK_SELECTION?robot.hits:Math.ceil(robot.hits));robotRespawnAt=saved.robotRespawnAt??0;robotBurst=saved.robotBurst??null;robotBolts=saved.robotBolts??[];
- goblin=saved.goblin??null;if(goblin)goblin.hits=Math.min(4,mazeMode===WALK_SELECTION?goblin.hits:Math.ceil(goblin.hits));goblinRespawnAt=saved.goblinRespawnAt??0;goblinEatCount=saved.goblinEatCount??0;
+ goblin=saved.goblin??null;if(goblin)goblin.hits=Math.min(goblin.sumonsterMaxHits??4,mazeMode===WALK_SELECTION?goblin.hits:Math.ceil(goblin.hits));goblinRespawnAt=saved.goblinRespawnAt??0;goblinEatCount=saved.goblinEatCount??0;
  goblinBurst=saved.goblinBurst??null;goblinEatenNotes=saved.goblinEatenNotes??[];nextSmokeDamageAt=0;mazeGoblinSmokeShots=saved.mazeGoblinSmokeShots??[];mazeNextSmokeAt=saved.mazeNextSmokeAt??gameNow()+1000;
  if(!saved.largeCast){
   for(const shot of mazeGoblinSmokeShots)shot.radius=18;

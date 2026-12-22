@@ -3,11 +3,12 @@
 const sumonsterFrames=['sad-1','sad-2','happy-1','happy-2','code-eighth','code-quarter'].map(name=>{
  const a=new Image();a.src='assets/characters/sumonster/'+name+'.png?v=gr8-sum1';return a;
 });
-const SUMONSTER_HITS=10,SUMONSTER_GOBLIN_AT=3;
+const SUMONSTER_HITS=10,SUMONSTER_GOBLIN_HITS=10;
+const SUM_CODE_LIFE=12500,SUM_CODE_LIMIT=18,SUM_ERUPTION_MS=720,SUM_LANDING_MS=550;
 function interludeThreeState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.interludeThree:null}
 function sumonsterState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.sumonster:null}
-function sumonsterLocked(){return ['fight','glitch','victory'].includes(sumonsterState()?.phase)}
-function sumonsterCombat(){return ['fight','glitch'].includes(sumonsterState()?.phase)}
+function sumonsterLocked(){return ['fight','glitch','eruption','goblin','victory'].includes(sumonsterState()?.phase)}
+function sumonsterCombat(){return ['fight','glitch','goblin'].includes(sumonsterState()?.phase)}
 function recordInterludeThreeSave(now,kind){
  const s=interludeThreeState();if(!s||mazeWave.preludeFour||sumonsterState())return;
  if(kind==='kid')s.kids++;else if(kind==='cyclist')s.cyclists++;else return;
@@ -48,7 +49,7 @@ function sumTrioView(now){
  return {x:s.trioWorld-mazeDot.scroll,feet,size,depth,frame,happy};
 }
 function sumComputerView(now){
- const s=sumonsterState();if(!s||s.phase==='victory'||s.phase==='done')return null;
+ const s=sumonsterState();if(!s||!['waiting','fight','glitch'].includes(s.phase))return null;
  const depth=streetScaleAt(.45,false),pulse=.91+.19*(1+Math.sin((now-s.start)/470))/2;
  const w=225*depth*pulse,h=w*406/428,feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.45;
  return {x:s.computerWorld-mazeDot.scroll,feet,w,h,depth,pulse,s};
@@ -62,7 +63,7 @@ function drawSumTrio(a){
 function drawSumComputer(a,now){
  if(!a||a.x<-a.w||a.x>W+a.w)return;
  const art=trophyArtwork.computer.image;if(!art.complete||!art.naturalWidth)return;
- const x=a.x-a.w/2,y=a.feet-a.h,glitch=a.s.phase==='glitch',glow=recordClamp((1-a.pulse)/.10,0,1);
+ const x=a.x-a.w/2,y=a.feet-a.h,glitch=a.s.phase==='glitch'||now-(a.s.glitchAt??-10000)<520,glow=recordClamp((1-a.pulse)/.10,0,1);
  ctx.save();ctx.fillStyle='rgba(22,13,25,.30)';ctx.beginPath();ctx.ellipse(a.x,a.feet,a.w*.45,8*a.depth,0,0,Math.PI*2);ctx.fill();
  ctx.shadowColor='#70ff3c';ctx.shadowBlur=glow*32*a.depth;
  ctx.drawImage(art,x,y,a.w,a.h);ctx.shadowBlur=0;
@@ -73,7 +74,7 @@ function drawSumComputer(a,now){
  const lines=['SUNO is prompted:','SLOP-TUNES','delivered'];
  for(let i=0;i<lines.length;i++)ctx.fillText(lines[i],x+a.w*.255,y+a.h*(.215+i*.067),a.w*.452);
  if(glitch){for(let i=0;i<5;i++){ctx.fillStyle=i%2?'#dfff8d':'#001000';ctx.fillRect(x+a.w*.25,y+a.h*(.17+(Math.sin(now/53+i)*.5+.5)*.26),a.w*.45,2*a.depth)}}
- if(a.s.phase==='fight'||glitch){const hp=1-a.s.hits/SUMONSTER_HITS;ctx.fillStyle='#2b252b';ctx.fillRect(a.x-a.w*.31,y-12,a.w*.62,6);ctx.fillStyle='#9be94e';ctx.fillRect(a.x-a.w*.31,y-12,a.w*.62*hp,6)}
+ if(a.s.phase==='fight'||glitch){const hp=Math.max(0,1-a.s.hits/SUMONSTER_HITS);ctx.fillStyle='#2b252b';ctx.fillRect(a.x-a.w*.31,y-12,a.w*.62,6);ctx.fillStyle='#9be94e';ctx.fillRect(a.x-a.w*.31,y-12,a.w*.62*hp,6)}
  ctx.restore();
 }
 function sumSparks(s,a,now,count,burst=false){
@@ -87,47 +88,68 @@ function emitSumMusic(s,now,happy=false){
  const from=a.x+mazeDot.scroll+(Math.random()-.5)*a.size*.68;
  s.music.push({x:from,y:a.feet-a.size*(.38+Math.random()*.35),born:now,depth:a.depth,happy,angle,kind:Math.random()<.5?2:3});
 }
+function sumCodeHeight(p){return (p.kind===0?68:82)*p.depth}
+function sumCodeWidth(p){return sumCodeHeight(p)*(p.kind===0?151:104)/180}
+function sumCodeRadius(p){return Math.min(sumCodeHeight(p)*.34,sumCodeWidth(p)*.44)}
 function emitCodeNote(s,now,kind=null){
  const a=sumComputerView(now);if(!a)return;
  const x=a.x+mazeDot.scroll,y=a.feet-a.h*.55,dx=hero.x+mazeDot.scroll-x,dy=streetY(hero)-y,d=Math.hypot(dx,dy)||1;
- const type=kind??(Math.random()<.5?0:1),speed=(type===0?240:185)*a.depth;
+ const type=kind??(Math.random()<.5?0:1),speed=(type===0?152:120)*a.depth;
+ if(s.attacks.length>=SUM_CODE_LIMIT)s.attacks.shift();
  s.attacks.push({x,y,vx:dx/d*speed,vy:dy/d*speed,kind:type,depth:a.depth,born:now});
 }
 function sumDamage(now){
- if(playerDead||bcbProtected()||now<nextDamageAt)return;
+ if(playerDead||bcbProtected()||now<nextDamageAt)return false;
  loseJoy();hurtUntil=now+850;whiteFlashUntil=now+420;nextDamageAt=now+1050;updateLifeDisplay();
  if(life<=0)killPlayer(now,'contact');
+ return true;
 }
 function updateSumMusic(s,dt,now){
  const a=sumComputerView(now),happy=s.phase==='victory'||s.phase==='done';
  if(now>=(s.nextMusicAt??now)){
-  emitSumMusic(s,now,happy);if(happy)emitSumMusic(s,now,true);
+  emitSumMusic(s,now,happy||!a);if(happy)emitSumMusic(s,now,true);
   s.nextMusicAt=now+(happy?220:650+Math.random()*350);
  }
  for(let i=s.music.length-1;i>=0;i--){
   const p=s.music[i];
-  if(p.happy||happy){p.happy=true;p.x+=Math.cos(p.angle)*100*p.depth*dt;p.y+=(Math.sin(p.angle)*90-40)*p.depth*dt;if(now-p.born>3500||p.x-mazeDot.scroll<-180||p.x-mazeDot.scroll>W+180)s.music.splice(i,1);continue}
-  if(!a){s.music.splice(i,1);continue}
+  if(p.happy||happy||!a){p.happy=true;p.x+=Math.cos(p.angle)*100*p.depth*dt;p.y+=(Math.sin(p.angle)*90-40)*p.depth*dt;if(now-p.born>3500||p.x-mazeDot.scroll<-180||p.x-mazeDot.scroll>W+180)s.music.splice(i,1);continue}
   const dx=a.x+mazeDot.scroll-p.x,dy=a.feet-a.h*.55-p.y,dist=Math.hypot(dx,dy),step=145*p.depth*dt;
   if(dist<=step+5){s.music.splice(i,1);if(sumonsterCombat())emitCodeNote(s,now);continue}
   p.x+=dx/dist*step;p.y+=dy/dist*step;
  }
  for(let i=s.attacks.length-1;i>=0;i--){
-  const p=s.attacks[i],x=p.x-mazeDot.scroll,y=p.y;p.x+=p.vx*dt;p.y+=p.vy*dt;
-  if(now-p.born>8000||p.x-mazeDot.scroll<-100||p.x-mazeDot.scroll>W+100||p.y<-100||p.y>H+100){s.attacks.splice(i,1);continue}
-  if(pointSegmentDistance(hero.x,streetY(hero),x,y,p.x-mazeDot.scroll,p.y)<=arenaBodyRadius()*streetDepth(hero)+11*p.depth){s.attacks.splice(i,1);sumDamage(now)}
+  const p=s.attacks[i],x=p.x-mazeDot.scroll,y=p.y,r=sumCodeRadius(p);
+  if(now-p.born>=SUM_CODE_LIFE){s.attacks.splice(i,1);continue}
+  // Slow, oversized code notes ricochet through the arena rather than
+  // harmlessly drifting off the first edge. Bound their lifetime and count.
+  let nx=x+p.vx*dt,ny=y+p.vy*dt;
+  const halfW=sumCodeWidth(p)/2,halfH=sumCodeHeight(p)/2;
+  const left=halfW,right=Math.max(left,W-halfW),top=BCB_SHOP_HEIGHT-70+halfH,bottom=H-halfH;
+  if(nx<left||nx>right){p.vx=nx<left?Math.abs(p.vx):-Math.abs(p.vx);nx=recordClamp(nx,left,right)}
+  if(ny<top||ny>bottom){p.vy=ny<top?Math.abs(p.vy):-Math.abs(p.vy);ny=recordClamp(ny,top,bottom)}
+  p.x=nx+mazeDot.scroll;p.y=ny;
+  if(pointSegmentDistance(hero.x,streetY(hero),x,y,nx,ny)<=arenaBodyRadius()*streetDepth(hero)+r){s.attacks.splice(i,1);sumDamage(now)}
  }
  for(let i=s.particles.length-1;i>=0;i--){const p=s.particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=160*dt;p.life-=dt;if(p.life<=0)s.particles.splice(i,1)}
 }
 function drawSumonsterEffects(){
  const s=sumonsterState();if(!s)return;
+ // A brief fiery flash from the CRT, followed by its existing spark debris.
+ // The goblin carries the remaining embers as he lands.
+ const age=gameNow()-(s.blastAt??-10000);
+ if(s.blast&&age>=0&&age<1000){
+  const b=s.blast,t=age/1000,x=b.worldX-mazeDot.scroll,y=b.feet-b.h*.53,r=(36+120*Math.sqrt(t))*b.depth;
+  const flare=ctx.createRadialGradient(x,y,0,x,y,r);
+  flare.addColorStop(0,'rgba(255,250,180,.95)');flare.addColorStop(.25,'rgba(255,145,34,.8)');flare.addColorStop(.65,'rgba(255,75,18,.38)');flare.addColorStop(1,'rgba(255,60,0,0)');
+  ctx.save();ctx.globalAlpha=1-t;ctx.fillStyle=flare;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.restore();
+ }
  for(const p of s.music){
   const img=noteSprites[p.kind];if(!img?.complete||!img.naturalWidth)continue;
   const h=30*p.depth,w=h*img.naturalWidth/img.naturalHeight;ctx.save();ctx.shadowColor='#ffdc5d';ctx.shadowBlur=9;ctx.drawImage(img,p.x-mazeDot.scroll-w/2,p.y-h/2,w,h);ctx.restore();
  }
  for(const p of s.attacks){
   const img=sumonsterFrames[4+p.kind];if(!img.complete||!img.naturalWidth)continue;
-  const h=(p.kind===0?36:43)*p.depth,w=h*img.naturalWidth/img.naturalHeight;
+  const h=sumCodeHeight(p),w=h*img.naturalWidth/img.naturalHeight;
   ctx.drawImage(img,p.x-mazeDot.scroll-w/2,p.y-h/2,w,h);
  }
  for(const p of s.particles){ctx.save();ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.color;ctx.shadowColor=p.color;ctx.shadowBlur=5;ctx.fillRect(p.x-mazeDot.scroll,p.y,p.size,p.size*2);ctx.restore()}
@@ -158,14 +180,47 @@ function updateStoreRetreat(a,r,now,dt){
 }
 function resizeSumonsterArena(ratio){
  const s=sumonsterState();if(!s||!sumonsterLocked())return false;if(ratio===1)return true;
- const b=mazeDot,old=b.scroll,world=hero.x+old;b.scroll=sumonsterLockScroll(s);b.x=b.worldX-b.scroll;hero.x=recordClamp(world-b.scroll,27,W-27);shiftYouBoughtCamera(b.scroll-old);return true;
+ const b=mazeDot,old=b.scroll,world=hero.x+old;b.scroll=sumonsterLockScroll(s);b.x=b.worldX-b.scroll;hero.x=recordClamp(world-b.scroll,27,W-27);shiftYouBoughtCamera(b.scroll-old);delete s.dodge;return true;
 }
 function sumonsterDoorEvent(index,now){return retreatDoorEvent(sumonsterState()?.retreat,index,now)}
+// The CRT is already gone when its captive erupts from the burning wreck.
 function startSumGoblin(s,now){
- const a=sumComputerView(now);sumSparks(s,a,now,40,true);spawnGoblin(now);goblin.sumonsterGoblin=true;
- Object.assign(goblin,{x:a.x,y:a.feet-a.h*.48,flashUntil:now+260,nextEatAt:now+10000000});
- s.goblinAt=now;s.goblinLanding={x:a.x,y:recordClamp(a.feet+20,bcbMinY(goblin),H-streetOffset(goblin)),fromY:goblin.y};
- mazeNextSmokeAt=now+1200;s.phase='fight';
+ const b=s.blast;if(!b)return;
+ const x=b.worldX-mazeDot.scroll;
+ spawnGoblin(now);goblin.sumonsterGoblin=true;
+ Object.assign(goblin,{x,y:b.feet-b.h*.48,hits:SUMONSTER_GOBLIN_HITS,sumonsterMaxHits:SUMONSTER_GOBLIN_HITS,flashUntil:now+260,nextEatAt:now+10000000});
+ s.goblinAt=now;s.goblinLanding={y:recordClamp(b.feet+20-streetOffset(goblin),bcbMinY(goblin),H-streetOffset(goblin)),fromY:goblin.y};
+ s.nextRushAt=now+SUM_LANDING_MS+800;s.nextDodgeAt=now+SUM_LANDING_MS;s.burnUntil=now+2600;
+ mazeNextSmokeAt=now+SUM_LANDING_MS+350;goblinRespawnAt=0;s.phase='goblin';
+}
+function sumGoblinReady(s,now){return s?.phase==='goblin'&&now-s.goblinAt>=SUM_LANDING_MS}
+function sumGoblinCanFire(now){return sumGoblinReady(sumonsterState(),now)}
+function sumGoblinThreat(a){
+ let threat=null,soon=.36;
+ for(const n of notes){
+  if(n.homing||n.musicianRestore||n.cyclistLock||n.youboughtLock||n.appleLock)continue;
+  const dx=n.targetX!=null?n.targetX-n.x:n.dx,dy=n.targetY!=null?n.targetY-n.y:n.dy,d=Math.hypot(dx,dy);
+  if(!d)continue;
+  const ux=dx/d,uy=dy/d,rx=a.x-n.x,ry=streetY(a)-n.y;
+  const t=(rx*ux+ry*uy)/420,miss=Math.abs(rx*uy-ry*ux);
+  if(t>0&&t<soon&&miss<43.5*streetDepth(a)+(n.contactRadius??12)+8){soon=t;threat={ux,uy,rx,ry}}
+ }
+ return threat;
+}
+function sumGoblinBounds(a,x,y){
+ return {x:recordClamp(x,48,W-48),y:recordClamp(y,bcbMinY(a),H-streetOffset(a))};
+}
+function sumGoblinDodge(a,threat,s,now){
+ const k=streetDepth(a),reach=112*k;
+ const left=sumGoblinBounds(a,a.x-threat.uy*reach,a.y+threat.ux*reach);
+ const right=sumGoblinBounds(a,a.x+threat.uy*reach,a.y-threat.ux*reach);
+ const score=p=>Math.abs((threat.rx+p.x-a.x)*threat.uy-(threat.ry+p.y-a.y)*threat.ux)+Math.hypot(p.x-a.x,p.y-a.y)*.16;
+ s.dodge=score(left)>score(right)?left:right;s.dodgeUntil=now+290;s.nextDodgeAt=now+530;
+}
+function sumGoblinEmbers(s,a,now){
+ if(now>=s.burnUntil||now<(s.nextEmberAt??0))return;
+ s.nextEmberAt=now+45;const k=streetDepth(a);
+ for(let i=0;i<3;i++)s.particles.push({x:a.x+mazeDot.scroll+(Math.random()-.5)*65*k,y:streetY(a)+(Math.random()-.5)*50*k,vx:(Math.random()-.5)*45*k,vy:-65*k,life:.3+Math.random()*.45,size:(2+Math.random()*5)*k,color:i===0?'#fff49d':i===1?'#ff9e35':'#ff491e'});
 }
 function updateSumGoblin(s,dt,now){
  if(!goblin||!goblin.sumonsterGoblin)return;
@@ -174,37 +229,64 @@ function updateSumGoblin(s,dt,now){
   if(!s.retreat||updateStoreRetreat(a,s.retreat,now,dt)){goblin=null;goblinRespawnAt=0}
   return;
  }
- const c=sumComputerView(now);if(!c)return;
- const p=recordClamp((now-s.goblinAt)/550,0,1);
+ if(s.phase!=='goblin')return;
+ sumGoblinEmbers(s,a,now);
+ const p=recordClamp((now-s.goblinAt)/SUM_LANDING_MS,0,1);
  if(p<1&&s.goblinLanding){a.y=s.goblinLanding.fromY+(s.goblinLanding.y-s.goblinLanding.fromY)*p;a.phase+=dt*7;return}
- const dx=hero.x-c.x,dy=streetFeet(hero)-c.feet,d=Math.hypot(dx,dy)||1;
- // Interpose between GS and the CRT, then sidestep approaching projectiles.
- let tx=c.x+dx/d*112,ty=c.feet+dy/d*82-streetOffset(a);
- const incoming=notes.find(n=>Math.hypot(n.x-a.x,n.y-streetY(a))<115&&((a.x-n.x)*n.dx+(streetY(a)-n.y)*n.dy)>0);
- const dodge=incoming?Math.sign(Math.sin(now/350))||1:Math.sin(now/650)*.45;
- tx+=-dy/d*dodge*85;ty+=dx/d*dodge*58;
- tx=recordClamp(tx,45,W-45);ty=recordClamp(ty,bcbMinY(a),H-streetOffset(a));
- const ox=a.x,oy=a.y,dist=Math.hypot(tx-ox,ty-oy)||1,step=Math.min(dist,(incoming?160:106)*dt*streetDepth(a));
- a.x+= (tx-ox)/dist*step;a.y+=(ty-oy)/dist*step;a.phase+=dt*5;advanceEnemyWalk(a,ox,oy);
+ if(s.goblinLanding){a.y=s.goblinLanding.y;delete s.goblinLanding}
+ const dx=hero.x-a.x,dy=streetFeet(hero)-streetFeet(a),d=Math.hypot(dx,dy)||1;
+ // Commit to short sidesteps perpendicular to real incoming projectiles.
+ // A finite cooldown and committed lunges give the player counterattack windows.
+ if(now>=(s.nextDodgeAt??0)&&now>=(s.rushUntil??0)){
+  const threat=sumGoblinThreat(a);if(threat)sumGoblinDodge(a,threat,s,now);
+ }
+ let target,speed;
+ if(s.dodge&&now<s.dodgeUntil){target=s.dodge;speed=315}
+ else {
+  delete s.dodge;
+  if(now>=(s.nextRushAt??0)&&d<235){s.rushUntil=now+520;s.nextRushAt=now+1750;s.rushHit=false}
+  if(now<(s.rushUntil??0)){target=sumGoblinBounds(a,hero.x,streetFeet(hero)-streetOffset(a));speed=225}
+  else {
+   const orbit=105+Math.sin(now/570)*20,k=streetDepth(a),side=Math.sin(now/720)>=0?1:-1;
+   const radial=d>orbit?1:-.35;
+   target=sumGoblinBounds(a,a.x+(dx/d*radial-dy/d*.85*side)*100*k,a.y+(dy/d*radial+dx/d*.85*side)*100*k);
+   speed=d>orbit?178:138;
+  }
+ }
+ const ox=a.x,oy=a.y,dist=Math.hypot(target.x-ox,target.y-oy)||1,step=Math.min(dist,speed*dt*streetDepth(a));
+ a.x+=(target.x-ox)/dist*step;a.y+=(target.y-oy)/dist*step;a.phase+=dt*7;advanceEnemyWalk(a,ox,oy);
+ if(now<(s.rushUntil??0)&&!s.rushHit&&Math.abs(a.x-hero.x)<54*streetDepth(a)&&Math.abs(streetFeet(a)-streetFeet(hero))<29*streetDepth(a)){
+  if(sumDamage(now)){s.rushHit=true;a.contactStrike={start:now,dx:Math.sign(hero.x-a.x)||1,dy:Math.sign(hero.y-a.y)||0};s.rushUntil=now;s.nextRushAt=now+1250}
+ }
+}
+function finishSumGoblin(s,now){
+ s.phase='victory';s.victoryAt=now;s.attacks=[];s.nextMusicAt=now;
+ mazeGoblinSmokeShots.length=0;s.clearNotes=true;goblinRespawnAt=0;
+ s.retreat=createStoreRetreat(goblin,now);
+ recordScore('Goblins',goblin.x,streetY(goblin),now);restoreBonusJoy();
 }
 function resolveSumonsterNote(n,x0,y0,now){
  const s=sumonsterState();if(!s||!sumonsterCombat())return false;
  const a=sumComputerView(now);
- if(goblin?.sumonsterGoblin&&noteHitsActor(n,goblin,43.5,x0,y0)){showHeavyEnemyHitPose(goblin,now);return true}
+ if(s.phase==='goblin'){
+  if(!sumGoblinReady(s,now)||!goblin?.sumonsterGoblin||!noteHitsActor(n,goblin,43.5,x0,y0))return false;
+  const damage=[1,.75,.5,.25,.125][n.type]??.5;
+  goblin.hits=Math.max(0,goblin.hits-damage);showHeavyEnemyHitPose(goblin,now);
+  if(goblin.hits===0)finishSumGoblin(s,now);
+  return true;
+ }
  if(!a)return false;
  const dx=n.x-x0,dy=n.y-y0,steps=Math.max(1,Math.ceil(Math.hypot(dx,dy)/7));
  for(let i=0;i<=steps;i++){
   const x=x0+dx*i/steps,y=y0+dy*i/steps;
   if(Math.abs(x-a.x)>a.w*.46||y<a.feet-a.h*.96||y>a.feet)continue;
   if(n.type!==0){emitCodeNote(s,now,n.type===1?1:0);sumSparks(s,a,now,5);return true}
-  if(s.phase==='glitch')return true;
   s.hits++;sumSparks(s,a,now,10);
-  if(s.hits===SUMONSTER_GOBLIN_AT){s.phase='glitch';s.glitchAt=now;sumSparks(s,a,now,38)}
+  if(s.hits===3){s.glitchAt=now;sumSparks(s,a,now,38)}
   if(s.hits>=SUMONSTER_HITS){
-   sumSparks(s,a,now,85,true);s.phase='victory';s.victoryAt=now;s.attacks=[];s.nextMusicAt=now;
-   mazeGoblinSmokeShots.length=0;s.clearNotes=true;
-   if(goblin?.sumonsterGoblin)s.retreat=createStoreRetreat(goblin,now);
-   recordScore('Goblins',a.x,a.feet-a.h/2,now);restoreBonusJoy();
+   sumSparks(s,a,now,100,true);s.phase='eruption';s.blastAt=now;
+   s.blast={worldX:a.x+mazeDot.scroll,feet:a.feet,h:a.h,depth:a.depth};
+   s.clearNotes=true;mazeGoblinSmokeShots.length=0;goblinRespawnAt=0;
   }
   return true;
  }
@@ -222,9 +304,14 @@ function updateSumonster(dt,now){
   return false;
  }
  if(s.observerWalk&&sumonsterLocked()&&!bcbProtected())updateStreetObserverWalk(s,dt);
+ // Upgrade old mid-computer saves: the goblin belongs to phase two only.
+ if(s.phase==='fight'||s.phase==='glitch'){
+  if(goblin?.sumonsterGoblin){goblin=null;goblinRespawnAt=0;mazeGoblinSmokeShots.length=0}
+  if(s.phase==='glitch')s.phase='fight';
+ }
  if(s.clearNotes){notes.length=0;delete s.clearNotes}
- if(s.phase==='glitch'&&now-s.glitchAt>=850)startSumGoblin(s,now);
- updateSumMusic(s,dt,now);updateSumGoblin(s,dt,now);
+ if(s.phase==='eruption'&&now-s.blastAt>=SUM_ERUPTION_MS)startSumGoblin(s,now);
+ updateSumMusic(s,dt,now);if(playerDead)return true;updateSumGoblin(s,dt,now);
  if(s.phase==='victory'&&!goblin&&now>=Math.max(s.victoryAt+1800,s.retreat?.closeAt??0)){
   delete s.observerWalk;s.phase='done';
   if(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress()){mazeDot.walking=true;saveRunProgress(true);return false}
