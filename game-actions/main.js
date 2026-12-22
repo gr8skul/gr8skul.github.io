@@ -65,16 +65,9 @@ const quitResume=document.getElementById('quitResume');
 const pauseMenu=document.getElementById('pauseMenu');
 const suggestionPanel=document.getElementById('suggestions');
 const gameplayPanel=document.getElementById('gamePlay');
-// Only the main story game supplies these two stage-specific sections.
-// The archived Assault and the separate boss keep their own help content.
+// The main story rules are shown together; archived games keep their own help.
 function syncGameplayPanel(wave){
- const apple=document.getElementById('gameplayApple');
- const breast=document.getElementById('gameplayBreastDefense');
- if(!apple||!breast)return;
- const stage=wave===undefined?mazeWave:wave;
- const withBarbie=!!stage?.appleIntro?.barbieUnlocked;
- apple.hidden=withBarbie;
- breast.hidden=!withBarbie;
+ if(!document.getElementById('gameplayRules'))return;
  if(typeof syncStoryFreePlayUI==='function')syncStoryFreePlayUI();
 }
 const suggestionForm=document.getElementById('suggestionForm');
