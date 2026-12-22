@@ -7,7 +7,10 @@ const title='Boss 01 · The Diddler';
 const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed,kissArt,sausageFest,kneelArt;
-const KISS_ENDS=[190,380,590,1380,1600,1980],KISS_HEIGHT=168,KISS_ANCHOR_X=323,KISS_ANCHOR_Y=494,KISS_SHEET_HEIGHT=484;
+const KISS_ENDS=[190,380,590,1380,1600,1980],KISS_HEIGHT=168,KISS_ANCHOR_X=323,KISS_ANCHOR_Y=494,KISS_SHEET_HEIGHT=474;
+const WIN_SCALE_MS=720,KISS_BLEND_MS=150;
+const WIN_WALK_BOUNDS=[[9,239],[8,239],[7,238],[7,238],[7,239],[8,239],[8,239],[8,239]];
+const GS_VISIBLE_RATIO=340/362,GS_SOLE_PAD=12/362;
 const BOSS_READY=.81,BOSS_SLIDE_MS=790,KISS_AURA_MS=1250;
 const WIN_FEET=449,SAUSAGE_DROP_MS=900,SAUSAGE_HOLD_MS=3000,SAUSAGE_LOOK_MS=650;
 const strikeMs=680;
@@ -470,7 +473,33 @@ function pull(side,now){
 
  hurtUntil=whiteFlashUntil=0;
 }
-function kissGap(){return 166*KISS_HEIGHT*streetDepth(hero)/KISS_SHEET_HEIGHT}
+// Victory-only sizing: use Barbie's existing final depth curve for both actors,
+ // matching the visible crown-to-sole height rather than the padded sprite cell.
+function victoryDepthAt(feet){return streetScaleAt((feet-BCB_SHOP_HEIGHT)/(H-BCB_SHOP_HEIGHT),true)}
+function victoryHeight(a){return KISS_HEIGHT*victoryDepthAt(streetFeet(a))}
+function victoryEase(t){t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)}
+function victoryHeroScale(d,now){
+ const blend=victoryEase((now-(d.win.walkAt??now-WIN_SCALE_MS))/WIN_SCALE_MS);
+ const base=frameHeight*SPRITE_SCALE*arenaHeroScale()*GS_VISIBLE_RATIO;
+ return {k:streetDepth(hero)+(victoryHeight(hero)/base-streetDepth(hero))*blend,
+  footLift:arenaHeroScale()*(frameHeight*SPRITE_SCALE*GS_SOLE_PAD-1)*blend};
+}
+function kissGap(){return 166*victoryHeight(hero)/KISS_SHEET_HEIGHT}
+function kissBlend(d,now){
+ if(d.win?.phase!=='kiss'||!kissArt?.naturalWidth)return 0;
+ const elapsed=now-d.win.kissAt;
+ return Math.min(victoryEase(elapsed/KISS_BLEND_MS),victoryEase((KISS_ENDS.at(-1)-elapsed)/KISS_BLEND_MS));
+}
+function drawWinBarbieWalk(a,alpha){
+ if(!barbieWalkSheet?.naturalWidth)return false;
+ const frame=barbieFrameEnds.findIndex(end=>a.stride<end);
+ const i=frame<0?0:frame,fw=barbieWalkSheet.naturalWidth/4,fh=barbieWalkSheet.naturalHeight/2;
+ const [top,sole]=WIN_WALK_BOUNDS[i],height=victoryHeight(a),k=height/(sole-top+1),feet=streetFeet(a);
+ ctx.save();ctx.globalAlpha*=alpha;ctx.translate(a.x,feet);ctx.scale(a.facing||1,1);
+ // The walk atlas's true silhouette and soles are calibrated per frame.
+ ctx.drawImage(barbieWalkSheet,i%4*fw,Math.floor(i/4)*fh,fw,fh,-96*k,-(sole+1)*k,192*k,256*k);
+ ctx.restore();return true;
+}
 function winSideX(){
  // Keep both characters in frame where possible without moving GS or
  // mirroring the right-handed paired sprite.
@@ -478,7 +507,9 @@ function winSideX(){
  return left>=23?left:Math.min(W-23,hero.x+kissGap());
 }
 function winHeroGoal(){
- return Math.max(kissGap()+36,Math.min(W*.25,W-70));
+ // Account for the enlarged pair before walking to the left mark, even on a narrow screen.
+ const leftClearance=(KISS_ANCHOR_X-48)*KISS_HEIGHT*victoryDepthAt(WIN_FEET)/KISS_SHEET_HEIGHT+12;
+ return Math.min(W-52,Math.max(leftClearance,W*.25));
 }
 function moveWinHero(goalX,goalFeet,dt){
  const dx=goalX-hero.x,dy=goalFeet-streetFeet(hero),distance=Math.hypot(dx,dy);
@@ -502,8 +533,8 @@ function moveWinBarbie(goalX,goalFeet,dt){
  return false;
 }
 function kissAuraGeometry(d,now){
- const w=d.win,feet=streetFeet(hero),depth=streetDepth(hero);
- const x=hero.x-kissGap()*.5,y=feet-KISS_HEIGHT*.68*depth;
+ const w=d.win,feet=streetFeet(hero);
+ const x=hero.x-kissGap()*.5,y=feet-victoryHeight(hero)*.68;
  const t=Math.max(0,Math.min(1,(now-w.auraAt)/KISS_AURA_MS));
  const reach=Math.hypot(Math.max(x,W-x),Math.max(y,H-y))+40;
  return {x,y,t,r:12+reach*t**1.25};
@@ -520,13 +551,13 @@ function updateDiddlerWin(d,dt,now){
   const goal=winHeroGoal(),dir=hero.x>=goal?-1:1;
   const reached=moveWinHero(goal,WIN_FEET,dt);
   // Barbie trails the walking GS instead of racing straight to the kiss point.
-  if(reached){w.phase='approach';w.walkAt=now}
+  if(reached){w.phase='approach';w.approachAt=now}
   else moveWinBarbie(Math.max(23,Math.min(W-23,hero.x-dir*(kissGap()+24))),streetFeet(hero),dt);
  }
  if(w.phase!=='walk')hero.phase=0;
- if(w.phase==='approach'&&now>=w.walkAt){
+ if(w.phase==='approach'&&now>=(w.approachAt??w.walkAt)){
   // The shared kiss sheet has Barbie on GS's left, at the same depth.
-  if(moveWinBarbie(Math.max(0,hero.x-kissGap()),streetFeet(hero),dt)){
+  if(moveWinBarbie(Math.max(0,hero.x-kissGap()),streetFeet(hero),dt)&&now>=(w.walkAt??now-WIN_SCALE_MS)+WIN_SCALE_MS){
    w.phase='kiss';w.kissAt=now;setFacing(0,1);
   }
  }
@@ -601,17 +632,18 @@ function drawDiddlerKneel(d,now){
  if(typeof drawVictoryShadow==='function')drawVictoryShadow(hero.x,feet,112);
  ctx.drawImage(kneelArt,hero.x-width*.5,feet-height,width,height);return true;
 }
-function drawDiddlerKiss(d,now){
+function drawDiddlerKiss(d,now,alpha=1){
  if(d.win?.phase!=='kiss'||!kissArt?.naturalWidth)return false;
  const elapsed=now-d.win.kissAt,slot=KISS_ENDS.findIndex(end=>elapsed<end),frame=slot<0?5:slot;
- const feet=streetFeet(hero),k=KISS_HEIGHT*streetDepth(hero)/KISS_SHEET_HEIGHT;
+ const feet=streetFeet(hero),height=victoryHeight(hero),k=height/KISS_SHEET_HEIGHT;
  const fw=kissArt.naturalWidth/3,fh=kissArt.naturalHeight/2;
  if(typeof drawVictoryShadow==='function'){
-  drawVictoryShadow(hero.x,feet,KISS_HEIGHT*streetDepth(hero));
-  drawVictoryShadow(hero.x-kissGap(),feet,KISS_HEIGHT*streetDepth(hero)*.98);
+  drawVictoryShadow(hero.x,feet,height,alpha);
+  drawVictoryShadow(hero.x-kissGap(),feet,height,alpha);
  }
+ ctx.save();ctx.globalAlpha*=alpha;
  ctx.drawImage(kissArt,frame%3*fw,Math.floor(frame/3)*fh,fw,fh,
-  hero.x-KISS_ANCHOR_X*k,feet-KISS_ANCHOR_Y*k,fw*k,fh*k);
+  hero.x-KISS_ANCHOR_X*k,feet-KISS_ANCHOR_Y*k,fw*k,fh*k);ctx.restore();
  return true;
 }
 function drawDiddlerKissAura(d,now){
@@ -979,16 +1011,19 @@ drawBomCast=function(now){
    }else drawSprite(shock?defeat:elf,shock?pose-6:pose,bossX,449,328,shock?.025*Math.sin(age/115)*Math.exp(-age/430):0);
   }],
  ];
- const pair=d.win?.phase==='kiss'&&kissArt?.naturalWidth;
+ const mix=kissBlend(d,now),pair=mix>0;
  for(const actor of [hero,mazeDot]){
-  if(pair)continue;
+  if(mix>=1)continue;
   if(actor===hero&&d.lossStrike?.impactAt!=null)continue;
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
-   ctx.save();
+   const alpha=1-mix;
+   if(d.win&&actor===mazeDot&&actor.walking&&now>=d.win.walkAt&&drawWinBarbieWalk(actor,alpha))return;
+   ctx.save();ctx.globalAlpha*=alpha;
    const jolt=actor===hero&&d.lastJoy?impactTremor(now-d.lastJoy.at-lastJoyGrowMs-noteShakeMs,heroShakeMs,12):null;
    ctx.translate(actor.x+(jolt?.x||0),feet+(jolt?.y||0));if(jolt)ctx.rotate(jolt.angle);
-   const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
+   const winScale=d.win&&actor===hero?victoryHeroScale(d,now):null;
+   const k=winScale?.k??streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet+(winScale?.footLift??0));
    if(actor===hero){if(!drawDiddlerKneel(d,now))drawHero()}else if(drawStrike(d,now)){ctx.restore();return}
    else if(d.lost&&now-mazeDot.walkAt>=strikeMs&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
    else if(d.turn!=null&&d.lost){
@@ -997,7 +1032,7 @@ drawBomCast=function(now){
   }]);
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
- if(pair)drawDiddlerKiss(d,now);
+ if(pair)drawDiddlerKiss(d,now,mix);
  if(d.win){drawDiddlerKissAura(d,now);drawSausageFest(d,now);return}
  if(d.lost)drawDiddlerPleas(d);
  if(!d.lost)drawMazeAura(now);
