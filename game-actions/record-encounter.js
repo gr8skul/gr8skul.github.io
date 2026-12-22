@@ -830,17 +830,6 @@ function drawRecordSaxSilk(a,now){
  const length=Math.max(0,a.feet-a.size*.79);
  drawRecordSilk(a.x,0,a.x+1,length*a.thread,Math.sin(now/180)*3,.92,2.3);
 }
-function drawRecordSaxCoils(a,now){
- if(a.wrap>0){
-  const alpha=Math.min(1,a.wrap*1.8);
-  const count=Math.min(6,Math.ceil(a.wrap*6));
-  for(let i=0;i<count;i++){
-   const angle=i*.94+now/160,yy=a.feet-a.size*(.75-i*.10);
-   const half=a.size*(.20+.02*Math.cos(angle));
-   drawRecordSilk(a.x-half,yy-5,a.x+half,yy+5,8*Math.sin(angle),alpha,1.6);
-  }
- }
-}
 function drawRecordSaxNotes(a,now){
  if(!a.playing||typeof noteSprites==='undefined')return;
  const r=recordState(),cycle=700,lifetime=1750;
@@ -862,7 +851,7 @@ function drawRecordSaxophone(a,now){
  }
  const w=a.size*fw/fh;
  ctx.drawImage(recordSaxArt,a.frame%2*fw,Math.floor(a.frame/2)*fh,fw,fh,a.x-w/2,a.feet-a.size,w,a.size);
- drawRecordSaxCoils(a,now);
+ // The wrapped sprite already contains its web; do not draw moving coils over it.
  drawRecordSaxNotes(a,now);
 }
 function drawRecordWebAndHanging(now){
