@@ -54,6 +54,11 @@ function sumComputerView(now){
  const w=225*depth*pulse,h=w*406/428,feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.45;
  return {x:s.computerWorld-mazeDot.scroll,feet,w,h,depth,pulse,s};
 }
+// Aim the smoke at the actual face of the pulsing CRT, not its base.
+function sumComputerSwallowTarget(now){
+ const a=sumComputerView(now);if(!a)return null;
+ return {x:a.x+a.w*(.243+.475/2-.5),y:a.feet-a.h+a.h*(.18+.228/2)};
+}
 function drawSumTrio(a){
  if(!a||a.x<-a.size||a.x>W+a.size)return;
  const img=sumonsterFrames[a.frame];if(!img.complete||!img.naturalWidth)return;
@@ -108,10 +113,16 @@ function sumGoblinConsume(now){
  delete goblin.contactStrike;goblin.flashUntil=now;goblin.walking=false;
  consumePlayer(now,true);return true;
 }
+function sumComputerConsume(now){
+ const s=sumonsterState();
+ if(playerDead||life>0||!s||!['fight','glitch'].includes(s.phase)||!sumComputerSwallowTarget(now))return false;
+ notes.length=0;s.attacks=[];mazeGoblinSmokeShots.length=0;
+ consumePlayer(now,true,'computer');return playerDead;
+}
 function sumDamage(now,source='computer'){
  if(playerDead||bcbProtected()||now<nextDamageAt)return false;
  loseJoy();hurtUntil=now+850;whiteFlashUntil=now+420;nextDamageAt=now+1050;updateLifeDisplay();
- if(life<=0&&!(source==='goblin'&&sumGoblinConsume(now)))killPlayer(now,'contact');
+ if(life<=0&&!(source==='goblin'?sumGoblinConsume(now):sumComputerConsume(now)))killPlayer(now,'contact');
  return true;
 }
 function updateSumMusic(s,dt,now){
@@ -138,7 +149,7 @@ function updateSumMusic(s,dt,now){
   if(nx<left||nx>right){p.vx=nx<left?Math.abs(p.vx):-Math.abs(p.vx);nx=recordClamp(nx,left,right)}
   if(ny<top||ny>bottom){p.vy=ny<top?Math.abs(p.vy):-Math.abs(p.vy);ny=recordClamp(ny,top,bottom)}
   p.x=nx+mazeDot.scroll;p.y=ny;
-  if(pointSegmentDistance(hero.x,streetY(hero),x,y,nx,ny)<=arenaBodyRadius()*streetDepth(hero)+r){s.attacks.splice(i,1);sumDamage(now)}
+  if(pointSegmentDistance(hero.x,streetY(hero),x,y,nx,ny)<=arenaBodyRadius()*streetDepth(hero)+r){s.attacks.splice(i,1);sumDamage(now);if(playerDead)return}
  }
  for(let i=s.particles.length-1;i>=0;i--){const p=s.particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=160*dt;p.life-=dt;if(p.life<=0)s.particles.splice(i,1)}
 }

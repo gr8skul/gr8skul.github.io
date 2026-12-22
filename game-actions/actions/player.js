@@ -194,18 +194,24 @@ function killPlayer(now,cause='contact'){
   }
  }
 }
-function consumePlayer(now,bypassNoteMinimum=false){
+function consumePlayer(now,bypassNoteMinimum=false,receiver='goblin'){
  if(mazeActive&&life>0)return;
  if(playerDead||(!bypassNoteMinimum&&!hasPlacedTwoNotes()))return;
+ const computer=receiver==='computer';
+ const mouth=computer?(typeof sumComputerSwallowTarget==='function'?sumComputerSwallowTarget(now):null):
+  goblin?(mazeActive?mazeGoblinMouth():goblinMouth()):{x:hero.x,y:hero.y-(mazeActive?0:76)};
+ if(!mouth)return;
  clearRunSave();
- playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause='goblin';clearInputs();playerFragments=[];playerSmoke=[];
- const mouth=goblin?(mazeActive?mazeGoblinMouth():goblinMouth()):{x:hero.x,y:hero.y-(mazeActive?0:76)};
- playerSwallow={startX:hero.x,startY:hero.y,mouth,distanceProgress:0,nextPuffAt:now};
- beginGoblinBite(now,PLAYER_SWALLOW_MS);
+ playerDead=true;playerConsumed=true;playerDeathAt=now;playerDeathCause=computer?'computer':'goblin';clearInputs();playerFragments=[];playerSmoke=[];
+ playerSwallow={startX:hero.x,startY:hero.y,mouth,receiver,distanceProgress:0,nextPuffAt:now,depth:computer&&mazeActive?streetDepth(hero):1};
+ if(!computer)beginGoblinBite(now,PLAYER_SWALLOW_MS);
+
 }
 function updateSwallowPull(now){
  const pull=playerSwallow;
- if(goblin)pull.mouth=(mazeActive?mazeGoblinMouth():goblinMouth());
+ if(pull.receiver==='computer'){
+  if(typeof sumComputerSwallowTarget==='function')pull.mouth=sumComputerSwallowTarget(now)??pull.mouth;
+ }else if(goblin)pull.mouth=(mazeActive?mazeGoblinMouth():goblinMouth());
  const progress=Math.min(1,(now-playerDeathAt)/PLAYER_SWALLOW_MS);
  const distanceProgress=progress*progress*(3-2*progress);
  pull.distanceProgress=distanceProgress;
@@ -214,7 +220,8 @@ function updateSwallowPull(now){
  if(pull.mouth.x!==hero.x)hero.dx=Math.sign(pull.mouth.x-hero.x);
  if(progress>=.82||now<pull.nextPuffAt)return;
  pull.nextPuffAt=now+75;
- emitSwallowSmoke(playerSmoke,hero.x,hero.y-(mazeActive?0:76),36,57,1);
+ const depth=pull.depth??1;
+ emitSwallowSmoke(playerSmoke,hero.x,hero.y-(mazeActive?0:76),36*depth,57*depth,depth);
 }
 function checkEnemyContact(now){
  if(playerDead||now<nextDamageAt)return;
