@@ -11,9 +11,15 @@ function gauntletState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.
 function gauntletCombat(){return ['combat','cleanup'].includes(gauntletState()?.phase)}
 function gauntletSpawnsStopped(){return ['cleanup','walkout','handoff','diddler'].includes(gauntletState()?.phase)}
 function gauntletLocked(){const g=gauntletState();return !!g?.directDuel&&g.phase==='walkout'} // only direct duel entry locks while art loads
-function gauntletKissActive(){return !!gauntletState()?.kiss}
+// Shared street kiss: only the approach and pair animation lock GS.
+function streetKissOwner(){
+ const g=gauntletState();if(g?.kiss)return g;
+ const r=typeof recordState==='function'?recordState():null;
+ return r?.chapter===2&&r.kiss?r:null;
+}
+function gauntletKissActive(){return !!streetKissOwner()}
 function gauntletPeaceful(){return ['walkout','handoff'].includes(gauntletState()?.phase)}
-function gauntletCutscene(){return gauntletKissActive()}
+function gauntletCutscene(){const k=streetKissOwner()?.kiss;return !!k&&k.phase!=='departure'}
 function gauntletEnemyFade(){return 1} // Live foes never fade away at the ending.
 function gauntletAutoBoost(now=gameNow()){return gauntletCombat()&&now<(gauntletState().autoUntil||0)}
 function roadPreludeFourState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.preludeFour:null}
@@ -123,26 +129,46 @@ function gauntletKissHit(now){
  const g=gauntletState();if(!gauntletCombat()||life!==2||g.kiss||(typeof factoryActive==='function'&&factoryActive()))return false;
  if(g.kissPrimedAt==null||now-g.kissPrimedAt>BCB_RESCUE_MS){g.kissPrimedAt=now;return false}
  delete g.kissPrimedAt;
+ return startStreetKiss(g,now);
+}
+function startStreetKiss(g,now,record=false){
+ if(gauntletKissActive())return false;
  const b=mazeDot,feet=streetFeet(hero),world=hero.x+b.scroll;
- g.kiss={phase:'approach',worldX:recordClamp(b.worldX,b.scroll-100,b.scroll+W+100),feet:b.y+85,walkClock:0,facing:1,
-  heroGoalFeet:feet,barbieGoalX:world-victoryBarbieGap(feet),endX:b.scroll+recordClamp(hero.x+100,75,W-75)};
- b.rings=[];notes.length=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;g.shots=[];gauntletClearFire(g);
- clearInputs();hero.phase=0;hurtUntil=whiteFlashUntil=0;stopBarbieWalk();return true;
+ g.kiss={phase:'approach',record,startedAt:now,worldX:recordClamp(b.worldX,b.scroll-100,b.scroll+W+100),feet:b.y+85,walkClock:0,facing:1,
+  heroGoalFeet:feet,barbieGoalX:world-victoryBarbieGap(feet),endX:record?b.worldX:b.scroll+recordClamp(hero.x+100,75,W-75),endY:record?recordTwoWatchY():bcbWalkY()};
+ b.rings=[];notes.length=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;
+ if(!record){g.shots=[];gauntletClearFire(g)}
+ // Keep held controls intact; the animation itself locks movement and fire.
+ hero.phase=0;hurtUntil=whiteFlashUntil=0;stopBarbieWalk();return true;
+}
+function awardStreetKiss(g,k,now){
+ if(k.rewarded)return;
+ k.rewarded=true;k.releasedAt=now;
+ life=Math.min(MAX_LIFE,life+1);
+ if(k.record)g.kissBoost=true;
+ else g.autoUntil=now+6000;
+ nextAllowedShotAt=now;hurtUntil=whiteFlashUntil=0;updateLifeDisplay();
 }
 function updateGauntletKiss(g,dt,now){
  const k=g.kiss;
  if(k.phase==='approach'){
   if(moveVictoryBarbie(k,k.barbieGoalX,k.heroGoalFeet,dt,210)){k.phase='kiss';k.kissAt=now;setFacing(0,1)}
  }else if(k.phase==='kiss'){
-  if(now-k.kissAt>=VICTORY_KISS_ENDS.at(-1))k.phase='departure';
- }else if(moveVictoryBarbie(k,k.endX,bcbWalkY()+85,dt,210)){
-  Object.assign(mazeDot,{worldX:k.worldX,x:k.worldX-mazeDot.scroll,y:bcbWalkY(),walking:true,facing:1,stride:0});
-  delete g.kiss;gauntletRescueAwarded(g,'kissRescues');life=Math.min(MAX_LIFE,life+1);g.autoUntil=now+6000;g.nextAttackAt=now+700;
-  nextDamageAt=now+650;nextAllowedShotAt=now;updateLifeDisplay();clearInputs();saveRunProgress(true);
+  if(now-k.kissAt>=VICTORY_KISS_ENDS.at(-1)){k.phase='departure';awardStreetKiss(g,k,now)}
+ }else{
+  // Also recover old saves captured during the return walk.
+  awardStreetKiss(g,k,now);
+  const endY=k.endY??bcbWalkY();
+  if(moveVictoryBarbie(k,k.endX,endY+85,dt,210)&&now-k.releasedAt>=750){
+   Object.assign(mazeDot,{worldX:k.worldX,x:k.worldX-mazeDot.scroll,y:endY,walking:!k.record,facing:1,stride:0});
+   if(k.record){recordTwoResumeAfterKiss(g,k,now);stopBarbieWalk()}
+   else{gauntletRescueAwarded(g,'kissRescues');g.nextAttackAt=now+700}
+   delete g.kiss;nextDamageAt=now+650;saveRunProgress(true);
+  }
  }
 }
 function gauntletKissView(){
- const k=gauntletState()?.kiss;if(!k)return null;
+ const k=streetKissOwner()?.kiss;if(!k)return null;
  const depth=badAppleDepth(k.feet);
  return {...k,x:k.worldX-mazeDot.scroll,depth,size:VICTORY_GS_HEIGHT*depth,pair:k.phase==='kiss'&&victoryKissArt.complete&&victoryKissArt.naturalWidth>0,visible:true};
 }
