@@ -44,7 +44,7 @@ function startStoryFreePlay(id){
    // The phone strike and the opening love note remain actual gameplay.
    if(id==='youbought'&&mazeWave.youbought)placeFreePlayGazer(now);
    if(id==='diddler'&&mazeWave.gauntlet){
-    const g=mazeWave.gauntlet;g.diddlerWorld=mazeDot.scroll+W*.8;g.faded=true;g.directDuel=true;
+    const g=mazeWave.gauntlet;g.diddlerWorld=mazeDot.scroll+W*.65;g.faded=true;g.directDuel=true;
     // Match the original standalone duel's visible starting marks.
     hero.x=W*.19;hero.y=438-streetOffset(hero);hero.phase=0;
     mazeDot.x=W*.36;mazeDot.worldX=mazeDot.scroll+mazeDot.x;
