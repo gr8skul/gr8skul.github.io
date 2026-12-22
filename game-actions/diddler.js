@@ -9,6 +9,7 @@ const hint=document.getElementById('bossHint');
 let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed,kissArt,sausageFest,kneelArt;
 const KISS_ENDS=[190,380,590,1380,1600,1980],KISS_HEIGHT=168,KISS_ANCHOR_X=323,KISS_ANCHOR_Y=494,KISS_SHEET_HEIGHT=484;
 const BOSS_READY=.81,BOSS_SLIDE_MS=790,KISS_AURA_MS=1250;
+const WIN_FEET=449,SAUSAGE_DROP_MS=900,SAUSAGE_HOLD_MS=3000,SAUSAGE_LOOK_MS=650;
 const strikeMs=680;
 const noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs;
 const lastJoyGrowMs=220,lastJoyBurstMs=1050,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+lastJoyBurstMs;
@@ -284,7 +285,17 @@ function interrupt(d,now){
 function end(message){
  duel.phase='done';notes.length=0;duel.shots=[];duel.queue=[];
  if(inStreet&&duel.lost)prepareBarbieCheckpointRetry();
+ const won=!!duel.win&&!duel.lost;
  showGameMenu(message,WALK_SELECTION,true);
+ if(won){
+  // Replace the generic end heading with the existing title PNG, not a new menu.
+  const heading=document.getElementById('gameMessage');
+  if(heading){
+   const art=document.createElement('img');art.src='assets/title-text/my-girlfriend-barbie.png';
+   art.alt='my girlfriend Barbie';art.width=960;art.height=343;art.className='diddler-victory-title';
+   heading.replaceChildren(art);heading.hidden=false;
+  }
+ }
 }
 
 // Fixed arena with the normal street movement, including thumb clearance.
@@ -450,8 +461,8 @@ function pull(side,now){
  d.lost=side>0;
  if(!d.lost){
   clearInputs();hero.phase=0;strumUntil=0;
-  // GS stays exactly where he earned the win. Barbie comes to him.
-  d.win={phase:'approach',walkAt:now+strikeMs};
+  // Walk to the opposite side of the arena, then reunite for the kiss.
+  d.win={phase:'walk',walkAt:now+strikeMs};
   delete b.crossing;delete b.revealAt;
  }
  if(d.lost){d.finale=true;clearInputs();hero.phase=0;strumUntil=0;d.lossFromX=b.x/W;d.lossFromY=b.y;d.pleas=[];d.nextPleaAt=now+strikeMs;}
@@ -465,6 +476,19 @@ function winSideX(){
  // mirroring the right-handed paired sprite.
  const left=hero.x-kissGap();
  return left>=23?left:Math.min(W-23,hero.x+kissGap());
+}
+function winHeroGoal(){
+ return Math.max(kissGap()+36,Math.min(W*.25,W-70));
+}
+function moveWinHero(goalX,goalFeet,dt){
+ const dx=goalX-hero.x,dy=goalFeet-streetFeet(hero),distance=Math.hypot(dx,dy);
+ const step=Math.min(distance,Math.max(0,dt)*215*streetDepth(hero));
+ if(step>.001){
+  setFacing(dx,dy);hero.x+=dx/distance*step;hero.y+=dy/distance*step;
+  hero.phase+=step*15/215;
+ }
+ if(distance<=step+.5){hero.x=goalX;hero.y=goalFeet-streetOffset(hero);hero.phase=0;setFacing(1,0);return true}
+ return false;
 }
 function moveWinBarbie(goalX,goalFeet,dt){
  const b=mazeDot,dx=goalX-b.x,dy=goalFeet-streetFeet(b),distance=Math.hypot(dx,dy);
@@ -487,11 +511,22 @@ function kissAuraGeometry(d,now){
 function updateDiddlerWin(d,dt,now){
  const b=mazeDot,w=d.win,feet=streetFeet(hero);
  // Older saves could be captured during the previous reveal ending.
- if(!w.phase){w.phase=d.burst?'settle':'approach';w.walkAt=now;delete b.crossing;delete b.revealAt;b.boomUntil=0;delete b.auraStart;if(d.burst&&!d.contact)d.contact=now}
- notes.length=0;d.shots=[];d.queue=[];hero.phase=0;
+ if(!w.phase){w.phase=d.burst?'settle':'walk';w.walkAt=now;delete b.crossing;delete b.revealAt;b.boomUntil=0;delete b.auraStart;if(d.burst&&!d.contact)d.contact=now}
+ notes.length=0;d.shots=[];d.queue=[];
+ if(d.contact&&w.sausageAt==null){
+  w.sausageAt=now+SAUSAGE_LOOK_MS;w.sausageLandedAt=w.sausageAt+SAUSAGE_DROP_MS;
+ }
+ if(w.phase==='walk'&&now>=w.walkAt){
+  const goal=winHeroGoal(),dir=hero.x>=goal?-1:1;
+  const reached=moveWinHero(goal,WIN_FEET,dt);
+  // Barbie trails the walking GS instead of racing straight to the kiss point.
+  if(reached){w.phase='approach';w.walkAt=now}
+  else moveWinBarbie(Math.max(23,Math.min(W-23,hero.x-dir*(kissGap()+24))),streetFeet(hero),dt);
+ }
+ if(w.phase!=='walk')hero.phase=0;
  if(w.phase==='approach'&&now>=w.walkAt){
   // The shared kiss sheet has Barbie on GS's left, at the same depth.
-  if(moveWinBarbie(Math.max(0,hero.x-kissGap()),feet,dt)){
+  if(moveWinBarbie(Math.max(0,hero.x-kissGap()),streetFeet(hero),dt)){
    w.phase='kiss';w.kissAt=now;setFacing(0,1);
   }
  }
@@ -513,7 +548,10 @@ function updateDiddlerWin(d,dt,now){
  }
  if(w.auraAt!=null&&!d.contact){
   const {x,y,r,t}=kissAuraGeometry(d,now),{gx,gy}=spots();
-  if(t>=1||Math.hypot(gx-x,gy-y)<=r+18)d.contact=now;
+  if(t>=1||Math.hypot(gx-x,gy-y)<=r+18){
+   d.contact=now;w.sausageAt=Math.max(now+SAUSAGE_LOOK_MS,w.auraAt+KISS_AURA_MS);
+   w.sausageLandedAt=w.sausageAt+SAUSAGE_DROP_MS;
+  }
  }
 }
 function followLosingBarbie(dt,now){
@@ -582,14 +620,23 @@ function drawDiddlerKissAura(d,now){
  ctx.save();ctx.globalAlpha=Math.min(1,(1-t)*6);drawGameRing(ctx,'pink',x,y,r);ctx.restore();
 }
 function drawSausageFest(d,now){
- if(!d.win||!d.contact||!sausageFest?.naturalWidth)return;
- const {bossX}=spots(),age=now-d.contact;
- const aspect=sausageFest.naturalWidth/sausageFest.naturalHeight;
- const w=Math.min(255,W*.48,(449-328-8)*aspect)*(.85+.15*Math.min(1,age/220)),h=w/aspect;
- const x=Math.max(w/2+5,Math.min(W-w/2-5,bossX));
- // Float just above the 328px boss sprite, clear of his head.
- const y=Math.max(5,449-328-h+5);
- ctx.save();ctx.drawImage(sausageFest,x-w/2,y,w,h);ctx.restore();
+ const win=d.win;if(!win||win.sausageAt==null||win.sausageHidden||now<win.sausageAt||!sausageFest?.naturalWidth)return;
+ const {bossX}=spots(),aspect=sausageFest.naturalWidth/sausageFest.naturalHeight;
+ const finalW=Math.min(255,W*.48,(449-328-8)*aspect),largeW=Math.min(W*.95,H*.70*aspect);
+ const t=Math.min(1,(now-win.sausageAt)/SAUSAGE_DROP_MS);
+ // Starts as a giant screen-filling graphic, then accelerates down and right.
+ const u=t*t,scaleT=t*t*(3-2*t);
+ const targetX=Math.max(finalW/2+4,Math.min(W-finalW/2-4,bossX)),targetY=449-328*.54;
+ const topY=largeW/aspect/2+6;
+ const x=W/2+(targetX-W/2)*u,y=topY+(targetY-topY)*u;
+ const width=largeW+(finalW-largeW)*scaleT,height=width/aspect;
+ const impact=now-win.sausageLandedAt;
+ // Squash on contact and snap back; the character's angry pose follows the slam.
+ if(impact>=0&&impact<260){
+  const k=(1-impact/260)*Math.sin(impact/260*Math.PI*2+Math.PI/2);
+  ctx.save();ctx.translate(x,y);ctx.scale(1+.17*k,1-.18*k);
+  ctx.drawImage(sausageFest,-width/2,-height/2,width,height);ctx.restore();
+ }else ctx.drawImage(sausageFest,x-width/2,y-height/2,width,height);
 }
 // The final strike is separate from live combat and its projectile queue.
 // It can hit GS only after Barbie's losing reveal has finished.
@@ -678,7 +725,13 @@ updateMazeDot=function(dt,now){
 
  sequence(dt,now);
  if(d.lost)updateDiddlerLossStrike(d,now);
- if(d.contact&&now>=d.contact+1800&&(!d.win||d.win.phase==='stand'&&now>=d.win.standAt+650)){end(d.lost?'Game over':'');return}
+ if(d.win&&d.win.sausageLandedAt!=null&&now>=d.win.sausageLandedAt+SAUSAGE_HOLD_MS&&d.win.phase==='stand'){
+  // Redraw the final scene with the graphic gone before the canvas freezes behind the menu.
+  d.win.sausageHidden=true;
+  if(typeof drawFieldBackground==='function')drawFieldBackground(now);
+  drawBomCast(now);end('');return;
+ }
+ if(d.lost&&d.contact&&now>=d.contact+1800){end('Game over');return}
  if(d.win||d.lost||bcbProtected()||playerDead){
   d.shots=[];d.queue=[];d.since+=dt*1000;d.next=now+900;
   return;
@@ -918,7 +971,8 @@ drawBomCast=function(now){
  const reacting=!d.contact&&hitAge>=0&&hitAge<bossFlinchMs;
  const cast=[
   [449,()=>{
-   if(d.lost&&d.lossStrike)drawSprite(finale,6,bossX,449,328,0);
+   if(d.win&&d.contact)drawSprite(defeat,now>=(d.win.sausageLandedAt??Infinity)?1:0,bossX,449,328,0);
+   else if(d.lost&&d.lossStrike)drawSprite(finale,6,bossX,449,328,0);
    else if(reacting){
     const kick=1-hitAge/bossFlinchMs;
     drawSprite(elf,hitAge<120?6:4,bossX+8*kick*Math.sin(hitAge*.08),449,328,-.055*kick);
