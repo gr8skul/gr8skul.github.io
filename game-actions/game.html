@@ -2,7 +2,7 @@
 <html lang="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="manifest" href="/game-actions/manifest.json?v=gr8-equal-finale1">
+<link rel="manifest" href="/game-actions/manifest.json?v=gr8-gameplay-layout1">
 <meta name="apple-mobile-web-app-title" content="gr8skul">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -315,7 +315,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #gamePlay .gameplay-copy h2{color:#ff9cca;font:900 1.12em/1.18 system-ui;margin:0 0 8px}
 #gamePlay .gameplay-copy p{margin:0 0 8px}
 #gamePlay .gameplay-copy p:last-child{margin:0}
-#freePlayChoices{display:grid;gap:8px;margin:0 0 16px;padding-bottom:12px;border-bottom:1px solid #ff9cca55}
+#freePlayChoices{display:grid;gap:8px;margin:16px 0 0;padding-top:12px;border-top:1px solid #ff9cca55}
 #freePlayChoices select{font:inherit;color:#332133;background:#fff0f7;border:1px solid #e3a8c8;border-radius:7px;padding:8px;min-height:44px;width:100%}
 #freePlayChoices button{justify-self:start;min-height:40px}
 #freePlayChoices small{color:#f3c4db}
@@ -390,14 +390,6 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <details id="gamePlay">
 <summary>Game Play</summary>
 <div class="gameplay-copy">
-<section id="freePlayChoices">
-<h2>Free Play</h2>
-<label for="freePlayLevel">Choose any level</label>
-<select id="freePlayLevel"><option value="" selected disabled>Select a level…</option></select>
-<p>Play any chapter as often as you like. Keep your score when switching levels; story Hi-Score is separate.</p>
-<small id="freePlayStatus" role="status"></small>
-<button id="freePlayStory" type="button" hidden>Back to Story</button>
-</section>
 <section id="gameplayApple">
 <h2>Bad Apple</h2>
 <p>Restore all seven children with whole notes to bring Bad Apple out of his shop. After each nonfinal hit, he turns them back into zombies. Restore them all before hitting him again. Seven hits defeat the Apple. Dodge his wand attacks and keep out of punching range.</p>
@@ -413,6 +405,13 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <li><strong>1 Joy:</strong> Land two whole notes within 3 seconds for a clean sweep, 100 points and full Joy.</li>
 </ul>
 <p>Collect the trophies after a clean sweep.</p>
+</section>
+<section id="freePlayChoices">
+<h2>Free Play</h2>
+<label for="freePlayLevel">Choose any level</label>
+<select id="freePlayLevel"><option value="" selected disabled>Select a level…</option></select>
+<small id="freePlayStatus" role="status"></small>
+<button id="freePlayStory" type="button" hidden>Back to Story</button>
 </section>
 </div>
 </details>
