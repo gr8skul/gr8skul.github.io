@@ -19,13 +19,13 @@ playerLeftStrumSprite.src='assets/characters/player/guitarist-strum-left.webp?v=
 // Screen-left profile: first stride, opposite stride, then the passing step.
 const playerLeftWalkSprite=new Image();
 playerLeftWalkSprite.src='assets/characters/player/guitarist-walk-left.webp?v=1';
-const LEFT_PROFILE_FRAME=4,STRUM_ROW=2,AUTO_STRUM_MIN_PERIOD=180;
+const LEFT_PROFILE_FRAME=4,STRUM_ROW=2,AUTO_STRUM_MIN_PERIOD=220;
 let strumUntil=0,autoStrumStart=0,autoStrumPeriod=0,autoStrumThrough=0;
 
 function playStrum(now,shotInterval,automatic){
  if(!automatic){
   autoStrumThrough=0;
-  strumUntil=now+Math.min(115,shotInterval*.65);
+  strumUntil=now+Math.min(155,Math.max(95,shotInterval*.65));
   return;
  }
  const period=Math.max(AUTO_STRUM_MIN_PERIOD,shotInterval);
@@ -51,9 +51,10 @@ const motionHeads=[
 
 function playerMotionRow(now){
  if(now<strumUntil)return STRUM_ROW;
- if((fireHeld||fireStickState.tier>=0)&&now>=autoStrumStart&&now<autoStrumThrough){
+ // Animation follows successful note launches, including mouse/touch repeats and scripted shots.
+ if(autoStrumPeriod>0&&now>=autoStrumStart&&now<autoStrumThrough){
   const progress=(now-autoStrumStart)%autoStrumPeriod;
-  if(progress<Math.min(115,autoStrumPeriod*.55))return STRUM_ROW;
+  if(progress<Math.min(145,autoStrumPeriod*.55))return STRUM_ROW;
  }
  if(!hero.phase)return -1;
  const step=hero.phase/Math.PI;

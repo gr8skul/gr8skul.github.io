@@ -6,7 +6,7 @@ const title='Boss 01 · The Diddler';
 // Desktop-only tuning remains limited to curved projectiles and grouped quarter-note scoring.
 const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
-let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed,kissArt,sausageFest;
+let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed,kissArt,sausageFest,kneelArt;
 const KISS_ENDS=[190,380,590,1380,1600,1980],KISS_HEIGHT=168,KISS_ANCHOR_X=323,KISS_ANCHOR_Y=494,KISS_SHEET_HEIGHT=484;
 const BOSS_READY=.81,BOSS_SLIDE_MS=790,KISS_AURA_MS=1250;
 const strikeMs=680;
@@ -291,6 +291,7 @@ function end(message){
 scrollBom=function(){hero.x=Math.max(hero.x,stickClearance())};
 resizeWalkingTarget=function(ratio){
  hero.x=Math.max(27,Math.min(W-27,hero.x*ratio));
+ if(duel?.pleas)for(const p of duel.pleas)p.x*=ratio;
  mazeDot.x=mazeDot.x*ratio;mazeDot.worldX=mazeDot.scroll+mazeDot.x;
  if(duel){for(const n of duel.shots){n.x*=ratio;if(duel.desktop&&n.route){if(Number.isFinite(n.px))n.px*=ratio;n.vx*=ratio}}duel.width=W}
 };
@@ -453,7 +454,7 @@ function pull(side,now){
   d.win={phase:'approach',walkAt:now+strikeMs};
   delete b.crossing;delete b.revealAt;
  }
- if(d.lost){d.finale=true;clearInputs();hero.phase=0;strumUntil=0;d.lossFromX=b.x/W;d.lossFromY=b.y;}
+ if(d.lost){d.finale=true;clearInputs();hero.phase=0;strumUntil=0;d.lossFromX=b.x/W;d.lossFromY=b.y;d.pleas=[];d.nextPleaAt=now+strikeMs;}
  d.shots=[];d.queue=[];d.contact=0;
 
  hurtUntil=whiteFlashUntil=0;
@@ -522,10 +523,45 @@ function followLosingBarbie(dt,now){
  const dx=targetX-hero.x,dy=targetFeet-streetFeet(hero),distance=Math.hypot(dx,dy);
  const step=Math.min(distance,Math.max(0,dt)*Math.max(265,W*.39));
  if(step>.001){
-  setFacing(dx,dy);hero.x+=dx/distance*step;hero.y+=dy/distance*step;hero.phase+=step*15/215;
- }else{hero.phase=0;setFacing(b.x-hero.x,feet-streetFeet(hero))}
- if(distance<=step+.5){hero.x=targetX;hero.y=targetFeet-streetOffset(hero);hero.phase=0;return true}
+  setFacing(dx,dy);hero.x+=dx/distance*step;hero.y+=dy/distance*step;hero.phase+=step*23/215;
+ }else{setFacing(b.x-hero.x,feet-streetFeet(hero))}
+ if(distance<=step+.5){hero.x=targetX;hero.y=targetFeet-streetOffset(hero);return true}
  return false;
+}
+// The losing chase is cinematic: these golden pleas cannot score or reverse the result.
+const PLEA_INTERVAL=170;
+function updateDiddlerPleas(d,dt,now,launch){
+ const target={x:mazeDot.x,y:streetY(mazeDot)},pleas=d.pleas??=[];
+ if(launch&&now>=(d.nextPleaAt??0)){
+  const aimed=facePoint(target),origin=aimed.origin;
+  pleas.push({x:origin.x,y:origin.y,born:now,depth:streetDepth(hero),type:2+(pleas.length%2)});
+  d.nextPleaAt=now+PLEA_INTERVAL;playStrum(now,PLEA_INTERVAL,true);
+ }
+ for(let i=pleas.length-1;i>=0;i--){
+  const p=pleas[i],dx=target.x-p.x,dy=target.y-p.y,dist=Math.hypot(dx,dy),step=dt*420;
+  if(dist<=step+12||now-p.born>950){pleas.splice(i,1);continue}
+  p.x+=dx/dist*step;p.y+=dy/dist*step;
+  p.depth+=(streetDepth(mazeDot)-p.depth)*Math.min(1,dt*5);
+ }
+}
+function drawDiddlerPleas(d){
+ for(const p of d.pleas||[]){
+  const art=noteSprites[p.type];if(!art?.naturalWidth)continue;
+  const w=art.naturalWidth/3*p.depth,h=art.naturalHeight/3*p.depth;
+  ctx.save();ctx.shadowColor='#ffe39b';ctx.shadowBlur=12;
+  ctx.drawImage(art,p.x-w/2,p.y-h/2,w,h);ctx.restore();
+ }
+}
+function lossHeroTarget(d){
+ return streetFeet(hero)- (d.kneelAt!=null?53:80)*streetDepth(hero);
+}
+function drawDiddlerKneel(d,now){
+ if(d.kneelAt==null||!kneelArt?.naturalWidth)return false;
+ // Ground the kneeling pose at the same feet/depth as the standing sprite.
+ const feet=streetFeet(hero),t=Math.max(0,Math.min(1,(now-d.kneelAt)/210));
+ const height=112+(1-t)*(1-t)*28,width=height*kneelArt.naturalWidth/kneelArt.naturalHeight;
+ if(typeof drawVictoryShadow==='function')drawVictoryShadow(hero.x,feet,112);
+ ctx.drawImage(kneelArt,hero.x-width*.5,feet-height,width,height);return true;
 }
 function drawDiddlerKiss(d,now){
  if(d.win?.phase!=='kiss'||!kissArt?.naturalWidth)return false;
@@ -558,7 +594,7 @@ function drawSausageFest(d,now){
 // The final strike is separate from live combat and its projectile queue.
 // It can hit GS only after Barbie's losing reveal has finished.
 function startDiddlerLossStrike(d,now){
- const {gx,gy}=spots(),distance=Math.hypot(hero.x-gx,streetY(hero)-gy);
+ const {gx,gy}=spots(),distance=Math.hypot(hero.x-gx,lossHeroTarget(d)-gy);
  d.contact=0;
  d.lossStrike={born:now,travelMs:Math.max(500,Math.min(2000,distance/420*1000))};
 }
@@ -577,7 +613,7 @@ function updateDiddlerLossStrike(d,now){
 }
 function drawDiddlerLossStrike(d,now){
  const s=d.lossStrike;if(!s)return;
- const {gx,gy}=spots(),x=hero.x,y=streetY(hero);
+ const {gx,gy}=spots(),x=hero.x,y=lossHeroTarget(d);
  if(s.impactAt==null){
   const t=Math.max(0,Math.min(1,(now-s.born)/s.travelMs)),px=gx+(x-gx)*t,py=gy+(y-gy)*t;
   ctx.save();ctx.translate(px,py);const k=shotScale(py);ctx.scale(k,k);
@@ -611,11 +647,13 @@ function sequence(dt,now){
   b.facing=1;b.stride=(now-b.walkAt)%1040;
   b.walkStep=Math.floor(t*20);
   const ready=followLosingBarbie(dt,now);
+  updateDiddlerPleas(d,dt,now,t<1||!ready);
   if(t===1){
    d.turn=0;
-   if(ready){delete b.crossing;b.revealAt=now}
+   if(ready){delete b.crossing;b.revealAt=now;d.kneelAt=now;hero.phase=0;strumUntil=0;autoStrumThrough=0}
   }
  }else if(d.lost&&b.revealAt!=null){
+  d.kneelAt??=b.revealAt;updateDiddlerPleas(d,dt,now,false);
   setFacing(1,0);
   const elapsed=now-b.revealAt;
   d.turn=elapsed<310?Math.floor(elapsed/155):Math.min(5,2+Math.floor(Math.max(0,elapsed-610)/155));
@@ -897,7 +935,7 @@ drawBomCast=function(now){
    const jolt=actor===hero&&d.lastJoy?impactTremor(now-d.lastJoy.at-lastJoyGrowMs-noteShakeMs,heroShakeMs,12):null;
    ctx.translate(actor.x+(jolt?.x||0),feet+(jolt?.y||0));if(jolt)ctx.rotate(jolt.angle);
    const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
-   if(actor===hero)drawHero();else if(drawStrike(d,now)){ctx.restore();return}
+   if(actor===hero){if(!drawDiddlerKneel(d,now))drawHero()}else if(drawStrike(d,now)){ctx.restore();return}
    else if(d.lost&&now-mazeDot.walkAt>=strikeMs&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
    else if(d.turn!=null&&d.lost){
     ctx.drawImage(finale,d.turn%4*384,Math.floor(d.turn/4)*512,384,512,actor.x-72,feet-(d.turn<4?175:182),144,192)
@@ -907,6 +945,7 @@ drawBomCast=function(now){
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
  if(pair)drawDiddlerKiss(d,now);
  if(d.win){drawDiddlerKissAura(d,now);drawSausageFest(d,now);return}
+ if(d.lost)drawDiddlerPleas(d);
  if(!d.lost)drawMazeAura(now);
  if(d.lastJoy)drawLastJoyNote(d,now);
  else if(d.lost)drawDiddlerLossStrike(d,now);
@@ -943,8 +982,8 @@ Promise.all([loadArt('assets/diddler/elf.webp',2),loadArt('assets/diddler/finale
  loadPng('assets/diddler/tally-pair-gold.png?v=duel27'),
  loadPng('assets/diddler/tally-pair-red.png?v=duel27'),
  loadPng('assets/diddler/green-note.png?v=gr8-note1'),loadPng('assets/diddler/red-note.png?v=gr8-note1'),
- loadPng('assets/characters/girl/barbie-gs-cheek-kiss.png?v=gr8-barbie1'),loadPng('assets/diddler/sausage-fest.png?v=gr8-kiss-finale1')]).then(images=>{
- [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed,greenNote,redNote,kissArt,sausageFest]=images;artReady=true;
+ loadPng('assets/characters/girl/barbie-gs-cheek-kiss.png?v=gr8-barbie1'),loadPng('assets/diddler/sausage-fest.png?v=gr8-kiss-finale1'),loadPng('assets/characters/player/guitarist-kneel.png?v=1')]).then(images=>{
+ [elf,finale,defeat,heartNote,tallyBoard,tallyGold,tallyRed,greenNote,redNote,kissArt,sausageFest,kneelArt]=images;artReady=true;
  if(!integrated){startButton.disabled=false;if(storyRoute)beginLevel(WALK_SELECTION)}
 }).catch(()=>{const status=hint||document.getElementById('startupStatus');if(status){status.hidden=false;status.textContent='Boss artwork failed to load. Refresh to retry.'}});
 })();
