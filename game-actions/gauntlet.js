@@ -8,12 +8,13 @@ trophyArtwork.phone={name:'Rotary phone',width:142,height:104,image:rotaryPhoneA
 trophyPoints.phone=100;trophyCounts.phone=0;trophyTallyIds.phone='totalScore';trophyKinds.push('phone');
 score.BadApples=0;actionPoints.BadApples=100;
 function gauntletState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.gauntlet:null}
-function gauntletCombat(){return gauntletState()?.phase==='combat'}
+function gauntletCombat(){return ['combat','cleanup'].includes(gauntletState()?.phase)}
+function gauntletSpawnsStopped(){return ['cleanup','walkout','handoff','diddler'].includes(gauntletState()?.phase)}
 function gauntletLocked(){const g=gauntletState();return !!g?.directDuel&&g.phase==='walkout'} // only direct duel entry locks while art loads
 function gauntletKissActive(){return !!gauntletState()?.kiss}
 function gauntletPeaceful(){return ['walkout','handoff'].includes(gauntletState()?.phase)}
 function gauntletCutscene(){return gauntletKissActive()}
-function gauntletEnemyFade(now){const g=gauntletState();return gauntletPeaceful()?Math.max(0,1-(now-(g.walkAt??now))/950):1}
+function gauntletEnemyFade(){return 1} // Live foes never fade away at the ending.
 function gauntletAutoBoost(now=gameNow()){return gauntletCombat()&&now<(gauntletState().autoUntil||0)}
 function roadPreludeFourState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.preludeFour:null}
 function recordPreludeFourSave(now,kind){
@@ -40,6 +41,7 @@ function gauntletQueued(kind,extra=false){
  return [...(mazeWave.arrivals||[]),...(mazeWave.doors||[]).filter(d=>!d.done)].filter(d=>d.kind===kind&&!!d.extra===extra).length;
 }
 function gauntletFill(g,now){
+ if(gauntletSpawnsStopped())return;
  const roster=gauntletRoster(g.wave);
  const live=spiders.filter(s=>!s.gauntletRetreat).length;
  for(let i=live+gauntletQueued('spider')+gauntletQueued('spider',true);i<roster.spiders;i++)requestDoor('spider');
@@ -187,7 +189,7 @@ function gauntletDamageApple(now,damage=1,sweep=false){
  const p=badAppleCenter(v);
  if(sweep)dropBcbReward('phone',{x:v.x,y:v.feet-20*MAZE_SPIDER_SCALE,id:-100},now);
  for(let i=0;i<38;i++){const angle=Math.random()*Math.PI*2,speed=(65+Math.random()*160)*v.depth;g.bursts.push({x:p.x+mazeDot.scroll,y:p.y,vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-60,life:.6+Math.random()*.7,size:(3+Math.random()*7)*v.depth,color:['#b6fa55','#eaed9c','#e27249','#f3c358'][i%4]})}
- g.apple=null;g.appleAt=g.wave>=7?now+3500:null;g.shots=[];recordScore('BadApples',p.x,p.y,now);return true;
+ g.apple=null;g.appleAt=g.phase==='combat'&&g.wave>=7?now+3500:null;g.shots=[];recordScore('BadApples',p.x,p.y,now);return true;
 }
 function resolveGauntletAppleNote(n,x0,y0,now){
  const a=gauntletAppleView(now);if(!gauntletCombat()||!a?.entranceDone)return false;
@@ -269,26 +271,32 @@ function drawGauntletEffects(){
  for(const p of g.bursts){ctx.save();ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x-mazeDot.scroll,p.y,p.size,p.size);ctx.restore()}
  const a=gauntletAppleView(gameNow());if(a&&!gauntletPeaceful()){ctx.fillStyle='#302331';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6,6);ctx.fillStyle='#b5f34a';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6*a.hp/BAD_APPLE_MAX_HITS,6)}
 }
+function gauntletHasEnemies(g){return !!(spiders.length||robot||goblin||g.apple)}
+function startGauntletCleanup(g,now){
+ // Qualification stops every pending reinforcement, but leaves the
+ // existing enemies, projectiles, HP and movement completely intact.
+ g.phase='cleanup';g.cleanupAt=now;g.appleAt=null;g.nextWaveAt=null;g.intensityAt=null;g.refillAt=null;
+ robotRespawnAt=goblinRespawnAt=0;mazeWave.arrivals=[];
+ // Let doors that were already open close naturally, with no new arrivals.
+ for(const door of mazeWave.doors||[])door.done=true;
+ delete g.diddlerWorld;delete g.duel;
+}
 function startGauntletWalkout(g,now){
- // No arena transition: finish spawning, fade remaining enemies, and put
- // the Diddler at a real world coordinate further down the same street.
- g.phase='walkout';g.walkAt=now;g.faded=false;g.shots=[];g.appleAt=null;gauntletClearFire(g);
+ // This only runs after the last foe and projectile have been cleared,
+ // or for a direct chapter selection that starts with no enemies.
+ g.phase='walkout';g.walkAt=now;g.faded=true;g.shots=[];g.appleAt=null;gauntletClearFire(g);
  g.diddlerWorld=mazeDot.scroll+W+Math.max(210,W*.30);
  robotRespawnAt=goblinRespawnAt=0;mazeWave.arrivals=[];mazeWave.doors=[];
- robotBolts.length=0;mazeGoblinSmokeShots.length=0;notes.length=0;
  mazeDot.walking=true;captureStoryRoundCheckpoint('gauntlet-cleared',now);
 }
 function updateGauntletWalkout(g,dt,now){
- // Migrate checkpoints from the old timed page transition.
+ // Old saves may have entered the fade-out without defeating their foes.
+ // Resume them as a real cleanup fight instead of deleting the actors.
+ if(gauntletHasEnemies(g)&&!g.directDuel){startGauntletCleanup(g,now);return true}
  if(g.phase==='handoff'||!Number.isFinite(g.diddlerWorld))startGauntletWalkout(g,now);
  if(!g.directDuel)updateBarbieWalk(dt,now);
- if(!g.faded&&gauntletEnemyFade(now)<=0){
-  spiders=[];goblin=robot=null;g.apple=null;g.faded=true;
- }
  const x=g.diddlerWorld-mazeDot.scroll;
- if(g.faded&&x<=W*.81&&typeof startStreetDiddler==='function'){
-  startStreetDiddler(g,now);
- }
+ if(x<=W*.81&&typeof startStreetDiddler==='function')startStreetDiddler(g,now);
  return true;
 }
 // Use elapsed gameplay-clock time at normal and low frame rates. A
@@ -308,8 +316,11 @@ function updateGauntlet(dt,now){
  updateGauntletBursts(g,dt);
  if(gauntletPeaceful())return updateGauntletWalkout(g,dt,now);
  if(g.phase==='diddler'){if(typeof startStreetDiddler==='function')startStreetDiddler(g,now);return true}
- if(g.phase!=='combat')return false;
- gauntletSurvivalTick(g,dt,now,!g.kiss&&!bcbProtected()&&mazeDot.auraStart==null&&!mazeWave.sweepLoot);
+ if(!gauntletCombat())return false;
+ if(g.phase==='combat'){
+  gauntletSurvivalTick(g,dt,now,!g.kiss&&!bcbProtected()&&mazeDot.auraStart==null&&!mazeWave.sweepLoot);
+  if((gauntletRescueCount(g)>=GAUNTLET_RESCUES||(g.wave===7&&(g.fullAssaultMs??0)>=GAUNTLET_SURVIVAL_MS-1e-6))&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress()))startGauntletCleanup(g,now);
+ }
  if(g.kiss){updateGauntletKiss(g,dt,now);return true}
  if(life!==2)delete g.kissPrimedAt;
  delete mazeWave.extra;
@@ -319,7 +330,14 @@ function updateGauntlet(dt,now){
  // collects trophies or the next enemy group is waiting to enter.
  updateBcbCycle(dt,now);
  if(mazeWave.sweepLoot)return true;
- if((gauntletRescueCount(g)>=GAUNTLET_RESCUES||(g.wave===7&&(g.fullAssaultMs??0)>=GAUNTLET_SURVIVAL_MS-1e-6))&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())){startGauntletWalkout(g,now);return true}
+ if(g.phase==='cleanup'){
+  // Keep the same back-pressure and two-shooter rules while GS clears
+  // the remaining attackers. No refills, no fade, no forced camera shift.
+  mazeWave.doors=(mazeWave.doors||[]).filter(d=>now-d.start<1100);
+  gauntletScheduleFire(g,now);updateGauntletApple(g,dt,now);
+  if(!playerDead&&!gauntletHasEnemies(g)&&!g.shots.length&&!robotBolts.length&&!mazeGoblinSmokeShots.length)startGauntletWalkout(g,now);
+  return true;
+ }
  // Shorten any deadline saved by the earlier, slower intensity build.
  if(g.wave>0&&g.wave<7){
   const deadline=(Number.isFinite(g.refillAt)?g.refillAt-1800:now)+GAUNTLET_INTENSITY_MS;

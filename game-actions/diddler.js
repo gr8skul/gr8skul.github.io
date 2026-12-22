@@ -8,6 +8,8 @@ const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed;
 const strikeMs=680;
+const noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs;
+const lastJoyGrowMs=220,lastJoyBurstMs=1050,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+lastJoyBurstMs;
 const bossHitWindow=3000,bossFlinchMs=240;
 const quarterHitWindow=noteTypes[1].interval;
 const flames=new Image();
@@ -337,6 +339,92 @@ fire=(...args)=>{
  if(fired)notes[notes.length-1].bearing=shotBearing();
  return fired;
 };
+function finishVolley(d,now,shot,x,y){
+ // The last Joy point is gone, but GS stays alive to witness Barbie's reveal.
+ clearInputs();whiteFlashUntil=strumUntil=0;hero.phase=0;
+ setFacing(shot.x-hero.x,shot.y-streetY(hero));
+ notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;d.quarterGroup=null;
+ d.lastJoy={at:now,x:x/W,y,size:72*.74*shotScale(y),burst:makeLastJoyBurst()};
+ hurtUntil=now+lastJoyHoldMs+100;
+ d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+lastJoyHoldMs+250;
+}
+function rapidFire(d,dt,now){
+ if(d.lastJoy){
+  // The whole arena holds until the nonfatal impact animation has finished.
+  if(now-d.lastJoy.at<lastJoyHoldMs)return;
+  d.lastJoy=null;hurtUntil=0;d.next=now+250;
+ }
+ if(d.remaining>0&&now>=d.next){
+  const {gx,gy}=spots();
+  d.shots.push({x:gx,y:gy,born:now,lane:0,red:true});
+  d.remaining--;d.next=now+155;
+ }
+ for(let i=d.shots.length-1;i>=0;i--){
+  const n=d.shots[i],dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y;
+  const dist=Math.hypot(dx,dy),step=dt*950;
+  if(dist<=step+18){
+   d.shots.splice(i,1);pull(1,now);
+   if(d.lost)return;
+  }else{n.x+=step*dx/dist;n.y+=step*dy/dist}
+ }
+}
+function finisherTarget(){
+ const height=2*arenaHalfHeight()*1.05*streetDepth(hero);
+ return {height,x:hero.x,y:streetFeet(hero)-height/2};
+}
+function impactTremor(age,duration,amplitude){
+ if(age<0||age>=duration)return {x:0,y:0,angle:0};
+ const strength=Math.min(1,age/26,(duration-age)/26);
+ return {x:amplitude*strength*Math.sin(age*.107),
+  y:amplitude*.48*strength*Math.sin(age*.151),
+  angle:.06*strength*Math.sin(age*.125)};
+}
+function drawRedImpactGlyph(x,y,size,angle,alpha=1){
+ // The visible glyph fills about three quarters of its source tile.
+ const h=size/.74;
+ ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.globalAlpha*=alpha;
+ ctx.drawImage(redNote,-h*.375,-h*.47,h*.75,h);
+ ctx.restore();
+}
+function drawHeldRed(target,age){
+ const jitter=impactTremor(age,noteShakeMs,13);
+ drawRedImpactGlyph(target.x+jitter.x,target.y+jitter.y,target.height,jitter.angle,
+  age>=noteShakeMs?.76:1);
+}
+function makeLastJoyBurst(){
+ // Hundreds of tiny copies of the original red note, with varied size,
+ // direction and lifetime. GS himself survives this particle burst.
+ return Array.from({length:240},(_,i)=>{
+  const angle=i*2.39996+(Math.random()-.5)*.22,speed=75+Math.random()*375;
+  return {vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed,life:620+Math.random()*430,
+   size:4+Math.random()*9,x:Math.cos(angle)*(2+Math.random()*13),y:Math.sin(angle)*(2+Math.random()*13)};
+ });
+}
+function drawLastJoyBurst(a,target,age){
+ if(age<0||age>=lastJoyBurstMs)return;
+ const t=age/1000;
+ ctx.save();
+ for(const p of a.burst||[]){
+  if(age>=p.life)continue;
+  const alpha=Math.max(0,1-age/p.life),w=p.size*.75,h=p.size;
+  const x=target.x+p.x+p.vx*t*(1-t*.22),y=target.y+p.y+p.vy*t*(1-t*.22)+52*t*t;
+  ctx.globalAlpha=alpha;
+  ctx.drawImage(redNote,x-w/2,y-h/2,w,h);
+ }
+ ctx.restore();
+}
+function drawLastJoyNote(d,now){
+ const a=d.lastJoy,age=now-a.at,target=finisherTarget();
+ if(age<lastJoyGrowMs){
+  // Grow the actual incoming note from its contact point to GS's full size.
+  const t=Math.max(0,age/lastJoyGrowMs),u=t*(2-t);
+  drawRedImpactGlyph(a.x*W+(target.x-a.x*W)*u,a.y+(target.y-a.y)*u,
+   a.size+(target.height-a.size)*u,0);
+ }else if(age<lastJoyGrowMs+impactHoldMs)drawHeldRed(target,age-lastJoyGrowMs);
+ else drawLastJoyBurst(a,target,age-lastJoyGrowMs-impactHoldMs);
+}
+
+
 function pull(side,now){
  const d=duel,b=mazeDot;
  d.startLift=strikeLift(d,now);
@@ -489,6 +577,7 @@ function sequence(dt,now){
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
  const d=duel;d.dt=dt;if(d.phase==='intro'){updateStoryIntro(d,dt,now);return}expireBossHits(d,now);settleQuarterHits(d,now);
+ if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
 
  sequence(dt,now);
  if(d.lost)updateDiddlerLossStrike(d,now);
@@ -542,15 +631,16 @@ function launch(d,now){
   if(d.desktop)d.routeSide=d.routeSide==null?(Math.random()<.5?-1:1):-d.routeSide;
   const choices=[0,1,2,3,4].filter(i=>now+i*rules.spacing-(d.lastRed??-Infinity)>=1700);
   const slot=choices[Math.floor(Math.random()*choices.length)]??4;
-  const blocks=[1,3,4,1];
-  const lanes=Array.from({length:5},(_,i)=>i===slot?0:blocks.shift());
+  const slots=[0,1,2,3,4].filter(i=>Math.abs(i-slot)>=2);
+  const playerSlot=slots[Math.floor(Math.random()*slots.length)];
+  const blocks=[1,3,4];
+  const lanes=Array.from({length:5},(_,i)=>i===slot?0:i===playerSlot?2:blocks.shift());
   d.queue=lanes.map((lane,i)=>({lane,at:now+i*rules.spacing}));
   d.next=now+rules.interval;
  }
  if(!d.queue.length||now<d.queue[0].at)return;
  const {lane}=d.queue.shift(),{gx,gy}=spots();
- if(lane===2)return; // Discard legacy GS-targeted shots after resume.
- const target=lane===0?mazeDot:null;
+ const target=lane===0?mazeDot:lane===2?hero:null;
  const a=target?Math.atan2(streetY(target)-gy,gx-target.x):[0,-.68,0,.64,1.04][lane]+.18*Math.sin(now/530);
  if(!lane)d.lastRed=now;
  const shot={lane,red:!!target,born:now,x:gx,y:gy,vx:-rules.speed*Math.cos(a),vy:rules.speed*Math.sin(a),until:now+4200};
@@ -569,6 +659,13 @@ function steer(n,dt,now,claimed){
   n.vx=dx*speed;n.vy=dy*speed;return;
  }
  if(now-n.born<180)return;
+ if(n.lane===2){
+  // Red sixteenths pursue GS, but their finite turning rate allows dodges.
+  const angle=Math.atan2(n.vy,n.vx),delta=Math.atan2(streetY(hero)-n.y,hero.x-n.x)-angle;
+  const limit=dt*2.45,turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+  const heading=angle+Math.max(-limit,Math.min(limit,turn));
+  n.vx=Math.cos(heading)*230;n.vy=Math.sin(heading)*230;return;
+ }
  let x,y,target,nearest=480;
  if(!n.red){
   for(const p of notes){
@@ -593,14 +690,21 @@ checkEnemyContact=function(now){
  if(!duel||duel.finale||duel.phase!=='live'||playerDead||!gameActive||bcbProtected())return;
  const d=duel,dt=d.dt||0,claimed=new Set();
  for(let i=d.shots.length-1;i>=0;i--){
-  const n=d.shots[i];if(n.lane===2){d.shots.splice(i,1);continue}steer(n,dt,now,claimed);
+  const n=d.shots[i];steer(n,dt,now,claimed);
   const x=n.x+n.vx*dt,y=n.y+n.vy*dt;
   if(now>n.until||x<-28||x>W+28){d.shots.splice(i,1);continue}
   // The ring also screens non-red boss notes; his red seekers alone pass it.
   if(!n.red&&swarmBlocks(d,n.x,n.y,x,y)){
    d.shots.splice(i,1);d.deflect=now+240;continue;
   }
-  if(!n.lane&&hitsBarbie(n.x,n.y,x,y)){
+  if(n.lane===2&&arenaShotHits(n.x,n.y,x,y,17*shotScale(y))){
+   d.shots.splice(i,1);
+   if(now>=nextDamageAt){
+    loseJoy();updateLifeDisplay();
+    if(!life){finishVolley(d,now,n,x,y);return}
+    hurtUntil=now+650;nextDamageAt=now+900;
+   }
+  }else if(!n.lane&&hitsBarbie(n.x,n.y,x,y)){
    d.shots.splice(i,1);pull(1,now);if(d.lost)return;
   }else{
    n.px=n.x;n.py=n.y;n.x=x;n.y=y;
@@ -614,7 +718,7 @@ const hitsBarbie=mazeSegmentHitsDot;
 mazeSegmentHitsDot=()=>false;
 noteHitsPair=function(n,x,y,now){
  const d=duel,{gx,gy}=spots();
- if(!d||d.phase==='done'||d.phase==='intro'||bcbProtected())return false;
+ if(!d||d.finale||d.phase==='done'||d.phase==='intro'||bcbProtected())return false;
  // The swarm is a solid ring for GS notes at every angle, regardless
  // of note duration. The boss's separate red-seeker collision remains unchanged.
  if(swarmBlocks(d,x,y,n.x,n.y)){
@@ -729,7 +833,8 @@ drawBomCast=function(now){
   const feet=streetFeet(actor);
   cast.push([feet,()=>{
    ctx.save();
-   ctx.translate(actor.x,feet);
+   const jolt=actor===hero&&d.lastJoy?impactTremor(now-d.lastJoy.at-lastJoyGrowMs-noteShakeMs,heroShakeMs,12):null;
+   ctx.translate(actor.x+(jolt?.x||0),feet+(jolt?.y||0));if(jolt)ctx.rotate(jolt.angle);
    const k=streetDepth(actor);ctx.scale(k,k);ctx.translate(-actor.x,-feet);
    if(actor===hero)drawHero();else if(drawStrike(d,now)){ctx.restore();return}
    else if(d.lost&&now-mazeDot.walkAt>=strikeMs&&mazeDot.crossing&&mazeDot.walkStep<18&&barbieWalkSheet.naturalWidth)drawBarbieWalk();
@@ -742,13 +847,14 @@ drawBomCast=function(now){
  }
  cast.sort((a,b)=>a[0]-b[0]);for(const item of cast)item[1]();
  if(!d.lost)drawMazeAura(now);
- if(d.lost)drawDiddlerLossStrike(d,now);
+ if(d.lastJoy)drawLastJoyNote(d,now);
+ else if(d.lost)drawDiddlerLossStrike(d,now);
  if(bcbProtected()||d.phase==='done')return;
  if(!d.finale)drawFlock(d,now);
  for(const n of d.shots){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
   ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
-  // The heart-shaped pink note seeks Barbie; green notes intercept GS’s notes only.
+  // Pink hearts seek Barbie; red sixteenths target GS, green notes block fire.
   if(n.lane===0){
    const pulse=1+.06*Math.sin((now-n.born)/74),w=82*pulse,h=w*heartNote.height/heartNote.width;
    ctx.shadowColor='#ff3da9aa';ctx.shadowBlur=7;
