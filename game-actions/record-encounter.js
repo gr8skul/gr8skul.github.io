@@ -15,11 +15,11 @@ const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRA
 const RECORD_HANG_FLASH_MS=550,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
 // One hundred times an ordinary spider's health. Only successful note
 // impacts earn this optional victory; the existing Barbie route remains.
-const RECORD_TWO_GUARDIAN_HITS=300,RECORD_TWO_HEALTH_STEPS=8;
+const RECORD_TWO_GUARDIAN_HITS=210,RECORD_TWO_HEALTH_STEPS=8;
 const RECORD_TWO_MAX_DAMAGE_MULTIPLIER=8,RECORD_TWO_COUNTERATTACK_MS=8000,RECORD_TWO_COUNTERATTACK_HITS=10;
 // Chapter two gets a bounded crowd and real breathing room between door batches.
 const RECORD_TWO_LIVE_LIMIT=8,RECORD_TWO_SPAWN_MS=850,RECORD_TWO_BATCH_GAP_MS=4000,RECORD_TWO_IDLE_PRESSURE_MS=12000,RECORD_TWO_RESCUE_GRACE_MS=5500;
-const RECORD_TWO_KISS_MS=132000,RECORD_TWO_FLOW_MULTIPLIER=1.75;
+const RECORD_TWO_KISS_MS=66000,RECORD_TWO_FLOW_MULTIPLIER=3;
 const RECORD_TWO_RETREAT_MS=650,RECORD_TWO_HIDDEN_MS=350,RECORD_TWO_RETURN_MS=750,RECORD_TWO_OFFSCREEN_Y=-105;
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
@@ -269,10 +269,10 @@ function ensureRecordHangingSpider(r){
   // Older saves treated the guardian as invulnerable with ordinary HP.
   // Upgrade them once, without resetting damage in current-version saves.
   const max=recordGuardianMax(r);
-  // Only chapter two's previous 24-HP version needs proportional migration.
-  // The chapter-one legacy upgrade is intentionally unchanged.
-  if(recordSecond(r)&&s.guardianMaxHits===24&&Number.isFinite(s.hp)){
-   s.hp=recordClamp(s.hp/24,0,1)*max;
+  // Keep the same fraction of health lost in both the legacy 24-HP
+  // and the previous 300-HP chapter-two saves. Chapter one is unchanged.
+  if(recordSecond(r)&&[24,300].includes(s.guardianMaxHits)&&Number.isFinite(s.hp)){
+   s.hp=recordClamp(s.hp/s.guardianMaxHits,0,1)*max;
   }else s.hp=max;
   s.guardianMaxHits=max;
  }
