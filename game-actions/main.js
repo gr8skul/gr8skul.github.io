@@ -161,6 +161,8 @@ function showGameMenu(message,level,finished=false){
  pauseButton.disabled=true;quitButton.disabled=true;
 }
 function enterPlay(){
+ // The music element survives every level, retry, and menu.
+ window.gr8skulBackgroundMusic?.start();
  if(typeof hideRecordHelpCaption==='function')hideRecordHelpCaption();
  syncGameplayPanel();
  gameShell.classList.remove('intro');titleStreet.hidden=true;
@@ -192,6 +194,7 @@ function openPauseMenu(){
  if(typeof loadHiScores==='function')loadHiScores();
 }
 function resumePlay(){
+ window.gr8skulBackgroundMusic?.start();
  closePauseMenu();setPaused(false);canvas.focus({preventScroll:true});
 }
 pauseButton.addEventListener('click',()=>{
