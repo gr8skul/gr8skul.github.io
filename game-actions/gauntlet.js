@@ -1,7 +1,7 @@
 'use strict';
 // The final street barrage reuses the existing door queues, normal actors,
 // dodge/punch/laser/smoke behavior and full Breast Defense reward sweep.
-const GAUNTLET_RESCUES=7,GAUNTLET_INTENSITY_MS=7000,GAUNTLET_SURVIVAL_MS=7*60*1000;
+const GAUNTLET_RESCUES=6,GAUNTLET_INTENSITY_MS=7000,GAUNTLET_SURVIVAL_MS=5*60*1000;
 const GAUNTLET_SHOOTERS=['robot','goblin','apple'],GAUNTLET_MAX_SHOOTERS=2;
 const rotaryPhoneArt=new Image();rotaryPhoneArt.src='assets/trophies/rotary-phone.png?v=gr8-gauntlet1';
 trophyArtwork.phone={name:'Rotary phone',width:142,height:104,image:rotaryPhoneArt};
