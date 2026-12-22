@@ -53,7 +53,7 @@ function scaleMazePositions(ratio){
  if(typeof resizeFactoryArena==='function'&&resizeFactoryArena(ratio))return;
  const oldScroll=mazeDot.scroll;resizeWalkingTarget(ratio);
  if(typeof shiftRoadCarCamera==='function')shiftRoadCarCamera(mazeDot.scroll-oldScroll,true);
- for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[])]){
+ for(const obj of [hero,robot,goblin,...spiders,...notes,...robotBolts,...mazeGoblinSmokeShots,...bcbExtraPairs().flatMap(e=>[...e.robotBolts,...e.mazeGoblinSmokeShots])]){
   if(!obj||(mazeMode===WALK_SELECTION&&(obj===hero||obj===robot||obj===goblin||spiders.includes(obj))))continue;
   for(const key of ['x','startX','targetX'])if(Number.isFinite(obj[key]))obj[key]*=ratio;
  }
@@ -222,19 +222,27 @@ function mazeRespawnPoint(){
 function mazeActorRadius(actor){return actor===robot||actor===goblin?14*robotBossGrowth(actor):actor?.id!==undefined?11:8}
 // A single extra roster shares the street with the pursuers. Store it in
 // the wave so saves, game switches and a fresh start follow the same rules.
-let bcbOriginals=null;
+let bcbOriginals=null,bcbCurrentExtra=null;
 function bcbExtras(){
  return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.extra:null;
 }
+function bcbExtraPairs(){
+ const pairs=[bcbExtras(),...(typeof factoryState==='function'?factoryState()?.extraPairs||[]:[])];
+ return pairs.filter(Boolean);
+}
 function mazeEnemyActors(){
- const other=bcbOriginals||bcbExtras();
- return [...spiders,robot,goblin,other?.robot,other?.goblin].filter(Boolean);
+ const others=bcbExtraPairs().filter(e=>e!==bcbCurrentExtra);
+ return [...new Set([...spiders,robot,goblin,bcbOriginals?.robot,bcbOriginals?.goblin,...others.flatMap(e=>[e.robot,e.goblin])].filter(Boolean))];
 }
 // The existing enemy routines use one robot and one goblin. Give the second
 // pair their own shots, timers and effects for the duration of each call.
 function withBcbExtras(fn){
- const e=bcbExtras();
+ if(bcbOriginals)return;
+ for(const e of bcbExtraPairs())if(withBcbPair(e,fn))return true;
+}
+function withBcbPair(e,fn){
  if(!e||bcbOriginals)return;
+ bcbCurrentExtra=e;
  const primary={robot,goblin,robotBolts,robotBurst,goblinBurst,mazeGoblinSmokeShots,mazeNextSmokeAt,robotRespawnAt,goblinRespawnAt};
  bcbOriginals=primary;
  ({robot,goblin,robotBolts,robotBurst,goblinBurst,mazeGoblinSmokeShots,mazeNextSmokeAt}=e);
@@ -243,7 +251,7 @@ function withBcbExtras(fn){
  finally{
   Object.assign(e,{robot,goblin,robotBolts,robotBurst,goblinBurst,mazeGoblinSmokeShots,mazeNextSmokeAt});
   ({robot,goblin,robotBolts,robotBurst,goblinBurst,mazeGoblinSmokeShots,mazeNextSmokeAt,robotRespawnAt,goblinRespawnAt}=primary);
-  bcbOriginals=null;
+  bcbOriginals=null;bcbCurrentExtra=null;
  }
 }
 // A scrolling scene wraps the existing opposition, never clones it or
@@ -621,7 +629,7 @@ function scrollBom(oldX){
  if(typeof shiftRoadCarCamera==='function')shiftRoadCarCamera(d);
  // Use GS's actual travel, not the joystick-clearance camera correction.
  if(dx)bcbCounterattack(dx,gameNow());
- for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...(bcbExtras()?.robotBolts||[]),...(bcbExtras()?.mazeGoblinSmokeShots||[]),...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
+ for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...bcbExtraPairs().flatMap(e=>[...e.robotBolts,...e.mazeGoblinSmokeShots]),...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
   if(!a)continue;
   if(Number.isFinite(a.x))a.x-=d;
   if(Number.isFinite(a.startX))a.startX-=d;
@@ -770,7 +778,7 @@ function stepDoors(now){
     if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,point)}
     if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,point);mazeNextSmokeAt=now+1800}
    };
-   if(extra)withBcbExtras(enter);else enter();
+   if(extra)withBcbPair(bcbExtras(),enter);else enter();
   }
  }
  if(!queue.length||now<(w.nextDoor||0))return;
@@ -1040,6 +1048,7 @@ updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt
 // Keep the assignment while running so the retreating Goblin cannot
 // resume pursuit just because the camera moved past him.
 function bcbHoldBack(){
+ if(typeof factoryActive==='function'&&factoryActive()){if(goblin)goblin.retreat=false;return}
  const other=bcbExtras()?.goblin;
  if(!other||!goblin){
   if(other)other.retreat=false;
@@ -1213,9 +1222,10 @@ function drawBomCast(now){
  for(const s of spiders)if(!s.recordSuspended)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
  add(robot,()=>drawBcbEnemy(robot,drawRobot));
  add(goblin,()=>{ctx.save();if(goblin.sumonsterGoblin&&typeof sumonsterState==='function')ctx.globalAlpha*=sumonsterState()?.retreat?.alpha??1;drawBcbEnemy(goblin,drawGoblin);ctx.restore()});
- const e=bcbExtras();
- add(e?.robot,()=>withBcbExtras(()=>drawBcbEnemy(robot,drawRobot)));
- add(e?.goblin,()=>withBcbExtras(()=>drawBcbEnemy(goblin,drawGoblin)));
+ for(const e of bcbExtraPairs()){
+  add(e.robot,()=>withBcbPair(e,()=>drawBcbEnemy(robot,drawRobot)));
+  add(e.goblin,()=>withBcbPair(e,()=>drawBcbEnemy(goblin,drawGoblin)));
+ }
  if(!kiss&&barbieStreetPresent()&&!bcbForegroundBarbie()&&mazeDot.x>=-100&&mazeDot.x<=W+100){
   // The second record-shop fight's observer is behind the ground cast.
   // Separate draw order from the actual feet anchor used by perspective.
@@ -1252,7 +1262,7 @@ checkEnemyContact=function(now){
  if(playerDead||bcbProtected()||now<nextDamageAt||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
  const heroCenterY=hero.y;
  const spiderTouch=spiders.find(s=>!s.gauntletRetreat&&!s.recordIngress&&!s.recordSuspended&&spiderContact(s));
- const robotTouch=[robot,bcbExtras()?.robot].find(a=>a&&robotContact(a));
+ const robotTouch=[robot,...bcbExtraPairs().map(e=>e.robot)].find(a=>a&&robotContact(a));
  const attacker=robotTouch||spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();

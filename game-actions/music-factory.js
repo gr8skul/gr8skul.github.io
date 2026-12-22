@@ -1,7 +1,7 @@
 'use strict';
 // One scripted street rescue, separate from the ordinary Gauntlet roster.
-const FACTORY_AT_MS=120000,FACTORY_FLOOD_MS=14500,FACTORY_FLOOD_LIMIT=34,FACTORY_SWEEP_MS=5200;
-const FACTORY_SPAWN_MS=170,FACTORY_DOOR_BATCH=3,FACTORY_NOTE_MS=75;
+const FACTORY_AT_MS=90000,FACTORY_FLOOD_MS=14500,FACTORY_FLOOD_LIMIT=34,FACTORY_SWEEP_MS=5200;
+const FACTORY_SPAWN_MS=170,FACTORY_DOOR_BATCH=3,FACTORY_NOTE_MS=75,FACTORY_HEAVY_BASE=2;
 function factoryState(){return typeof gauntletState==='function'?gauntletState()?.factory:null}
 function factoryActive(){return ['flood','sweep','heal'].includes(factoryState()?.phase)}
 function factoryJoyFloor(){return factoryActive()?1:0}
@@ -20,7 +20,7 @@ function resizeFactoryArena(ratio){
  b.scroll=factoryCenterScroll(f);const d=b.scroll-oldScroll;
  hero.x=recordClamp(heroWorld-b.scroll,27,W-27);b.x=b.worldX-b.scroll;
  shiftBcbEnemies(d);
- for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
+ for(const a of [...notes,...robotBolts,...mazeGoblinSmokeShots,...bcbExtraPairs().flatMap(e=>[...e.robotBolts,...e.mazeGoblinSmokeShots,e.robotBurst,e.goblinBurst]),...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
   if(!a)continue;
   for(const key of ['x','startX','targetX'])if(Number.isFinite(a[key]))a[key]-=d;
  }
@@ -59,38 +59,49 @@ function factorySpawnHeavy(g,now,kind,x,y,side){
   g.apple={worldX:x+mazeDot.scroll,feet:BCB_SHOP_HEIGHT+75,enterAt:now,entranceDone:true,walkClock:0,walking:true,facing:-side,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:now+900,approach:side};
  }
 }
+function factoryPair(){return {robot:null,goblin:null,robotBolts:[],robotBurst:null,goblinBurst:null,mazeGoblinSmokeShots:[],mazeNextSmokeAt:0}}
 function factoryFlood(g,f,dt,now){
  f.doors??=[];
+ const multiplier=now-f.floodAt>=FACTORY_FLOOD_MS/2?3:2;
+ const spiderLimit=FACTORY_FLOOD_LIMIT*multiplier,heavyLimit=FACTORY_HEAVY_BASE*multiplier;
+ f.extraPairs??=[];
+ while(f.extraPairs.length<heavyLimit-1)f.extraPairs.push(factoryPair());
  for(const d of f.doors){
   if(d.spawned||now<d.start+380)continue;
   d.spawned=true;
   if(!factoryIsShop(d.index)){
    const x=shopDoor(d.index).x;
-   for(let j=0;j<(d.count??1)&&spiders.length<FACTORY_FLOOD_LIMIT;j++)
+   for(let j=0;j<(d.count??1)&&spiders.length<spiderLimit;j++)
     factorySpawnSpider(x+(j-1)*18,BCB_SHOP_HEIGHT-11+j*19);
   }
  }
  f.doors=f.doors.filter(d=>now<d.start+1200);
  if(now>=f.nextSpawnAt){
-  f.nextSpawnAt=now+FACTORY_SPAWN_MS;
+  f.nextSpawnAt=now+FACTORY_SPAWN_MS/multiplier;
   const i=f.spawnSerial++,side=i%2?1:-1;
   const pending=f.doors.filter(d=>!d.spawned).reduce((n,d)=>n+(d.count??1),0);
-  if(spiders.length+pending<FACTORY_FLOOD_LIMIT){
+  if(spiders.length+pending<spiderLimit){
    const candidates=factoryEnemyDoors(f).filter(d=>!f.doors.some(q=>q.index===d.index));
-   let slots=FACTORY_FLOOD_LIMIT-spiders.length-pending;
+   let slots=spiderLimit-spiders.length-pending;
    if(i%2===0&&candidates.length){
-    const count=Math.min(FACTORY_DOOR_BATCH,slots);
+    const count=Math.min(FACTORY_DOOR_BATCH*multiplier,slots);
     f.doors.push({index:candidates[0].index,start:now,spawned:false,count});slots-=count;
    }
    // Both edges keep spilling spiders into the street even while doors open.
-   for(let j=0;j<Math.min(2,slots);j++){
-    const edge=j===0?side:-side;
+   for(let j=0;j<Math.min(2*multiplier,slots);j++){
+    const edge=j%2===0?side:-side;
     factorySpawnSpider(edge>0?W+45:-45,BCB_SHOP_HEIGHT+20+((i+j*2)%5)*35,edge);
    }
   }
-  // The other normal enemies join again if GS defeats them in the flood.
-  if(i%3===1&&!robot)factorySpawnHeavy(g,now,'robot',side>0?W+75:-75,BCB_SHOP_HEIGHT+55,side);
-  if(i%3===2&&!goblin)factorySpawnHeavy(g,now,'goblin',side>0?W+75:-75,BCB_SHOP_HEIGHT+75,side);
+  // Every pair fights independently and is replenished during the flood.
+  const fillHeavy=(slot)=>{
+   const spawnSide=(i+slot)%2?1:-1;
+   const x=spawnSide>0?W+65+slot*18:-65-slot*18;
+   if(!robot)factorySpawnHeavy(g,now,'robot',x,BCB_SHOP_HEIGHT+30+(slot%4)*48,spawnSide);
+   if(!goblin)factorySpawnHeavy(g,now,'goblin',spawnSide>0?-65-slot*18:W+65+slot*18,BCB_SHOP_HEIGHT+45+(slot%4)*45,-spawnSide);
+  };
+  fillHeavy(0);
+  for(const [slot,e] of f.extraPairs.entries())withBcbPair(e,()=>fillHeavy(slot+1));
   if(i%5===4&&!g.apple)factorySpawnHeavy(g,now,'apple',side>0?W+90:-90,0,side);
  }
  gauntletScheduleFire(g,now);updateGauntletApple(g,dt,now);
@@ -102,6 +113,10 @@ function factoryTargets(g){
  const targets=spiders.map(s=>({kind:'spider',id:s.id}));
  if(robot)targets.push({kind:'robot'});
  if(goblin)targets.push({kind:'goblin'});
+ for(const [slot,e] of (g.factory.extraPairs||[]).entries()){
+  if(e.robot)targets.push({kind:'robot',id:slot+1});
+  if(e.goblin)targets.push({kind:'goblin',id:slot+1});
+ }
  if(g.apple)targets.push({kind:'apple'});
  return targets;
 }
@@ -111,14 +126,17 @@ function factoryTarget(g,n){
   const v=gauntletAppleView(gameNow());if(!v)return null;
   const p=badAppleCenter(v);return {actor:g.apple,worldX:p.x+mazeDot.scroll,y:p.y,depth:v.depth};
  }
- const a=n.kind==='spider'?spiders.find(s=>s.id===n.id):n.kind==='robot'?robot:n.kind==='goblin'?goblin:null;
+ const pair=n.id>0&&n.kind!=='spider'?g.factory.extraPairs?.[n.id-1]:null;
+ const a=n.kind==='spider'?spiders.find(s=>s.id===n.id):n.kind==='robot'?(n.id?pair?.robot:robot):n.kind==='goblin'?(n.id?pair?.goblin:goblin):null;
  return a?{actor:a,worldX:a.x+mazeDot.scroll,y:streetY(a),depth:streetDepth(a)}:null;
 }
 function factoryKill(g,n,now){
  const t=factoryTarget(g,n);if(!t)return;
  if(n.kind==='spider'){t.actor.hp=0;burstSpider(t.actor,now)}
- else if(n.kind==='robot'){robot.hits=0;hitRobot(now)}
- else if(n.kind==='goblin')boomGoblin(now);
+ else if(n.kind==='robot'||n.kind==='goblin'){
+  const kill=()=>{if(n.kind==='robot'&&robot){robot.hits=0;hitRobot(now)}else if(n.kind==='goblin'&&goblin)boomGoblin(now)};
+  if(n.id)withBcbPair(g.factory.extraPairs[n.id-1],kill);else kill();
+ }
  else if(n.kind==='apple')gauntletDamageApple(now,Infinity);
 }
 function factoryNewNote(f,now,target,delay=0){
@@ -165,7 +183,9 @@ function factorySweep(g,f,dt,now){
  factoryAdvanceNotes(g,f,now);
  gauntletScheduleFire(g,now);updateGauntletApple(g,dt,now);
  if(now-f.sweepAt>=FACTORY_SWEEP_MS&&!factoryTargets(g).length){
-  g.shots=[];robotBolts.length=0;mazeGoblinSmokeShots.length=0;gauntletClearFire(g);
+  g.shots=[];robotBolts.length=0;mazeGoblinSmokeShots.length=0;
+  withBcbExtras(()=>{robotBolts.length=0;mazeGoblinSmokeShots.length=0});
+  gauntletClearFire(g);
   f.phase='heal';f.healAt=now;f.notes=[];
   // One impact per Joy point, even when GS dodged the onslaught.
   for(let i=0;i<MAX_LIFE;i++)f.notes.push(factoryNewNote(f,now,{kind:'hero'},i*125));
@@ -198,7 +218,7 @@ function updateMusicFactory(g,dt,now){
   factoryAdvanceNotes(g,f,now);
   if(!f.notes.length){
    restoreBonusJoy();hurtUntil=0;nextDamageAt=now+1000;whiteFlashUntil=now+170;
-   f.phase='done';f.completedAt=now;g.refillAt=now+1500;g.nextAttackAt=now+1500;g.fullAssaultLastAt=now;
+   f.phase='done';f.completedAt=now;f.extraPairs=[];g.refillAt=now+1500;g.nextAttackAt=now+1500;g.fullAssaultLastAt=now;
    saveRunProgress(true);
   }
  }

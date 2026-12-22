@@ -85,11 +85,13 @@ function gauntletClearFire(g){
  if(g.apple)delete g.apple.fireAt;
 }
 function gauntletCanFire(kind){
+ if(typeof factoryActive==='function'&&factoryActive())return true;
  const g=gauntletState();if(!gauntletCombat())return true;
  return g.fireTurns?.[kind]!=null&&!gauntletShotBusy(g,kind)&&
   GAUNTLET_SHOOTERS.filter(k=>k!==kind&&gauntletShotBusy(g,k)).length<GAUNTLET_MAX_SHOOTERS;
 }
 function gauntletFired(kind,now){
+ if(typeof factoryActive==='function'&&factoryActive())return;
  const g=gauntletState();if(!gauntletCombat()||g.fireTurns?.[kind]==null)return;
  delete g.fireTurns[kind];
  g.fireBusyKinds=[...new Set([...(g.fireBusyKinds||[]),kind])];

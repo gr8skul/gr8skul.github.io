@@ -44,7 +44,7 @@ function selectBcbHomingEnemy(point){
  for(const actor of mazeEnemyActors()){
   if(isYouBoughtRobot(actor)||actor.sumonsterGoblin||actor.recordWithdrawn)continue; // Boss notes remain manually aimed, so evasion matters.
   const radius=spiders.includes(actor)?actor.radius:
-   actor===robot||actor===extra?.robot?arenaRobotRadius(actor):43.5;
+   actor.nextShot!=null?arenaRobotRadius(actor):43.5;
   if(!(radius>0))continue;
   const d=Math.hypot(point.x-actor.x,point.y-streetY(actor))/(radius*streetDepth(actor));
   if(d<=1&&d<best){selected=actor;best=d}
@@ -63,7 +63,7 @@ function advanceBcbHomingNote(n,dt,now){
  const actor=bcbHomingTargets.get(n);
  if(!bcbRewardMode()||!actor||actor.sumonsterGoblin||actor.recordWithdrawn||!mazeEnemyActors().includes(actor))return true;
  const extra=bcbExtras(),spider=spiders.includes(actor);
- const radius=spider?actor.radius:actor===robot||actor===extra?.robot?arenaRobotRadius(actor):43.5;
+ const radius=spider?actor.radius:actor.nextShot!=null?arenaRobotRadius(actor):43.5;
  const dx=actor.x-n.x,dy=streetY(actor)-n.y,d=Math.hypot(dx,dy),step=420*dt;
  if(d>0){n.dx=dx/d;n.dy=dy/d}
  if(d>step+radius*streetDepth(actor)+n.contactRadius){
