@@ -17,6 +17,8 @@ const RECORD_HANG_FLASH_MS=550,RECORD_SAX_LOWER_MS=900,RECORD_SAX_UNWRAP_MS=620;
 // impacts earn this optional victory; the existing Barbie route remains.
 const RECORD_TWO_GUARDIAN_HITS=300,RECORD_TWO_HEALTH_STEPS=8;
 const RECORD_TWO_MAX_DAMAGE_MULTIPLIER=8,RECORD_TWO_COUNTERATTACK_MS=8000,RECORD_TWO_COUNTERATTACK_HITS=10;
+// Chapter two gets a bounded crowd and real breathing room between door batches.
+const RECORD_TWO_LIVE_LIMIT=8,RECORD_TWO_SPAWN_MS=850,RECORD_TWO_BATCH_GAP_MS=4000,RECORD_TWO_IDLE_PRESSURE_MS=12000,RECORD_TWO_RESCUE_GRACE_MS=5500;
 const RECORD_TWO_RETREAT_MS=650,RECORD_TWO_HIDDEN_MS=350,RECORD_TWO_RETURN_MS=750,RECORD_TWO_OFFSCREEN_Y=-105;
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
@@ -106,24 +108,28 @@ function resetRecordWaveBatch(r,now,carryOver=0){
  delete r.nextWaveAt;delete r.lastSpawnAt;delete r.pressureAt;
 }
 function startRecordWave(r,now,carryOver=0){
- r.phase='wave';r.wave=recordNextWaveSize(r.wave||0);
+ r.phase='wave';
  if(recordSecond(r)){
   const floor=recordTwoPressureTarget(ensureRecordHangingSpider(r));
-  r.healthFloor=floor;r.wave=Math.min(RECORD_LIVE_LIMIT,Math.max(r.wave,floor));r.sharedWaveRules=true;
+  // Grow one step per door, never add the full target on top of survivors.
+  r.wave=Math.min(RECORD_TWO_LIVE_LIMIT,Math.max((r.wave||0)+1,floor));
+  r.healthFloor=floor;r.sharedWaveRules=true;r.boundedWaves=true;
   delete r.healthDoorActive;delete r.retreatWavePending;
   r.guardianCycle??={phase:'ascending',at:now};
   if(!r.counterattackHits)delete r.counterattackUntil;
+  resetRecordWaveBatch(r,now,carryOver);
+  r.nextBatchAt=now+RECORD_TWO_BATCH_GAP_MS;
+  return;
  }
- // In chapter two each door opening releases the full next batch;
- // surviving spiders are not subtracted from the new arrivals.
- resetRecordWaveBatch(r,now,recordSecond(r)?0:carryOver);
+ r.wave=recordNextWaveSize(r.wave||0);
+ resetRecordWaveBatch(r,now,carryOver);
 }
 function noteRecordGroundEngagement(s,now){
  const r=recordState();
  if(r?.phase==='wave'&&r.floodAt==null&&s?.recordSpider&&!s.recordSuspended){
   // Ground hits and kills reset the inactivity clock; guardian hits never
   // do. A player who goes back to simply running can be pressured again.
-  r.pressureAt=now+RECORD_IDLE_PRESSURE_MS;
+  r.pressureAt=now+(recordSecond(r)?RECORD_TWO_IDLE_PRESSURE_MS:RECORD_IDLE_PRESSURE_MS);
  }
 }
 // Convert an in-flight saved approach at its actual position. Never replay
@@ -384,26 +390,40 @@ function recordTwoPressureTarget(guardian){
  const lost=recordClamp(max-guardian.hp,0,max);
  return Math.min(RECORD_TWO_HEALTH_STEPS,1+Math.floor(lost*RECORD_TWO_HEALTH_STEPS/max));
 }
-// Spodder Die 2 uses the same wave progression as the first fight.
-// Retain the earlier eighth-health reinforcement as a minimum, not a cap.
+// Keep the eighth-health pressure floor, without unbounded exponential waves.
 function updateRecordTwoPressure(r,now,guardian){
  const floor=recordTwoPressureTarget(guardian),live=recordGroundCount();
- if(!r.sharedWaveRules){
-  // Migrate old health-only saves in place, retaining every living spider
-  // and the guardian's exact remaining HP.
-  r.sharedWaveRules=true;r.healthFloor=floor;r.wave=Math.max(1,r.wave||0,floor,live);
-  delete r.healthDoorActive;delete r.floodAt;
+ if(!r.boundedWaves){
+  // Migrate active saves without deleting actors or resetting guardian HP.
+  r.sharedWaveRules=true;r.boundedWaves=true;r.healthFloor=floor;
+  r.wave=Math.min(RECORD_TWO_LIVE_LIMIT,Math.max(1,r.wave||0,floor,live));
+  delete r.healthDoorActive;delete r.floodAt;delete r.retreatWavePending;
   resetRecordWaveBatch(r,now,live);
-  if(live===r.wave){r.doorStart=now-RECORD_JIGGLE_MS-RECORD_OPEN_MS-RECORD_ENTRY_MS-351;r.lastSpawnAt=now-RECORD_ENTRY_MS-351} // finished batch
+  r.nextBatchAt=now+RECORD_TWO_BATCH_GAP_MS;
+  if(r.spawned===r.wave){r.doorStart=now-RECORD_JIGGLE_MS-RECORD_OPEN_MS-RECORD_ENTRY_MS-351;r.lastSpawnAt=now-RECORD_ENTRY_MS-351}
   return;
  }
  if(floor<=(r.healthFloor??0))return;
  r.healthFloor=floor;
- // Enforce the eighth-health population floor without interrupting a
- // door animation. If the current batch cannot supply it, schedule the
- // next, strictly larger batch after the door closes.
  const pending=Math.max(0,r.wave-r.spawned);
  if(live+pending<floor)r.retreatWavePending=true;
+}
+function updateRecordTwoWave(r,now,guardian){
+ updateRecordTwoPressure(r,now,guardian);
+ // An already-open batch is finite, and still cannot exceed the live cap.
+ if(r.spawned<r.wave&&now>=r.nextSpawnAt&&recordGroundCount()<RECORD_TWO_LIVE_LIMIT){
+  spawnRecordSpider(r,now);r.nextSpawnAt=now+RECORD_TWO_SPAWN_MS;
+  r.nextBatchAt=Math.max(r.nextBatchAt||0,now+RECORD_TWO_BATCH_GAP_MS);
+ }
+ if(r.spawned<r.wave)return;
+ const live=recordGroundCount(),readyAt=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS;
+ // Never open another door when there is no room for another spider.
+ if(live>=RECORD_TWO_LIVE_LIMIT)return;
+ if(live===0)r.nextWaveAt??=now+RECORD_TWO_BATCH_GAP_MS;
+ else delete r.nextWaveAt;
+ r.pressureAt=Math.max(r.pressureAt??Math.max(now,readyAt)+RECORD_TWO_IDLE_PRESSURE_MS,readyAt+RECORD_TWO_IDLE_PRESSURE_MS);
+ if(now<Math.max(r.nextBatchAt||0,readyAt+350))return;
+ if(r.retreatWavePending||(live===0&&now>=r.nextWaveAt)||now>=r.pressureAt)startRecordWave(r,now,live);
 }
 // Only Spodder Die 2 uses physical retreats. The opening hit still
 // triggers the fight; each ground-spider kill earns a return window.
@@ -427,7 +447,7 @@ function recordSpiderNoteDamage(s,base,now){
 function updateRecordWave(r,now){
  // Restore the guardian for older in-progress wave saves, too.
  r.saxCaptured=true;const guardian=positionRecordGuardian(r,now);
- if(recordSecond(r))updateRecordTwoPressure(r,now,guardian);
+ if(recordSecond(r)){updateRecordTwoWave(r,now,guardian);return}
  if(!recordSecond(r)&&r.floodAt==null&&life<=RECORD_FLOOD_JOY){
   r.floodFromOpen=recordDoorEvent(r.shopIndex,now)?.openness||0;
   r.floodAt=now;r.nextSpawnAt=now;delete r.nextWaveAt;delete r.pressureAt;
@@ -447,9 +467,6 @@ function updateRecordWave(r,now){
  }
  if(r.spawned<r.wave)return;
  const live=recordGroundCount();
- if(recordSecond(r)&&r.retreatWavePending&&now>=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS+350){
-  startRecordWave(r,now,live);return;
- }
  if(live===0){
   delete r.pressureAt;
   r.nextWaveAt??=Math.max(now+650,(r.lastSpawnAt||now)+RECORD_ENTRY_MS+400);
@@ -553,7 +570,11 @@ function updateRecordSpiders(dt,now){
 }
 function beginRecordRescue(now,attacker,manual=false){
  const r=recordState();
- if(r?.phase!=='wave'||(recordSecond(r)&&!manual))return false;
+ if(r?.phase!=='wave')return false;
+ if(recordSecond(r)&&!manual){
+  if(r.emergencyRescueUsed)return false;
+  r.emergencyRescueUsed=true;
+ }
  delete r.observerWalk;
  if(recordSecond(r)){delete r.counterattackUntil;delete r.counterattackHits;}
  // Collect visible children before switching to the protected rescue phase.
@@ -627,7 +648,14 @@ function updateRecordRescue(r,dt,now){
  if(b.walking&&!b.crossing&&b.revealAt==null&&!b.boomUntil&&b.reverseAt==null&&life===MAX_LIFE){
   if(recordSecond(r)){
    r.phase='wave';delete r.healthDoorActive;delete r.frozenDoor;
-   startRecordWave(r,now,recordGroundCount());
+   // Retain the current difficulty and HP, but give GS a genuine break.
+   // Do not escalate simply because Barbie helped.
+   r.wave=Math.min(RECORD_TWO_LIVE_LIMIT,Math.max(1,r.wave||1,recordTwoPressureTarget(ensureRecordHangingSpider(r))));
+   r.boundedWaves=true;r.sharedWaveRules=true;
+   r.healthFloor=recordTwoPressureTarget(ensureRecordHangingSpider(r));
+   resetRecordWaveBatch(r,now+RECORD_TWO_RESCUE_GRACE_MS,recordGroundCount());
+   r.nextBatchAt=now+RECORD_TWO_RESCUE_GRACE_MS+RECORD_TWO_BATCH_GAP_MS;
+   delete r.retreatWavePending;
    b.worldX=r.rescueFromWorld;b.x=b.worldX-b.scroll;b.y=recordTwoWatchY();stopBarbieWalk();
    for(const s of spiders)delete s.recordPart;
   }else{r.phase='done';r.completedAt=now;}
