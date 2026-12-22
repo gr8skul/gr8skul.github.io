@@ -7,7 +7,7 @@
 
   <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-bWPSo41feVByjg6Ir1rKHM/mv/r3x6lEcIyn7J0FOn0='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-C7qxGippi8zNDHvh8+iLr506V/J+ER4euhIBbwg5Ff4='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
 <title>Signature Dispatch — Local Edition</title>
 
   
@@ -758,6 +758,18 @@
     .local-restore{border-top:1px solid var(--border);padding:18px 0;margin-top:20px;display:grid;gap:8px}
     .vault-alert{margin:12px 0;font-size:14px;font-weight:600}.vault-alert.error{color:var(--danger)}
     @media(max-width:760px){.local-launch{margin:12px auto}.local-launch-card{padding:20px}header{height:auto;min-height:68px;flex-wrap:wrap;gap:9px;padding:12px}.user-area{flex-wrap:wrap;gap:9px}.local-status{font-size:11px}}
+
+    #dsNoteDialog{width:min(640px,calc(100% - 24px));max-height:calc(100vh - 24px);padding:0;border:1px solid var(--border);border-radius:9px;box-shadow:0 15px 55px #0003;color:var(--text)}
+    #dsNoteDialog::backdrop{background:#20232670}
+    #dsNoteDialog .card-body{max-height:calc(100vh - 130px);overflow:auto}
+    #dsNoteDialog #dsBody{min-height:120px;white-space:pre-wrap}
+    .ds-section{margin-top:14px;border-top:1px solid var(--border);padding-top:14px}
+    .ds-section summary{cursor:pointer;font-weight:600;line-height:1.5;margin-bottom:10px}
+    .ds-actions,.ds-connect-row{display:flex;align-items:center;gap:8px;margin-top:9px}
+    .ds-connect-row input,.ds-connect-row select{flex:1;min-width:80px}
+    .ds-connect-row button{white-space:nowrap}
+    #dsStatus{line-height:1.5;margin:12px 0 0}#dsStatus.error{color:var(--danger)}
+    @media(max-width:600px){.ds-connect-row{flex-wrap:wrap}}
 </style>
 
 </head>
@@ -875,6 +887,25 @@
 </div>
 
 <div id="message"></div>
+<dialog id="dsNoteDialog" aria-labelledby="dsNoteHeading">
+  <div class="card-head"><h2 id="dsNoteHeading">Create DS Note · <span id="dsTicketLabel"></span></h2><button id="dsClose" type="button" class="secondary">Close</button></div>
+  <div class="card-body">
+    <div class="form-group"><label for="dsTitle">Note title</label><input id="dsTitle" autocomplete="off" maxlength="300"></div>
+    <div class="form-group" style="margin-top:12px"><label for="dsBody">Note body</label><textarea id="dsBody" rows="6" autocomplete="off"></textarea></div>
+    <div class="ds-actions"><button class="row-button" id="dsCopyTitle" type="button">Select title</button><button class="row-button" id="dsCopyBody" type="button">Select body</button></div>
+    <div class="ds-section"><label for="dsUrl">Company Note Station address</label><div class="ds-connect-row"><input type="url" id="dsUrl" autocomplete="off" placeholder="https://…"><button class="secondary" id="dsConnect" type="button">Connect</button></div>
+    <div class="form-group" style="margin-top:12px"><label for="dsNotebook">Destination notebook</label><div class="ds-connect-row"><select id="dsNotebook"><option value="">Connect to load notebooks</option></select><button class="secondary" id="dsRefresh" type="button" disabled>Refresh</button></div></div>
+    <div class="ds-actions"><button id="dsCreate" class="primary" type="button" disabled>Create DS Note</button></div>
+    <p id="dsStatus" role="status" aria-live="polite" class="small-muted"></p></div>
+    <details class="ds-section"><summary>First-time Safari bridge setup</summary>
+      <ol class="small-muted"><li>Use this only with your company's approved Note Station and authorized browser automation.</li><li>Copy the bridge code below (it contains no ticket data). In Safari, make a bookmark named Dispatch Note Bridge and replace its address with this code.</li><li>Enter the exact Note Station address in Dispatch and click Connect. In the newly opened Note Station tab, select the Dispatch Note Bridge bookmark.</li><li>Click Pick notebook list in the bridge and click a notebook in the sidebar. Review and confirm the notebook names. Return to Dispatch and select the destination.</li></ol>
+      <textarea id="dsBridgeCode" readonly rows="2" spellcheck="false" aria-label="Safari bookmark code" style="min-height:55px;font-family:monospace;font-size:11px"></textarea>
+      <button id="dsCopyCode" class="secondary" type="button">Copy bridge bookmark code</button>
+      <p class="small-muted">If the site blocks the bridge or automation cannot safely identify a blank note, use the selected title/body manually. Note Station may require review before saving. If copying customer information manually, use only an approved local clipboard.</p>
+    </details>
+  </div>
+</dialog>
+
 
 <script>
 /* Personal offline database. It implements the small set of database calls made by
@@ -1207,6 +1238,7 @@ function localCommand(name,a,b,c){
  const commands={
   workOrder:()=>showWorkOrderDetail(a),
   scheduleCall:()=>showCallTaskForm(null,{...workOrderDistanceRecords.get(a),service_call_id:a,returnTo:'order'}),
+  dsNote:()=>dsOpenNote(a),
   editRelated:()=>({Part:showPartForm,Note:showNoteForm,Photo:showPhotoForm})[a]?.(b,c),
   deleteRelated:()=>deleteRelatedRecord(a,b,c),
   customer:()=>showCustomerForm(a),
@@ -1351,9 +1383,19 @@ document.addEventListener('click',e=>{
 
   const workOrderDistanceRecords = new Map();
   const workOrderDistanceResults = new Map();
+  function formatDispatchAddress(location){
+    if(!location)return "";
+    const parts=[String(location.address||"").trim(),String(location.city||"").trim(),[String(location.state||"").trim(),String(location.zip||"").trim()].filter(Boolean).join(" ")];
+    return parts.filter(Boolean).join(", ");
+  }
+  function addressPayload(value,existing=null){
+    const address=String(value||"").trim();
+    if(existing&&address===formatDispatchAddress(existing))return {address:existing.address||"",city:existing.city||null,state:existing.state||null,zip:existing.zip||null};
+    return {address,city:null,state:null,zip:null};
+  }
   function workOrderServiceAddress(location){
-    const street = String(location?.address || "").trim(),city=String(location?.city || "").trim(),state=String(location?.state || "").trim(),zip=String(location?.zip || "").trim();
-    return {address:street?[street,city,state,zip].filter(Boolean).join(", "):null,reason:street?"":"Missing service street address"};
+    const address=formatDispatchAddress(location);
+    return {address:address||null,reason:address?"":"Missing service address"};
   }
   function paintWorkOrderDistances(){
     document.querySelectorAll("[data-distance-id]").forEach(c=>{c.textContent="Offline";c.title="Online mileage lookup disabled in the local edition.";});
@@ -2060,7 +2102,7 @@ function setFriendlyDateTime(id, value) {
 
         const location =
           call.locations
-            ? `${call.locations.address || ""}, ${call.locations.city || ""}, ${call.locations.state || ""}`
+            ? `${formatDispatchAddress(call.locations)}`
             : "No location";
 
         const releasedClass =
@@ -2375,7 +2417,7 @@ function setFriendlyDateTime(id, value) {
                 <th>Action</th>
                 <th>Type</th>
                 <th>Shop</th>
-                <th title="Road mileage disabled offline"><button type="button" class="sort-heading" data-work-sort="distance">Distance (mi) ↕</button></th>
+                <th title="Create a note for this ticket in your approved Note Station">DS Note</th>
                 <th>Location</th>
                 <th>Customer</th>
                 <th>Description</th>
@@ -2674,7 +2716,7 @@ function setFriendlyDateTime(id, value) {
 
         const search = dispatchSearchText(call, [
           assignedNames(call), call.status, call.waiting_reason,
-          call.locations?.city, call.locations?.state, communicationState, call.action_status
+          formatDispatchAddress(call.locations), communicationState, call.action_status
         ]);
         const html = `
 
@@ -2692,7 +2734,7 @@ function setFriendlyDateTime(id, value) {
             </td>
 
             <td title="${escapeAttribute(shopName(call.shop_id))}">${escapeHtml(shopName(call.shop_id))}</td>
-            <td class="wo-distance" data-distance-id="${escapeAttribute(call.id)}" title="Looking up service address">Locating…</td>
+            <td><button type="button" class="row-button" data-local-command="dsNote" data-a="${escapeAttribute(call.id)}" title="Create DS Note for this ticket">+ Note</button></td>
             <td title="${escapeAttribute(workOrderServiceAddress(call.locations).address || 'No service address')}" data-route-location-id="${escapeAttribute(call.id)}">${escapeHtml(workOrderServiceAddress(call.locations).address || "No service address")}</td>
             <td title="${escapeAttribute(customerName(call.customers))}">
               ${escapeHtml(
@@ -3048,7 +3090,7 @@ function setFriendlyDateTime(id, value) {
                 ${
                   call.locations
                     ? escapeHtml(
-                        `${call.locations.address || ""}, ${call.locations.city || ""}, ${call.locations.state || ""} ${call.locations.zip || ""}`
+                        `${formatDispatchAddress(call.locations)}`
                       )
                     : "No location"
                 }
@@ -3316,10 +3358,7 @@ function setFriendlyDateTime(id, value) {
                 <div id="newLocationPanel" class="wo-inline" hidden>
                   <h3>Add location for selected customer</h3>
                   <div class="form-grid">
-                    <div class="form-group full"><label for="woLocationAddress">Street address</label><input id="woLocationAddress"></div>
-                    <div class="form-group"><label for="woLocationCity">City</label><input id="woLocationCity"></div>
-                    <div class="form-group"><label for="woLocationState">State</label><input id="woLocationState"></div>
-                    <div class="form-group"><label for="woLocationZip">ZIP</label><input id="woLocationZip"></div>
+                    <div class="form-group full"><label for="woLocationAddress">Full address</label><textarea id="woLocationAddress" rows="3" style="min-height:72px" placeholder="Paste street, city, state and ZIP" autocomplete="off"></textarea></div>
                     <div class="form-group full"><label for="woLocationNotes">Notes</label><textarea id="woLocationNotes" style="min-height:65px"></textarea></div>
                   </div>
                   <div class="form-actions"><button type="button" class="secondary" id="woCancelLocation">Cancel</button><button type="button" class="primary" id="woSaveLocation">Save location</button></div>
@@ -3773,7 +3812,7 @@ data.forEach(location => {
     location.id;
 
   option.textContent =
-    `${location.address || ""}, ${location.city || ""}, ${location.state || ""} ${location.zip || ""}`;
+    `${formatDispatchAddress(location)}`;
 
   select.appendChild(option);
 });
@@ -3789,7 +3828,7 @@ if (selectedLocationId) {
 
 // Inline work-order customer/location search and creation. Existing directory pages stay unchanged.
 function woLocationLabel(l) {
-  return [l.address, [l.city,l.state].filter(Boolean).join(', '), l.zip].filter(Boolean).join(' · ');
+  return formatDispatchAddress(l);
 }
 function syncWorkOrderLookupDisplays() {
   const c=document.getElementById('customer'),l=document.getElementById('location');
@@ -4012,8 +4051,8 @@ async function initializeWorkOrderLookups() {
   document.getElementById('woSaveLocation').onclick=async()=>{
     if(!customer.value){showMessage('Select a customer first.',true);return;}
     const val=id=>document.getElementById(id).value.trim();
-    const payload={customer_id:customer.value,address:val('woLocationAddress'),city:val('woLocationCity'),state:val('woLocationState'),zip:val('woLocationZip'),notes:val('woLocationNotes')};
-    if(!payload.address){showMessage('Enter a street address.',true);return;}
+    const payload={customer_id:customer.value,...addressPayload(val('woLocationAddress')),notes:val('woLocationNotes')};
+    if(!payload.address){showMessage('Enter a full address.',true);return;}
     const btn=document.getElementById('woSaveLocation');btn.disabled=true;
     try{
       const {data,error}=await db.from('locations').insert(payload).select('id').single();
@@ -4799,10 +4838,7 @@ main.innerHTML = `
 
           <tr>
             <th>Customer</th>
-            <th>Address</th>
-            <th>City</th>
-            <th>State</th>
-            <th>ZIP</th>
+            <th>Full address</th>
             <th></th>
           </tr>
 
@@ -4811,7 +4847,7 @@ main.innerHTML = `
         <tbody id="locationsBody">
 
           <tr>
-            <td colspan="6">
+            <td colspan="3">
               <div class="empty">
                 Loading locations...
               </div>
@@ -4870,7 +4906,7 @@ if (error) {
 
   body.innerHTML = `
     <tr>
-      <td colspan="6">
+      <td colspan="3">
         <div class="empty">
           Unable to load locations.<br><br>
           ${escapeHtml(error.message)}
@@ -4887,7 +4923,7 @@ if (!data || data.length === 0) {
 
   body.innerHTML = `
     <tr>
-      <td colspan="6">
+      <td colspan="3">
         <div class="empty">
           No locations yet.
         </div>
@@ -4912,29 +4948,7 @@ body._dispatchRecords =
         )}
       </td>
 
-      <td>
-        ${escapeHtml(
-          location.address || "—"
-        )}
-      </td>
-
-      <td>
-        ${escapeHtml(
-          location.city || "—"
-        )}
-      </td>
-
-      <td>
-        ${escapeHtml(
-          location.state || "—"
-        )}
-      </td>
-
-      <td>
-        ${escapeHtml(
-          location.zip || "—"
-        )}
-      </td>
+      <td style="white-space:pre-line">${escapeHtml(formatDispatchAddress(location)||"—")}</td>
 
       <td>
 
@@ -5053,63 +5067,8 @@ main.innerHTML = `
 
           <div class="form-group full">
 
-            <label for="locationAddress">
-              Address
-            </label>
-
-            <input
-              id="locationAddress"
-              value="${escapeAttribute(
-                location?.address || ""
-              )}"
-              required
-            >
-
-          </div>
-
-          <div class="form-group">
-
-            <label for="locationCity">
-              City
-            </label>
-
-            <input
-              id="locationCity"
-              value="${escapeAttribute(
-                location?.city || ""
-              )}"
-            >
-
-          </div>
-
-          <div class="form-group">
-
-            <label for="locationState">
-              State
-            </label>
-
-            <input
-              id="locationState"
-              value="${escapeAttribute(
-                location?.state || ""
-              )}"
-            >
-
-          </div>
-
-          <div class="form-group">
-
-            <label for="locationZip">
-              ZIP
-            </label>
-
-            <input
-              id="locationZip"
-              value="${escapeAttribute(
-                location?.zip || ""
-              )}"
-            >
-
+            <label for="locationAddress">Full address</label>
+            <textarea id="locationAddress" rows="3" style="min-height:72px" placeholder="Paste street, city, state and ZIP" required autocomplete="off">${escapeHtml(formatDispatchAddress(location))}</textarea>
           </div>
 
           <div class="form-group full">
@@ -5186,25 +5145,7 @@ document.getElementById("locationForm")
             "locationCustomer"
           ).value,
 
-        address:
-          document.getElementById(
-            "locationAddress"
-          ).value.trim(),
-
-        city:
-          document.getElementById(
-            "locationCity"
-          ).value.trim(),
-
-        state:
-          document.getElementById(
-            "locationState"
-          ).value.trim(),
-
-        zip:
-          document.getElementById(
-            "locationZip"
-          ).value.trim(),
+        ...addressPayload(document.getElementById("locationAddress").value, location),
 
         notes:
           document.getElementById(
@@ -8192,10 +8133,289 @@ await showWorkOrders();
 
 }
 
+// DS Note bridge: no network API calls. A user-started bookmark runs inside the
+// already authorized Note Station window, and only handles messages from its opener.
+function dispatchNoteStationBookmark(){
+ "use strict";
+ if(window.__personalDispatchBridge){window.__personalDispatchBridge.show();return}
+ const sender=window.opener;
+ if(!sender){alert("Open Note Station using Dispatch's Connect button, then run this bookmark on that tab.");return}
+ const protocol="personal-dispatch-note-v1";
+ let nonce=null, notebookRows=[], confirmedRoot=null, pending=null, pickerCleanups=[], running=false;
+ const panel=document.createElement("div");
+ panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Dispatch Note Station connection");
+ Object.assign(panel.style,{position:"fixed",bottom:"20px",right:"20px",zIndex:"2147483647",width:"355px",maxWidth:"90vw",maxHeight:"75vh",overflow:"auto",background:"#fff",color:"#24292d",border:"1px solid #9dabaf",borderRadius:"9px",padding:"15px",boxShadow:"0 7px 30px #0004",font:"14px -apple-system,Arial,sans-serif"});
+ const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station";
+ const msg=document.createElement("p");msg.style.lineHeight="1.5";
+ const choices=document.createElement("div");
+ const controls=document.createElement("div");controls.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px";
+ function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;Object.assign(b.style,{cursor:"pointer",background:"#f5f7f7",color:"#162625",padding:"7px 9px",border:"1px solid #aebdb9",borderRadius:"5px"});b.onclick=fn;return b}
+ function status(t){msg.textContent=t}
+ function show(){panel.style.display="block"}
+ function hide(){panel.style.display="none"}
+ panel.append(heading,msg,choices,controls);document.body.append(panel);
+ const bridge={show};window.__personalDispatchBridge=bridge;
+ function report(type,extra={}){if(nonce)sender.postMessage({protocol,nonce,type,...extra},"*")}
+ function list(){report("notebooks",{notebooks:notebookRows.map((r,i)=>({id:String(i),name:r.name}))})}
+ function docs(root=document){const out=[root];for(const f of root.querySelectorAll("iframe"))try{if(f.contentDocument)out.push(...docs(f.contentDocument))}catch(_){}return out}
+ function visible(el){if(!el||!el.isConnected)return false;const r=el.getBoundingClientRect();if(r.width<1||r.height<1)return false;const w=el.ownerDocument.defaultView,s=w.getComputedStyle(el);return s.display!=="none"&&s.visibility!=="hidden"}
+ function text(el){return String(el?.innerText||el?.textContent||"").trim()}
+ function cleanName(t){return t.replace(/\s*\(\d+\)\s*$/,"").trim()}
+ function shortLabel(el){if(!visible(el)||panel.contains(el))return "";const t=text(el);return t.length>0&&t.length<=130&&!/\n/.test(t)?cleanName(t):""}
+ function rowSet(clicked){
+  let el=clicked;
+  for(let n=0;n<12&&el&&el.tagName!=="BODY";n++,el=el.parentElement){
+   const parent=el.parentElement;
+   if(!parent||panel.contains(parent))continue;
+   const chosen=shortLabel(el);if(!chosen)continue;
+   let siblings=[...parent.children].filter(x=>x.tagName===el.tagName&&shortLabel(x));
+   const rr=el.getBoundingClientRect();
+   siblings=siblings.filter(x=>{const r=x.getBoundingClientRect();return Math.abs(r.left-rr.left)<28&&Math.abs(r.width-rr.width)<Math.max(50,rr.width*.35)&&r.height<75});
+   if(siblings.includes(el)&&siblings.length>=2&&siblings.length<=100)return {parent,tag:el.tagName,rows:siblings.map(node=>({name:shortLabel(node),node}))};
+  }
+  return {parent:null,tag:null,rows:[{name:shortLabel(clicked)||cleanName(text(clicked)).slice(0,130),node:clicked}]};
+ }
+ function clearPicker(){for(const done of pickerCleanups)done();pickerCleanups=[]}
+ function presentCandidates(set){
+  choices.replaceChildren();
+  const title=document.createElement("p");title.textContent="Check this list before sharing notebook names with Dispatch.";
+  choices.append(title);
+  const items=document.createElement("div");items.style.cssText="max-height:200px;overflow:auto;border:1px solid #ddd;padding:8px";
+  const checked=[];
+  for(const row of set.rows){if(!row.name)continue;const label=document.createElement("label");label.style.cssText="display:block;padding:4px 0;white-space:normal";const cb=document.createElement("input");cb.type="checkbox";cb.checked=true;label.append(cb,document.createTextNode(" "+row.name));items.append(label);checked.push({cb,row})}
+  choices.append(items,button("Use selected notebooks",()=>{notebookRows=checked.filter(x=>x.cb.checked).map(x=>x.row);confirmedRoot=set;choices.replaceChildren();status("Connected. Select a notebook in Dispatch.");list()}));
+  status("Select only notebook rows, not any notes or customer records.");
+ }
+ function pick(){
+  clearPicker();choices.replaceChildren();status("Click a notebook name in the Note Station sidebar. Do not click a customer note.");
+  for(const d of docs()){
+   const handler=e=>{if(panel.contains(e.target))return;e.preventDefault();e.stopImmediatePropagation();clearPicker();presentCandidates(rowSet(e.target))};
+   d.addEventListener("click",handler,true);pickerCleanups.push(()=>d.removeEventListener("click",handler,true));
+  }
+ }
+ function refresh(){
+  if(!confirmedRoot){pick();return}
+  if(confirmedRoot.parent?.isConnected){const previous=new Set(notebookRows.map(r=>r.name));const rows=[...confirmedRoot.parent.children].filter(x=>x.tagName===confirmedRoot.tag&&shortLabel(x)).map(node=>({node,name:shortLabel(node)}));
+   if(rows.length&&rows.length<=100){presentCandidates({parent:confirmedRoot.parent,tag:confirmedRoot.tag,rows});return}
+  }
+  pick();
+ }
+ function globalRect(el){let r=el.getBoundingClientRect(),x=r.left,y=r.top,w=el.ownerDocument.defaultView;try{while(w!==window){const f=w.frameElement,fr=f.getBoundingClientRect();x+=fr.left;y+=fr.top;w=f.ownerDocument.defaultView}}catch(_){}return {x,y,width:r.width,height:r.height}}
+ function findExact(labels){
+  const found=[];
+  for(const d of docs())for(const el of d.querySelectorAll("button,[role=button],[role=menuitem],a,.x-btn,.x-menu-item,.x-menu-item-text,.x-btn-text")){
+   if(!visible(el)||panel.contains(el))continue;
+   const t=text(el).replace(/^\+\s*/,"").trim();if(labels.includes(t))found.push(el);
+  }
+  // Nested button labels are one control. Discard duplicates from outer wrappers.
+  return found.filter(e=>!found.some(o=>o!==e&&e.contains(o)));
+ }
+ function uniqueControl(labels){const a=findExact(labels);return a.length===1?a[0]:null}
+ function pause(ms){return new Promise(r=>setTimeout(r,ms))}
+ function noteTitleCandidate(){
+  const out=[];
+  for(const d of docs()){
+   for(const el of d.querySelectorAll('input,textarea,[contenteditable="true"],h1,h2,h3,span,div')){
+    if(!visible(el)||panel.contains(el))continue;
+    const r=globalRect(el);if(r.x<window.innerWidth*.32||r.y>window.innerHeight*.55||r.height>85)continue;
+    const v=el.matches("input,textarea")?el.value:text(el);
+    if(v.trim()!=="Untitled Note")continue;
+    if(!el.matches('input,textarea,[contenteditable="true"]')&&[...el.children].some(c=>text(c)==="Untitled Note"))continue;
+    out.push(el);
+   }
+  }
+  out.sort((a,b)=>globalRect(b).x-globalRect(a).x);
+  return out[0]||null;
+ }
+ function blankBody(){
+  const out=[];
+  for(const d of docs()){
+   const els=[...d.querySelectorAll('[contenteditable="true"],textarea')];
+   if(d.body?.isContentEditable&&!els.includes(d.body))els.push(d.body);
+   for(const e of els){
+    if(!visible(e)||panel.contains(e))continue;
+    const r=globalRect(e),v=e.matches("textarea")?e.value:text(e);
+    if(r.x<window.innerWidth*.30||r.width<180||r.height<65||v.trim())continue;
+    if(e.querySelector("img,video,audio,table,object,embed"))continue;
+    out.push(e);
+   }
+  }
+  out.sort((a,b)=>globalRect(b).width*globalRect(b).height-globalRect(a).width*globalRect(a).height);
+  return out.length===1?out[0]:out[0]&&out[1]&&globalRect(out[0]).height>globalRect(out[1]).height*2?out[0]:null;
+ }
+ function notebookInEditor(name){
+  for(const d of docs())for(const e of d.querySelectorAll("span,div,a,button,[role=button]")){
+   if(!visible(e)||panel.contains(e)||cleanName(text(e))!==name)continue;
+   const r=globalRect(e);if(r.x>=window.innerWidth*.36&&r.y<window.innerHeight*.6&&r.height<60)return true;
+  }return false
+ }
+ function writeField(el,value){
+  el.focus();
+  if(el.matches("input,textarea")){
+   const p=el.matches("input")?el.ownerDocument.defaultView.HTMLInputElement.prototype:el.ownerDocument.defaultView.HTMLTextAreaElement.prototype;
+   Object.getOwnPropertyDescriptor(p,"value").set.call(el,value);
+  }else if(el.isContentEditable){
+   const doc=el.ownerDocument,sel=doc.getSelection(),range=doc.createRange();range.selectNodeContents(el);sel.removeAllRanges();sel.addRange(range);
+   if(!doc.execCommand("insertText",false,value)){el.textContent=value}
+  }else return false;
+  el.dispatchEvent(new el.ownerDocument.defaultView.Event("input",{bubbles:true}));
+  el.dispatchEvent(new el.ownerDocument.defaultView.Event("change",{bubbles:true}));
+  return true;
+ }
+ async function fill(){
+  if(!pending||running)return;
+  const work=pending;
+  running=true;
+  try{
+   if(!notebookInEditor(work.name))throw Error("The selected notebook name is not visible in the editor. Open a blank note in “"+work.name+"” first.");
+   let title=noteTitleCandidate(),body=blankBody();
+   if(!title||!body)throw Error("Open a newly created blank Untitled Note in the selected notebook. The bridge will not edit an existing note.");
+   if(!title.matches("input,textarea")&&!title.isContentEditable){title.click();await pause(350);title=noteTitleCandidate()||title.ownerDocument.activeElement}
+   if(!title||!title.matches('input,textarea,[contenteditable="true"]')||(title.matches("input,textarea")?title.value:text(title)).trim()!=="Untitled Note")throw Error("Click the Untitled Note title to edit it, then press Fill blank note here.");
+   // Recheck the body after the title editor has opened before modifying either.
+   body=blankBody();if(!body)throw Error("A unique blank note editor was not detected.");
+   if(!writeField(title,work.title))throw Error("Title field not writable.");
+   title.blur();await pause(250);
+   if(!body.isConnected)body=blankBody();
+   if(!body||!writeField(body,work.body))throw Error("The title may have been filled, but the body could not be filled. Verify this note manually.");
+   body.blur();
+   report("filled",{request:work.request,notebook:work.name});
+   pending=null;status("Title and body were entered. Please verify the note in Note Station and allow its normal save/sync.");
+  }catch(err){status(err.message+" No further automatic edits will be attempted. Review the selected note.");report("attention",{request:work.request,message:"Note Station needs your attention. Review the selected note before retrying."})}
+  finally{running=false}
+ }
+ async function create(work){
+  if(pending||running){report("attention",{request:work.request,message:"A note transfer is already pending. Complete or cancel it in Note Station."});return}
+  const row=notebookRows[Number(work.notebook)];
+  if(!row||row.name!==work.notebookName||!row.node.isConnected){report("attention",{request:work.request,message:"Notebook list changed. Refresh and select it again."});return}
+  if(typeof work.title!=="string"||typeof work.body!=="string"||work.title.length>300||work.body.length>50000){report("attention",{request:work.request,message:"Ticket content exceeds the supported note size."});return}
+  pending={...work,name:row.name};
+  try{
+   const target=row.node.querySelector('[role=treeitem],.x-tree-node-anchor,a')||row.node;target.click();await pause(500);
+   if(!notebookInEditor(row.name)&&!row.node.matches('[aria-selected=true],.x-tree-selected,.selected')&&!row.node.querySelector('[aria-selected=true],.x-tree-selected,.selected')){status('Select the intended notebook and create a blank note manually, then click Fill blank note.');report('attention',{request:work.request,message:'Notebook selection could not be confirmed. Complete the blank note in Note Station.'});return;}
+   const createBtn=uniqueControl(["Create"]);
+   if(!createBtn){status("Notebook selected. Use Note Station's Create → Create Note in “"+row.name+"”, then click Fill blank note.");report("attention",{request:work.request,message:"Create button was not uniquely identified. Complete the blank note in Note Station."});return}
+   createBtn.click();await pause(500);
+   const item=uniqueControl(["Create Note"]);
+   if(item){item.click();await pause(650)}
+   await fill();
+  }catch(err){status("Could not create automatically. Create a blank note in the selected notebook, then click Fill blank note.");report("attention",{request:work.request,message:"Complete the new blank note in Note Station."})}
+ }
+ controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",fill),button("Cancel transfer",()=>{if(running)return;pending=null;status("Transfer cancelled.");report("cancelled")}),button("Hide",hide));
+ status("Waiting for the local Dispatch tab.");
+ window.addEventListener("message",evt=>{
+  const m=evt.data;
+  if(evt.source!==sender||!m||m.protocol!==protocol||evt.origin!=="null"&&evt.origin!=="file://")return;
+  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
+  if(!nonce||m.nonce!==nonce)return;
+  if(m.type==="refresh")refresh();
+  if(m.type==="create")create(m);
+ });
+}
+
+const dsProtocol="personal-dispatch-note-v1";
+let dsContext=null,dsWindow=null,dsOrigin="",dsNonce="",dsPoll=null,dsNotebooks=[],dsPending=null;
+const dsCompletedTickets=new Set();
+function dsEl(id){return document.getElementById(id)}
+function dsStatus(text,err=false){const el=dsEl("dsStatus");el.textContent=text;el.classList.toggle("error",err)}
+function dsRefreshButtons(){
+ const choose=dsEl("dsNotebook");const selected=choose.value;
+ choose.replaceChildren(new Option(dsNotebooks.length?"Select a notebook":"Connect to load notebooks",""));
+ for(const item of dsNotebooks)choose.append(new Option(item.name,item.id));
+ if(dsNotebooks.some(n=>n.id===selected))choose.value=selected;
+ dsEl("dsCreate").disabled=!choose.value||!dsWindow||!dsNonce||!!dsPending;
+}
+function dsPost(type,extra={}){
+ if(!dsWindow||dsWindow.closed||!dsNonce||!dsOrigin)throw Error("Connect to the Note Station tab first.");
+ dsWindow.postMessage({protocol:dsProtocol,nonce:dsNonce,type,...extra},dsOrigin)
+}
+function dsStopPoll(){if(dsPoll!==null){clearInterval(dsPoll);dsPoll=null}}
+window.addEventListener("message",evt=>{
+ const m=evt.data;
+ if(evt.source!==dsWindow||evt.origin!==dsOrigin||!m||m.protocol!==dsProtocol||m.nonce!==dsNonce)return;
+ if(m.type==="ready"){
+  dsStopPoll();dsEl("dsRefresh").disabled=false;dsStatus("Connected. In Note Station, click Pick notebook list and choose a notebook in the sidebar.");return;
+ }
+ if(m.type==="notebooks"){
+  if(!Array.isArray(m.notebooks)||m.notebooks.length>100)return;
+  dsNotebooks=m.notebooks.filter(n=>n&&typeof n.id==="string"&&typeof n.name==="string"&&n.name.length>0&&n.name.length<=130).map(n=>({id:n.id,name:n.name}));
+  dsRefreshButtons();
+  dsStatus(dsNotebooks.length?"Select the destination notebook, then Create DS Note.":"No notebooks selected. Pick a list in Note Station.");return;
+ }
+ if(m.type==="filled"&&dsPending===m.request){
+  if(dsContext)dsCompletedTickets.add(dsContext.ticketId);dsPending=null;dsRefreshButtons();
+  dsStatus("Title and body entered in Note Station. Review the note and confirm it has saved there.");return;
+ }
+ if(m.type==="attention"&&dsPending===m.request){
+  dsStatus(m.message||"Open Note Station and review the selected blank note.",true);return;
+ }
+ if(m.type==="cancelled"){dsPending=null;dsRefreshButtons();dsStatus("Transfer cancelled. No new transfer is pending.");return}
+});
+function dsConnect(){
+ if(dsPending){if(dsWindow&&!dsWindow.closed){dsStatus("Complete or cancel the pending transfer in Note Station first.",true);return;}if(!confirm("The previous connection has closed. Verify whether that note was created before starting another transfer. Continue?"))return;dsPending=null;}
+ let url;
+ try{url=new URL(dsEl("dsUrl").value.trim());if(!["https:","http:"].includes(url.protocol)||url.username||url.password||/(?:[?&#]|^)(?:sid|_sid|token|synotoken|password|session|auth|access_token|refresh_token)=/i.test(url.search+url.hash))throw Error();if(url.protocol==="http:"&&!confirm("This is an HTTP connection, which is not encrypted in transit. Continue only if it is your company's approved internal Note Station URL."))return}
+ catch(_){dsStatus("Enter your approved Note Station web address (HTTPS recommended). Do not include a password.",true);return}
+ const cleanUrl=url.href;
+ dsStopPoll();dsNotebooks=[];dsOrigin=url.origin;dsNonce=crypto.randomUUID();dsPending=null;
+ // No customer data or credentials in the URL; the note window is opened only by this click.
+ dsWindow=window.open(cleanUrl,"DispatchNoteStation_"+dsNonce.slice(0,8));
+ if(!dsWindow){dsNonce="";dsStatus("Safari blocked the new tab. Allow the requested popup only if your company permits it.",true);return}
+ dsRefreshButtons();dsEl("dsRefresh").disabled=true;
+ dsStatus("On the opened Note Station tab, run your Dispatch Note Bridge bookmark. Then pick the notebook list there.");
+ let attempt=0;dsPoll=setInterval(()=>{
+  if(!dsWindow||dsWindow.closed||++attempt>90){dsStopPoll();dsStatus("Connection not confirmed. Open Note Station from Dispatch and run the bridge bookmark again.",true);return}
+  try{dsPost("hello")}catch(_){}
+ },1000);
+ // Store only the server address inside the existing encrypted local database.
+ enqueueLocal(async()=>{if(!localState)return;const s=clone(localState);s.noteStationUrl=cleanUrl;await commitState(s)}).catch(()=>{});
+}
+function dsOpenNote(ticketId){
+ if(!localState||location.protocol!=="file:")return;
+ if(dsPending){dsStatus("A transfer is still pending. Complete or cancel it before selecting another ticket.",true);if(!dsEl("dsNoteDialog").open)dsEl("dsNoteDialog").showModal();return;}
+ const t=localState.tables.service_calls.find(r=>r.id===ticketId);if(!t)return showMessage("Ticket not found.",true);
+ const c=localState.tables.customers.find(r=>r.id===t.customer_id);
+ const loc=localState.tables.locations.find(r=>r.id===t.locations_id);
+ if(!c)return showMessage("This ticket has no customer to send to Note Station.",true);
+ const primary=String(c.phone||"").trim(),more=localState.tables.customer_phone_numbers.filter(r=>r.customer_id===c.id).map(r=>String(r.phone_number||"").trim());
+ const phones=[...new Set([primary,...more].filter(Boolean))];
+ dsContext={ticketId,title:customerName(c),body:[formatDispatchAddress(loc)||"No address",phones.length?"Phone: "+phones.join(" · "):"No phone number",String(t.description||"").trim()].filter(Boolean).join("\n\n")};
+ dsEl("dsTitle").value=dsContext.title;dsEl("dsBody").value=dsContext.body;
+ dsEl("dsTicketLabel").textContent=workOrderLabel(t);
+ if(!dsEl("dsUrl").value)dsEl("dsUrl").value=localState.noteStationUrl||"";
+ dsRefreshButtons();dsStatus(dsNotebooks.length?"Choose the destination notebook.":"Connect to your company's Note Station, or copy the prepared fields manually.");
+ dsEl("dsNoteDialog").showModal();
+}
+function dsReadPayload(){
+ return {title:dsEl("dsTitle").value.trim(),body:dsEl("dsBody").value.trim()};
+}
+function dsInit(){
+ const dialog=dsEl("dsNoteDialog");
+ dsEl("dsClose").onclick=()=>dialog.close();
+ dialog.addEventListener("close",()=>{if(!dsPending){dsEl("dsTitle").value="";dsEl("dsBody").value="";dsContext=null}});
+ dsEl("dsConnect").onclick=dsConnect;
+ dsEl("dsRefresh").onclick=()=>{try{dsPost("refresh");dsStatus("Confirm the refreshed notebook list in Note Station.")}catch(e){dsStatus(e.message,true)}};
+ dsEl("dsNotebook").onchange=dsRefreshButtons;
+ dsEl("dsCreate").onclick=()=>{
+  if(!dsContext||dsPending)return;
+  if(dsCompletedTickets.has(dsContext.ticketId)&&!confirm("A note was already filled for this ticket in this session. Create another note?"))return;
+  const n=dsNotebooks.find(n=>n.id===dsEl("dsNotebook").value),p=dsReadPayload();
+  if(!n||!p.title||!p.body){dsStatus("Choose a notebook and enter a title and body.",true);return}
+  const req=crypto.randomUUID();try{dsPost("create",{request:req,notebook:n.id,notebookName:n.name,title:p.title,body:p.body});dsPending=req;dsRefreshButtons();dsStatus("Transfer requested. Watch Note Station for confirmation or any requested manual step.");dsWindow.focus()}catch(e){dsPending=null;dsRefreshButtons();dsStatus(e.message,true)}
+ };
+ // Copy setup code only (no customer data), or manually copy the preview.
+ dsEl("dsBridgeCode").value="javascript:"+encodeURIComponent("("+dispatchNoteStationBookmark.toString()+")()");
+ dsEl("dsCopyCode").onclick=async()=>{const e=dsEl("dsBridgeCode");e.focus();e.select();try{await navigator.clipboard.writeText(e.value);dsStatus("Bridge bookmark code copied. Edit a Safari bookmark's address and paste it there.")}catch(_){dsStatus("Bridge code selected. Press Command-C to copy.")}};
+ dsEl("dsCopyTitle").onclick=()=>{const e=dsEl("dsTitle");e.focus();e.select();dsStatus("Title selected. Press Command-C to copy into Note Station.")};
+ dsEl("dsCopyBody").onclick=()=>{const e=dsEl("dsBody");e.focus();e.select();dsStatus("Body selected. Press Command-C to copy into Note Station.")};
+}
+if(location.protocol==="file:")dsInit();
+
 startLocalGate();
 
 </script>
 
 </body>
 </html>
+
 
