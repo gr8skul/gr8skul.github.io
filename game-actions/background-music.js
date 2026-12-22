@@ -10,7 +10,7 @@
  if(typeof Audio!=='function')return;
  const audio=new Audio();
  audio.preload='metadata';audio.volume=.55;audio.loop=false;
- let wanted=false,catalog=[],bag=[],lastTrack=null,current=null,loading=null,playing=null,retry=0,failedMedia=0,needsGesture=false;
+ let wanted=false,playlist=[],trackIndex=0,current=null,loading=null,playing=null,retry=0,needsGesture=false;
  async function fetchJSON(url,options={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
   try{
@@ -22,20 +22,13 @@
  async function loadCatalog(){
   const data=await fetchJSON(CATALOG,{cache:'no-cache'});
   if(!Array.isArray(data))throw Error('Catalog unavailable');
-  catalog=[...new Set(data.map(row=>typeof row?.path==='string'?FILE.exec(row.path)?.[1]:null).filter(Boolean))];
-  if(!catalog.length)throw Error('No recordings');
-  bag=[];
- }
- function takeTrack(){
-  if(!bag.length){
-   bag=catalog.slice();
-   for(let i=bag.length-1;i>0;i--){
-    const j=Math.floor(Math.random()*(i+1));[bag[i],bag[j]]=[bag[j],bag[i]];
-   }
-   // Every recording plays once per shuffled pass. Avoid a repeat at the seam.
-   if(bag.length>1&&bag[0]===lastTrack)[bag[0],bag[1]]=[bag[1],bag[0]];
+  const tracks=[...new Set(data.map(row=>typeof row?.path==='string'?FILE.exec(row.path)?.[1]:null).filter(Boolean))];
+  if(!tracks.length)throw Error('No recordings');
+  // Shuffle exactly once per page session. All later cycles reuse this order.
+  for(let i=tracks.length-1;i>0;i--){
+   const j=Math.floor(Math.random()*(i+1));[tracks[i],tracks[j]]=[tracks[j],tracks[i]];
   }
-  return bag.shift();
+  playlist=tracks;trackIndex=0;
  }
  function stopRetry(){if(retry){clearTimeout(retry);retry=0}}
  function later(){
@@ -61,34 +54,28 @@
  function advance(failed=false){
   if(!current)return;
   current=null;needsGesture=false;audio.pause();audio.removeAttribute('src');audio.load();
-  if(failed)failedMedia++;else failedMedia=0;
-  if(failedMedia>=Math.max(1,catalog.length)){
-   failedMedia=0;later();return;
+  if(failed){
+   // Keep this slot until its recording actually finishes; never skip an
+   // unavailable song and repeat a finished one instead. Gameplay continues.
+   later();return;
   }
+  trackIndex=(trackIndex+1)%playlist.length;
   if(wanted)prepare();
  }
  function prepare(){
   if(loading||current||retry)return loading;
   loading=(async()=>{
    try{
-    if(!catalog.length)await loadCatalog();
-    let transient=0;
-    for(let i=0;i<catalog.length;i++){
-     const filename=takeTrack();
-     try{
-      const data=await fetchJSON(RESOLVER,{method:'POST',headers:{apikey:API_KEY,'Content-Type':'application/json'},body:JSON.stringify({filename})});
-      if(typeof data.url!=='string'||new URL(data.url).protocol!=='https:')throw Error('Invalid recording URL');
-      current={filename};lastTrack=filename;
-      audio.src=data.url;
-      if(wanted)tryPlay();
-      return;
-     }catch(error){
-      // An inactive old catalog entry is skipped. A server outage backs off.
-      if(error?.status!==404&&++transient>=3)break;
-     }
-    }
-   }catch{}
-   later();
+    if(!playlist.length)await loadCatalog();
+    const filename=playlist[trackIndex];
+    const data=await fetchJSON(RESOLVER,{method:'POST',headers:{apikey:API_KEY,'Content-Type':'application/json'},body:JSON.stringify({filename})});
+    if(typeof data.url!=='string'||new URL(data.url).protocol!=='https:')throw Error('Invalid recording URL');
+    current={filename};audio.src=data.url;
+    if(wanted)tryPlay();
+   }catch{
+    // Refresh the same track's signed URL after a bounded delay.
+    later();
+   }
   })().finally(()=>{
    loading=null;
    if(wanted&&!current&&!retry)prepare();
@@ -102,7 +89,7 @@
  }
  audio.addEventListener('ended',()=>advance());
  audio.addEventListener('error',()=>{if(audio.error&&current)advance(true)});
- audio.addEventListener('playing',()=>{failedMedia=0;needsGesture=false});
+ audio.addEventListener('playing',()=>{needsGesture=false});
  // Mobile autoplay may reject a delayed first URL or song transition.
  // Try again synchronously at the next real gameplay gesture, never block GS.
  const unlock=()=>{if(wanted&&current&&(needsGesture||audio.paused))tryPlay()};
