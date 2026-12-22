@@ -718,6 +718,7 @@ function drawShopDoor(i,art,shopX,now){
  }
 }
 function requestDoor(kind,extra=false,direction=0){
+ if(typeof gauntletSpawnsStopped==='function'&&gauntletSpawnsStopped())return false;
  if(typeof recordStoryEnabled==='function'&&recordStoryEnabled()&&!(typeof gauntletCombat==='function'&&gauntletCombat()))return false;
  if(bcbEnemySpawnsPaused()||bcbSpawnsLocked())return false;
  if(kind==='spider'&&typeof gauntletCombat==='function'&&gauntletCombat()&&
@@ -735,6 +736,7 @@ function requestDoor(kind,extra=false,direction=0){
  return true;
 }
 function stepDoors(now){
+ if(typeof gauntletSpawnsStopped==='function'&&gauntletSpawnsStopped())return;
  if(bcbEnemySpawnsPaused()||bcbSpawnsLocked())return;
  clearLegacyCounterattackDoors();
  const w=mazeWave,queue=w.arrivals??=[];
