@@ -6,19 +6,11 @@
  const CATALOG='/catalog.json';
  const RESOLVER='https://rijzolipyabfggrrhgab.supabase.co/functions/v1/listener-audio-url';
  const API_KEY='sb_publishable_JpYDjyTMxqW4EgbXfcPzCQ_NFfKiVpm';
- const PREF='gr8skul.game.music-muted.v1';
  const FILE=/^music\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.mp3)$/i;
  if(typeof Audio!=='function')return;
  const audio=new Audio();
  audio.preload='metadata';audio.volume=.55;audio.loop=false;
- let muted=false,wanted=false,catalog=[],bag=[],lastTrack=null,current=null,loading=null,playing=null,retry=0,failedMedia=0,needsGesture=false;
- try{muted=localStorage.getItem(PREF)==='1'}catch{}
- const toggle=document.getElementById('gameMusicToggle');
- function syncToggle(){
-  if(!toggle)return;
-  toggle.textContent=muted?'Music: Off':'Music: On';
-  toggle.setAttribute('aria-pressed',String(!muted));
- }
+ let wanted=false,catalog=[],bag=[],lastTrack=null,current=null,loading=null,playing=null,retry=0,failedMedia=0,needsGesture=false;
  async function fetchJSON(url,options={}){
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
   try{
@@ -48,19 +40,19 @@
  function stopRetry(){if(retry){clearTimeout(retry);retry=0}}
  function later(){
   stopRetry();
-  if(!wanted||muted)return;
+  if(!wanted)return;
   retry=setTimeout(()=>{retry=0;prepare()},30000);
  }
  function tryPlay(){
-  if(!wanted||muted||!current||playing||(!audio.paused&&!audio.ended))return;
+  if(!wanted||!current||playing||(!audio.paused&&!audio.ended))return;
   const track=current;
   needsGesture=false;
   try{
    const job=audio.play();playing=Promise.resolve(job);
    playing.then(()=>{
-    if(muted||!wanted)audio.pause();
+    if(!wanted)audio.pause();
    }).catch(error=>{
-    if(current!==track||muted)return;
+    if(current!==track)return;
     if(error?.name==='NotAllowedError'||error?.name==='AbortError')needsGesture=true;
     else advance(true);
    }).finally(()=>{playing=null});
@@ -73,20 +65,19 @@
   if(failedMedia>=Math.max(1,catalog.length)){
    failedMedia=0;later();return;
   }
-  if(wanted&&!muted)prepare();
+  if(wanted)prepare();
  }
  function prepare(){
-  if(loading||current||muted||retry)return loading;
+  if(loading||current||retry)return loading;
   loading=(async()=>{
    try{
     if(!catalog.length)await loadCatalog();
     let transient=0;
-    for(let i=0;i<catalog.length&&!muted;i++){
+    for(let i=0;i<catalog.length;i++){
      const filename=takeTrack();
      try{
       const data=await fetchJSON(RESOLVER,{method:'POST',headers:{apikey:API_KEY,'Content-Type':'application/json'},body:JSON.stringify({filename})});
       if(typeof data.url!=='string'||new URL(data.url).protocol!=='https:')throw Error('Invalid recording URL');
-      if(muted){bag.unshift(filename);return}
       current={filename};lastTrack=filename;
       audio.src=data.url;
       if(wanted)tryPlay();
@@ -100,36 +91,25 @@
    later();
   })().finally(()=>{
    loading=null;
-   if(wanted&&!muted&&!current&&!retry)prepare();
+   if(wanted&&!current&&!retry)prepare();
   });
   return loading;
  }
  function start(){
   wanted=true;
-  if(muted)return;
   if(current)tryPlay();
   else if(!retry)prepare();
- }
- function setMuted(value){
-  muted=value;
-  try{localStorage.setItem(PREF,muted?'1':'0')}catch{}
-  syncToggle();
-  if(muted){stopRetry();audio.pause()}
-  else if(wanted)start();
-  else prepare();
  }
  audio.addEventListener('ended',()=>advance());
  audio.addEventListener('error',()=>{if(audio.error&&current)advance(true)});
  audio.addEventListener('playing',()=>{failedMedia=0;needsGesture=false});
- toggle?.addEventListener('click',()=>setMuted(!muted));
  // Mobile autoplay may reject a delayed first URL or song transition.
  // Try again synchronously at the next real gameplay gesture, never block GS.
- const unlock=()=>{if(wanted&&!muted&&current&&(needsGesture||audio.paused))tryPlay()};
+ const unlock=()=>{if(wanted&&current&&(needsGesture||audio.paused))tryPlay()};
  document.addEventListener('pointerup',unlock,{passive:true,capture:true});
  document.addEventListener('keydown',unlock,{passive:true,capture:true});
  document.addEventListener('touchend',unlock,{passive:true,capture:true});
- syncToggle();
  // Prepare a signed first song before Start, so play() can use its gesture.
- if(!muted)prepare();
+ prepare();
  window.gr8skulBackgroundMusic={start};
 })();
