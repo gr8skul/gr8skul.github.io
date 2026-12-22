@@ -7,7 +7,7 @@ function streetDefenseState(){
 function streetDefenseActive(){return !!streetDefenseState()}
 function streetDefenseAllowsMove(){return streetDefenseActive()&&mazeDot.crossing==='back'}
 function startStreetDefense(now){
- if(streetDefenseActive())return false;
+ if(streetDefenseActive()||(typeof factoryActive==='function'&&factoryActive()))return false;
  if(!gameShell.hasAttribute('data-bad-apple-intro'))return false;
  const b=mazeDot,wasWalking=b.walking;
  if(bcbGentleStreet()&&typeof beginChildEvacuation==='function')beginChildEvacuation(now);

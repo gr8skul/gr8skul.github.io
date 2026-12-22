@@ -383,6 +383,7 @@ function pursueBcb(actor,dt,speed){
 }
 function mazeMoveActorTo(actor,destination,dt,speed){
  if(!actor||playerDead||!destination)return;
+ if(typeof factoryMoveHeavy==='function'&&factoryMoveHeavy(actor,dt,speed))return;
  if(mazeMode===WALK_SELECTION)actor.y=Math.max(bcbMinY(actor),Math.min(actor.y,H-streetOffset(actor)));
  const radius=mazeActorRadius(actor);
  if(mazeMode===WALK_SELECTION&&bcbRewardMode()&&actor.bcbApproach){
@@ -1040,6 +1041,7 @@ move=function(dt){
 };
 updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt,now);
  if((typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful())){updateRecordBurstEffects(dt,now);return}
+ if(typeof factoryUpdateSpiders==='function'&&factoryUpdateSpiders(dt,now))return;
  if(typeof updateRecordSpiders==='function'&&updateRecordSpiders(dt,now))return;
  const old=new Map(spiders.map(s=>[s,{x:s.x,y:s.y}]));
  mazeOriginal.updateSpider(dt,now);
@@ -1741,7 +1743,7 @@ function bcbProtected(){
   ((typeof gauntletCutscene==='function'&&gauntletCutscene())||(typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
 function liftMazeGirl(now){
- if(!barbieStreetPresent())return;
+ if(!barbieStreetPresent()||(typeof factoryActive==='function'&&factoryActive()))return;
  const b=mazeDot;
  if(playerDead||bcbProtected()||(typeof gauntletKissActive==='function'&&gauntletKissActive())||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){

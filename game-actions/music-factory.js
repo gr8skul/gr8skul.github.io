@@ -43,20 +43,52 @@ function factoryEnemyDoors(f){
  const first=Math.max(0,Math.floor(mazeDot.scroll/BCB_SHOP_WIDTH)-1),last=Math.ceil((mazeDot.scroll+W)/BCB_SHOP_WIDTH)+1,doors=[];
  for(let i=first;i<=last;i++){
   if(factoryIsShop(i))continue;
-  const d=shopDoor(i);doors.push(d);
+  const d=shopDoor(i);if(d.x>=40&&d.x<=W-40)doors.push(d);
  }
  return doors.sort((a,b)=>Math.abs(a.x+mazeDot.scroll-factoryDoorWorld(f))-Math.abs(b.x+mazeDot.scroll-factoryDoorWorld(f)));
 }
+// Inside the locked scene every spawn is placed visibly, with enough room
+// for its full depth-scaled sprite. No offscreen queues can fill the cap.
+function factoryVisibleX(x){const margin=Math.min(84,W*.19);return recordClamp(x,margin,W-margin)}
+function factoryVisibleActor(a){a.x=factoryVisibleX(a.x);a.y=recordClamp(a.y,bcbMinY(a),H-streetOffset(a))}
+function factoryKeepCastVisible(g){
+ for(const a of mazeEnemyActors()){
+  if(a.x<0||a.x>W){factoryVisibleActor(a);mazePlans.delete(a);delete a.evade}
+  delete a.gauntletRetreat;delete a.bcbApproach;delete a.retreat;
+ }
+ if(g.apple&&(g.apple.worldX-mazeDot.scroll<0||g.apple.worldX-mazeDot.scroll>W)){
+  g.apple.worldX=mazeDot.scroll+factoryVisibleX(g.apple.worldX-mazeDot.scroll);delete g.apple.approach;
+ }
+}
+// The normal street collision solver requires wide gaps between enemies.
+// A hundred enemies deadlock that solver, so use the proven record-shop
+// crowd steering instead, which allows the swarm to pack into this arena.
+function factoryUpdateSpiders(dt,now){
+ if(!factoryActive())return false;
+ const grid=recordCrowdGrid(spiders);
+ for(const s of spiders){s.phase+=dt*9;recordCrowdStep(s,dt,grid)}
+ updateRecordBurstEffects(dt,now);return true;
+}
+function factoryMoveHeavy(a,dt,speed){
+ if(!factoryActive()||!a||spiders.includes(a))return false;
+ const x=a.x,y=a.y,slot=a.factorySlot??0,side=a.factorySide??(a.x<hero.x?-1:1);
+ const range=Math.min(W*.32,112+slot%3*38);
+ const tx=factoryVisibleX(hero.x+side*range),ty=recordClamp(hero.y+streetOffset(hero)-streetOffset(a)+(slot%4-1.5)*42,bcbMinY(a),H-streetOffset(a));
+ const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy),step=Math.min(d,speed*1.55*dt);
+ if(d>1){a.x=x+dx/d*step;a.y=y+dy/d*step;factoryVisibleActor(a);advanceEnemyWalk(a,x,y)}
+ else a.walking=false;
+ return true;
+}
 function factorySpawnSpider(x,y,side=0){
  const s={id:nextSpiderId++,reinforcement:false,x,y,hp:SPIDER_MAX_HITS,radius:39.375,flashUntil:0,phase:Math.random()*Math.PI*2};
- if(side)s.bcbApproach=side;
+ factoryVisibleActor(s);
  spiders.push(s);
 }
-function factorySpawnHeavy(g,now,kind,x,y,side){
- if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,{x,y,bcbApproach:side});}
- if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,{x,y,bcbApproach:side});mazeNextSmokeAt=now+600;}
+function factorySpawnHeavy(g,now,kind,x,y,side,slot=0){
+ if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,{x,y,factorySide:side,factorySlot:slot,nextShot:now+350+slot*80});factoryVisibleActor(robot)}
+ if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,{x,y,factorySide:side,factorySlot:slot});factoryVisibleActor(goblin);mazeNextSmokeAt=now+350+slot*80;}
  if(kind==='apple'&&!g.apple){
-  g.apple={worldX:x+mazeDot.scroll,feet:BCB_SHOP_HEIGHT+75,enterAt:now,entranceDone:true,walkClock:0,walking:true,facing:-side,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:now+900,approach:side};
+  g.apple={worldX:factoryVisibleX(x)+mazeDot.scroll,feet:BCB_SHOP_HEIGHT+75,enterAt:now,entranceDone:true,walkClock:0,walking:true,facing:-side,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:now+900};
  }
 }
 function factoryPair(){return {robot:null,goblin:null,robotBolts:[],robotBurst:null,goblinBurst:null,mazeGoblinSmokeShots:[],mazeNextSmokeAt:0}}
@@ -90,15 +122,17 @@ function factoryFlood(g,f,dt,now){
    // Both edges keep spilling spiders into the street even while doors open.
    for(let j=0;j<Math.min(2*multiplier,slots);j++){
     const edge=j%2===0?side:-side;
-    factorySpawnSpider(edge>0?W+45:-45,BCB_SHOP_HEIGHT+20+((i+j*2)%5)*35,edge);
+    const inset=Math.min(W*.34,84+(j%3)*35+Math.random()*28);
+    factorySpawnSpider(edge>0?W-inset:inset,BCB_SHOP_HEIGHT+20+((i+j*2)%5)*35,edge);
    }
   }
   // Every pair fights independently and is replenished during the flood.
   const fillHeavy=(slot)=>{
    const spawnSide=(i+slot)%2?1:-1;
-   const x=spawnSide>0?W+65+slot*18:-65-slot*18;
-   if(!robot)factorySpawnHeavy(g,now,'robot',x,BCB_SHOP_HEIGHT+30+(slot%4)*48,spawnSide);
-   if(!goblin)factorySpawnHeavy(g,now,'goblin',spawnSide>0?-65-slot*18:W+65+slot*18,BCB_SHOP_HEIGHT+45+(slot%4)*45,-spawnSide);
+   const inset=Math.min(W*.36,84+(slot%3)*48);
+   const x=spawnSide>0?W-inset:inset;
+   if(!robot)factorySpawnHeavy(g,now,'robot',x,BCB_SHOP_HEIGHT+30+(slot%4)*48,spawnSide,slot);
+   if(!goblin)factorySpawnHeavy(g,now,'goblin',W-x,BCB_SHOP_HEIGHT+45+(slot%4)*45,-spawnSide,slot);
   };
   fillHeavy(0);
   for(const [slot,e] of f.extraPairs.entries())withBcbPair(e,()=>fillHeavy(slot+1));
@@ -205,12 +239,13 @@ function updateMusicFactory(g,dt,now){
   if(bcbProtected()||mazeWave.sweepLoot||g.kiss)return false;
   if(mazeDot.scroll>=factoryCenterScroll(f)-.5){
    f.phase='flood';f.floodAt=now;f.nextSpawnAt=now;f.spawnSerial=0;f.doors=[];f.notes=[];
-   // Cancel only pending entries. Existing enemies stay in their positions.
+   // The music factory, not Barbie, performs this rescue.
+   mazeDot.rescueUntil=0;mazeDot.rings=[];delete g.kissPrimedAt;delete g.autoUntil;
    mazeWave.arrivals=[];mazeWave.doors=[];g.appleAt=null;
-   for(const s of spiders)delete s.gauntletRetreat;
   }else return false;
  }
  // Suppress routine replacement during the set piece; the flood is explicit.
+ factoryKeepCastVisible(g);mazeDot.rescueUntil=0;mazeDot.rings=[];
  robotRespawnAt=goblinRespawnAt=0;g.appleAt=null;
  if(f.phase==='flood')factoryFlood(g,f,dt,now);
  else if(f.phase==='sweep')factorySweep(g,f,dt,now);
