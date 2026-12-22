@@ -65,9 +65,26 @@ const quitResume=document.getElementById('quitResume');
 const pauseMenu=document.getElementById('pauseMenu');
 const suggestionPanel=document.getElementById('suggestions');
 const gameplayPanel=document.getElementById('gamePlay');
-// The main story rules are shown together; archived games keep their own help.
+// Resolve the current section from either live state or a saved run.
+// Later chapters leave earlier encounter objects behind; check newest first.
+function gameplayStorySection(w){
+ if(w?.gauntlet)return ['walkout','handoff','diddler'].includes(w.gauntlet.phase)?'diddler':'gauntlet';
+ if(w?.preludeFour)return 'prelude-4';
+ if(w?.sumonster)return w.sumonster.phase==='done'?'prelude-4':'sumonster';
+ const record=w?.recordEncounter;
+ if(record?.chapter===2&&record.phase!=='done')return 'spodder-die-2';
+ if(w?.interludeThree||record?.chapter===2)return 'interlude-3';
+ if(w?.interludeTwo)return 'interlude-2';
+ if(w?.youbought)return w.youbought.phase==='done'?'interlude-2':'youbought';
+ if(record?.phase==='done'||w?.interludeOne)return 'interlude-1';
+ if(record||w?.appleIntro?.barbieUnlocked)return 'spodder-die';
+ return 'bad-apple';
+}
 function syncGameplayPanel(wave){
- if(!document.getElementById('gameplayRules'))return;
+ const rules=document.getElementById('gameplayRules');
+ if(!rules)return;
+ const selected=typeof storyFreePlayActive==='function'&&storyFreePlayActive()?freePlayChapter:gameplayStorySection(wave===undefined?mazeWave:wave);
+ for(const section of rules.querySelectorAll('[data-story-rules]'))section.hidden=section.dataset.storyRules!==selected;
  if(typeof syncStoryFreePlayUI==='function')syncStoryFreePlayUI();
 }
 const suggestionForm=document.getElementById('suggestionForm');
@@ -147,7 +164,7 @@ function showGameMenu(message,level,finished=false){
  if(practice&&finished&&!message)gameMessage.textContent='Level complete';
  startButton.textContent=practice&&finished&&(!message||message==='Level complete')?'Play Again':finished?'Retry Round':saved?'Resume':checkpoint?'Continue':'Start';
  const endQuit=document.getElementById('endQuit');if(endQuit)endQuit.hidden=!finished;
- syncGameplayPanel(practice?mazeWave:(saved??checkpoint)?.mazeWave??null);
+ syncGameplayPanel(practice||finished?mazeWave:(saved??checkpoint)?.mazeWave??null);
  if(!finished)chooseTitleStreet();
  gameMenu.hidden=false;startControls.hidden=false;quitControls.hidden=true;
  showHiScoreEntry(finished);
