@@ -1125,7 +1125,7 @@ function updateMazeGoblinSmoke(dt,now){
    loseJoy();
    hurtUntil=now+850;nextDamageAt=now+1050;
    updateLifeDisplay();
-   if(life===0)consumePlayer(now,true);
+   if(life===0&&!(goblin?.sumonsterGoblin&&typeof sumGoblinConsume==='function'&&sumGoblinConsume(now)))consumePlayer(now,true);
    return;
   }
   shot.x=nx;shot.y=ny;

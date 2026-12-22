@@ -98,10 +98,20 @@ function emitCodeNote(s,now,kind=null){
  if(s.attacks.length>=SUM_CODE_LIMIT)s.attacks.shift();
  s.attacks.push({x,y,vx:dx/d*speed,vy:dy/d*speed,kind:type,depth:a.depth,born:now});
 }
-function sumDamage(now){
+// Both a fatal rush and a fatal smoke shot use the existing goblin
+// swallow animation. Clear live shots so a late note cannot win the fight
+// after GS has already been swallowed.
+function sumGoblinConsume(now){
+ const s=sumonsterState();
+ if(playerDead||life>0||!goblin?.sumonsterGoblin||s?.phase!=='goblin')return false;
+ notes.length=0;mazeGoblinSmokeShots.length=0;s.attacks=[];
+ delete goblin.contactStrike;goblin.flashUntil=now;goblin.walking=false;
+ consumePlayer(now,true);return true;
+}
+function sumDamage(now,source='computer'){
  if(playerDead||bcbProtected()||now<nextDamageAt)return false;
  loseJoy();hurtUntil=now+850;whiteFlashUntil=now+420;nextDamageAt=now+1050;updateLifeDisplay();
- if(life<=0)killPlayer(now,'contact');
+ if(life<=0&&!(source==='goblin'&&sumGoblinConsume(now)))killPlayer(now,'contact');
  return true;
 }
 function updateSumMusic(s,dt,now){
@@ -256,7 +266,7 @@ function updateSumGoblin(s,dt,now){
  const ox=a.x,oy=a.y,dist=Math.hypot(target.x-ox,target.y-oy)||1,step=Math.min(dist,speed*dt*streetDepth(a));
  a.x+=(target.x-ox)/dist*step;a.y+=(target.y-oy)/dist*step;a.phase+=dt*7;advanceEnemyWalk(a,ox,oy);
  if(now<(s.rushUntil??0)&&!s.rushHit&&Math.abs(a.x-hero.x)<54*streetDepth(a)&&Math.abs(streetFeet(a)-streetFeet(hero))<29*streetDepth(a)){
-  if(sumDamage(now)){s.rushHit=true;a.contactStrike={start:now,dx:Math.sign(hero.x-a.x)||1,dy:Math.sign(hero.y-a.y)||0};s.rushUntil=now;s.nextRushAt=now+1250}
+  if(sumDamage(now,'goblin')){s.rushHit=true;if(!playerDead)a.contactStrike={start:now,dx:Math.sign(hero.x-a.x)||1,dy:Math.sign(hero.y-a.y)||0};s.rushUntil=now;s.nextRushAt=now+1250}
  }
 }
 function finishSumGoblin(s,now){
