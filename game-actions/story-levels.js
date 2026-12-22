@@ -46,9 +46,9 @@ const STORY_LEVELS=[
  {id:'youbought',label:'YouBought',enter:enterYouBought},
  {id:'interlude-2',label:'Interlude 2',enter:enterInterludeTwo},
  {id:'spodder-die-2',label:'Die, Spodder! Die!',enter:enterSpodderDieTwo},
- {id:'interlude-3',label:'Interlude 4',enter:enterInterludeThree},
+ {id:'interlude-3',label:'Interlude 3',enter:enterInterludeThree},
  {id:'sumonster',label:'Sumonster',enter:enterSumonster},
- {id:'prelude-4',label:'Prelude 4',enter:enterPreludeFour},
+ {id:'prelude-4',label:'Interlude 4',enter:enterPreludeFour},
  {id:'gauntlet',label:'The Gauntlet',enter:enterGauntlet},
  {id:'diddler',label:'The Diddler',enter:enterDiddlerStory}
 ];
