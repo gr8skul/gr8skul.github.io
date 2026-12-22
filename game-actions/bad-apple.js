@@ -17,7 +17,7 @@ const APPLE_BLOCK_RECOIL_MS=165,APPLE_BLOCK_RECOIL_DISTANCE=24,APPLE_BLOCK_SHOT_
 // Slow only active arena locomotion; leave recoil, entrance, retreat and weapon timing intact.
 const APPLE_MOVE_SCALE=.75,APPLE_DODGE_SPEED=260*APPLE_MOVE_SCALE,APPLE_DODGE_TRAVEL=APPLE_DODGE_SPEED*.23;
 const badAppleBeamArt=new Image(),badAppleZapArt=new Image(),gsPhoneArt=new Image();
-badAppleBeamArt.src='assets/effects/apple-spiral-bolt.png?v=gr8-apple2';
+badAppleBeamArt.src='assets/effects/apple-flaming-phone.png?v=gr8-phone-flame1';
 badAppleZapArt.src='assets/effects/apple-zap.png?v=gr8-apple2';
 gsPhoneArt.src='assets/characters/player/guitarist-phone.png?v=gr8-apple2';
 const victoryEntranceArt=new Image(),victoryKissArt=new Image(),victoryLogoArt=new Image();
@@ -823,15 +823,15 @@ function drawBadAppleHealth(){
 
 function drawBadAppleShots(now){
  if((!badAppleOpening()&&!(typeof gauntletCombat==='function'&&gauntletCombat()))||!badAppleBeamArt.complete||!badAppleBeamArt.naturalWidth)return;
- const fw=badAppleBeamArt.naturalWidth/3,fh=badAppleBeamArt.naturalHeight;
+ const fw=badAppleBeamArt.naturalWidth,fh=badAppleBeamArt.naturalHeight;
  for(const shot of (typeof gauntletCombat==='function'&&gauntletCombat()?gauntletState().shots:mazeWave.appleIntro?.shots)||[]){
   const x=shot.worldX-mazeDot.scroll,w=78*shot.depth,h=w*fh/fw;
   if(x<-w||x>W+w)continue;
-  const phase=Math.floor(Math.max(0,now-shot.start)/75)%3;
+  const pulse=.5+.5*Math.sin(Math.max(0,now-shot.start)*.025);
   ctx.save();ctx.translate(x,shot.y);ctx.rotate(shot.angle);
-  ctx.globalAlpha=.60;ctx.shadowColor='#bfff47';ctx.shadowBlur=19*shot.depth;
-  // The coil phases, not a rotated star, create the spiraling beam.
-  ctx.drawImage(badAppleBeamArt,phase*fw,0,fw,fh,-w*.82,-h/2,w,h);
+  ctx.globalAlpha=.88+.12*pulse;ctx.shadowColor='#bfff47';ctx.shadowBlur=(15+8*pulse)*shot.depth;
+  // The phone leads the green flame trail; its center follows the existing hit point.
+  ctx.drawImage(badAppleBeamArt,-w*.73,-h/2,w,h);
   ctx.restore();
  }
 }
