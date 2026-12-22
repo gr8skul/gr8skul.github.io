@@ -4,11 +4,11 @@
 const RECORD_ENCOUNTER_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
 const recordSaxArt=new Image();
 recordSaxArt.src='assets/characters/musicians/record-saxophone.png';
-const RECORD_JIGGLE_MS=560,RECORD_OPEN_MS=390,RECORD_ENTRY_MS=510,RECORD_SPAWN_MS=280;
+const RECORD_JIGGLE_MS=560,RECORD_OPEN_MS=390,RECORD_ENTRY_MS=510,RECORD_SPAWN_MS=140;
 // A player actively fighting the ground spiders keeps the normal kill-driven
 // progression. Ignoring the crowd (even while hitting the guardian) for
-// eight seconds increases the live population to the next wave target.
-const RECORD_IDLE_PRESSURE_MS=8000;
+// four seconds increases the live population to the next wave target.
+const RECORD_IDLE_PRESSURE_MS=4000;
 // All introduction/release clocks use gameplay time, not wall time.
 const RECORD_SAX_PLAY_MS=1100,RECORD_WEB_DROP_MS=400,RECORD_WEB_WRAP_MS=620,RECORD_SAX_LIFT_MS=900,RECORD_HANG_DESCENT_MS=1050;
 const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRAP_MS+RECORD_SAX_LIFT_MS;
@@ -503,7 +503,7 @@ function updateRecordWave(r,now){
  const live=recordGroundCount();
  if(live===0){
   delete r.pressureAt;
-  r.nextWaveAt??=Math.max(now+650,(r.lastSpawnAt||now)+RECORD_ENTRY_MS+400);
+  r.nextWaveAt??=Math.max(now+350,(r.lastSpawnAt||now)+RECORD_ENTRY_MS+200);
   if(now>=r.nextWaveAt)startRecordWave(r,now);
   return;
  }
