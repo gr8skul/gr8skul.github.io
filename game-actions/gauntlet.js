@@ -127,11 +127,28 @@ function gauntletScheduleFire(g,now){
   turns[kind]=now+900;occupied.add(kind);
  }
 }
-function gauntletKissHit(now){
- const g=gauntletState();if(!gauntletCombat()||life!==2||g.kiss||(typeof factoryActive==='function'&&factoryActive()))return false;
- if(g.kissPrimedAt==null||now-g.kissPrimedAt>BCB_RESCUE_MS){g.kissPrimedAt=now;return false}
+// Number actual fired shots, including shorter notes. A valid rescue
+// pair is consecutive in shot order, not merely two hits eventually.
+function gauntletTrackRescueShot(note){
+ const g=gauntletState();if(!gauntletCombat()||g.kiss||(typeof factoryActive==='function'&&factoryActive()))return;
+ note.gauntletShotId=g.rescueShotId=(g.rescueShotId??0)+1;
+}
+function gauntletRetireRescueShot(note,barbieHit){
+ const g=gauntletState(),p=g?.rescuePrime;
+ if(barbieHit||!p||!Number.isSafeInteger(note.gauntletShotId)||note.gauntletShotId<=p.shot)return;
+ // A shot that landed elsewhere or expired cannot be part of the pair.
+ delete g.rescuePrime;mazeDot.rescueUntil=0;
+}
+function gauntletRescuePair(now,note){
+ const g=gauntletState();if(!gauntletCombat()||life>2||life<1||g.kiss||(typeof factoryActive==='function'&&factoryActive()))return false;
+ const id=note?.gauntletShotId,p=g.rescuePrime;
+ // Preserve the first hit when Joy falls from two to one. The current
+ // Joy on the second hit decides which rescue is awarded.
+ const paired=Number.isSafeInteger(id)&&p&&id===p.shot+1&&now>=p.at&&now-p.at<BCB_RESCUE_MS&&life<=p.joy;
  delete g.kissPrimedAt;
- return startStreetKiss(g,now);
+ if(paired){delete g.rescuePrime;mazeDot.rescueUntil=0;return true}
+ g.rescuePrime=Number.isSafeInteger(id)?{shot:id,at:now,joy:life}:null;
+ return false;
 }
 function startStreetKiss(g,now,record=false){
  if(gauntletKissActive())return false;
@@ -353,7 +370,8 @@ function updateGauntlet(dt,now){
  }
  if(g.kiss){updateGauntletKiss(g,dt,now);return true}
  if(typeof factoryActive==='function'&&factoryActive())return updateMusicFactory(g,dt,now);
- if(life!==2)delete g.kissPrimedAt;
+ delete g.kissPrimedAt; // pre-bridge saves did not record consecutive shots
+ if(life>2||life<1||(g.rescuePrime&&now-g.rescuePrime.at>=BCB_RESCUE_MS))delete g.rescuePrime;
  delete mazeWave.extra;
  robotRespawnAt=goblinRespawnAt=0;
  if(bcbProtected()||mazeDot.auraStart!=null){updateMazeAura(now);updateBcbCycle(dt,now);return true}

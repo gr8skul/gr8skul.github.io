@@ -1810,7 +1810,7 @@ function bcbProtected(){
  return barbieStreetPresent()&&mazeActive&&mazeMode===WALK_SELECTION&&
   ((typeof factoryRescueAnimating==='function'&&factoryRescueAnimating())||(typeof gauntletCutscene==='function'&&gauntletCutscene())||(typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
-function liftMazeGirl(now){
+function liftMazeGirl(now,note){
  if(!barbieStreetPresent()||(typeof factoryActive==='function'&&factoryActive()))return;
  const b=mazeDot;
  if(playerDead||bcbProtected()||(typeof gauntletKissActive==='function'&&gauntletKissActive())||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
@@ -1823,12 +1823,14 @@ function liftMazeGirl(now){
   }
   if(life<1||life>=7||(life===1&&typeof recordWaveActive==='function'&&recordWaveActive()&&!(typeof recordSecond==='function'&&recordSecond())))return;
   if(life===1&&typeof factoryActive==='function'&&factoryActive())return;
+  const gauntletRescue=life<=2&&typeof gauntletCombat==='function'&&gauntletCombat();
+  const rescuePair=gauntletRescue&&gauntletRescuePair(now,note);
   if(life>1){
-   if(life===2&&typeof gauntletKissHit==='function'&&gauntletKissHit(now))return;
+   if(life===2&&rescuePair&&startStreetKiss(gauntletState(),now))return;
    const damage=life>=5 ? .5:life>=3?1:2;
    b.rings.push({start:now,duration:820,worldX:b.worldX});
    bomPulse(now,damage);
-  }else if(!(now<b.rescueUntil)){
+  }else if(gauntletRescue?!rescuePair:!(now<b.rescueUntil)){
    b.rescueUntil=now+BCB_RESCUE_MS;
    b.rings.push({start:now,duration:820,worldX:b.worldX});
    chargeYouBoughtFromBreast(robot,now);

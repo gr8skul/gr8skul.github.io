@@ -142,6 +142,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
   }
  }
  trackYouBoughtBossShot(shot);
+ if(typeof gauntletTrackRescueShot==='function')gauntletTrackRescueShot(shot);
  notes.push(shot);
  const cooldown=noteTypes[fireLocked?autoNoteIndex():allowedNoteIndex()].interval;
  playStrum(now,stickTier===null?cooldown:noteTypes[currentNote].interval,automatic);
@@ -170,22 +171,26 @@ function advanceGameNote(n,dt){
    }else{n.x+=n.dx*420*dt;n.y+=n.dy*420*dt}
 }
 // Resolve completed boss attempts exactly once, independently of normal note scoring.
-function retireGameNote(i){
+function retireGameNote(i,barbieHit=false){
  const n=notes[i];
- if(n)resolveYouBoughtBossMiss(n);
+ if(n){
+  resolveYouBoughtBossMiss(n);
+  if(typeof gauntletRetireRescueShot==='function')gauntletRetireRescueShot(n,barbieHit);
+ }
  notes.splice(i,1);
 }
 // Resolve the winning note before enemy collisions on the same frame.
 function resolveBcbPayoutHit(dt,now){
  if((life!==1&&!(life===2&&typeof gauntletCombat==='function'&&gauntletCombat()))||playerDead||bcbProtected()||(typeof gauntletKissActive==='function'&&gauntletKissActive()))return;
- for(let i=notes.length-1;i>=0;i--){
+ // Respect shot order if multiple whole notes reach Barbie on one frame.
+ for(let i=0;i<notes.length;i++){
   const n=notes[i];
   if(n.type!==0||n.homing||n.musicianRestore||n.appleLock||n.cyclistLock||n.youboughtLock)continue;
   const end={...n};
   advanceGameNote(end,dt);
   if(!mazeTraceClear(n.x,n.y,end.x,end.y)||!mazeSegmentHitsDot(n.x,n.y,end.x,end.y))continue;
-  retireGameNote(i);
-  liftMazeGirl(now);
+  retireGameNote(i,true);i--;
+  liftMazeGirl(now,n);
   if(bcbProtected())return;
  }
 }
@@ -210,8 +215,8 @@ function updateAndDrawNotes(dt,now){
     if(typeof resolveGauntletAppleNote==='function'&&resolveGauntletAppleNote(n,startX,startY,now)){retireGameNote(i);continue}
     if(typeof resolveSumonsterNote==='function'&&resolveSumonsterNote(n,startX,startY,now)){retireGameNote(i);continue}
     if(mazeActive&&n.type===0&&mazeSegmentHitsDot(startX,startY,n.x,n.y)){
-     retireGameNote(i);
-     liftMazeGirl(now);
+     retireGameNote(i,true);
+     liftMazeGirl(now,n);
      if(bcbProtected()){notes.length=0;return}
      continue
     }
