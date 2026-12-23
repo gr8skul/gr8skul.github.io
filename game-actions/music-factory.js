@@ -2,11 +2,11 @@
 // One scripted street rescue, separate from the ordinary Gauntlet roster.
 const FACTORY_FREEZE_MS=1400,FACTORY_BURST_MS=1000,FACTORY_FLIGHT_MS=4800,FACTORY_INSIDE_MS=1300;
 const FACTORY_TRANSFORM_MS=FACTORY_FREEZE_MS+FACTORY_BURST_MS+FACTORY_FLIGHT_MS+FACTORY_INSIDE_MS;
-const FACTORY_SWEEP_MS=8500,FACTORY_NOTE_MS=100,FACTORY_REBUILD_MS=4600;
+const FACTORY_NOTE_MS=100,FACTORY_SWEEP_FADE_MS=1400,FACTORY_REBUILD_PAUSE_MS=2000,FACTORY_NOTE_FADE_MS=750,FACTORY_REBUILD_MS=5000;
 const factoryAngelUp=new Image(),factoryAngelDown=new Image();
 factoryAngelUp.src='assets/characters/player/angel-gs-wings-up.png?v=1';factoryAngelDown.src='assets/characters/player/angel-gs-wings-down.png?v=1';
 function factoryState(){return typeof gauntletState==='function'?gauntletState()?.factory:null}
-function factoryActive(){const f=factoryState();return !!f?.closing&&['assault','transform','sweep','rebuild'].includes(f.phase)}
+function factoryActive(){const f=factoryState();return !!f?.closing&&['assault','transform','sweep','sweep-fade','pause','rebuild'].includes(f.phase)}
 function factoryInvincible(){return factoryActive()&&factoryState().phase==='assault'}
 function factoryRescueAnimating(){return factoryActive()&&!factoryInvincible()}
 function factoryHideHero(){return factoryRescueAnimating()}
@@ -277,6 +277,9 @@ function factoryNewNote(f,now,target,delay=0){
 function factoryAdvanceNotes(g,f,now){
  for(let i=f.notes.length-1;i>=0;i--){
   const n=f.notes[i];if(now<n.start)continue;
+  // Arrival completes the gameplay action once, but its art dissolves
+  // over the following frames instead of being removed at impact.
+  if(n.arrivedAt!=null){if(now-n.arrivedAt>=FACTORY_NOTE_FADE_MS)f.notes.splice(i,1);continue}
   const live=factoryTarget(g,n);
   if(live&&n.kind!=='hero')n.destination={worldX:live.worldX,y:live.y,depth:live.depth};
   const target=live||n.destination;
@@ -286,7 +289,7 @@ function factoryAdvanceNotes(g,f,now){
   n.y=n.originY+(target.y-n.originY)*t+Math.sin(a)*swirl*.62;
   n.depth=streetScaleAt(0,false)+(target.depth-streetScaleAt(0,false))*t;
   if(t<1)continue;
-  f.notes.splice(i,1);
+  n.arrivedAt=now;
   if(n.kind==='hero'){life=Math.min(MAX_LIFE,life+1);whiteFlashUntil=now+165;updateLifeDisplay();}
   else if(n.kind!=='decorative'&&n.kind!=='rebuild')factoryKill(g,n,now);
  }
@@ -310,11 +313,23 @@ function factorySweep(g,f,dt,now){
   }
  }
  factoryAdvanceNotes(g,f,now);
- if(now-f.sweepAt>=FACTORY_SWEEP_MS&&!factoryTargets(g).length){
-  clearFactoryFire(g);f.phase='rebuild';f.rebuildAt=now;f.notes=[];
-  hero.x=W/2;hero.y=f.rebuildFeet-streetOffset(hero);
-  for(let i=0;i<80;i++)f.notes.push(factoryNewNote(f,now,{kind:'rebuild'},(i%20)*75));
+ if(!factoryTargets(g).length){
+  // Stop the stream when the last enemy bursts. Keep every visible note
+  // traveling as the entire remaining wave dissolves together.
+  f.phase='sweep-fade';f.sweepFadeAt=now;
+  f.notes=f.notes.filter(n=>n.start<=now);
+  clearFactoryFire(g);
  }
+}
+function factoryBeginRebuild(f,now){
+ f.phase='rebuild';f.rebuildAt=now;f.notes=[];
+ hero.x=W/2;hero.y=f.rebuildFeet-streetOffset(hero);
+ for(let i=0;i<80;i++)f.notes.push(factoryNewNote(f,now,{kind:'rebuild'},(i%20)*75));
+}
+function factoryNoteOpacity(n,f,now){
+ const arrival=n.arrivedAt==null?1:1-recordEase(recordClamp((now-n.arrivedAt)/FACTORY_NOTE_FADE_MS,0,1));
+ const sweep=f.phase==='sweep-fade'?1-recordEase(recordClamp((now-f.sweepFadeAt)/FACTORY_SWEEP_FADE_MS,0,1)):1;
+ return arrival*sweep;
 }
 function fRebuildY(f){return f.rebuildFeet-streetOffset(hero)*streetDepth(hero)}
 function updateMusicFactory(g,dt,now){
@@ -338,11 +353,16 @@ function updateMusicFactory(g,dt,now){
   if(now-f.transformAt>=FACTORY_FREEZE_MS+FACTORY_BURST_MS)factoryMillEnemies(g,f,dt,now);
   if(now-f.transformAt>=FACTORY_TRANSFORM_MS){f.phase='sweep';f.sweepAt=now;f.nextNoteAt=now;f.notes=[];f.sweepTargets=factoryTargets(g)}
  }else if(f.phase==='sweep'){factoryMillEnemies(g,f,dt,now);factorySweep(g,f,dt,now)}
- else if(f.phase==='rebuild'){
+ else if(f.phase==='sweep-fade'){
+  factoryAdvanceNotes(g,f,now);
+  if(now-f.sweepFadeAt>=FACTORY_SWEEP_FADE_MS){f.notes=[];f.phase='pause';f.pauseAt=now}
+ }else if(f.phase==='pause'){
+  if(now-f.pauseAt>=FACTORY_REBUILD_PAUSE_MS)factoryBeginRebuild(f,now);
+ }else if(f.phase==='rebuild'){
   hero.x=W/2;hero.y=f.rebuildFeet-streetOffset(hero);
   factoryAdvanceNotes(g,f,now);
   if(now-f.rebuildAt>=FACTORY_REBUILD_MS&&!f.notes.length){
-   restoreBonusJoy();hurtUntil=0;nextDamageAt=now+1000;whiteFlashUntil=now+170;
+   restoreBonusJoy();hurtUntil=whiteFlashUntil=0;nextDamageAt=now+1000;
    f.phase='done';f.completedAt=now;f.extraPairs=[];startGauntletWalkout(g,now);saveRunProgress(true);
   }
  }
@@ -396,14 +416,14 @@ function drawFactoryTransformation(f,now){
  drawFactoryAngel(f,x,y,scale,alpha,age);
 }
 function drawMusicFactoryNotes(now){
- const f=factoryState();if(!f||!['transform','sweep','rebuild'].includes(f.phase))return;
+ const f=factoryState();if(!f||!['transform','sweep','sweep-fade','rebuild'].includes(f.phase))return;
  if(f.phase==='transform'){drawFactoryTransformation(f,now);return}
  if(f.phase==='rebuild'){
   const t=recordClamp((now-f.rebuildAt)/FACTORY_REBUILD_MS,0,1),x=W/2,y=fRebuildY(f);
-  ctx.save();ctx.globalAlpha=Math.min(1,t*1.5);ctx.translate(x,y);
+  ctx.save();ctx.globalAlpha=Math.min(1,t*1.5)*(1-recordEase(recordClamp((t-.68)/.32,0,1)));ctx.translate(x,y);
   const glow=ctx.createRadialGradient(0,0,0,0,0,100*(1-.5*t));glow.addColorStop(0,'#fffde5');glow.addColorStop(.3,'#ffdb6699');glow.addColorStop(1,'#ffda0000');
   ctx.fillStyle=glow;ctx.fillRect(-110,-110,220,220);ctx.restore();
-  if(t>.58){ctx.save();ctx.globalAlpha=recordClamp((t-.58)/.42,0,1);const feet=streetFeet(hero),k=streetDepth(hero);ctx.translate(hero.x,feet);ctx.scale(k,k);ctx.translate(-hero.x,-feet);drawHero();ctx.restore()}
+  if(t>.52){ctx.save();ctx.globalAlpha=recordEase(recordClamp((t-.52)/.48,0,1));const feet=streetFeet(hero),k=streetDepth(hero);ctx.translate(hero.x,feet);ctx.scale(k,k);ctx.translate(-hero.x,-feet);drawHero();ctx.restore()}
  }
  if(f.phase==='sweep'){
   const elapsed=now-f.sweepAt;
@@ -423,9 +443,9 @@ function drawMusicFactoryNotes(now){
  }
  for(const n of f.notes){
   if(now<n.start)continue;
-  const sprite=noteSprites[n.type];if(!sprite?.naturalWidth)continue;
+  const sprite=noteSprites[n.type],alpha=factoryNoteOpacity(n,f,now);if(!sprite?.naturalWidth||alpha<=0)continue;
   const x=n.worldX-mazeDot.scroll,y=n.y,k=n.depth*1.02,w=sprite.naturalWidth/3*k,h=sprite.naturalHeight/3*k;
-  ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(n.angle+(now-n.start)/160)*.38);
+  ctx.save();ctx.globalAlpha=alpha;ctx.translate(x,y);ctx.rotate(Math.sin(n.angle+(now-n.start)/160)*.38);
   ctx.shadowColor='#ffda65';ctx.shadowBlur=n.type===1||n.kind==='hero'?18*k:0;
   ctx.drawImage(sprite,-w/2,-h/2,w,h);ctx.restore();
  }
