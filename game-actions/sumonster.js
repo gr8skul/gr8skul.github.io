@@ -44,7 +44,7 @@ function startSumonster(s,now,direct=false){
 }
 function sumTrioView(now){
  const s=sumonsterState();if(!s)return null;
- const depth=streetScaleAt(.10,false),size=239*depth,feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.10;
+ const depth=streetScaleAt(0,false),size=239*depth,feet=BCB_SHOP_HEIGHT+4;
  const happy=['victory','done'].includes(s.phase),frame=(happy?2:0)+Math.floor(now/(happy?220:370))%2;
  return {x:s.trioWorld-mazeDot.scroll,feet,size,depth,frame,happy};
 }
@@ -54,10 +54,14 @@ function sumComputerView(now){
  const w=225*depth*pulse,h=w*406/428,feet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.45;
  return {x:s.computerWorld-mazeDot.scroll,feet,w,h,depth,pulse,s};
 }
-// Aim the smoke at the actual face of the pulsing CRT, not its base.
+// Pull GS's smoke into the disk-drive slot beneath the display.
 function sumComputerSwallowTarget(now){
  const a=sumComputerView(now);if(!a)return null;
- return {x:a.x+a.w*(.243+.475/2-.5),y:a.feet-a.h+a.h*(.18+.228/2)};
+ return {x:a.x+a.w*.17,y:a.feet-a.h*.336};
+}
+function sumPlayerFloorY(x){
+ const a=sumTrioView(gameNow());
+ return a&&sumonsterLocked()?a.feet+18-streetOffset(hero):-Infinity;
 }
 function drawSumTrio(a){
  if(!a||a.x<-a.size||a.x>W+a.size)return;
@@ -149,7 +153,7 @@ function updateSumMusic(s,dt,now){
   if(nx<left||nx>right){p.vx=nx<left?Math.abs(p.vx):-Math.abs(p.vx);nx=recordClamp(nx,left,right)}
   if(ny<top||ny>bottom){p.vy=ny<top?Math.abs(p.vy):-Math.abs(p.vy);ny=recordClamp(ny,top,bottom)}
   p.x=nx+mazeDot.scroll;p.y=ny;
-  if(pointSegmentDistance(hero.x,streetY(hero),x,y,nx,ny)<=arenaBodyRadius()*streetDepth(hero)+r){s.attacks.splice(i,1);sumDamage(now);if(playerDead)return}
+  if(pointSegmentDistance(hero.x,streetY(hero),x,y,nx,ny)<=arenaBodyRadius()*streetDepth(hero)+r){if(s.phase==='eruption')continue;s.attacks.splice(i,1);sumDamage(now,s.phase==='goblin'?'goblin':'computer');if(playerDead)return}
  }
  for(let i=s.particles.length-1;i>=0;i--){const p=s.particles[i];p.x+=p.vx*dt;p.y+=p.vy*dt;p.vy+=160*dt;p.life-=dt;if(p.life<=0)s.particles.splice(i,1)}
 }
@@ -324,6 +328,7 @@ function updateSumonster(dt,now){
   const a=sumTrioView(now);if(a.x>-a.size&&a.x<W+a.size)updateSumMusic(s,dt,now);else{s.music=[];s.particles=[]}
   return false;
  }
+ if(sumonsterLocked()&&!playerDead)hero.y=Math.max(hero.y,sumPlayerFloorY(hero.x));
  if(s.observerWalk&&sumonsterLocked()&&!bcbProtected())updateStreetObserverWalk(s,dt);
  // Upgrade old mid-computer saves: the goblin belongs to phase two only.
  if(s.phase==='fight'||s.phase==='glitch'){

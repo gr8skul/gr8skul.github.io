@@ -1007,7 +1007,7 @@ muzzlePoint=function(){
 };
 move=function(dt){
  if(!mazeActive)return mazeOriginal.move(dt);
- if(playerDead){hero.phase=0;return}
+ if(playerDead||(typeof factoryRescueAnimating==='function'&&factoryRescueAnimating())){hero.phase=0;return}
  if(typeof gauntletCutscene==='function'&&gauntletCutscene())return;
  if(typeof streetDefenseActive==='function'&&streetDefenseActive()&&!(typeof streetDefenseAllowsMove==='function'&&streetDefenseAllowsMove())){hero.phase=0;return}
  if(typeof recordCutsceneActive==='function'&&recordCutsceneActive())return;
@@ -1029,10 +1029,11 @@ move=function(dt){
  const gate=typeof badAppleIntroGateX==='function'?badAppleIntroGateX():Infinity;
  const rightEdge=mazeMode===WALK_SELECTION?Math.max(leftEdge,Math.min(W-27,gate-mazeDot.scroll)):W-27;
  const oldX=hero.x,oldY=hero.y,nx=Math.max(leftEdge,Math.min(rightEdge,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));
- if(mazeCanOccupy(nx,ny,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=ny}
+ const safeY=typeof sumPlayerFloorY==='function'?Math.max(ny,sumPlayerFloorY(nx)):ny;
+ if(mazeCanOccupy(nx,safeY,MAZE_PLAYER_RADIUS)){hero.x=nx;hero.y=safeY}
  else{
   if(mazeCanOccupy(nx,hero.y,MAZE_PLAYER_RADIUS))hero.x=nx;
-  if(mazeCanOccupy(hero.x,ny,MAZE_PLAYER_RADIUS))hero.y=ny;
+  if(mazeCanOccupy(hero.x,safeY,MAZE_PLAYER_RADIUS))hero.y=safeY;
  }
  const distance=Math.hypot(hero.x-oldX,hero.y-oldY);
  hero.phase=distance?hero.phase+distance*15/215:0;
@@ -1121,7 +1122,7 @@ function updateMazeGoblinSmoke(dt,now){
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
   mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:goblin.sumonsterGoblin?330:275,radius:13.5,age:0});
-  mazeNextSmokeAt=now+(goblin.sumonsterGoblin?950+Math.random()*400:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
+  mazeNextSmokeAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?650:goblin.sumonsterGoblin?950+Math.random()*400:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
   }else mazeNextSmokeAt=now+120;
  }
  for(let i=mazeGoblinSmokeShots.length-1;i>=0;i--){
@@ -1189,7 +1190,7 @@ function drawBomCast(now){
  // Use stable floor contacts, not bobbing, recoil or raised arms.
  const cast=[];
  if(typeof gauntletPeaceful==='function'&&gauntletPeaceful()&&typeof drawStreetDiddlerPreview==='function')cast.push({feet:449,draw:()=>drawStreetDiddlerPreview(gauntletState(),now)});
- const trio=typeof sumTrioView==='function'?sumTrioView(now):null;if(trio)cast.push({feet:trio.feet,draw:()=>drawSumTrio(trio)});
+ const trio=typeof sumTrioView==='function'?sumTrioView(now):null;if(trio)cast.push({feet:BCB_SHOP_HEIGHT-1,draw:()=>drawSumTrio(trio)});
  const computer=typeof sumComputerView==='function'?sumComputerView(now):null;if(computer)cast.push({feet:computer.feet,draw:()=>drawSumComputer(computer,now)});
  const car=typeof roadCarView==='function'?roadCarView(now):null;if(car)cast.push({feet:car.feet,draw:()=>drawRoadCar(car)});
  if(typeof drawRecordWebAndHanging==='function')drawRecordWebAndHanging(now);
@@ -1220,7 +1221,7 @@ function drawBomCast(now){
  if(victory?.visible&&!victory.pair)cast.push({feet:victory.feet,draw:()=>drawBadAppleVictory(victory,now)});
  const gsPhone=typeof badAppleZombieView==='function'?badAppleZombieView(now):null;
  if(gsPhone)cast.push({feet:gsPhone.feet,draw:()=>drawBadAppleZombie(gsPhone)});
- else if(!victory?.pair)add(hero,drawHero);
+ else if(!victory?.pair&&!(typeof factoryHideHero==='function'&&factoryHideHero()))add(hero,drawHero);
  for(const s of spiders)if(!s.recordSuspended)add(s,()=>drawBcbEnemy(s,()=>drawArenaSpider(s)));
  add(robot,()=>drawBcbEnemy(robot,drawRobot));
  add(goblin,()=>{ctx.save();if(goblin.sumonsterGoblin&&typeof sumonsterState==='function')ctx.globalAlpha*=sumonsterState()?.retreat?.alpha??1;drawBcbEnemy(goblin,drawGoblin);ctx.restore()});
@@ -1740,7 +1741,7 @@ function restoreBonusJoy(){
 }
 function bcbProtected(){
  return barbieStreetPresent()&&mazeActive&&mazeMode===WALK_SELECTION&&
-  ((typeof gauntletCutscene==='function'&&gauntletCutscene())||(typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
+  ((typeof factoryRescueAnimating==='function'&&factoryRescueAnimating())||(typeof gauntletCutscene==='function'&&gauntletCutscene())||(typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
 function liftMazeGirl(now){
  if(!barbieStreetPresent()||(typeof factoryActive==='function'&&factoryActive()))return;

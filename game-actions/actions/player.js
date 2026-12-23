@@ -168,6 +168,7 @@ function drawHero(){
 // Enemy contact, death, and restart
 function hasPlacedTwoNotes(){return notesPlacedThisRound>=2}
 function loseJoy(){
+ if(typeof factoryJoyHit==='function'&&factoryJoyHit())return;
  life=Math.max(typeof factoryJoyFloor==='function'?factoryJoyFloor():0,life-1);
 }
 function killPlayer(now,cause='contact'){

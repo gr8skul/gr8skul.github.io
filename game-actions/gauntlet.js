@@ -1,7 +1,7 @@
 'use strict';
 // The final street barrage reuses the existing door queues, normal actors,
 // dodge/punch/laser/smoke behavior and full Breast Defense reward sweep.
-const GAUNTLET_RESCUES=6,GAUNTLET_INTENSITY_MS=7000,GAUNTLET_SURVIVAL_MS=5*60*1000;
+const GAUNTLET_RESCUES=4,GAUNTLET_INTENSITY_MS=7000,GAUNTLET_SURVIVAL_MS=3*60*1000;
 const GAUNTLET_SHOOTERS=['robot','goblin','apple'],GAUNTLET_MAX_SHOOTERS=2;
 const rotaryPhoneArt=new Image();rotaryPhoneArt.src='assets/trophies/rotary-phone.png?v=gr8-gauntlet1';
 trophyArtwork.phone={name:'Rotary phone',width:142,height:104,image:rotaryPhoneArt};
@@ -9,7 +9,7 @@ trophyPoints.phone=100;trophyCounts.phone=0;trophyTallyIds.phone='totalScore';tr
 score.BadApples=0;actionPoints.BadApples=100;
 function gauntletState(){return mazeActive&&mazeMode===WALK_SELECTION?mazeWave?.gauntlet:null}
 function gauntletCombat(){return ['combat','cleanup'].includes(gauntletState()?.phase)}
-function gauntletSpawnsStopped(){return ['cleanup','walkout','handoff','diddler'].includes(gauntletState()?.phase)}
+function gauntletSpawnsStopped(){const g=gauntletState();return ['cleanup','walkout','handoff','diddler'].includes(g?.phase)||g?.factory?.phase==='queued'}
 function gauntletLocked(){const g=gauntletState();return (!!g?.directDuel&&g.phase==='walkout')||(typeof factoryActive==='function'&&factoryActive())} // factory locks the view, not GS
 // Shared street kiss: only the approach and pair animation lock GS.
 function streetKissOwner(){
@@ -85,7 +85,7 @@ function gauntletClearFire(g){
  if(g.apple)delete g.apple.fireAt;
 }
 function gauntletCanFire(kind){
- if(typeof factoryActive==='function'&&factoryActive())return true;
+ if(typeof factoryActive==='function'&&factoryActive())return factoryInvincible();
  const g=gauntletState();if(!gauntletCombat())return true;
  return g.fireTurns?.[kind]!=null&&!gauntletShotBusy(g,kind)&&
   GAUNTLET_SHOOTERS.filter(k=>k!==kind&&gauntletShotBusy(g,k)).length<GAUNTLET_MAX_SHOOTERS;
@@ -212,6 +212,7 @@ function gauntletDoorEvent(index,now){
 }
 function gauntletDamageApple(now,damage=1,sweep=false){
  const g=gauntletState(),a=g?.apple;if(!a)return false;
+ if(typeof factoryInvincible==='function'&&factoryInvincible())return true;
  const v=gauntletAppleView(now);a.hp=sweep?0:Math.max(0,a.hp-damage);
  if(a.hp>0){beginBadAppleRecoil(a,now,true);return true}
  const p=badAppleCenter(v);
@@ -281,7 +282,7 @@ function updateGauntletApple(g,dt,now){
     g.shots.push({worldX:origin.worldX,y:origin.y,depth:v.depth,startDepth:v.depth,targetDepth:streetDepth(hero),angle:Math.atan2(dy,dx),dx:dx/d,dy:dy/d,distance:d,travel:0,start:now});delete a.fireAt;gauntletFired('apple',now);
    }
    if(!recoil&&!punch&&a.fireAt==null&&gauntletCanFire('apple')&&now>=a.nextAttackAt&&now>=(a.attackUntil||0)){
-    a.facing=hero.x+mazeDot.scroll<a.worldX?-1:1;a.fireAt=now+285;a.attackUntil=now+560;a.nextAttackAt=now+1600+Math.random()*300;
+    a.facing=hero.x+mazeDot.scroll<a.worldX?-1:1;a.fireAt=now+285;a.attackUntil=now+560;a.nextAttackAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?750:1600+Math.random()*300);
    }
   }
  }
@@ -345,11 +346,13 @@ function updateGauntlet(dt,now){
  if(gauntletPeaceful())return updateGauntletWalkout(g,dt,now);
  if(g.phase==='diddler'){if(typeof startStreetDiddler==='function')startStreetDiddler(g,now);return true}
  if(!gauntletCombat())return false;
+ if(g.phase==='cleanup'&&!g.factory?.closing){g.phase='combat';queueFactoryClosing(g,now)}
  if(g.phase==='combat'){
   gauntletSurvivalTick(g,dt,now,!g.kiss&&!bcbProtected()&&mazeDot.auraStart==null&&!mazeWave.sweepLoot&&!['sweep','heal'].includes(g.factory?.phase));
-  if((gauntletRescueCount(g)>=GAUNTLET_RESCUES||(g.wave===7&&(g.fullAssaultMs??0)>=GAUNTLET_SURVIVAL_MS-1e-6))&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())&&!(typeof factoryActive==='function'&&factoryActive()))startGauntletCleanup(g,now);
+  if((gauntletRescueCount(g)>=GAUNTLET_RESCUES||(g.wave===7&&(g.fullAssaultMs??0)>=GAUNTLET_SURVIVAL_MS-1e-6))&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())&&!(typeof factoryActive==='function'&&factoryActive()))queueFactoryClosing(g,now);
  }
  if(g.kiss){updateGauntletKiss(g,dt,now);return true}
+ if(typeof factoryActive==='function'&&factoryActive())return updateMusicFactory(g,dt,now);
  if(life!==2)delete g.kissPrimedAt;
  delete mazeWave.extra;
  robotRespawnAt=goblinRespawnAt=0;

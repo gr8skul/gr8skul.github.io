@@ -1,10 +1,23 @@
 'use strict';
 // One scripted street rescue, separate from the ordinary Gauntlet roster.
-const FACTORY_AT_MS=90000,FACTORY_FLOOD_MS=14500,FACTORY_FLOOD_LIMIT=34,FACTORY_SWEEP_MS=5200;
-const FACTORY_SPAWN_MS=170,FACTORY_DOOR_BATCH=3,FACTORY_NOTE_MS=75,FACTORY_HEAVY_BASE=2;
+const FACTORY_SWEEP_MS=5200,FACTORY_NOTE_MS=75,FACTORY_TRANSFORM_MS=2100,FACTORY_REBUILD_MS=2600;
 function factoryState(){return typeof gauntletState==='function'?gauntletState()?.factory:null}
-function factoryActive(){return ['flood','sweep','heal'].includes(factoryState()?.phase)}
+function factoryActive(){const f=factoryState();return !!f?.closing&&['assault','transform','sweep','rebuild'].includes(f.phase)}
+function factoryInvincible(){return factoryActive()&&factoryState().phase==='assault'}
+function factoryRescueAnimating(){return factoryActive()&&!factoryInvincible()}
+function factoryHideHero(){return factoryRescueAnimating()}
 function factoryJoyFloor(){return factoryActive()?1:0}
+function factoryJoyHit(){
+ if(!factoryActive())return false;
+ if(!factoryInvincible())return true;
+ if(life>1)return false;
+ const f=factoryState(),now=gameNow();
+ if(now<(f.nextExtraHitAt??0))return true;
+ f.nextExtraHitAt=now+750;
+ f.extraHits=(f.extraHits??0)+1;
+ if(f.extraHits>=5)startFactoryTransform(gauntletState(),f,now);
+ return true;
+}
 // Center the actual facade (not its offset doorway) before the flood.
 // Movement/aiming remain live inside the screen for the full set piece.
 function factoryCenterScroll(f){return Math.max(0,(f.shopIndex+.5)*BCB_SHOP_WIDTH-W/2)}
@@ -31,8 +44,8 @@ function factoryIsShop(index){return index===BAD_APPLE_SHOP_INDEX+1&&badAppleStr
 function factoryDoorEvent(index,now){
  const f=factoryState();if(!f)return null;
  if(index===f.shopIndex&&f.phase==='done'&&now<f.completedAt+500)return {start:f.completedAt,openness:Math.max(0,1-(now-f.completedAt)/500)};
- if(index===f.shopIndex&&['sweep','heal'].includes(f.phase)){
-  return {start:f.sweepAt,openness:Math.min(1,Math.max(0,(now-f.sweepAt)/430))};
+ if(index===f.shopIndex&&['transform','sweep','rebuild'].includes(f.phase)){
+  return {start:f.transformAt,openness:Math.min(1,Math.max(0,(now-f.transformAt)/430))};
  }
  const d=(f.doors||[]).find(d=>d.index===index&&now>=d.start&&now<d.start+1200);
  return d?{start:d.start,openness:Math.max(0,Math.min(1,(now-d.start)/300,(d.start+1200-now)/350))}:null;
@@ -65,16 +78,19 @@ function factoryKeepCastVisible(g){
 // crowd steering instead, which allows the swarm to pack into this arena.
 function factoryUpdateSpiders(dt,now){
  if(!factoryActive())return false;
- const grid=recordCrowdGrid(spiders);
- for(const s of spiders){s.phase+=dt*9;recordCrowdStep(s,dt,grid)}
+ if(factoryInvincible()){
+  const grid=recordCrowdGrid(spiders);
+  for(const s of spiders){s.phase+=dt*12;recordCrowdStep(s,dt*1.8,grid)}
+ }
  updateRecordBurstEffects(dt,now);return true;
 }
 function factoryMoveHeavy(a,dt,speed){
  if(!factoryActive()||!a||spiders.includes(a))return false;
+ if(!factoryInvincible())return true;
  const x=a.x,y=a.y,slot=a.factorySlot??0,side=a.factorySide??(a.x<hero.x?-1:1);
- const range=Math.min(W*.32,112+slot%3*38);
+ const range=Math.min(W*.32,a.nextShot!=null?35:85);
  const tx=factoryVisibleX(hero.x+side*range),ty=recordClamp(hero.y+streetOffset(hero)-streetOffset(a)+(slot%4-1.5)*42,bcbMinY(a),H-streetOffset(a));
- const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy),step=Math.min(d,speed*1.55*dt);
+ const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy),step=Math.min(d,speed*2.35*dt);
  if(d>1){a.x=x+dx/d*step;a.y=y+dy/d*step;factoryVisibleActor(a);advanceEnemyWalk(a,x,y)}
  else a.walking=false;
  return true;
@@ -91,57 +107,37 @@ function factorySpawnHeavy(g,now,kind,x,y,side,slot=0){
   g.apple={worldX:factoryVisibleX(x)+mazeDot.scroll,feet:BCB_SHOP_HEIGHT+75,enterAt:now,entranceDone:true,walkClock:0,walking:true,facing:-side,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:now+900};
  }
 }
-function factoryPair(){return {robot:null,goblin:null,robotBolts:[],robotBurst:null,goblinBurst:null,mazeGoblinSmokeShots:[],mazeNextSmokeAt:0}}
-function factoryFlood(g,f,dt,now){
- f.doors??=[];
- const multiplier=now-f.floodAt>=FACTORY_FLOOD_MS/2?3:2;
- const spiderLimit=FACTORY_FLOOD_LIMIT*multiplier,heavyLimit=FACTORY_HEAVY_BASE*multiplier;
- f.extraPairs??=[];
- while(f.extraPairs.length<heavyLimit-1)f.extraPairs.push(factoryPair());
- for(const d of f.doors){
-  if(d.spawned||now<d.start+380)continue;
-  d.spawned=true;
-  if(!factoryIsShop(d.index)){
-   const x=shopDoor(d.index).x;
-   for(let j=0;j<(d.count??1)&&spiders.length<spiderLimit;j++)
-    factorySpawnSpider(x+(j-1)*18,BCB_SHOP_HEIGHT-11+j*19);
-  }
- }
- f.doors=f.doors.filter(d=>now<d.start+1200);
- if(now>=f.nextSpawnAt){
-  f.nextSpawnAt=now+FACTORY_SPAWN_MS/multiplier;
-  const i=f.spawnSerial++,side=i%2?1:-1;
-  const pending=f.doors.filter(d=>!d.spawned).reduce((n,d)=>n+(d.count??1),0);
-  if(spiders.length+pending<spiderLimit){
-   const candidates=factoryEnemyDoors(f).filter(d=>!f.doors.some(q=>q.index===d.index));
-   let slots=spiderLimit-spiders.length-pending;
-   if(i%2===0&&candidates.length){
-    const count=Math.min(FACTORY_DOOR_BATCH*multiplier,slots);
-    f.doors.push({index:candidates[0].index,start:now,spawned:false,count});slots-=count;
-   }
-   // Both edges keep spilling spiders into the street even while doors open.
-   for(let j=0;j<Math.min(2*multiplier,slots);j++){
-    const edge=j%2===0?side:-side;
-    const inset=Math.min(W*.34,84+(j%3)*35+Math.random()*28);
-    factorySpawnSpider(edge>0?W-inset:inset,BCB_SHOP_HEIGHT+20+((i+j*2)%5)*35,edge);
-   }
-  }
-  // Every pair fights independently and is replenished during the flood.
-  const fillHeavy=(slot)=>{
-   const spawnSide=(i+slot)%2?1:-1;
-   const inset=Math.min(W*.36,84+(slot%3)*48);
-   const x=spawnSide>0?W-inset:inset;
-   if(!robot)factorySpawnHeavy(g,now,'robot',x,BCB_SHOP_HEIGHT+30+(slot%4)*48,spawnSide,slot);
-   if(!goblin)factorySpawnHeavy(g,now,'goblin',W-x,BCB_SHOP_HEIGHT+45+(slot%4)*45,-spawnSide,slot);
-  };
-  fillHeavy(0);
-  for(const [slot,e] of f.extraPairs.entries())withBcbPair(e,()=>fillHeavy(slot+1));
-  if(i%5===4&&!g.apple)factorySpawnHeavy(g,now,'apple',side>0?W+90:-90,0,side);
- }
- gauntletScheduleFire(g,now);updateGauntletApple(g,dt,now);
- if(now-f.floodAt>=FACTORY_FLOOD_MS){
-  f.phase='sweep';f.sweepAt=now;f.nextNoteAt=now+70;f.doors=[];f.notes=[];
- }
+// Qualification queues the next unseen music factory once, never mid-round.
+function queueFactoryClosing(g,now){
+ if(g.factory?.closing)return;
+ const shopIndex=Math.max(2,Math.floor((mazeDot.scroll+W-1)/BCB_SHOP_WIDTH)+1);
+ g.factory={closing:true,phase:'queued',shopIndex,queuedAt:now};
+}
+function clearFactoryFire(g){
+ notes.length=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;g.shots=[];gauntletClearFire(g);
+}
+function retireFactoryApproach(g,f){
+ // Retire the previous wave without scoring; exactly four final foes.
+ spiders.length=0;robot=goblin=null;g.apple=null;delete mazeWave.extra;
+ f.extraPairs=[];mazeWave.arrivals=[];mazeWave.doors=[];g.appleAt=null;
+ clearFactoryFire(g);robotRespawnAt=goblinRespawnAt=0;
+}
+function startFactoryAssault(g,f,now){
+ retireFactoryApproach(g,f);
+ restoreBonusJoy();hurtUntil=whiteFlashUntil=0;nextDamageAt=nextSmokeDamageAt=now+800;
+ mazeDot.rescueUntil=0;mazeDot.rings=[];delete g.kissPrimedAt;delete g.autoUntil;
+ f.phase='assault';f.assaultAt=now;f.extraHits=0;f.notes=[];f.doors=[];
+ factorySpawnSpider(W*.78,BCB_SHOP_HEIGHT+95);
+ factorySpawnHeavy(g,now,'robot',W*.2,BCB_SHOP_HEIGHT+50,-1);
+ factorySpawnHeavy(g,now,'goblin',W*.78,BCB_SHOP_HEIGHT+110,1);
+ factorySpawnHeavy(g,now,'apple',W*.42,0,-1);
+}
+function startFactoryTransform(g,f,now){
+ if(f.phase!=='assault')return;
+ f.phase='transform';f.transformAt=now;
+ f.heroFrom={worldX:hero.x+mazeDot.scroll,y:streetY(hero),depth:streetDepth(hero)};
+ f.rebuildFeet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.63;
+ clearInputs();hero.phase=0;clearFactoryFire(g);f.notes=[];
 }
 function factoryTargets(g){
  const targets=spiders.map(s=>({kind:'spider',id:s.id}));
@@ -156,6 +152,7 @@ function factoryTargets(g){
 }
 function factoryTarget(g,n){
  if(n.kind==='hero')return {worldX:hero.x+mazeDot.scroll,y:streetY(hero),depth:streetDepth(hero)};
+ if(n.kind==='rebuild')return {worldX:mazeDot.scroll+W/2,y:fRebuildY(g.factory),depth:streetDepth(hero)};
  if(n.kind==='apple'){
   const v=gauntletAppleView(gameNow());if(!v)return null;
   const p=badAppleCenter(v);return {actor:g.apple,worldX:p.x+mazeDot.scroll,y:p.y,depth:v.depth};
@@ -176,7 +173,7 @@ function factoryKill(g,n,now){
 function factoryNewNote(f,now,target,delay=0){
  const origin=factoryDoorOrigin(f);
  return {...target,originX:origin.worldX,originY:origin.y,worldX:origin.worldX,y:origin.y,depth:streetScaleAt(0,false),
-  start:now+delay,duration:target.kind==='hero'?790:1100+Math.random()*650,type:1+Math.floor(Math.random()*4),angle:Math.random()*Math.PI*2,
+  start:now+delay,duration:target.kind==='hero'?790:target.kind==='rebuild'?1200+Math.random()*500:1100+Math.random()*650,type:1+Math.floor(Math.random()*4),angle:Math.random()*Math.PI*2,
   turns:1.3+Math.random()*1.3,spread:60+Math.random()*130};
 }
 function factoryAdvanceNotes(g,f,now){
@@ -193,7 +190,7 @@ function factoryAdvanceNotes(g,f,now){
   if(t<1)continue;
   f.notes.splice(i,1);
   if(n.kind==='hero'){life=Math.min(MAX_LIFE,life+1);whiteFlashUntil=now+165;updateLifeDisplay();}
-  else if(n.kind!=='decorative')factoryKill(g,n,now);
+  else if(n.kind!=='decorative'&&n.kind!=='rebuild')factoryKill(g,n,now);
  }
 }
 function factorySweep(g,f,dt,now){
@@ -215,52 +212,59 @@ function factorySweep(g,f,dt,now){
   }
  }
  factoryAdvanceNotes(g,f,now);
- gauntletScheduleFire(g,now);updateGauntletApple(g,dt,now);
  if(now-f.sweepAt>=FACTORY_SWEEP_MS&&!factoryTargets(g).length){
-  g.shots=[];robotBolts.length=0;mazeGoblinSmokeShots.length=0;
-  withBcbExtras(()=>{robotBolts.length=0;mazeGoblinSmokeShots.length=0});
-  gauntletClearFire(g);
-  f.phase='heal';f.healAt=now;f.notes=[];
-  // One impact per Joy point, even when GS dodged the onslaught.
-  for(let i=0;i<MAX_LIFE;i++)f.notes.push(factoryNewNote(f,now,{kind:'hero'},i*125));
+  clearFactoryFire(g);f.phase='rebuild';f.rebuildAt=now;f.notes=[];
+  hero.x=W/2;hero.y=f.rebuildFeet-streetOffset(hero);
+  for(let i=0;i<64;i++)f.notes.push(factoryNewNote(f,now,{kind:'rebuild'},(i%16)*45));
  }
 }
+function fRebuildY(f){return f.rebuildFeet-streetOffset(hero)*streetDepth(hero)}
 function updateMusicFactory(g,dt,now){
  if(g.phase!=='combat')return false;
- // Use the very same active full-assault timer as the Gauntlet victory.
- // The escalation and inactive/paused time never count toward the rescue.
- if(!g.factory&&g.wave===7&&(g.fullAssaultMs??0)>=FACTORY_AT_MS){
-  // Set aside the next unseen facade; never replace a building in view.
-  const shopIndex=Math.max(2,Math.floor((mazeDot.scroll+W-1)/BCB_SHOP_WIDTH)+1);
-  g.factory={phase:'queued',shopIndex};
- }
+ // Retire old mid-round factory saves; the new factory happens only at victory.
+ if(g.factory&&!g.factory.closing){delete g.factory;delete mazeWave.extra}
  const f=g.factory;if(!f||f.phase==='done')return false;
  if(f.phase==='queued'){
   if(bcbProtected()||mazeWave.sweepLoot||g.kiss)return false;
-  if(mazeDot.scroll>=factoryCenterScroll(f)-.5){
-   f.phase='flood';f.floodAt=now;f.nextSpawnAt=now;f.spawnSerial=0;f.doors=[];f.notes=[];
-   // The music factory, not Barbie, performs this rescue.
-   mazeDot.rescueUntil=0;mazeDot.rings=[];delete g.kissPrimedAt;delete g.autoUntil;
-   mazeWave.arrivals=[];mazeWave.doors=[];g.appleAt=null;
-  }else return false;
+  if(!f.approachCleared){retireFactoryApproach(g,f);f.approachCleared=true}
+  if(mazeDot.scroll<factoryCenterScroll(f)-.5)return true;
+  startFactoryAssault(g,f,now);
  }
- // Suppress routine replacement during the set piece; the flood is explicit.
  factoryKeepCastVisible(g);mazeDot.rescueUntil=0;mazeDot.rings=[];
  robotRespawnAt=goblinRespawnAt=0;g.appleAt=null;
- if(f.phase==='flood')factoryFlood(g,f,dt,now);
- else if(f.phase==='sweep')factorySweep(g,f,dt,now);
- else if(f.phase==='heal'){
+ if(f.phase==='assault'){
+  updateGauntletApple(g,dt,now);
+ }else if(f.phase==='transform'){
+  if(now-f.transformAt>=FACTORY_TRANSFORM_MS){f.phase='sweep';f.sweepAt=now;f.nextNoteAt=now;f.notes=[]}
+ }else if(f.phase==='sweep')factorySweep(g,f,dt,now);
+ else if(f.phase==='rebuild'){
+  hero.x=W/2;hero.y=f.rebuildFeet-streetOffset(hero);
   factoryAdvanceNotes(g,f,now);
-  if(!f.notes.length){
+  if(now-f.rebuildAt>=FACTORY_REBUILD_MS&&!f.notes.length){
    restoreBonusJoy();hurtUntil=0;nextDamageAt=now+1000;whiteFlashUntil=now+170;
-   f.phase='done';f.completedAt=now;f.extraPairs=[];g.refillAt=now+1500;g.nextAttackAt=now+1500;g.fullAssaultLastAt=now;
-   saveRunProgress(true);
+   f.phase='done';f.completedAt=now;f.extraPairs=[];startGauntletWalkout(g,now);saveRunProgress(true);
   }
  }
  return true;
 }
 function drawMusicFactoryNotes(now){
- const f=factoryState();if(!f||!['sweep','heal'].includes(f.phase))return;
+ const f=factoryState();if(!f||!['transform','sweep','rebuild'].includes(f.phase))return;
+ if(f.phase==='transform'){
+  const age=now-f.transformAt,t=recordClamp(age/FACTORY_TRANSFORM_MS,0,1),p=recordEase(recordClamp((t-.2)/.8,0,1)),origin=factoryDoorOrigin(f);
+  const x=f.heroFrom.worldX+(origin.worldX-f.heroFrom.worldX)*p-mazeDot.scroll,y=f.heroFrom.y+(origin.y-f.heroFrom.y)*p;
+  const sprite=noteSprites[3],height=(78+52*Math.sin(Math.PI*t))*f.heroFrom.depth*(1-.5*p);
+  ctx.save();ctx.translate(x,y);ctx.rotate(Math.sin(t*10)*.24);ctx.shadowColor='#fff2a0';ctx.shadowBlur=36;
+  if(sprite?.naturalWidth){const w=height*sprite.naturalWidth/sprite.naturalHeight;ctx.drawImage(sprite,-w/2,-height/2,w,height)}
+  else{ctx.font='bold '+height+'px serif';ctx.fillStyle='#fff6aa';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('♪',0,0)}
+  ctx.restore();return;
+ }
+ if(f.phase==='rebuild'){
+  const t=recordClamp((now-f.rebuildAt)/FACTORY_REBUILD_MS,0,1),x=W/2,y=fRebuildY(f);
+  ctx.save();ctx.globalAlpha=Math.min(1,t*1.5);ctx.translate(x,y);
+  const glow=ctx.createRadialGradient(0,0,0,0,0,100*(1-.5*t));glow.addColorStop(0,'#fffde5');glow.addColorStop(.3,'#ffdb6699');glow.addColorStop(1,'#ffda0000');
+  ctx.fillStyle=glow;ctx.fillRect(-110,-110,220,220);ctx.restore();
+  if(t>.58){ctx.save();ctx.globalAlpha=recordClamp((t-.58)/.42,0,1);const feet=streetFeet(hero),k=streetDepth(hero);ctx.translate(hero.x,feet);ctx.scale(k,k);ctx.translate(-hero.x,-feet);drawHero();ctx.restore()}
+ }
  if(f.phase==='sweep'){
   const elapsed=now-f.sweepAt;
   // Localized, overlapping golden-white ignition flashes at the actual door.

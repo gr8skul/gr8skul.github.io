@@ -213,7 +213,7 @@ function updateRobot(dt,now){
     else{
     if(typeof gauntletFired==='function')gauntletFired('robot',now);
     robot.shotDelayBase=isYouBoughtRobot(robot)?youboughtBossShotDelay(robot):ROBOT_SHOT_DELAY_MS+Math.random()*500;
-    robot.nextShot=now+(isYouBoughtRobot(robot)?robot.shotDelayBase:robotShotInterval(robot.shotDelayBase));
+    robot.nextShot=now+(typeof factoryInvincible==='function'&&factoryInvincible()?650:isYouBoughtRobot(robot)?robot.shotDelayBase:robotShotInterval(robot.shotDelayBase));
     }
    }
  }

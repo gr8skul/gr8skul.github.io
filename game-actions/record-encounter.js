@@ -40,13 +40,15 @@ function recordSecond(r=recordState()){return r?.chapter===2}
 function recordOneRoundActive(r=recordState()){return !!r&&!recordSecond(r)&&['webIntro','webTarget','webHit','wave','help','defense','guardianWin'].includes(r.phase)}
 function migrateRecordOne(r){
  if(!recordOneRoundActive(r))return;
- // Retire the old suspended boss without scoring, including saved rounds.
- for(let i=spiders.length-1;i>=0;i--)if(spiders[i].recordSuspended)spiders.splice(i,1);
- delete r.hangingId;delete mazeWave.sweepLoot;
+ // Only the short opening guardian belongs in chapter one.
+ for(let i=spiders.length-1;i>=0;i--)if(spiders[i].recordSuspended&&!spiders[i].recordIntroOnly)spiders.splice(i,1);
+ if(!spiders.some(s=>s.id===r.hangingId))delete r.hangingId;
+ delete mazeWave.sweepLoot;
 }
 // During chapter two Barbie watches from the wall-side edge of the sidewalk.
 function recordObserverActive(r=recordState()){return !!r&&['webIntro','webTarget','webHit','wave','guardianWin'].includes(r.phase)}
 function recordTwoObserverActive(r=recordState()){return recordSecond(r)&&recordObserverActive(r)}
+function recordTwoLiveLimit(r){return r?.kissBoost?32:RECORD_TWO_LIVE_LIMIT}
 function recordTwoAutoBoost(){const r=recordState();return recordSecond(r)&&r.phase==='wave'&&!!r.kissBoost}
 function recordTwoFlowDelay(r,ms){return ms/(r.kissBoost?RECORD_TWO_FLOW_MULTIPLIER:1)}
 function recordTwoFrozenNow(r,now){return r.kiss?.startedAt??now}
@@ -137,7 +139,7 @@ function startRecordWave(r,now,carryOver=0){
   r.waveStartedAt??=now;
   const floor=recordTwoPressureTarget(ensureRecordHangingSpider(r));
   // Grow one step per door, never add the full target on top of survivors.
-  r.wave=Math.min(RECORD_TWO_LIVE_LIMIT,Math.max((r.wave||0)+1,floor));
+  r.wave=Math.min(recordTwoLiveLimit(r),Math.max((r.wave||0)+(r.kissBoost?6:1),floor));
   r.healthFloor=floor;r.sharedWaveRules=true;r.boundedWaves=true;
   delete r.healthDoorActive;delete r.retreatWavePending;
   r.guardianCycle??={phase:'ascending',at:now};
@@ -211,7 +213,7 @@ function startRecordWebIntro(r,now){
 }
 function recordSaxGroundFeet(){return BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.10}
 function recordSaxWorld(r){return r.saxWorld??r.doorWorld+98}
-function recordHangingWorld(r){return recordSaxWorld(r)}
+function recordHangingWorld(r){return recordSecond(r)?recordSaxWorld(r):r.midWorld}
 function recordSaxSize(){return 156*streetScaleAt(.10,false)}
 function recordSaxRaisedFeet(){return recordSaxGroundFeet()-recordSaxSize()*.25}
 function recordSaxSuspendedFeet(now,r){
@@ -286,8 +288,23 @@ function ensureRecordHangingSpider(r){
 }
 function updateRecordWebIntro(r,now){
  if(!recordSecond(r)){
-  if(r.phase==='webIntro'&&now-r.webAt<RECORD_ONE_CAPTURE_MS)return;
-  r.saxCaptured=true;startRecordWave(r,now);return;
+  let s=spiders.find(a=>a.recordIntroOnly&&a.id===r.hangingId);
+  if(!s){s={id:nextSpiderId++,recordSpider:true,recordSuspended:true,recordIntroOnly:true,x:recordHangingWorld(r)-mazeDot.scroll,y:-90,hp:1,radius:39.375,flashUntil:0,phase:0};spiders.push(s);r.hangingId=s.id}
+  s.x=recordHangingWorld(r)-mazeDot.scroll;s.phase=now/95;
+  const target=BCB_SHOP_HEIGHT-87;
+  if(r.phase==='webIntro'){
+   const t=recordEase(recordClamp((now-r.webAt)/RECORD_HANG_DESCENT_MS,0,1));
+   s.y=-90+(target+90)*t;
+   if(t>=1){r.phase='webTarget';r.targetAt=now}
+  }else if(r.phase==='webTarget'){
+   s.y=target;r.targetAt??=now;
+   if(now-r.targetAt>=5000){r.phase='webHit';r.hangingHitAt=now;s.recordWithdrawn=true}
+  }else{
+   const t=recordEase(recordClamp((now-r.hangingHitAt)/RECORD_HANG_DESCENT_MS,0,1));
+   s.y=target+(-100-target)*t;
+   if(t>=1){spiders=spiders.filter(a=>a!==s);delete r.hangingId;startRecordWave(r,now)}
+  }
+  return;
  }
  const age=now-r.webAt,targetY=recordHangTargetY(now,r);
  if(r.phase==='webIntro'){
@@ -441,15 +458,22 @@ function updateRecordTwoPressure(r,now,guardian){
 }
 function updateRecordTwoWave(r,now,guardian){
  updateRecordTwoPressure(r,now,guardian);
- // An already-open batch is finite, and still cannot exceed the live cap.
- if(r.spawned<r.wave&&now>=r.nextSpawnAt&&recordGroundCount()<RECORD_TWO_LIVE_LIMIT){
-  spawnRecordSpider(r,now);r.nextSpawnAt=now+recordTwoFlowDelay(r,RECORD_TWO_SPAWN_MS);
+ const limit=recordTwoLiveLimit(r);
+ // Once the sixteenth-note boost begins, sustain a genuine swarm.
+ if(r.kissBoost){
+  r.wave=limit;
+  if(r.spawned>=r.wave&&recordGroundCount()<limit){r.spawned=recordGroundCount();r.doorStart=now-RECORD_JIGGLE_MS-RECORD_OPEN_MS;r.nextSpawnAt=now}
+ }
+ if(r.spawned<r.wave&&now>=r.nextSpawnAt&&recordGroundCount()<limit){
+  const count=Math.min(r.kissBoost?4:1,r.wave-r.spawned,limit-recordGroundCount());
+  for(let i=0;i<count;i++)spawnRecordSpider(r,now);
+  r.nextSpawnAt=now+recordTwoFlowDelay(r,RECORD_TWO_SPAWN_MS);
   r.nextBatchAt=Math.max(r.nextBatchAt||0,now+recordTwoFlowDelay(r,RECORD_TWO_BATCH_GAP_MS));
  }
  if(r.spawned<r.wave)return;
  const live=recordGroundCount(),readyAt=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS;
  // Never open another door when there is no room for another spider.
- if(live>=RECORD_TWO_LIVE_LIMIT)return;
+ if(live>=limit)return;
  if(live===0)r.nextWaveAt??=now+recordTwoFlowDelay(r,RECORD_TWO_BATCH_GAP_MS);
  else delete r.nextWaveAt;
  r.pressureAt=Math.max(r.pressureAt??Math.max(now,readyAt)+recordTwoFlowDelay(r,RECORD_TWO_IDLE_PRESSURE_MS),readyAt+recordTwoFlowDelay(r,RECORD_TWO_IDLE_PRESSURE_MS));
@@ -463,6 +487,10 @@ function recordTwoVulnerable(r,now){
 }
 function recordSpiderNoteDamage(s,base,now){
  const r=recordState();
+ if(s?.recordIntroOnly&&r&&!recordSecond(r)){
+  if(r.phase==='webTarget'){r.phase='webHit';r.hangingHitAt=now;s.flashUntil=now+250;s.recordWithdrawn=true}
+  return 0;
+ }
  if(!s?.recordSuspended||!recordSecond(r)||s.id!==r.hangingId)return base;
  if(r.phase==='webTarget')return base; // same opening trigger as chapter one
  if(!recordTwoVulnerable(r,now))return 0;
@@ -737,7 +765,7 @@ function resizeRecordEncounter(ratio){
  const delta=b.scroll-oldScroll;
  b.x=b.worldX-b.scroll;hero.x=recordClamp(heroWorld-b.scroll,27,W-27);
  if(recordRescueActive())positionRecordRescueBarbie(r,gameNow());
- for(const s of spiders){s.x=s.recordSuspended&&recordSecond(r)?recordHangingWorld(r)-b.scroll:s.x-delta;if(!s.recordIngress&&!s.recordSuspended)recordClampSpider(s)}
+ for(const s of spiders){s.x=s.recordSuspended?recordHangingWorld(r)-b.scroll:s.x-delta;if(!s.recordIngress&&!s.recordSuspended)recordClampSpider(s)}
  for(const note of notes)for(const key of ['x','startX','targetX'])if(Number.isFinite(note[key]))note[key]-=delta;
  if(typeof pointAwards!=='undefined')for(const award of pointAwards)award.x-=delta;
  return true;
@@ -800,7 +828,7 @@ function syncRecordHelp(now){
 
 // Saxophone sprite sheet, two playing poses, startled pose and wrapped pose.
 function recordSaxView(now){
- const r=recordState();if(!r)return null;
+ const r=recordState();if(!recordSecond(r))return null;
  const x=recordSaxWorld(r)-mazeDot.scroll,ground=recordSaxGroundFeet();
  const depth=streetScaleAt(.10,false),size=recordSaxSize();
  if(x<-size||x>W+size)return null;
@@ -884,7 +912,7 @@ function drawRecordSaxophone(a,now){
 function drawRecordWebAndHanging(now){
  const a=recordSaxView(now);
  if(a)drawRecordSaxSilk(a,now);
- const r=recordState();if(!recordSecond(r)||r.phase==='done')return;
+ const r=recordState();if(!r||r.phase==='done')return;
  const s=spiders.find(a=>a.recordSuspended&&a.id===r.hangingId);
  if(!s)return;
  const depth=streetDepth(s),x=s.x,y=streetY(s),h=76*MAZE_SPIDER_SCALE*depth,w=114*MAZE_SPIDER_SCALE*depth;
@@ -912,7 +940,7 @@ function drawRecordWebAndHanging(now){
  if(!flashing&&Math.floor(now/155)%4===3)ctx.scale(-1,1);
  ctx.drawImage(art,-w/2,-h/2,w,h);
  ctx.restore();
- if(['webTarget','webHit','wave'].includes(r.phase)&&!s.recordWithdrawn){
+ if(recordSecond(r)&&['webTarget','webHit','wave'].includes(r.phase)&&!s.recordWithdrawn){
   const max=s.guardianMaxHits||recordGuardianMax(r);
   drawEnemyHealthBar(x,Math.max(5,y-h/2-12),s.hp/max,76,'#ff9b62');
  }

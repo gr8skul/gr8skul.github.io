@@ -52,6 +52,7 @@ function selectBcbHomingEnemy(point){
  return selected;
 }
 function applySpiderNoteDamage(s,n,now){
+ if(typeof factoryInvincible==='function'&&factoryInvincible())return;
  const damage=typeof recordSpiderNoteDamage==='function'?recordSpiderNoteDamage(s,n.spiderDamage,now):n.spiderDamage;
  if(!(damage>0))return; // An expired guardian window cannot take another hit.
  s.hp=Math.max(0,s.hp-damage);if(s.hp<1e-6)s.hp=0;
@@ -72,6 +73,7 @@ function advanceBcbHomingNote(n,dt,now){
  }
  // The lock changes guidance, not damage or score. Only its selected enemy
  // is eligible for the impact; Barbie and intervening enemies are untouched.
+ if(typeof factoryInvincible==='function'&&factoryInvincible()){bcbHomingTargets.delete(n);return true}
  if(spider){
   applySpiderNoteDamage(actor,n,now);
  }else{
@@ -245,6 +247,7 @@ function updateAndDrawNotes(dt,now){
 }
 
 function noteHitsPair(n,startX,startY,now){
+   if(typeof factoryInvincible==='function'&&factoryInvincible())return !!((robot&&noteHitsActor(n,robot,arenaRobotRadius(robot),startX,startY))||(goblin&&noteHitsActor(n,goblin,43.5,startX,startY)));
    if(robot&&(!isYouBoughtRobot(robot)||n.type===0||n.type===1)&&noteHitsActor(n,robot,mazeActive?arenaRobotRadius(robot):60,startX,startY)){return applyRobotNoteDamage(n,now)}
    if(goblin&&!goblin.sumonsterGoblin&&noteHitsActor(n,goblin,mazeActive?43.5:58,startX,startY)){goblin.hits=Math.max(0,goblin.hits-n.goblinDamage);if(goblin.hits<1e-6)goblin.hits=0;showHeavyEnemyHitPose(goblin,now);if(goblin.hits<=0)boomGoblin(now);return true}
  return false;

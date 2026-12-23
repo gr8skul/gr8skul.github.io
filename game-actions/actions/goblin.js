@@ -158,6 +158,7 @@ function goblinMouth(){
  return{x:goblin.x+(hero.x<goblin.x?-4:4),y:goblin.y+Math.sin(goblin.phase)*GOBLIN_BOB-17};
 }
 function spawnGoblinEffects(now){
+ if(typeof factoryActive==='function'&&factoryActive())return;
  if(typeof gauntletSpawnsStopped==='function'&&gauntletSpawnsStopped())return;
  const x=goblin.x-43,y=goblin.y+42;
  if(mazeActive||!freePlay){spawnSpider(x,y);return}
