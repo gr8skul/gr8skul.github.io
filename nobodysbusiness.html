@@ -7,7 +7,7 @@
 
   <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qgNEzZS0cC4dPcUHeN5B+VAQmZSYAlwWwTm5KjPWmXY='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qRV5ToB4dvswr+e2CEtDTlOxjzoPyLBR5oPddRKNbiY='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
 <title>Signature Dispatch — Local Edition</title>
 
   
@@ -785,8 +785,8 @@
     <div class="brand"><div class="brand-name">SIGNATURE</div><div class="brand-section">DISPATCH · LOCAL EDITION</div></div>
     <h1>Your original Dispatch. On your Mac.</h1>
     <p>The complete October 27 Dispatch interface, with its own local encrypted database. The public page only distributes the program; record entry is available in the downloaded file, not here.</p>
-    <a class="primary local-download" href="nobodysbusiness.html?v=bridge25-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
-     <p class="small-muted">December 23 update: actual outstanding ticket actions and Note Station Bridge V2.5.</p>
+    <a class="primary local-download" href="nobodysbusiness.html?v=bridge26-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
+     <p class="small-muted">December 23 update: actual outstanding ticket actions and Note Station Bridge V2.6.</p>
     <ol>
       <li>Save the HTML file in an approved local folder, outside cloud-synced folders.</li>
       <li>Open the downloaded file with Chrome on your Mac.</li>
@@ -8166,15 +8166,15 @@ await showWorkOrders();
 // already authorized Note Station window, and only handles messages from its opener.
 function dispatchNoteStationBookmark(){
  "use strict";
- if(window.__personalDispatchBridge){if(window.__personalDispatchBridge.version==="2.5"){window.__personalDispatchBridge.show();return}alert("An older Dispatch bridge is still loaded in this tab. Close this Note Station tab, reconnect from Dispatch, then activate the new V2.5 bookmark.");return}
+ if(window.__personalDispatchBridge){if(window.__personalDispatchBridge.version==="2.6"){window.__personalDispatchBridge.show();return}alert("An older Dispatch bridge is still loaded in this tab. Close this Note Station tab, reconnect from Dispatch, then activate the new V2.6 bookmark.");return}
  const sender=window.opener;
  if(!sender){alert("Open Note Station using Dispatch's Connect button, then run this bookmark on that tab.");return}
  const protocol="personal-dispatch-note-v1";
- let nonce=null, notebookRows=[], confirmedRoot=null, pending=null, pickerCleanups=[], running=false, waitingForEditor=false, noteCalibration=null, notePickCleanups=[];
+ let nonce=null, notebookRows=[], confirmedRoot=null, pending=null, pickerCleanups=[], running=false, waitingForEditor=false;
  const panel=document.createElement("div");
  panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Dispatch Note Station connection");
  Object.assign(panel.style,{position:"fixed",bottom:"20px",right:"20px",zIndex:"2147483647",width:"355px",maxWidth:"90vw",maxHeight:"75vh",overflow:"auto",background:"#fff",color:"#24292d",border:"1px solid #9dabaf",borderRadius:"9px",padding:"15px",boxShadow:"0 7px 30px #0004",font:"14px -apple-system,Arial,sans-serif"});
- const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station · V2.5";
+ const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station · V2.6";
  const msg=document.createElement("p");msg.style.lineHeight="1.5";
  const choices=document.createElement("div");
  const controls=document.createElement("div");controls.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px";
@@ -8183,7 +8183,7 @@ function dispatchNoteStationBookmark(){
  function show(){panel.style.display="block"}
  function hide(){panel.style.display="none"}
  panel.append(heading,msg,choices,controls);document.body.append(panel);
- const bridge={show,version:"2.5"};window.__personalDispatchBridge=bridge;
+ const bridge={show,version:"2.6"};window.__personalDispatchBridge=bridge;
  function report(type,extra={}){if(nonce)sender.postMessage({protocol,nonce,type,...extra},"*")}
  function list(){report("notebooks",{notebooks:notebookRows.map((r,i)=>({id:String(i),name:r.name}))})}
  function docs(root=document){const out=[root];for(const f of root.querySelectorAll("iframe"))try{if(f.contentDocument)out.push(...docs(f.contentDocument))}catch(_){}return out}
@@ -8406,161 +8406,8 @@ function dispatchNoteStationBookmark(){
    await waitForRender(250);
   }
  }
- // Find the actual note-list title (left of the editor), not an editor element,
- // notebook label, toolbar button, or arbitrary text. Match homologous sibling rows.
- function listTitleCandidates(value,anchor){
-  const out=[];
-  for(const d of docs())for(const el of d.querySelectorAll("span,div,label,h1,h2,h3,h4,a,strong,b,p,td,li")){
-   if(!visible(el)||panel.contains(el)||el.isContentEditable||normalized(text(el))!==normalized(value))continue;
-   if([...el.children].some(c=>normalized(text(c))===normalized(value)))continue;
-   const r=globalRect(el);
-   if(r.x<0||r.x>anchor.x-45||r.x+r.width>anchor.x+10||r.y<anchor.y-100||r.height>80)continue;
-   out.push(el);
-  }
-  return out;
- }
- function titlePath(row,label){
-  const path=[];for(let el=label;el&&el!==row;el=el.parentElement){
-   if(!el.parentElement)return null;path.unshift([...el.parentElement.children].indexOf(el));
-  }
-  return path;
- }
- function labelAt(row,path,tag){
-  let el=row;for(const i of path){el=el?.children[i];if(!el)return null}
-  if(el.tagName!==tag||!visible(el)||panel.contains(el)||el.isContentEditable||el.closest('button,input,textarea,select'))return null;
-  const roleButton=el.closest('[role=button]');if(roleButton&&roleButton!==row&&row.contains(roleButton))return null;
-  const label=normalized(text(el));return label&&label.length<=300&&!/\n/.test(text(el))?el:null;
- }
- function comparableNoteRows(row,label,anchor){
-  let node=row;
-  for(let depth=0;node&&depth<9&&node.tagName!=="BODY";depth++,node=node.parentElement){
-   const parent=node.parentElement,r=globalRect(node);
-   if(!parent||r.width<105||r.height<25||r.height>240||r.x+r.width>anchor.x+12||node.matches("a,button,input,textarea,select"))continue;
-   const path=titlePath(node,label);if(!path||!path.length)continue;
-   const rows=[];
-   for(const child of parent.children){
-    const q=globalRect(child);
-    if(child.tagName!==node.tagName||!visible(child)||panel.contains(child)||q.height<25||q.height>240||
-      q.x+q.width>anchor.x+12||Math.abs(q.x-r.x)>18||Math.abs(q.width-r.width)>Math.max(24,r.width*.22))continue;
-    const leaf=labelAt(child,path,label.tagName);if(leaf)rows.push({node:child,leaf});
-   }
-   if(rows.length>=2&&rows.length<=200&&rows.some(x=>x.node===node&&x.leaf===label))return {node,parent,rows,path,tag:label.tagName};
-  }
-  return null;
- }
- // Learn the note-list row and title structure from two real title clicks.
- function clearNotePicker(){for(const done of notePickCleanups)done();notePickCleanups=[]}
- function stableClasses(el){return [...(el?.classList||[])].filter(c=>!/selected|active|hover|focus|current|checked|highlight/i.test(c))}
- function calibratedLeaf(row,c,anchor){
-  const hits=[];
-  for(const {path,tag} of c.paths){
-   let leaf=row;for(const i of path){leaf=leaf?.children[i];if(!leaf)break}
-   if(!leaf||leaf.tagName!==tag||!visible(leaf)||panel.contains(leaf)||leaf.isContentEditable)continue;
-   const r=globalRect(leaf),label=normalized(text(leaf));
-   if(label&&label.length<=300&&!/\n/.test(text(leaf))&&r.x<anchor.x-25&&r.x+r.width<=anchor.x+12)hits.push(leaf);
-  }
-  return hits.length&&new Set(hits.map(e=>normalized(text(e)))).size===1?hits[0]:null;
- }
- function calibratedRows(parent,c,anchor){
-  if(!parent?.isConnected||panel.contains(parent))return [];
-  const out=[];
-  for(const row of parent.children){
-   if(row.tagName!==c.rowTag||!visible(row)||panel.contains(row)||!c.rowClasses.every(k=>row.classList.contains(k)))continue;
-   const r=globalRect(row);
-   if(r.height<20||r.height>300||r.x+r.width>anchor.x+15||Math.abs(r.x-c.x)>65||Math.abs(r.width-c.width)>Math.max(65,c.width*.3))continue;
-   const leaf=calibratedLeaf(row,c,anchor);if(leaf)out.push({node:row,leaf});
-  }
-  return out;
- }
- function calibratedList(value,anchor,preferred=null){
-  const c=noteCalibration;if(!c)return null;
-  const match=p=>{
-   const rows=calibratedRows(p,c,anchor);if(rows.length<2||rows.length>200)return null;
-   const wanted=rows.filter(r=>normalized(text(r.leaf))===normalized(value));
-   const chosen=(preferred&&wanted.find(r=>r.node===preferred))||(wanted.length===1&&wanted[0]);
-   return chosen?{node:chosen.node,parent:p,rows,calibrated:true}:null;
-  };
-  let result=match(c.parent);if(result)return result;
-  if(!c.parentClasses.length||!c.rowClasses.length)return null;
-  const candidates=[];
-  for(const d of docs())for(const parent of d.querySelectorAll(c.parentTag.toLowerCase())){
-   if(!c.parentClasses.every(k=>parent.classList.contains(k)))continue;
-   result=match(parent);if(result)candidates.push(result);
-  }
-  if(candidates.length!==1)return null;
-  c.parent=candidates[0].parent;return candidates[0];
- }
- function clickLabel(target,expected,anchor){
-  for(let node=target,n=0;node&&n<6&&node.tagName!=="BODY";n++,node=node.parentElement){
-   if(!visible(node)||panel.contains(node)||node.isContentEditable)continue;
-   const r=globalRect(node),t=normalized(text(node));
-   if(!t||t.length>300||/\n/.test(text(node))||r.x>anchor.x-25||r.x+r.width>anchor.x+12||r.height>80)continue;
-   if(!expected||expected.includes(t))return node;
-  }
-  return null;
- }
- function learnNoteRows(first,second,anchor){
-  for(let a=first,depth=0;a&&depth<10&&a.tagName!=="BODY";a=a.parentElement,depth++){
-   const parent=a.parentElement;if(!parent?.isConnected)continue;
-   for(let b=second,n=0;b&&n<10&&b!==parent;b=b.parentElement,n++){
-    if(b===a||b.parentElement!==parent||b.tagName!==a.tagName)continue;
-    const r=globalRect(a),q=globalRect(b);
-    if(r.width<90||q.width<90||r.height<20||q.height<20||r.height>300||q.height>300||r.x+r.width>anchor.x+15||
-      q.x+q.width>anchor.x+15||Math.abs(q.x-r.x)>30||Math.abs(q.width-r.width)>Math.max(40,r.width*.25))continue;
-    const p1=titlePath(a,first),p2=titlePath(b,second);
-    if(!p1?.length||!p2?.length)continue;
-    const c={parent,parentTag:parent.tagName,parentClasses:stableClasses(parent),rowTag:a.tagName,rowClasses:stableClasses(a).filter(k=>stableClasses(b).includes(k)),x:r.x,width:r.width,paths:[{path:p1,tag:first.tagName},{path:p2,tag:second.tagName}]};
-    const rows=calibratedRows(parent,c,anchor);
-    if(rows.some(x=>x.node===a&&normalized(text(x.leaf))===normalized(text(first)))&&rows.some(x=>x.node===b&&normalized(text(x.leaf))===normalized(text(second))))return c;
-   }
-  }
-  return null;
- }
- function pickNoteList(){
-  if(running||pending?.stage!=="awaitingSave"){status("Calibrate after a new note has been populated and is waiting to save.");return}
-  clearPicker();clearNotePicker();choices.replaceChildren();
-  const work=pending,anchor=work.anchor;
-  if(!anchor){status("No new note editor is available for calibration. Verify the note manually.");return}
-  let first=null;
-  status("Calibration 1 of 2: click the title of the newly created note in the middle note list.");
-  for(const doc of docs()){
-   const handler=e=>{
-    if(panel.contains(e.target)||pending!==work)return;
-    if(!first){
-     first=clickLabel(e.target,[normalized(work.title),"Untitled Note"],anchor);
-     if(!first){status("Click the newly created note TITLE in the middle list, not the editor.");return}
-     status("Calibration 2 of 2: click the title of a DIFFERENT nearby note in the same list.");return;
-    }
-    const second=clickLabel(e.target,null,anchor);
-    if(!second||second===first||[normalized(work.title),"Untitled Note",normalized(text(first))].includes(normalized(text(second)))){status("Click the title of a different nearby note in the middle list.");return}
-    let c=first.isConnected?learnNoteRows(first,second,anchor):null;
-    if(!c&&!first.isConnected){
-     const candidates=[...listTitleCandidates(work.title,anchor),...listTitleCandidates("Untitled Note",anchor)].map(label=>learnNoteRows(label,second,anchor)).filter(Boolean);
-     if(candidates.length===1)c=candidates[0];
-    }
-    const otherTitle=normalized(text(second));
-    clearNotePicker();
-    if(!c){status("Could not identify matching note rows. Reopen the new note, verify its contents and click Confirm saved; you may try calibration again on the next transfer.");return}
-    noteCalibration=c;
-    // Allow the real user click to select the other note before verification.
-    running=true;
-    setTimeout(async()=>{
-     try{await verifyAfterSwitch(work,anchor,otherTitle)}
-     catch(err){if(pending===work){status(err.message);report("attention",{request:work.request,message:err.message})}}
-     finally{running=false}
-    },0);
-   };
-   doc.addEventListener("click",handler,true);notePickCleanups.push(()=>doc.removeEventListener("click",handler,true));
-  }
- }
- function identifyNoteList(value,anchor){
-  const calibrated=calibratedList(value,anchor);if(calibrated)return calibrated;
-  const choices=[];
-  for(const label of listTitleCandidates(value,anchor)){
-   const list=comparableNoteRows(label,label,anchor);if(list&&!choices.some(x=>x.node===list.node))choices.push(list);
-  }
-  return choices.length===1?choices[0]:null;
- }
+ // The user verified that switching notebooks commits an edited note. Reuse
+ // the approved notebook list and existing click path; never guess another note.
  function editorTitleMatches(value,anchor){
   const title=noteTitleCandidate(value);
   if(!title)return false;
@@ -8579,54 +8426,69 @@ function dispatchNoteStationBookmark(){
   }
   return false;
  }
- async function waitUntil(work,test,timeout=12000){
-  const deadline=Date.now()+timeout;
-  do{if(pending!==work)return false;if(test())return true;await waitForRender(250)}while(Date.now()<deadline);
+ function liveNotebook(name){
+  const saved=notebookRows.find(r=>r.name===name);if(!saved)return null;
+  try{return resolveNotebook(saved)}catch(_){return null}
+ }
+ function clickNotebook(row){
+  const target=row?.node?.querySelector('[role=treeitem],.x-tree-node-anchor,a')||row?.node;
+  if(!target?.isConnected)return false;
+  target.click();return true;
+ }
+ function selectedNotebook(name,anchor){
+  const row=liveNotebook(name);
+  if(!row)return false;
+  const selector='[aria-selected=true],.x-tree-selected,.x-tree-node-selected,.x-grid3-row-selected,.x-view-selected,.selected';
+  if(row.node.matches(selector)||row.node.querySelector(selector))return true;
+  // The main-pane notebook heading is also how the existing create path
+  // checks whether a notebook was selected. The list may be empty.
+  return notebookInEditor(name,anchor)||notebookInEditor(name);
+ }
+ async function waitForSwitch(work,test,timeout=15000){
+  const began=Date.now(),deadline=began+timeout;
+  do{
+   if(pending!==work)return false;
+   if(test())return true;
+   if(!work.focusAttempted&&document.visibilityState==="hidden"&&Date.now()-began>=5000){work.focusAttempted=true;try{window.focus()}catch(_){}}
+   await waitForRender(250);
+  }while(Date.now()<deadline);
   return pending===work&&!!test();
  }
- function finishSaved(work,verified){
+ function finishSave(work,verified,manual=false){
   if(pending!==work)return;
-  clearNotePicker();pending=null;
-  report("filled",{request:work.request,notebook:work.name,saved:verified});
-  status(verified?"Note was reopened after switching away. Title and body were verified.":"You confirmed the note was saved.");
+  pending=null;
+  report("filled",{request:work.request,notebook:work.name,saved:verified||manual,saveTriggered:true});
+  status(manual?"You confirmed the populated note saved.":verified?"Notebook switched to trigger saving; returned and verified the title and body.":"Notebook switch confirmed. Note Station's normal save was triggered. Verify persistence on your first test.");
   if(work.focusAttempted)try{sender.focus()}catch(_){}
  }
- async function saveBySwitchingNote(work,anchor,originalList){
-  status("Text entered. Selecting another note to trigger Note Station's normal save…");
-  let list=originalList;
-  // Prefer the captured blank row if it is still the same row. Otherwise locate the
-  // new title freshly. Never click a guessed note-list element.
-  if(list?.calibrated){
-   list=calibratedList(work.title,anchor,list.node)||calibratedList("Untitled Note",anchor,list.node);
-  }else if(list&&list.node.isConnected&&list.parent.isConnected){
-   const label=labelAt(list.node,list.path,list.tag);
-   list=label&&["Untitled Note",normalized(work.title)].includes(normalized(text(label)))?comparableNoteRows(list.node,label,anchor):null;
-  }else list=null;
-  if(!list)list=identifyNoteList(work.title,anchor);
-  if(!list)throw Error("Text is entered. In Note Station click Calibrate note list once, then click the new note title and a different nearby note title. Or save manually and Confirm saved.");
-  const other=list.rows.find(r=>r.node!==list.node&&normalized(text(r.leaf))!==normalized(work.title)&&normalized(text(r.leaf))!=="Untitled Note");
-  if(!other||!editorTitleMatches(work.title,anchor)||!editorBodyMatches(work.body,anchor)||!notebookInEditor(work.name,anchor))throw Error("Text is entered. Click a different note to trigger saving, reopen the new note, then click Confirm saved.");
-  const otherTitle=normalized(text(other.leaf));
-  // This is a selection click only. No existing note is edited.
-  other.node.click();
-  await verifyAfterSwitch(work,anchor,otherTitle);
- }
- async function verifyAfterSwitch(work,anchor,otherTitle){
-  const switched=await waitUntil(work,()=>editorTitleMatches(otherTitle,anchor)&&notebookInEditor(work.name,anchor));
-  if(!switched)throw Error("Text is entered, but the note switch could not be confirmed. Select another note, reopen the new note, then click Confirm saved.");
-  status("Save triggered. Reopening the new note to verify the title and body…");
-  // The edited note may have moved in the list or acquired a new DOM node.
-  let reopened=null;
-  const located=await waitUntil(work,()=>{reopened=identifyNoteList(work.title,anchor);return !!reopened},8000);
-  if(!located||!reopened?.node.isConnected)throw Error("The note switch was confirmed, but the new note could not be uniquely found for verification. Reopen it yourself and click Confirm saved after checking both fields.");
-  reopened.node.click();
-  const verified=await waitUntil(work,()=>editorTitleMatches(work.title,anchor)&&editorBodyMatches(work.body,anchor)&&notebookInEditor(work.name,anchor));
-  if(!verified)throw Error("Note Station switched notes, but the reopened text could not be verified. Check whether the title and body saved, then click Confirm saved. Do not create another note.");
-  finishSaved(work,true);
+ async function saveByNotebookSwitch(work,anchor){
+  status("Text entered. Switching notebooks to trigger Note Station's normal save…");
+  const ready=await waitForSwitch(work,()=>editorTitleMatches(work.title,anchor)&&notebookInEditor(work.name,anchor),5000);
+  if(!ready)throw Error("Text entered, but the source note could not be verified before switching. Switch notebooks manually, reopen the new note, then click Confirm saved.");
+  const index=notebookRows.findIndex(r=>r.name===work.name);
+  const candidates=notebookRows.map((r,i)=>({name:r.name,distance:Math.abs(i-index)})).filter(r=>r.name!==work.name).sort((a,b)=>a.distance-b.distance);
+  let alternate=null;
+  for(const candidate of candidates){const row=liveNotebook(candidate.name);if(row){alternate=row;break}}
+  if(!alternate)throw Error("Text entered. No other approved notebook is available for the save switch. Switch notebooks manually, verify the new note, then click Confirm saved.");
+  const alternativeName=alternate.name;
+  if(!clickNotebook(alternate))throw Error("Text entered, but the alternate notebook changed. Switch notebooks manually, verify the new note, then click Confirm saved.");
+  const left=await waitForSwitch(work,()=>selectedNotebook(alternativeName,anchor)&&(!editorTitleMatches(work.title,anchor)||!notebookInEditor(work.name,anchor)));
+  if(!left)throw Error("Text entered, but the notebook switch could not be confirmed. Switch notebooks manually, reopen the note, then click Confirm saved. Do not create another note.");
+  // The switch itself is the confirmed save-trigger action. Returning is
+  // convenient but must not cause another edit or another note to be created.
+  await pause(900);
+  if(pending!==work)return;
+  const original=liveNotebook(work.name);
+  let verified=false;
+  if(original&&clickNotebook(original)){
+   const returned=await waitForSwitch(work,()=>selectedNotebook(work.name,anchor)&&!selectedNotebook(alternativeName,anchor),10000);
+   if(returned)verified=editorTitleMatches(work.title,anchor)&&editorBodyMatches(work.body,anchor)&&notebookInEditor(work.name,anchor);
+  }
+  finishSave(work,verified);
  }
  async function fill(manual=false){
   if(!pending||running)return;
-  if(pending.stage==="awaitingSave"){status("Text already entered. Select another note, reopen the new note, then click Confirm saved once verified.");return}
+  if(pending.stage==="awaitingSave"){status("Text is already entered. Switch notebooks, reopen the new note, and click Confirm saved.");return}
   clearPicker();choices.replaceChildren();
   const work=pending;running=true;waitingForEditor=true;
   try{
@@ -8635,7 +8497,6 @@ function dispatchNoteStationBookmark(){
    waitingForEditor=false;
    let {title,anchor,body,focusAttempted}=ready;
    if(pending!==work||!title.isConnected||normalized(fieldValue(title))!=="Untitled Note"||!notebookInEditor(work.name,anchor))throw Error("The selected blank note changed before entry. No information was entered.");
-   const originalList=identifyNoteList("Untitled Note",anchor);
    if(!title.matches("input,textarea")&&!title.isContentEditable){
     const original=title;title.click();
     for(let i=0;i<7;i++){
@@ -8656,8 +8517,8 @@ function dispatchNoteStationBookmark(){
    if(!body||normalized(fieldValue(body))||!notebookInEditor(work.name,anchor))throw Error("The title may have been filled, but the selected blank body changed. Review this note manually.");
    if(!writeField(body,work.body))throw Error("The body could not be verified after entry. Review this note manually.");
    body.blur();
-   work.stage="awaitingSave";work.focusAttempted=focusAttempted;work.anchor=anchor;
-   await saveBySwitchingNote(work,anchor,originalList);
+   work.stage="awaitingSave";work.focusAttempted=focusAttempted;
+   await saveByNotebookSwitch(work,anchor);
   }catch(err){if(pending===work){status(err.message+" No further automatic edits will be attempted. Review the selected note.");report("attention",{request:work.request,message:err.message+" Review the selected note before retrying."})}}
   finally{waitingForEditor=false;running=false}
  }
@@ -8687,12 +8548,12 @@ function dispatchNoteStationBookmark(){
    await fill(false);
   }catch(err){if(pending===request){status("Could not create automatically. Review the selected notebook before creating or filling a blank note.");report("attention",{request:work.request,message:"Review Note Station before retrying."})}}
  }
- controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",()=>fill(true)),button("Calibrate note list",pickNoteList),button("Confirm saved",()=>{if(running||pending?.stage!=="awaitingSave")return;if(confirm("Have you reopened the newly created note and verified its title and body are saved?")){clearNotePicker();finishSaved(pending,false)}}),button("Cancel transfer",()=>{if(running&&!waitingForEditor)return;clearNotePicker();pending=null;status("Transfer cancelled. Review any note already created; cancelling does not undo it.");report("cancelled")}),button("Hide",hide));
- status("Bridge version 2.5 · Waiting for the local Dispatch tab.");
+ controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",()=>fill(true)),button("Confirm saved",()=>{if(running||pending?.stage!=="awaitingSave")return;if(confirm("Did you switch notebooks, reopen the new note, and verify the title and body are saved?"))finishSave(pending,false,true)}),button("Cancel transfer",()=>{if(running&&!waitingForEditor)return;pending=null;status("Transfer cancelled. Review any note already created; cancelling does not undo it.");report("cancelled")}),button("Hide",hide));
+ status("Bridge version 2.6 · Waiting for the local Dispatch tab.");
  window.addEventListener("message",evt=>{
   const m=evt.data;
   if(evt.source!==sender||!m||m.protocol!==protocol||evt.origin!=="null"&&evt.origin!=="file://")return;
-  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2.5 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
+  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2.6 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
   if(!nonce||m.nonce!==nonce)return;
   if(m.type==="refresh")refresh();
   if(m.type==="create")create(m);
@@ -8730,7 +8591,7 @@ window.addEventListener("message",evt=>{
  }
  if(m.type==="filled"&&dsPending===m.request){
   if(dsContext)dsCompletedTickets.add(dsContext.ticketId);dsPending=null;dsRefreshButtons();
-  dsStatus(m.saved===true?"Note reopened after switching away; title and body verified in Note Station.":"Title and body entered in Note Station. Review the note and confirm it has saved there.");return;
+  dsStatus(m.saved===true?"Note Station save confirmed.":m.saveTriggered===true?"Notebook switched to trigger saving. Verify persistence on your first test.":"Title and body entered in Note Station. Review the note and confirm it has saved there.");return;
  }
  if(m.type==="attention"&&dsPending===m.request){
   // Legacy V2.1 reports a preflight rejection as attention, though no note was attempted.
