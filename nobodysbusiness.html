@@ -7,7 +7,7 @@
 
   <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JrdU+vaGQpNZJSoVmzmO8s16BbCw4PmtFSDP39j5nfM='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KNwhIzS+IloOjeZSZCTmAuG+rjuxW2BUkF2AKMDlxZA='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
 <title>Signature Dispatch — Local Edition</title>
 
   
@@ -785,8 +785,8 @@
     <div class="brand"><div class="brand-name">SIGNATURE</div><div class="brand-section">DISPATCH · LOCAL EDITION</div></div>
     <h1>Your original Dispatch. On your Mac.</h1>
     <p>The complete October 27 Dispatch interface, with its own local encrypted database. The public page only distributes the program; record entry is available in the downloaded file, not here.</p>
-    <a class="primary local-download" href="nobodysbusiness.html?v=actions-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
-     <p class="small-muted">December 23 update: the Tickets Action column shows actual outstanding actions.</p>
+    <a class="primary local-download" href="nobodysbusiness.html?v=bridge22-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
+     <p class="small-muted">December 23 update: actual outstanding ticket actions and Note Station Bridge V2.2.</p>
     <ol>
       <li>Save the HTML file in an approved local folder, outside cloud-synced folders.</li>
       <li>Open the downloaded file with Chrome on your Mac.</li>
@@ -8166,7 +8166,7 @@ await showWorkOrders();
 // already authorized Note Station window, and only handles messages from its opener.
 function dispatchNoteStationBookmark(){
  "use strict";
- if(window.__personalDispatchBridge){window.__personalDispatchBridge.show();return}
+ if(window.__personalDispatchBridge){if(window.__personalDispatchBridge.version==="2.2"){window.__personalDispatchBridge.show();return}alert("An older Dispatch bridge is still loaded in this tab. Close this Note Station tab, reconnect from Dispatch, then activate the new V2.2 bookmark.");return}
  const sender=window.opener;
  if(!sender){alert("Open Note Station using Dispatch's Connect button, then run this bookmark on that tab.");return}
  const protocol="personal-dispatch-note-v1";
@@ -8174,7 +8174,7 @@ function dispatchNoteStationBookmark(){
  const panel=document.createElement("div");
  panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Dispatch Note Station connection");
  Object.assign(panel.style,{position:"fixed",bottom:"20px",right:"20px",zIndex:"2147483647",width:"355px",maxWidth:"90vw",maxHeight:"75vh",overflow:"auto",background:"#fff",color:"#24292d",border:"1px solid #9dabaf",borderRadius:"9px",padding:"15px",boxShadow:"0 7px 30px #0004",font:"14px -apple-system,Arial,sans-serif"});
- const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station";
+ const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station · V2.2";
  const msg=document.createElement("p");msg.style.lineHeight="1.5";
  const choices=document.createElement("div");
  const controls=document.createElement("div");controls.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px";
@@ -8183,7 +8183,7 @@ function dispatchNoteStationBookmark(){
  function show(){panel.style.display="block"}
  function hide(){panel.style.display="none"}
  panel.append(heading,msg,choices,controls);document.body.append(panel);
- const bridge={show};window.__personalDispatchBridge=bridge;
+ const bridge={show,version:"2.2"};window.__personalDispatchBridge=bridge;
  function report(type,extra={}){if(nonce)sender.postMessage({protocol,nonce,type,...extra},"*")}
  function list(){report("notebooks",{notebooks:notebookRows.map((r,i)=>({id:String(i),name:r.name}))})}
  function docs(root=document){const out=[root];for(const f of root.querySelectorAll("iframe"))try{if(f.contentDocument)out.push(...docs(f.contentDocument))}catch(_){}return out}
@@ -8212,7 +8212,7 @@ function dispatchNoteStationBookmark(){
   const items=document.createElement("div");items.style.cssText="max-height:200px;overflow:auto;border:1px solid #ddd;padding:8px";
   const checked=[];
   for(const row of set.rows){if(!row.name)continue;const label=document.createElement("label");label.style.cssText="display:block;padding:4px 0;white-space:normal";const cb=document.createElement("input");cb.type="checkbox";cb.checked=true;label.append(cb,document.createTextNode(" "+row.name));items.append(label);checked.push({cb,row})}
-  choices.append(items,button("Use selected notebooks",()=>{notebookRows=checked.filter(x=>x.cb.checked).map(x=>x.row);confirmedRoot=set;choices.replaceChildren();status("Connected. Select a notebook in Dispatch.");list()}));
+  choices.append(items,button("Use selected notebooks",()=>{notebookRows=checked.filter(x=>x.cb.checked).map(x=>x.row);confirmedRoot={...set,left:globalRect(notebookRows[0]?.node||set.rows[0]?.node).x};choices.replaceChildren();status("Connected. Select a notebook in Dispatch.");list()}));
   status("Select only notebook rows, not any notes or customer records.");
  }
  function pick(){
@@ -8223,12 +8223,61 @@ function dispatchNoteStationBookmark(){
    d.addEventListener("click",handler,true);pickerCleanups.push(()=>d.removeEventListener("click",handler,true));
   }
  }
- function refresh(){
-  if(!confirmedRoot){pick();return}
-  if(confirmedRoot.parent?.isConnected){const previous=new Set(notebookRows.map(r=>r.name));const rows=[...confirmedRoot.parent.children].filter(x=>x.tagName===confirmedRoot.tag&&shortLabel(x)).map(node=>({node,name:shortLabel(node)}));
-   if(rows.length&&rows.length<=100){presentCandidates({parent:confirmedRoot.parent,tag:confirmedRoot.tag,rows});return}
+ // Note Station may replace the entire tree, or recycle a row, when a note count changes.
+ function currentRows(parent,tag){
+  if(!parent?.isConnected||!tag||panel.contains(parent))return [];
+  return [...parent.children].filter(x=>x.tagName===tag&&shortLabel(x)).map(node=>({node,name:shortLabel(node)}));
+ }
+ function currentNotebookRoot(name){
+  if(!confirmedRoot||!confirmedRoot.tag||!name)return null;
+  const known=new Set(notebookRows.map(r=>r.name));
+  // Never rescue a detached row by matching a customer note elsewhere in the page.
+  const check=(parent,relocated=false)=>{
+   const rows=currentRows(parent,confirmedRoot.tag);
+   const matching=rows.filter(r=>r.name===name);
+   if(rows.length>100||matching.length!==1)return null;
+   const verified=rows.filter(r=>known.has(r.name));
+   if(relocated&&(known.size<2||new Set(verified.map(r=>r.name)).size<2))return null;
+   const rect=globalRect(matching[0].node);
+   if(relocated&&Math.abs(rect.x-confirmedRoot.left)>55)return null;
+   return {parent,tag:confirmedRoot.tag,rows,left:rect.x};
+  };
+  const old=check(confirmedRoot.parent);
+  if(old)return old;
+  if(known.size<2)return null;
+  const candidates=new Map();
+  for(const d of docs())for(const node of d.querySelectorAll(confirmedRoot.tag.toLowerCase())){
+   if(shortLabel(node)!==name||Math.abs(globalRect(node).x-confirmedRoot.left)>55)continue;
+   const result=check(node.parentElement,true);
+   if(result)candidates.set(result.parent,result);
   }
+  return candidates.size===1?[...candidates.values()][0]:null;
+ }
+ function resolveNotebook(saved){
+  if(!saved)return null;
+  if(confirmedRoot?.parent){
+   const root=currentNotebookRoot(saved.name);
+   if(!root)return null;
+   confirmedRoot=root;
+   const fresh=root.rows.find(r=>r.name===saved.name);
+   // Keep the approved list, its order and its IDs; never send unapproved labels.
+   notebookRows=notebookRows.map(r=>{
+    const hits=root.rows.filter(x=>x.name===r.name);return hits.length===1?hits[0]:r;
+   });
+   return fresh;
+  }
+  return saved.node.isConnected&&shortLabel(saved.node)===saved.name?saved:null;
+ }
+ function refresh(){
+  if(pending||running){status("A transfer is pending. Review or cancel it before refreshing notebooks.");return}
+  if(!confirmedRoot){pick();return}
+  for(const row of notebookRows){const root=currentNotebookRoot(row.name);if(root){presentCandidates(root);return}}
   pick();
+ }
+ function rejectBeforeCreate(message){
+  // Existing Dispatch recognizes "cancelled" and unlocks Create DS Note; no
+  // note has been created at this point, so it is safe to allow a new request.
+  pending=null;status(message);report("cancelled",{message});
  }
  function globalRect(el){
   let r=el.getBoundingClientRect(),x=r.left,y=r.top,width=r.width,height=r.height,w=el.ownerDocument.defaultView;
@@ -8363,10 +8412,14 @@ function dispatchNoteStationBookmark(){
  async function create(work){
   clearPicker();choices.replaceChildren();
   if(pending||running){report("attention",{request:work.request,message:"A note transfer is already pending. Complete or cancel it in Note Station."});return}
-  const row=notebookRows[Number(work.notebook)];
-  if(!row||row.name!==work.notebookName||!row.node.isConnected){report("attention",{request:work.request,message:"Notebook list changed. Refresh and select it again."});return}
-  if(typeof work.title!=="string"||typeof work.body!=="string"||work.title.length>300||work.body.length>50000){report("attention",{request:work.request,message:"Ticket content exceeds the supported note size."});return}
+  const saved=notebookRows[Number(work.notebook)];
+  if(!saved||saved.name!==work.notebookName){rejectBeforeCreate("Notebook selection changed. Refresh the approved notebook list, then try again. No note was created.");return}
+  if(typeof work.title!=="string"||typeof work.body!=="string"||work.title.length>300||work.body.length>50000){rejectBeforeCreate("Ticket content exceeds the supported note size. No note was created.");return}
+  let row;
+  try{row=resolveNotebook(saved)}catch(_){row=null}
+  if(!row){rejectBeforeCreate("The notebook list changed and could not be safely re-identified. Click Refresh list, confirm notebooks, and try again in Dispatch. No note was created.");return}
   pending={...work,name:row.name};
+  status("Creating a note in "+row.name+"…");
   try{
    const target=row.node.querySelector('[role=treeitem],.x-tree-node-anchor,a')||row.node;target.click();await pause(500);
    if(!notebookInEditor(row.name)&&!row.node.matches('[aria-selected=true],.x-tree-selected,.selected')&&!row.node.querySelector('[aria-selected=true],.x-tree-selected,.selected')){status('Select the intended notebook and create a blank note manually, then click Fill blank note.');report('attention',{request:work.request,message:'Notebook selection could not be confirmed. Complete the blank note in Note Station.'});return;}
@@ -8379,11 +8432,11 @@ function dispatchNoteStationBookmark(){
   }catch(err){status("Could not create automatically. Create a blank note in the selected notebook, then click Fill blank note.");report("attention",{request:work.request,message:"Complete the new blank note in Note Station."})}
  }
  controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",fill),button("Cancel transfer",()=>{if(running)return;pending=null;status("Transfer cancelled.");report("cancelled")}),button("Hide",hide));
- status("Bridge version 2 · Waiting for the local Dispatch tab.");
+ status("Bridge version 2.2 · Waiting for the local Dispatch tab.");
  window.addEventListener("message",evt=>{
   const m=evt.data;
   if(evt.source!==sender||!m||m.protocol!==protocol||evt.origin!=="null"&&evt.origin!=="file://")return;
-  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
+  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2.2 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
   if(!nonce||m.nonce!==nonce)return;
   if(m.type==="refresh")refresh();
   if(m.type==="create")create(m);
@@ -8417,16 +8470,20 @@ window.addEventListener("message",evt=>{
   if(!Array.isArray(m.notebooks)||m.notebooks.length>100)return;
   dsNotebooks=m.notebooks.filter(n=>n&&typeof n.id==="string"&&typeof n.name==="string"&&n.name.length>0&&n.name.length<=130).map(n=>({id:n.id,name:n.name}));
   dsRefreshButtons();
-  dsStatus(dsNotebooks.length?"Select the destination notebook, then Create DS Note.":"No notebooks selected. Pick a list in Note Station.");return;
+  dsStatus(dsPending?"A note transfer is still pending. Review or cancel it in Note Station.":dsNotebooks.length?"Select the destination notebook, then Create DS Note.":"No notebooks selected. Pick a list in Note Station.",!!dsPending);return;
  }
  if(m.type==="filled"&&dsPending===m.request){
   if(dsContext)dsCompletedTickets.add(dsContext.ticketId);dsPending=null;dsRefreshButtons();
   dsStatus("Title and body entered in Note Station. Review the note and confirm it has saved there.");return;
  }
  if(m.type==="attention"&&dsPending===m.request){
+  // Legacy V2.1 reports a preflight rejection as attention, though no note was attempted.
+  if(m.message==="Notebook list changed. Refresh and select it again."||m.message==="Ticket content exceeds the supported note size."){
+   dsPending=null;dsRefreshButtons();
+  }
   dsStatus(m.message||"Open Note Station and review the selected blank note.",true);return;
  }
- if(m.type==="cancelled"){dsPending=null;dsRefreshButtons();dsStatus("Transfer cancelled. No new transfer is pending.");return}
+ if(m.type==="cancelled"){dsPending=null;dsRefreshButtons();dsStatus(typeof m.message==="string"?m.message:"Transfer cancelled. No new transfer is pending.",!!m.message);return}
 });
 function dsConnect(){
  if(dsPending){if(dsWindow&&!dsWindow.closed){dsStatus("Complete or cancel the pending transfer in Note Station first.",true);return;}if(!confirm("The previous connection has closed. Verify whether that note was created before starting another transfer. Continue?"))return;dsPending=null;}
@@ -8469,12 +8526,13 @@ function dsReadPayload(){
 function dsInit(){
  const dialog=dsEl("dsNoteDialog");
  dsEl("dsClose").onclick=()=>dialog.close();
- dialog.addEventListener("close",()=>{if(!dsPending){dsEl("dsTitle").value="";dsEl("dsBody").value="";dsContext=null}});
+ dialog.addEventListener("close",()=>{if(!dialog.open&&!dsPending){dsEl("dsTitle").value="";dsEl("dsBody").value="";dsContext=null}});
  dsEl("dsConnect").onclick=dsConnect;
  dsEl("dsRefresh").onclick=()=>{try{dsPost("refresh");dsStatus("Confirm the refreshed notebook list in Note Station.")}catch(e){dsStatus(e.message,true)}};
  dsEl("dsNotebook").onchange=dsRefreshButtons;
  dsEl("dsCreate").onclick=()=>{
-  if(!dsContext||dsPending)return;
+  if(!dsContext){dsStatus("Close this preview and open + Note on the intended ticket again.",true);return}
+  if(dsPending){dsStatus("A transfer is pending. Review or cancel it in Note Station before trying again.",true);return}
   if(dsCompletedTickets.has(dsContext.ticketId)&&!confirm("A note was already filled for this ticket in this session. Create another note?"))return;
   const n=dsNotebooks.find(n=>n.id===dsEl("dsNotebook").value),p=dsReadPayload();
   if(!n||!p.title||!p.body){dsStatus("Choose a notebook and enter a title and body.",true);return}
