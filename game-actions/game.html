@@ -298,6 +298,9 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
    Keep the touch-help node for the shared input script, but never show it. */
 #gameShell :is(.keyboard,.touch-instructions){display:none!important}
 #gamePlay [hidden]{display:none!important}
+#gameDescription{display:none}
+#gameShell.intro #gameMenu #gameDescription{display:block}
+#gameShell.intro #gameMenu #gameplayRules{display:none}
 /* The same native, keyboard-accessible instructions on the title and pause menus. */
 #gamePlay{max-width:100%;width:fit-content;text-align:center}
 #gamePlay>summary{
@@ -390,6 +393,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <details id="gamePlay">
 <summary>Game Play</summary>
 <div class="gameplay-copy">
+<p id="gameDescription">Fire notes from your guitar! Pace your tapping to fire whole notes, half notes, and quarter notes! Hold your finger on the screen to auto fire!</p>
 <div id="gameplayRules">
 <section data-story-rules="bad-apple">
 <h2>Bad Apple</h2>
