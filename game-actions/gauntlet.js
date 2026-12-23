@@ -85,7 +85,7 @@ function gauntletClearFire(g){
  if(g.apple)delete g.apple.fireAt;
 }
 function gauntletCanFire(kind){
- if(typeof factoryActive==='function'&&factoryActive())return factoryInvincible();
+ if(typeof factoryActive==='function'&&factoryActive())return factoryInvincible()&&factoryShooterReady(kind);
  const g=gauntletState();if(!gauntletCombat())return true;
  return g.fireTurns?.[kind]!=null&&!gauntletShotBusy(g,kind)&&
   GAUNTLET_SHOOTERS.filter(k=>k!==kind&&gauntletShotBusy(g,k)).length<GAUNTLET_MAX_SHOOTERS;
@@ -293,7 +293,7 @@ function updateGauntletApple(g,dt,now){
   }else{
    const recoil=advanceBadAppleRecoil(a,now)||now<a.hitUntil,punch=!recoil&&updateBadApplePunch(a,now);
    if(playerDead)return;
-   if(!recoil&&!punch)steerBadApple(a,dt*.92,now);
+   if(!recoil&&!punch){if(typeof factoryInvincible==='function'&&factoryInvincible())factoryAssaultMove(a,dt,now);else steerBadApple(a,dt*.92,now)}
    if(!recoil&&a.fireAt!=null&&now>=a.fireAt&&gauntletCanFire('apple')){
     const v=gauntletAppleView(now),origin=badAppleWandPoint(v),dx=hero.x+mazeDot.scroll-origin.worldX,dy=streetY(hero)-origin.y,d=Math.hypot(dx,dy)||1;
     g.shots.push({worldX:origin.worldX,y:origin.y,depth:v.depth,startDepth:v.depth,targetDepth:streetDepth(hero),angle:Math.atan2(dy,dx),dx:dx/d,dy:dy/d,distance:d,travel:0,start:now});delete a.fireAt;gauntletFired('apple',now);
@@ -325,6 +325,7 @@ function startGauntletCleanup(g,now){
  robotRespawnAt=goblinRespawnAt=0;mazeWave.arrivals=[];
  // Let doors that were already open close naturally, with no new arrivals.
  for(const door of mazeWave.doors||[])door.done=true;
+ for(const a of mazeEnemyActors()){delete a.gauntletRetreat;delete a.retreat}
  delete g.diddlerWorld;delete g.duel;
 }
 function startGauntletWalkout(g,now){
@@ -363,10 +364,11 @@ function updateGauntlet(dt,now){
  if(gauntletPeaceful())return updateGauntletWalkout(g,dt,now);
  if(g.phase==='diddler'){if(typeof startStreetDiddler==='function')startStreetDiddler(g,now);return true}
  if(!gauntletCombat())return false;
- if(g.phase==='cleanup'&&!g.factory?.closing){g.phase='combat';queueFactoryClosing(g,now)}
+ // Migrate a queued old finale without retiring a single live foe.
+ if(g.phase==='combat'&&g.factory?.phase==='queued'){delete g.factory;startGauntletCleanup(g,now)}
  if(g.phase==='combat'){
   gauntletSurvivalTick(g,dt,now,!g.kiss&&!bcbProtected()&&mazeDot.auraStart==null&&!mazeWave.sweepLoot&&!['sweep','heal'].includes(g.factory?.phase));
-  if((gauntletRescueCount(g)>=GAUNTLET_RESCUES||(g.wave===7&&(g.fullAssaultMs??0)>=GAUNTLET_SURVIVAL_MS-1e-6))&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())&&!(typeof factoryActive==='function'&&factoryActive()))queueFactoryClosing(g,now);
+  if((gauntletRescueCount(g)>=GAUNTLET_RESCUES||(g.wave===7&&(g.fullAssaultMs??0)>=GAUNTLET_SURVIVAL_MS-1e-6))&&!(typeof freePlayBlocksProgress==='function'&&freePlayBlocksProgress())&&!(typeof factoryActive==='function'&&factoryActive()))startGauntletCleanup(g,now);
  }
  if(g.kiss){updateGauntletKiss(g,dt,now);return true}
  if(typeof factoryActive==='function'&&factoryActive())return updateMusicFactory(g,dt,now);
@@ -385,7 +387,9 @@ function updateGauntlet(dt,now){
   // the remaining attackers. No refills, no fade, no forced camera shift.
   mazeWave.doors=(mazeWave.doors||[]).filter(d=>now-d.start<1100);
   gauntletScheduleFire(g,now);updateGauntletApple(g,dt,now);
-  if(!playerDead&&!gauntletHasEnemies(g)&&!g.shots.length&&!robotBolts.length&&!mazeGoblinSmokeShots.length)startGauntletWalkout(g,now);
+  if(!playerDead&&!gauntletHasEnemies(g)&&!g.shots.length&&!robotBolts.length&&!mazeGoblinSmokeShots.length){
+   if(g.factory?.phase==='done')startGauntletWalkout(g,now);else queueFactoryClosing(g,now);
+  }
   return true;
  }
  // Shorten any deadline saved by the earlier, slower intensity build.

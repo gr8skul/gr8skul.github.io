@@ -1140,7 +1140,8 @@ updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt
  if(old){goblin.x=old.x;goblin.y=old.y}else{const c=mazeNearestOpenCell(goblin.x,goblin.y),p=mazeCellCenter(c.x,c.y);goblin.x=p.x;goblin.y=p.y}
  const gauntlet=mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat();
  if(gauntlet){
-  if(!(typeof factoryActive==='function'&&factoryActive())||factoryInvincible())gauntletMeleeStep(goblin,dt,typeof factoryInvincible==='function'&&factoryInvincible()?164:132,now);
+  if(typeof factoryInvincible==='function'&&factoryInvincible())factoryAssaultMove(goblin,dt,now);
+  else if(!(typeof factoryActive==='function'&&factoryActive()))gauntletMeleeStep(goblin,dt,132,now);
  }else mazeMoveActorTo(goblin,hero,dt,74);
  const dropX=goblin.x-33,dropY=goblin.y+32;
  for(let i=spiderStart;i<spiders.length;i++){spiders[i].radius=39.375;spiders[i].x=dropX;spiders[i].y=dropY}

@@ -3,6 +3,8 @@
 const FACTORY_FREEZE_MS=1400,FACTORY_BURST_MS=1000,FACTORY_FLIGHT_MS=4800,FACTORY_INSIDE_MS=1300;
 const FACTORY_TRANSFORM_MS=FACTORY_FREEZE_MS+FACTORY_BURST_MS+FACTORY_FLIGHT_MS+FACTORY_INSIDE_MS;
 const FACTORY_SWEEP_MS=8500,FACTORY_NOTE_MS=100,FACTORY_REBUILD_MS=4600;
+const factoryAngelUp=new Image(),factoryAngelDown=new Image();
+factoryAngelUp.src='assets/characters/player/angel-gs-wings-up.png?v=1';factoryAngelDown.src='assets/characters/player/angel-gs-wings-down.png?v=1';
 function factoryState(){return typeof gauntletState==='function'?gauntletState()?.factory:null}
 function factoryActive(){const f=factoryState();return !!f?.closing&&['assault','transform','sweep','rebuild'].includes(f.phase)}
 function factoryInvincible(){return factoryActive()&&factoryState().phase==='assault'}
@@ -44,7 +46,7 @@ function factoryEnsureApproach(f){
 function factoryCameraDelta(delta,travel=0){
  const f=factoryState();if(!f)return delta;
  if(factoryActive())return 0;
- if(f.phase!=='queued'||gauntletState()?.phase!=='combat')return delta;
+ if(f.phase!=='queued'||!gauntletCombat())return delta;
  const dir=Math.sign(travel);
  // Reversing while the scene is still queued moves the single reservation,
  // even if GS turns around inside the central camera window.
@@ -90,47 +92,81 @@ function factoryEnemyDoors(f){
  }
  return doors.sort((a,b)=>Math.abs(a.x+mazeDot.scroll-factoryDoorWorld(f))-Math.abs(b.x+mazeDot.scroll-factoryDoorWorld(f)));
 }
-// Inside the locked scene every spawn is placed visibly, with enough room
-// for its full depth-scaled sprite. No offscreen queues can fill the cap.
+// Actual offscreen entrances, followed by a dispersed, rotating assault.
 function factoryVisibleX(x){const margin=Math.min(84,W*.19);return recordClamp(x,margin,W-margin)}
-function factoryVisibleActor(a){a.x=factoryVisibleX(a.x);a.y=recordClamp(a.y,bcbMinY(a),H-streetOffset(a))}
+function factoryActorX(a,g=gauntletState()){return a===g.apple?a.worldX-mazeDot.scroll:a.x}
+function factoryActorFeet(a,g=gauntletState()){return a===g.apple?a.feet:streetFeet(a)}
+function factorySetActor(a,x,feet,dt,g=gauntletState()){
+ const ox=factoryActorX(a,g),oy=factoryActorFeet(a,g);
+ if(a===g.apple){a.worldX=mazeDot.scroll+x;a.feet=feet;a.walking=Math.hypot(x-ox,feet-oy)>.03;a.walkClock+=dt*1000;if(Math.abs(x-ox)>.04)a.facing=x<ox?-1:1}
+ else{const y=a.y;a.x=x;a.y=feet-streetOffset(a);advanceEnemyWalk(a,ox,y)}
+}
 function factoryKeepCastVisible(g){
- for(const a of mazeEnemyActors()){
-  if(a.x<0||a.x>W){factoryVisibleActor(a);mazePlans.delete(a);delete a.evade}
+ for(const a of [...mazeEnemyActors(),g.apple].filter(Boolean)){
+  // An actor entering from outside the screen must walk in, not teleport.
+  if(!a.factoryIngress&&(factoryActorX(a,g)<0||factoryActorX(a,g)>W))
+   factorySetActor(a,factoryVisibleX(factoryActorX(a,g)),factoryActorFeet(a,g),0,g);
   delete a.gauntletRetreat;delete a.bcbApproach;delete a.retreat;
  }
- if(g.apple&&(g.apple.worldX-mazeDot.scroll<0||g.apple.worldX-mazeDot.scroll>W)){
-  g.apple.worldX=mazeDot.scroll+factoryVisibleX(g.apple.worldX-mazeDot.scroll);delete g.apple.approach;
- }
 }
-// The normal street collision solver requires wide gaps between enemies.
-// A hundred enemies deadlock that solver, so use the proven record-shop
-// crowd steering instead, which allows the swarm to pack into this arena.
+function factoryShooterReady(kind){
+ const g=gauntletState(),a=kind==='robot'?robot:kind==='goblin'?goblin:g.apple;
+ return !!a&&!a.factoryIngress&&factoryActorX(a,g)>=0&&factoryActorX(a,g)<=W;
+}
+function factoryAssaultMove(a,dt,now){
+ const g=gauntletState(),f=g.factory;if(!a||!factoryInvincible()||playerDead)return;
+ const cast=[...spiders,robot,goblin,g.apple].filter(Boolean);
+ // Old saves receive unique formation slots too.
+ if(a.factorySlot==null||cast.filter(o=>o.factorySlot===a.factorySlot).length>1)
+  cast.sort((p,q)=>factoryActorX(p,g)-factoryActorX(q,g)).forEach((o,i)=>o.factorySlot=i);
+ const slot=a.factorySlot??0,x=factoryActorX(a,g),feet=factoryActorFeet(a,g),sh=H-BCB_SHOP_HEIGHT;
+ const lanes=[.12,.36,.64,.88],laneFeet=BCB_SHOP_HEIGHT+sh*(slot%2?.76:.30),edge=Math.min(42,W*.08);
+ let tx,ty,speed;
+ if(a.factoryIngress){
+  if(now<a.factoryIngress.at)return;
+  tx=W*lanes[slot];ty=laneFeet;speed=235;
+  if(Math.hypot(tx-x,ty-feet)<8){delete a.factoryIngress;return}
+ }else{
+  if(gauntletPunchFrozen(a,now)||a.punch){a.walking=false;return}
+  // A rotating ground attacker can close to striking distance. The others
+  // patrol widely separated lanes and retain their ranged attacks.
+  const lead=Math.max(0,Math.floor((now-f.assaultAt-2500)/3900))%4;
+  const melee=slot===lead;
+  tx=melee?hero.x+(x<=hero.x?-1:1)*16:W*lanes[slot]+Math.sin(now*.0011+slot*2)*W*.025;
+  ty=melee?streetFeet(hero):laneFeet+Math.sin(now*.0015+slot)*18;
+  speed=melee?(a===g.apple?125:a===goblin?158:a===robot?139:180):105;
+  tx=recordClamp(tx,edge,W-edge);
+ }
+ ty=recordClamp(ty,BCB_SHOP_HEIGHT+35,H-20);
+ const dx=tx-x,dy=ty-feet,d=Math.hypot(dx,dy);if(d<1){a.walking=false;return}
+ const step=Math.min(d,speed*dt),heading=Math.atan2(dy,dx);
+ const gapX=Math.min(156,W*.17),gapY=Math.min(115,sh*.32);
+ const separation=(px,py,o)=>Math.hypot((px-factoryActorX(o,g))/gapX,(py-factoryActorFeet(o,g))/gapY);
+ for(const k of [0,1,-1,2,-2,3,-3,4,-4]){
+  const ang=heading+k*Math.PI/8,nx=x+Math.cos(ang)*step,ny=feet+Math.sin(ang)*step;
+  if(ny<BCB_SHOP_HEIGHT+28||ny>H-15||(!a.factoryIngress&&(nx<edge||nx>W-edge)))continue;
+  if(cast.some(o=>o!==a&&separation(nx,ny,o)<1&&separation(nx,ny,o)<=separation(x,feet,o)))continue;
+  factorySetActor(a,nx,ny,dt,g);return;
+ }
+ a.walking=false;
+}
 function factoryUpdateSpiders(dt,now){
  if(!factoryActive())return false;
- if(factoryInvincible()){
-  const grid=recordCrowdGrid(spiders);
-  for(const s of spiders){s.phase+=dt*12;recordCrowdStep(s,dt*1.6,grid)}
- }
+ if(factoryInvincible())for(const a of spiders){a.phase+=dt*12;factoryAssaultMove(a,dt,now)}
  updateRecordBurstEffects(dt,now);return true;
 }
 function factoryMoveHeavy(a,dt,speed){
  if(!factoryActive()||!a||spiders.includes(a))return false;
- if(!factoryInvincible())return true;
- gauntletMeleeStep(a,dt,a.nextShot!=null?132:164,gameNow());
+ if(factoryInvincible())factoryAssaultMove(a,dt,gameNow());
  return true;
 }
-function factorySpawnSpider(x,y,side=0){
- const s={id:nextSpiderId++,reinforcement:false,x,y,hp:SPIDER_MAX_HITS,radius:39.375,flashUntil:0,phase:Math.random()*Math.PI*2};
- factoryVisibleActor(s);
- spiders.push(s);
+function factorySpawnSpider(x,y,slot,at){
+ spiders.push({id:nextSpiderId++,reinforcement:false,x,y,hp:SPIDER_MAX_HITS,radius:39.375,flashUntil:0,phase:0,factorySlot:slot,factoryIngress:{at}});
 }
-function factorySpawnHeavy(g,now,kind,x,y,side,slot=0){
- if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,{x,y,factorySide:side,factorySlot:slot,nextShot:now+350+slot*80});factoryVisibleActor(robot)}
- if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,{x,y,factorySide:side,factorySlot:slot});factoryVisibleActor(goblin);mazeNextSmokeAt=now+350+slot*80;}
- if(kind==='apple'&&!g.apple){
-  g.apple={worldX:factoryVisibleX(x)+mazeDot.scroll,feet:BCB_SHOP_HEIGHT+75,enterAt:now,entranceDone:true,walkClock:0,walking:true,facing:-side,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:now+900};
- }
+function factorySpawnHeavy(g,now,kind,x,feet,slot,at){
+ if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,{x,y:feet-streetOffset(robot),factorySlot:slot,factoryIngress:{at},nextShot:at+1100})}
+ if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,{x,y:feet-streetOffset(goblin),factorySlot:slot,factoryIngress:{at}});mazeNextSmokeAt=at+1100}
+ if(kind==='apple'&&!g.apple)g.apple={worldX:x+mazeDot.scroll,feet,enterAt:at,entranceDone:true,walkClock:0,walking:true,facing:x<0?1:-1,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:at+1100,factorySlot:slot,factoryIngress:{at}};
 }
 // Qualification queues the next unseen music factory once, never mid-round.
 function queueFactoryClosing(g,now){
@@ -142,20 +178,22 @@ function clearFactoryFire(g){
  notes.length=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;g.shots=[];gauntletClearFire(g);
 }
 function retireFactoryApproach(g,f){
- // Retire the previous wave without scoring; exactly four final foes.
- spiders.length=0;robot=goblin=null;g.apple=null;delete mazeWave.extra;
+ // The ordinary wave has already been defeated. Never remove live foes.
  f.extraPairs=[];mazeWave.arrivals=[];mazeWave.doors=[];g.appleAt=null;
  clearFactoryFire(g);robotRespawnAt=goblinRespawnAt=0;
 }
 function startFactoryAssault(g,f,now){
+ if(gauntletHasEnemies(g))return false;
  retireFactoryApproach(g,f);
  restoreBonusJoy();hurtUntil=whiteFlashUntil=0;nextDamageAt=nextSmokeDamageAt=now+800;
  stopBarbieWalk();mazeDot.stage=0;mazeDot.rescueUntil=0;mazeDot.rings=[];delete g.kissPrimedAt;delete g.autoUntil;
  f.phase='assault';f.assaultAt=now;f.extraHits=0;f.notes=[];f.doors=[];
- factorySpawnSpider(W*.78,BCB_SHOP_HEIGHT+95);
- factorySpawnHeavy(g,now,'robot',W*.2,BCB_SHOP_HEIGHT+50,-1);
- factorySpawnHeavy(g,now,'goblin',W*.78,BCB_SHOP_HEIGHT+110,1);
- factorySpawnHeavy(g,now,'apple',W*.42,0,-1);
+ const upper=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.30,lower=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.76;
+ factorySpawnHeavy(g,now,'robot',-160,upper,0,now+250);
+ factorySpawnHeavy(g,now,'apple',-240,lower,1,now+650);
+ factorySpawnSpider(W+150,lower-20*MAZE_SPIDER_SCALE,2,now+450);
+ factorySpawnHeavy(g,now,'goblin',W+240,upper,3,now+850);
+ return true;
 }
 function startFactoryTransform(g,f,now){
  if(f.phase!=='assault')return;
@@ -280,16 +318,17 @@ function factorySweep(g,f,dt,now){
 }
 function fRebuildY(f){return f.rebuildFeet-streetOffset(hero)*streetDepth(hero)}
 function updateMusicFactory(g,dt,now){
- if(g.phase!=='combat')return false;
+ if(!gauntletCombat())return false;
  // Retire old mid-round factory saves; the new factory happens only at victory.
  if(g.factory&&!g.factory.closing){delete g.factory;delete mazeWave.extra}
  const f=g.factory;if(!f||f.phase==='done')return false;
  if(f.phase==='queued'){
   if(bcbProtected()||mazeWave.sweepLoot||g.kiss)return false;
+  if(gauntletHasEnemies(g)||g.shots.length||robotBolts.length||mazeGoblinSmokeShots.length)return false;
   if(!f.approachCleared){retireFactoryApproach(g,f);f.approachCleared=true}
   factoryEnsureApproach(f);
   if(!factoryAtTrigger(f))return true;
-  startFactoryAssault(g,f,now);
+  if(!startFactoryAssault(g,f,now))return false;
  }
  factoryKeepCastVisible(g);stopBarbieWalk();mazeDot.stage=0;mazeDot.rescueUntil=0;mazeDot.rings=[];
  robotRespawnAt=goblinRespawnAt=0;g.appleAt=null;
@@ -320,26 +359,20 @@ function drawFactoryHitPose(f,alpha=1){
 }
 function drawFactoryAngel(f,x,y,scale,alpha,age){
  if(alpha<=0)return;
- const h=f.heroFrom,height=frameHeight*SPRITE_SCALE*arenaHeroScale()*h.depth;
- ctx.save();ctx.translate(x,y);ctx.scale(scale,scale);ctx.globalAlpha=alpha;
- ctx.shadowColor='#d9f5ff';ctx.shadowBlur=24;
- for(const side of [-1,1]){
-  ctx.save();ctx.scale(side,1);ctx.rotate(Math.sin(age*.0018)*.09);
-  const grad=ctx.createLinearGradient(0,0,-height*.85,-height*.46);grad.addColorStop(0,'#c2e7ffbb');grad.addColorStop(.55,'#f8ffffe8');grad.addColorStop(1,'#e8f8ff60');
-  ctx.fillStyle=grad;
-  for(let i=0;i<6;i++){
-   const reach=height*(.78-i*.065),tipY=-height*(.58-i*.145);
-   ctx.beginPath();ctx.moveTo(-height*.06,-height*.12);ctx.bezierCurveTo(-reach*.36,-height*.43,-reach*.84,tipY-height*.15,-reach,tipY);ctx.bezierCurveTo(-reach*.79,tipY+height*.17,-height*.29,height*.22-i*height*.025,-height*.06,-height*.12);ctx.fill();
-  }
-  ctx.restore();
+ const h=f.heroFrom,height=frameHeight*SPRITE_SCALE*arenaHeroScale()*h.depth*1.25;
+ // Two matched transparent PNG poses; alternate the wing stroke, with
+ // gently synchronized body lift instead of crossfading duplicate bodies.
+ const beat=Math.sin(age*Math.PI*2/850),sprite=beat>=0?factoryAngelUp:factoryAngelDown;
+ const ready=sprite.naturalWidth?sprite:(factoryAngelUp.naturalWidth?factoryAngelUp:factoryAngelDown);
+ if(!ready.naturalWidth){
+  if(playerSprite.naturalWidth){const sw=playerSprite.naturalWidth/6,w=height*sw/playerSprite.naturalHeight;ctx.save();ctx.globalAlpha=alpha*.7;ctx.drawImage(playerSprite,((h.frame??0)%6)*sw,0,sw,playerSprite.naturalHeight,x-w*scale/2,y-height*scale/2,w*scale,height*scale);ctx.restore()}
+  return;
  }
- if(playerSprite.naturalWidth){
-  const sw=playerSprite.naturalWidth/6,w=height*sw/playerSprite.naturalHeight;
-  ctx.save();ctx.filter='brightness(1.55) saturate(.45)';ctx.drawImage(playerSprite,((h.frame??0)%6)*sw,0,sw,playerSprite.naturalHeight,-w/2,-height/2,w,height);ctx.restore();
- }
- ctx.shadowBlur=13;ctx.strokeStyle='#fff8cc';ctx.lineWidth=Math.max(2,height*.027);
- ctx.beginPath();ctx.ellipse(0,-height*.55,height*.19,height*.048,0,0,Math.PI*2);ctx.stroke();
- ctx.restore();
+ const width=height*ready.naturalWidth/ready.naturalHeight;
+ ctx.save();ctx.translate(x,y+beat*3.5*scale);ctx.scale(scale,scale);
+ if(factoryDoorWorld(f)<h.worldX)ctx.scale(-1,1);
+ ctx.globalAlpha=alpha;ctx.shadowColor='#e8faff';ctx.shadowBlur=14;
+ ctx.drawImage(ready,-width/2,-height/2,width,height);ctx.restore();
 }
 function drawFactoryTransformation(f,now){
  const age=now-f.transformAt,h=f.heroFrom;
