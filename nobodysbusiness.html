@@ -7,7 +7,7 @@
 
   <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-S1dA/nRGEXwQsqQeQ5E30a7vlGSCl6tTeIuuZkY18PY='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-JrdU+vaGQpNZJSoVmzmO8s16BbCw4PmtFSDP39j5nfM='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
 <title>Signature Dispatch — Local Edition</title>
 
   
@@ -728,6 +728,11 @@
   .work-orders-compact th {letter-spacing:0;text-transform:none}
   .work-orders-compact .sort-heading {white-space:nowrap;font-size:11px}
   .work-orders-compact .row-button {padding:5px 4px;font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+   .ticket-action-badge{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;border-radius:4px;padding:4px 3px;font-size:10px;font-weight:600;white-space:nowrap}
+   .ticket-action-badge.none{color:#6b7075}
+   .ticket-action-badge.open{background:#ffe5ac;color:#6b3700;border:1px solid #d8a345;font-weight:700}
+   .ticket-action-badge.complete{background:#e6f2e9;color:#28613c}
+   .ticket-action-badge.unknown{color:#a52a2a}
   .work-orders-compact .status,.work-orders-compact .type-badge,.work-orders-compact .release-badge {font-size:10px;padding:4px 5px}
   .work-orders-compact .wo-waiting-preview {display:block;max-width:100%;margin:3px 0 0;font-size:10px}
   .work-orders-compact th:nth-child(1){width:7%}
@@ -780,7 +785,8 @@
     <div class="brand"><div class="brand-name">SIGNATURE</div><div class="brand-section">DISPATCH · LOCAL EDITION</div></div>
     <h1>Your original Dispatch. On your Mac.</h1>
     <p>The complete October 27 Dispatch interface, with its own local encrypted database. The public page only distributes the program; record entry is available in the downloaded file, not here.</p>
-    <a class="primary local-download" href="nobodysbusiness.html" download="nobodysbusiness-dispatch.html">Download original Dispatch</a>
+    <a class="primary local-download" href="nobodysbusiness.html?v=actions-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
+     <p class="small-muted">December 23 update: the Tickets Action column shows actual outstanding actions.</p>
     <ol>
       <li>Save the HTML file in an approved local folder, outside cloud-synced folders.</li>
       <li>Open the downloaded file with Chrome on your Mac.</li>
@@ -1000,6 +1006,7 @@ const equals=(a,b)=>a!=null&&b!=null&&String(a)===String(b);
 function relation(state,table,row,target){
  const foreign={customers:'customer_id',locations:'locations_id',technicians: table==='service_calls'?'assigned_technician_id':'technician_id',service_calls:'service_call_id',shops:'shop_id',parts_catalog:'catalog_part_id'};
  if(target==='schedule_block_technicians')return tableRows(state,target).filter(x=>equals(x.schedule_block_id,row.id));
+ if(table==='service_calls'&&target==='ticket_actions')return tableRows(state,target).filter(x=>equals(x.service_call_id,row.id));
  if(!Object.hasOwn(foreign,target))throw Error('Unsupported relation: '+target);
  const key=foreign[target];
  return tableRows(state,target).find(x=>equals(x.id,row[key]))||null;
@@ -1026,7 +1033,7 @@ function matchFilter(row,key,op,value){
 }
 function defaultsFor(state,table,payload){
  const now=nowIso(),base={id:crypto.randomUUID(),created_at:now,updated_at:now};
- if(table==='service_calls')Object.assign(base,{work_order_number:state.nextTicket++,status:'open',action_status:'open',priority:'normal',released:false,work_type:'service',ticket_designation:'work_order',billing_method:'standard',awaiting_return_call:false,call_before_arrival:false});
+ if(table==='service_calls')Object.assign(base,{work_order_number:state.nextTicket++,status:'open',action_status:'none',priority:'normal',released:false,work_type:'service',ticket_designation:'work_order',billing_method:'standard',awaiting_return_call:false,call_before_arrival:false});
  if(table==='technicians')base.active=true;
  if(table==='ticket_actions')base.status='open';
  if(table==='communication_tasks')base.status='pending';
@@ -1064,7 +1071,7 @@ function cascadeDelete(state,table,rows){
  if(table==='service_call_photos')for(const r of rows)if(!state.tables.service_call_photos.some(p=>p.file_path===r.file_path)){delete state.photos[r.file_path];revokePhoto(r.file_path);}
 }
 function recalculateDerived(state){
- for(const t of state.tables.service_calls){const actions=state.tables.ticket_actions.filter(a=>equals(a.service_call_id,t.id));t.action_status=actions.length&&actions.every(a=>a.status==='complete')?'complete':'open';}
+ for(const t of state.tables.service_calls){const actions=state.tables.ticket_actions.filter(a=>equals(a.service_call_id,t.id));t.action_status=summarizeTicketActions(actions).state;}
  for(const p of state.tables.parts_catalog){
   p.quantity_on_hand=state.tables.parts_inventory_movements.filter(m=>equals(m.catalog_part_id,p.id)).reduce((q,m)=>q+Number(m.quantity_change||0),0);
   // Work-order usage is recorded separately; stock movements are explicit (Received/Used/Returned/Adjustment/Damaged).
@@ -2484,8 +2491,6 @@ function setFriendlyDateTime(id, value) {
     document.getElementById("workOrderShopFilter").onchange=e=>{currentWorkOrderShop=e.target.value;applyDispatchSearch("work-orders","workOrdersBody")};
     setupDispatchSearch("work-orders", "workOrdersBody");
     document.getElementById("workOrdersBody").addEventListener("click", event => {
-      const actionButton = event.target.closest("[data-action-ticket]");
-      if (actionButton) return;
       if (event.target.closest("button,a,input,select,textarea")) return;
       const row = event.target.closest("tr.ticket-row");
       if (row) toggleInlineTicket(row.dataset.ticketId);
@@ -2516,6 +2521,28 @@ function setFriendlyDateTime(id, value) {
   }
 
 
+  // The linked actions, not the ticket's overall status or an old saved summary,
+  // determine what needs attention. Empty lists must never appear as open.
+  function summarizeTicketActions(actions) {
+    if(!Array.isArray(actions)) return {state:"unknown",label:"Unknown",title:"Action status unavailable"};
+    const total=actions.length, complete=actions.filter(a=>a.status==="complete").length, open=total-complete;
+    if(!total) return {state:"none",label:"None",title:"No actions scheduled for this ticket"};
+    if(open) return {state:"open",label:open+" open",title:open+" outstanding action"+(open===1?"":"s")+" · "+complete+" completed"};
+    return {state:"complete",label:"Complete",title:"All "+total+" linked action"+(total===1?" is":"s are")+" complete"};
+  }
+  function ticketActionBadge(actions) {
+    const status=summarizeTicketActions(actions);
+    return `<span class="ticket-action-badge ${status.state}" title="${escapeAttribute(status.title)}">${escapeHtml(status.label)}</span>`;
+  }
+  function refreshTicketActionBadge(id,actions) {
+    const body=document.getElementById("workOrdersBody");
+    const item=body?._dispatchRecords?.find(r=>equals(r.record.id,id));
+    if(item) item.record.ticket_actions=actions;
+    const row=body&&[...body.querySelectorAll("tr.ticket-row")].find(r=>equals(r.dataset.ticketId,id));
+    const cell=row?.querySelector("[data-ticket-action-status]");
+    if(cell) cell.innerHTML=ticketActionBadge(actions);
+  }
+
   async function loadWorkOrders() {
 
     const body =
@@ -2526,6 +2553,7 @@ function setFriendlyDateTime(id, value) {
         .from("service_calls")
         .select(`
           *,
+          ticket_actions(status),
           customers (
             first_name,
             last_name,
@@ -2714,17 +2742,17 @@ function setFriendlyDateTime(id, value) {
         const communicationState = communicationLabel(call.id);
 
 
-        const search = dispatchSearchText(call, [
+        const search = () => dispatchSearchText(call, [
           assignedNames(call), call.status, call.waiting_reason,
-          formatDispatchAddress(call.locations), communicationState, call.action_status
+          formatDispatchAddress(call.locations), communicationState, summarizeTicketActions(call.ticket_actions).label
         ]);
-        const html = `
+        const html = () => `
 
           <tr class="ticket-row" data-ticket-id="${escapeAttribute(call.id)}" tabindex="0" role="button" aria-expanded="false" title="Click to expand ticket">
 
             <td><strong><span class="ticket-arrow" aria-hidden="true">▸</span>${escapeHtml(workOrderLabel(call))}</strong></td>
             <td>${escapeHtml(ticketDesignationLabel(ticketDesignation(call)))}</td>
-            <td><button type="button" class="row-button" data-action-ticket="${escapeAttribute(call.id)}" title="Automatically calculated from linked actions" disabled>${escapeHtml(call.action_status === "complete" ? "Complete" : "Open")}</button></td>
+            <td data-ticket-action-status>${ticketActionBadge(call.ticket_actions)}</td>
             <td>
               <span class="type-badge">
                 ${escapeHtml(
@@ -2778,7 +2806,7 @@ function setFriendlyDateTime(id, value) {
 
           </tr>
         `;
-        return { html, search, record: call };
+        return { get html(){return html()}, get search(){return search()}, record: call };
 
       });
     applyDispatchSearch("work-orders", "workOrdersBody");
@@ -3373,7 +3401,7 @@ function setFriendlyDateTime(id, value) {
                 <div class="small-muted">Change this at any time. Work Type and Status remain separate.</div>
               </div>
 
-              <div class="form-group"><label>Action Status</label><div class="small-muted">Automatically determined by linked actions. Manage these inside the ticket.</div></div>
+              <div class="form-group"><label>Action Status</label><div class="small-muted">Automatically determined by linked actions: None, open action count, or Complete. Manage these inside the ticket.</div></div>
 
               <div class="form-group">
 
@@ -7904,7 +7932,8 @@ async function deleteCallRecord(table,id,stay=false){
 async function loadWorkOrderActions(id) {
   const el=document.getElementById('detailActions'); if(!el)return;
   const {data,error}=await db.from('ticket_actions').select('*').eq('service_call_id',id).order('scheduled_at',{ascending:true});
-  if(error){el.textContent='Could not load actions: '+error.message;return;}
+  if(error){el.textContent='Could not load actions: '+error.message;refreshTicketActionBadge(id,null);return;}
+  refreshTicketActionBadge(id,data||[]);
   el.innerHTML=(data||[]).length ? data.map(a=>`<article class="call-card" style="margin-bottom:10px">
     <div class="call-card-head"><h3>${escapeHtml(a.title)}</h3><span class="status">${a.status==='complete'?'Complete':'Open'}</span></div>
     <p class="small-muted">${a.scheduled_at?escapeHtml(new Date(a.scheduled_at).toLocaleString()):'Unscheduled'}</p>
