@@ -261,12 +261,16 @@ function factoryTarget(g,n){
 }
 function factoryKill(g,n,now){
  const t=factoryTarget(g,n);if(!t)return;
- if(n.kind==='spider'){t.actor.hp=0;burstSpider(t.actor,now)}
+ // The factory sweep uses exactly the same collectible rewards as Barbie's
+ // Breast Defense. Make the loot holder before an enemy bursts.
+ mazeWave.sweepLoot??={items:[]};
+ if(n.kind==='spider'){dropBcbReward('record',t.actor,now);t.actor.hp=0;burstSpider(t.actor,now)}
  else if(n.kind==='robot'||n.kind==='goblin'){
-  const kill=()=>{if(n.kind==='robot'&&robot){robot.hits=0;hitRobot(now)}else if(n.kind==='goblin'&&goblin)boomGoblin(now)};
+  const kill=()=>{if(n.kind==='robot'&&robot){dropBcbReward('book',robot,now);robot.hits=0;hitRobot(now)}else if(n.kind==='goblin'&&goblin){dropBcbReward('computer',goblin,now);boomGoblin(now)}};
   if(n.id)withBcbPair(g.factory.extraPairs[n.id-1],kill);else kill();
  }
- else if(n.kind==='apple')gauntletDamageApple(now,Infinity);
+ // The native sweep flag both bursts the apple and creates its phone.
+ else if(n.kind==='apple')gauntletDamageApple(now,Infinity,true);
 }
 function factoryNewNote(f,now,target,delay=0){
  const origin=factoryPosterOrigin(f);
@@ -394,14 +398,62 @@ function drawFactoryAngel(f,x,y,scale,alpha,age){
  ctx.globalAlpha=alpha;ctx.shadowColor='#e8faff';ctx.shadowBlur=14;
  ctx.drawImage(ready,-width/2,-height/2,width,height);ctx.restore();
 }
+// Brief and unmistakable final-hit flash, then the frozen hit pose.
+function drawFactoryFinalImpact(x,y,k,age){
+ const t=recordClamp(age/370,0,1);if(t>=1)return;
+ const radius=(15+72*recordEase(t))*k,alpha=Math.pow(1-t,1.6);
+ ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=alpha;
+ const light=ctx.createRadialGradient(x,y,0,x,y,radius);
+ light.addColorStop(0,'rgba(255,255,255,.92)');light.addColorStop(.23,'rgba(255,232,160,.84)');light.addColorStop(.56,'rgba(255,99,44,.30)');light.addColorStop(1,'rgba(255,100,30,0)');
+ ctx.fillStyle=light;ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+ ctx.strokeStyle='#fff4b6';ctx.lineWidth=3*k;ctx.lineCap='round';
+ for(let i=0;i<11;i++){const a=i*Math.PI*2/11,inner=(10+25*t)*k,outer=(30+55*t+(i%3)*9)*k;ctx.beginPath();ctx.moveTo(x+Math.cos(a)*inner,y+Math.sin(a)*inner);ctx.lineTo(x+Math.cos(a)*outer,y+Math.sin(a)*outer);ctx.stroke()}
+ ctx.restore();
+}
+// Break the actual held GS sprite into drifting luminous pieces. Each
+// fragment fades into the existing haze, rather than switching art abruptly.
+function drawFactoryBreakingGS(f,t){
+ const h=f.heroFrom,art=playerHitSprite;if(!art.naturalWidth||t>=.72)return;
+ const k=h.depth,Hs=frameHeight*SPRITE_SCALE*1.05*arenaHeroScale()*k,Ws=Hs*art.naturalWidth/art.naturalHeight;
+ const feet=h.feet??(h.y+streetOffset(hero)*k),spread=recordEase(recordClamp(t/.72,0,1));
+ const c=5,r=6,sw=art.naturalWidth/c,sh=art.naturalHeight/r,dw=Ws/c,dh=Hs/r;
+ ctx.save();ctx.translate(h.worldX-mazeDot.scroll,feet);if(h.facing<0)ctx.scale(-1,1);
+ ctx.globalAlpha=Math.pow(1-recordClamp(t/.72,0,1),1.35);
+ for(let j=0;j<r;j++)for(let i=0;i<c;i++){
+  const n=j*c+i,dx=(i+.5)*dw-Ws*.25,dy=(j+.5)*dh-Hs;
+  const ang=Math.atan2(dy+Hs*.5,dx-Ws*.25)+(Math.sin(n*8.33)*.36),distance=(25+(n*29)%75)*k*spread;
+  ctx.save();ctx.translate(dx+Math.cos(ang)*distance,dy+Math.sin(ang)*distance-18*k*spread);
+  ctx.rotate(Math.sin(n*15.2)*spread*.9);
+  ctx.drawImage(art,i*sw,j*sh,sw,sh,-dw*.5,-dh*.5,dw+.25,dh+.25);ctx.restore();
+ }
+ ctx.restore();
+}
+function drawFactoryExplosion(x,y,k,t){
+ if(t>=1)return;
+ // A fast-expanding, softly decaying white-gold core with a corona of
+ // incandescent sparks. Only the player is illuminated, not the entire HUD.
+ const growth=1-Math.pow(1-t,3),radius=(22+142*growth)*k,alpha=Math.pow(1-t,1.8);
+ ctx.save();ctx.globalCompositeOperation='lighter';ctx.globalAlpha=alpha;
+ const flare=ctx.createRadialGradient(x,y,0,x,y,radius);
+ flare.addColorStop(0,'rgba(255,255,255,1)');flare.addColorStop(.13,'rgba(255,255,235,.98)');flare.addColorStop(.34,'rgba(255,217,125,.76)');flare.addColorStop(.59,'rgba(255,147,48,.28)');flare.addColorStop(1,'rgba(255,160,65,0)');
+ ctx.fillStyle=flare;ctx.fillRect(x-radius,y-radius,radius*2,radius*2);
+ for(let i=0;i<28;i++){
+  const a=i*2.399963,inner=(13+growth*(36+(i*13)%70))*k,outer=inner+(11+((i*7)%25))*k*(1-t);
+  const sx=x+Math.cos(a)*inner,sy=y+Math.sin(a)*inner,ex=x+Math.cos(a)*outer,ey=y+Math.sin(a)*outer;
+  const streak=ctx.createLinearGradient(sx,sy,ex,ey);streak.addColorStop(0,'rgba(255,244,177,0)');streak.addColorStop(1,'#fffdf1');
+  ctx.strokeStyle=streak;ctx.lineWidth=(1.5+i%3)*k;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(sx,sy);ctx.lineTo(ex,ey);ctx.stroke();
+ }
+ ctx.restore();
+}
 function drawFactoryTransformation(f,now){
  const age=now-f.transformAt,h=f.heroFrom;
- if(age<FACTORY_FREEZE_MS){drawFactoryHitPose(f);return}
+ const centerY=(h.feet??(h.y+streetOffset(hero)*h.depth))-frameHeight*SPRITE_SCALE*arenaHeroScale()*h.depth/2;
+ if(age<FACTORY_FREEZE_MS){drawFactoryHitPose(f);drawFactoryFinalImpact(h.worldX-mazeDot.scroll,centerY,h.depth,age);return}
  const burst=recordClamp((age-FACTORY_FREEZE_MS)/FACTORY_BURST_MS,0,1);
  const flight=recordClamp((age-FACTORY_FREEZE_MS-FACTORY_BURST_MS)/FACTORY_FLIGHT_MS,0,1),p=recordEase(flight),origin=factoryDoorOrigin(f);
- const centerY=(h.feet??(h.y+streetOffset(hero)*h.depth))-frameHeight*SPRITE_SCALE*arenaHeroScale()*h.depth/2;
  if(burst<1){
-  drawFactoryHitPose(f,Math.max(0,1-burst*4));
+  drawFactoryBreakingGS(f,burst);
+  drawFactoryExplosion(h.worldX-mazeDot.scroll,centerY,h.depth,burst);
   const x=h.worldX-mazeDot.scroll;ctx.save();ctx.globalCompositeOperation='lighter';
   for(let i=0;i<58;i++){
    const a=i*2.399963,rad=(22+(i*37)%102)*h.depth*burst;

@@ -1473,6 +1473,8 @@ function bcbRewardPosition(item,now){
 }
 function updateBcbRewards(now){
  if(!bcbRewardMode()||playerDead||!mazeWave?.sweepLoot||(typeof gauntletKissActive==='function'&&gauntletKissActive()))return;
+ // Factory trophies remain visible and untouched while GS is a spirit.
+ if(typeof factoryRescueAnimating==='function'&&factoryRescueAnimating())return;
  const items=mazeWave.sweepLoot.items;
  for(let i=items.length-1;i>=0;i--){
   const item=items[i],art=trophyArtwork[item.kind];
