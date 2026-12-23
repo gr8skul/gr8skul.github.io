@@ -652,7 +652,7 @@ function scrollBom(oldX){
   Math.max(dx,Math.min(0,-b.scroll),Math.min(0,hero.x-.34*W));
  // Look beyond the first storefront without moving the world's left boundary.
  let d=Math.min(hero.x-safe,Math.max(follow,-b.scroll-Math.max(0,safe-leftBoundary)));
- if(typeof factoryCameraDelta==='function')d=factoryCameraDelta(d);
+ if(typeof factoryCameraDelta==='function')d=factoryCameraDelta(d,dx);
  if(!d){
   if(dx)bcbCounterattack(dx,gameNow());
   return;

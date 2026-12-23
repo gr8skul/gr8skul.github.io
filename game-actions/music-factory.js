@@ -18,13 +18,39 @@ function factoryJoyHit(){
  if(f.extraHits>=5)startFactoryTransform(gauntletState(),f,now);
  return true;
 }
-// Center the actual facade (not its offset doorway) before the flood.
-// Movement/aiming remain live inside the screen for the full set piece.
+// Center the actual facade (not its offset doorway) at arrival.
 function factoryCenterScroll(f){return Math.max(0,(f.shopIndex+.5)*BCB_SHOP_WIDTH-W/2)}
-function factoryCameraDelta(delta){
+function factoryChooseApproach(f,direction){
+ const dir=Math.sign(direction)||1;
+ f.approachDir=dir;
+ // Reserve the first fully unseen facade in the direction of travel.
+ // At the beginning of the street, use the leftmost available storefront.
+ f.shopIndex=dir>0?Math.max(2,Math.floor((mazeDot.scroll+W-1)/BCB_SHOP_WIDTH)+1):
+  Math.max(0,Math.floor(mazeDot.scroll/BCB_SHOP_WIDTH)-1);
+}
+function factoryAtTrigger(f){
+ const target=factoryCenterScroll(f),scroll=mazeDot.scroll;
+ return Math.abs(target-scroll)<=.5||(f.approachDir<0&&target===0&&scroll<=.5);
+}
+function factoryEnsureApproach(f){
+ if(!f.approachDir){factoryChooseApproach(f,mazeWave.runDir||1);return}
+ // A device rotation can change the camera center without player travel.
+ // Rebook only if that left the reserved facade on the wrong side.
+ if(!factoryAtTrigger(f)&&f.approachDir*(factoryCenterScroll(f)-mazeDot.scroll)<-.5)
+  factoryChooseApproach(f,f.approachDir);
+}
+function factoryCameraDelta(delta,travel=0){
  const f=factoryState();if(!f)return delta;
  if(factoryActive())return 0;
- if(f.phase==='queued'&&gauntletState()?.phase==='combat'&&delta>0)return Math.min(delta,Math.max(0,factoryCenterScroll(f)-mazeDot.scroll));
+ if(f.phase!=='queued'||gauntletState()?.phase!=='combat')return delta;
+ const dir=Math.sign(travel);
+ // Reversing while the scene is still queued moves the single reservation,
+ // even if GS turns around inside the central camera window.
+ if(dir&&dir!==f.approachDir)factoryChooseApproach(f,dir);
+ else factoryEnsureApproach(f);
+ const distance=factoryCenterScroll(f)-mazeDot.scroll;
+ if(f.approachDir>0&&delta>0)return Math.min(delta,Math.max(0,distance));
+ if(f.approachDir<0&&delta<0)return Math.max(delta,Math.min(0,distance));
  return delta;
 }
 function resizeFactoryArena(ratio){
@@ -105,8 +131,8 @@ function factorySpawnHeavy(g,now,kind,x,y,side,slot=0){
 // Qualification queues the next unseen music factory once, never mid-round.
 function queueFactoryClosing(g,now){
  if(g.factory?.closing)return;
- const shopIndex=Math.max(2,Math.floor((mazeDot.scroll+W-1)/BCB_SHOP_WIDTH)+1);
- g.factory={closing:true,phase:'queued',shopIndex,queuedAt:now};
+ const f=g.factory={closing:true,phase:'queued',queuedAt:now};
+ factoryChooseApproach(f,mazeWave.runDir||1);
 }
 function clearFactoryFire(g){
  notes.length=0;robotBolts.length=0;mazeGoblinSmokeShots.length=0;g.shots=[];gauntletClearFire(g);
@@ -222,7 +248,8 @@ function updateMusicFactory(g,dt,now){
  if(f.phase==='queued'){
   if(bcbProtected()||mazeWave.sweepLoot||g.kiss)return false;
   if(!f.approachCleared){retireFactoryApproach(g,f);f.approachCleared=true}
-  if(mazeDot.scroll<factoryCenterScroll(f)-.5)return true;
+  factoryEnsureApproach(f);
+  if(!factoryAtTrigger(f))return true;
   startFactoryAssault(g,f,now);
  }
  factoryKeepCastVisible(g);mazeDot.rescueUntil=0;mazeDot.rings=[];
