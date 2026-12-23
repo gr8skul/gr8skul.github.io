@@ -63,6 +63,18 @@ function spots(){
  const bossX=duel?.phase==='approach'&&Number.isFinite(duel.bossWorld)?duel.bossWorld-mazeDot.scroll:W*(duel?.bossFraction??.81);
  return {bossX,gx:bossX-13,gy:257};
 }
+// Fix Barbie on the left sidewalk during the duel, maximally separated
+// from the boss's right-side combat mark without clipping her sprite.
+function fixedCombatBarbie(d){
+ if(!d||d.win||d.lost||!['intro','live'].includes(d.phase))return false;
+ const b=mazeDot;
+ b.y=bcbWalkY();
+ const halfWidth=CROSS_HEIGHT*512/490*1.07*streetDepth(b)/2;
+ b.x=Math.min(W*.30,Math.ceil(halfWidth)+4);
+ b.worldX=b.scroll+b.x;b.walking=false;b.facing=1;b.stride=0;
+ delete b.walkDirection;delete b.walkVelocity;
+ return true;
+}
 function initFlock(d,now){
  const count=24;
  d.flockBorn=now;d.flockTarget='boss';
@@ -174,7 +186,8 @@ window.startStreetDiddler=function(g,now){
   const initial=(g.diddlerWorld-mazeDot.scroll)/W;
   duel.bossFraction=g.directDuel?Math.min(initial,.65):initial;
   duel.slide={from:duel.bossFraction,to:BOSS_READY,at:now};
-  duel.fixedIntroBarbie=!!g.directDuel;duel.phase='intro';duel.introAt=now;duel.shots=[];duel.queue=[];delete duel.introShot;
+  duel.phase='intro';duel.introAt=now;duel.shots=[];duel.queue=[];delete duel.introShot;
+  fixedCombatBarbie(duel);
   delete duel.bossWorld;notes.length=0;
   // Retry from this exact street scene, not from a new title screen.
   g.phase='walkout';g.faded=true;captureStoryRoundCheckpoint('diddler',now);
@@ -221,10 +234,10 @@ drawBcbShops=function(){
 };
 startMazeWave=function(number,now){
  mazeWave={number:1,doors:[],arrivals:[]};
- bomScene(now);mazeDot.x=mazeDot.worldX=W*.36;
+ bomScene(now);
  hero.x=W*.19;hero.y=438-streetOffset(hero);
  mazeDot.walking=false;duel={pauseUntil:0,prize:0,phase:'live',since:now,next:now+1200,shots:[],queue:[],flash:0,width:W,desktop:desktopRules(),bossHits:0,bossHitDeadline:0};
- initFlock(duel,now);
+ fixedCombatBarbie(duel);initFlock(duel,now);
  if(storyRoute){
   score.StoryCarry=Math.max(0,Number(storyCarry?.total)||0);
   if(storyCarry?.runId)hiScoreRunId=storyCarry.runId;
@@ -236,14 +249,16 @@ startMazeWave=function(number,now){
  }
 };
  }else{
+  // A resumed live duel also uses the fixed mark; ending animations do not.
+  fixedCombatBarbie(duel);
   // Keep the main game's score/save/menu behavior and storefront renderer.
   showGameMenu=function(...args){const result=original.showGameMenu(...args);restoreAdapter();return result};
   beginLevel=function(...args){restoreAdapter();return original.beginLevel(...args)};
  }
 function updateStoryIntro(d,dt,now){
- // GS remains under player control. Barbie walks only under her normal
- // sidewalk AI in the same field; the first heart note starts the duel.
- if(inStreet&&!d.fixedIntroBarbie)original.updateBarbieWalk(dt,now);
+ // GS remains under player control; Barbie is stationary throughout
+ // the intro and the combat, including when the first heart note arrives.
+ fixedCombatBarbie(d);
  // The Diddler retreats into his combat mark before firing the heart.
  if(d.slide){
   const t=Math.min(1,Math.max(0,(now-d.slide.at)/BOSS_SLIDE_MS)),u=t*t*(3-2*t);
@@ -306,7 +321,7 @@ scrollBom=function(){hero.x=Math.max(hero.x,stickClearance())};
 resizeWalkingTarget=function(ratio){
  hero.x=Math.max(27,Math.min(W-27,hero.x*ratio));
  if(duel?.pleas)for(const p of duel.pleas)p.x*=ratio;
- mazeDot.x=mazeDot.x*ratio;mazeDot.worldX=mazeDot.scroll+mazeDot.x;
+ if(!fixedCombatBarbie(duel)){mazeDot.x=mazeDot.x*ratio;mazeDot.worldX=mazeDot.scroll+mazeDot.x;}
  if(duel){for(const n of duel.shots){n.x*=ratio;if(duel.desktop&&n.route){if(Number.isFinite(n.px))n.px*=ratio;n.vx*=ratio}}duel.width=W}
 };
 updateBarbieWalk=()=>{mazeDot.walking=false};
@@ -752,7 +767,7 @@ function sequence(dt,now){
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
- const d=duel;d.dt=dt;if(d.phase==='intro'){updateStoryIntro(d,dt,now);return}expireBossHits(d,now);settleQuarterHits(d,now);
+ const d=duel;d.dt=dt;fixedCombatBarbie(d);if(d.phase==='intro'){updateStoryIntro(d,dt,now);return}expireBossHits(d,now);settleQuarterHits(d,now);
  if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
 
  sequence(dt,now);
