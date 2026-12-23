@@ -204,6 +204,8 @@ function updateLifeDisplay(){
 
 // Enemy health bars
 function drawEnemyHealthBar(x,y,ratio,width=48,color='#ff9b62'){
+ // The four final factory attackers are invincible; none has a health bar.
+ if(typeof factoryActive==='function'&&factoryActive())return;
  const left=x-width/2;ctx.fillStyle='rgba(15,10,12,.82)';ctx.fillRect(left,y,width,6);
  ctx.fillStyle=color;ctx.fillRect(left+2,y+1,(width-4)*Math.max(0,Math.min(1,ratio)),4);
 }

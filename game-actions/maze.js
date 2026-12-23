@@ -1268,17 +1268,18 @@ function drawBcbEnemy(a,draw){
  ctx.save();ctx.globalAlpha*=alpha;draw();ctx.restore();
 }
 function drawBomCast(now){
+ const factoryFinale=typeof factoryActive==='function'&&factoryActive();
  drawBcbRewardShadows();
  // Use stable floor contacts, not bobbing, recoil or raised arms.
  const cast=[];
  if(typeof gauntletPeaceful==='function'&&gauntletPeaceful()&&typeof drawStreetDiddlerPreview==='function')cast.push({feet:449,draw:()=>drawStreetDiddlerPreview(gauntletState(),now)});
- const trio=typeof sumTrioView==='function'?sumTrioView(now):null;if(trio)cast.push({feet:BCB_SHOP_HEIGHT-1,draw:()=>drawSumTrio(trio)});
- const computer=typeof sumComputerView==='function'?sumComputerView(now):null;if(computer)cast.push({feet:computer.feet,draw:()=>drawSumComputer(computer,now)});
+ const trio=!factoryFinale&&typeof sumTrioView==='function'?sumTrioView(now):null;if(trio)cast.push({feet:BCB_SHOP_HEIGHT-1,draw:()=>drawSumTrio(trio)});
+ const computer=!factoryFinale&&typeof sumComputerView==='function'?sumComputerView(now):null;if(computer)cast.push({feet:computer.feet,draw:()=>drawSumComputer(computer,now)});
  const car=typeof roadCarView==='function'?roadCarView(now):null;if(car)cast.push({feet:car.feet,draw:()=>drawRoadCar(car)});
- if(typeof drawRecordWebAndHanging==='function')drawRecordWebAndHanging(now);
- const sax=typeof recordSaxView==='function'?recordSaxView(now):null;
+ if(!factoryFinale&&typeof drawRecordWebAndHanging==='function')drawRecordWebAndHanging(now);
+ const sax=!factoryFinale&&typeof recordSaxView==='function'?recordSaxView(now):null;
  if(sax)cast.push({feet:sax.feet,draw:()=>drawRecordSaxophone(sax,now)});
- if(bcbMusicianStreetEnabled&&mazeActive&&mazeMode===WALK_SELECTION){
+ if(!factoryFinale&&bcbMusicianStreetEnabled&&mazeActive&&mazeMode===WALK_SELECTION){
   const performers=visibleStreetMusicians(now);
   drawStreetMusicianShadows(performers);
   for(const a of performers)cast.push({feet:a.feet,draw:()=>drawStreetMusician(a,now)});
@@ -1333,10 +1334,10 @@ function drawBomCast(now){
  if(typeof drawRoadParticles==='function')drawRoadParticles();
  if(typeof drawGauntletEffects==='function')drawGauntletEffects();
  if(typeof drawMusicFactoryNotes==='function')drawMusicFactoryNotes(now);
- if(typeof drawSumonsterEffects==='function')drawSumonsterEffects();
+ if(!factoryFinale&&typeof drawSumonsterEffects==='function')drawSumonsterEffects();
  if(typeof drawBadAppleIntroHint==='function')drawBadAppleIntroHint();
  drawMazeAura(now);
- if(typeof drawBadAppleHealth==='function')drawBadAppleHealth();
+ if(!factoryFinale&&typeof drawBadAppleHealth==='function')drawBadAppleHealth();
 
 }
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(robot),arenaRobotScale(robot));ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};

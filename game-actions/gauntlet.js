@@ -315,7 +315,7 @@ function updateGauntletBursts(g,dt){for(let i=g.bursts.length-1;i>=0;i--){const 
 function drawGauntletEffects(){
  const g=gauntletState();if(!g)return;
  for(const p of g.bursts){ctx.save();ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x-mazeDot.scroll,p.y,p.size,p.size);ctx.restore()}
- const a=gauntletAppleView(gameNow());if(a&&!gauntletPeaceful()){ctx.fillStyle='#302331';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6,6);ctx.fillStyle='#b5f34a';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6*a.hp/BAD_APPLE_MAX_HITS,6)}
+ const a=gauntletAppleView(gameNow());if(a&&!gauntletPeaceful()&&!(typeof factoryActive==='function'&&factoryActive())){ctx.fillStyle='#302331';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6,6);ctx.fillStyle='#b5f34a';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6*a.hp/BAD_APPLE_MAX_HITS,6)}
 }
 function gauntletHasEnemies(g){return !!(spiders.length||robot||goblin||g.apple)}
 function startGauntletCleanup(g,now){
