@@ -7,7 +7,7 @@
 
   <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-qRV5ToB4dvswr+e2CEtDTlOxjzoPyLBR5oPddRKNbiY='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-PlhSWxi4lLSAbRCh55aLVmm6OPq35ubAAQjD+JBYZfo='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
 <title>Signature Dispatch — Local Edition</title>
 
   
@@ -774,6 +774,10 @@
     .ds-connect-row input,.ds-connect-row select{flex:1;min-width:80px}
     .ds-connect-row button{white-space:nowrap}
     #dsStatus{line-height:1.5;margin:12px 0 0}#dsStatus.error{color:var(--danger)}
+    #intakeDialog{width:min(650px,92vw);max-height:90vh;overflow:auto;border:1px solid var(--border);border-radius:10px;padding:0;background:var(--surface);color:var(--text)}
+    #intakeDialog::backdrop{background:#0005}
+    #intakeStatus{white-space:pre-wrap;line-height:1.5}
+    .intake-name{font-weight:600;color:#795315}
     @media(max-width:600px){.ds-connect-row{flex-wrap:wrap}}
 </style>
 
@@ -784,15 +788,15 @@
   <div class="local-launch-card">
     <div class="brand"><div class="brand-name">SIGNATURE</div><div class="brand-section">DISPATCH · LOCAL EDITION</div></div>
     <h1>Your original Dispatch. On your Mac.</h1>
-    <p>The complete October 27 Dispatch interface, with its own local encrypted database. The public page only distributes the program; record entry is available in the downloaded file, not here.</p>
-    <a class="primary local-download" href="nobodysbusiness.html?v=bridge26-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
-     <p class="small-muted">December 23 update: actual outstanding ticket actions and Note Station Bridge V2.6.</p>
+    <p>The complete local Dispatch with incoming DS Notes. The public page distributes only the program; customer records remain in your downloaded local workspace.</p>
+    <a class="primary local-download" href="nobodysbusiness.html?v=intake-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
+     <p class="small-muted">December 23 update: incoming Intake tickets and the working V2.2 outgoing bridge. Your original encrypted vault is retained.</p>
     <ol>
       <li>Save the HTML file in an approved local folder, outside cloud-synced folders.</li>
-      <li>Open the downloaded file with Chrome on your Mac.</li>
-      <li>Create your own local password and test with fictional records before using work data.</li>
+      <li>Open the downloaded file with Safari on your Mac.</li>
+      <li>Updating? Export an encrypted backup in your current Dispatch, close it, and replace the HTML file in its original local folder with the same filename. Unlock with your existing password.</li>
     </ol>
-    <p class="small-muted">No customer data is contained in the program. Keep encrypted backups and use the same browser profile when opening updates. No network routing, shared user portal, or live app synchronization.</p>
+    <p class="small-muted">No customer data is contained in the program. Keep encrypted backups and use the same browser profile when opening updates. Only your selected company Note Station connection is used for note transfers. This public installer never receives customer data.</p>
   </div>
 </section>
 <section class="local-launch" id="offlineGate" hidden>
@@ -893,6 +897,24 @@
 </div>
 
 <div id="message"></div>
+<dialog id="intakeDialog" aria-labelledby="intakeHeading">
+  <div class="card-head"><h2 id="intakeHeading">Incoming DS Notes</h2><button type="button" class="secondary" id="inClose">Close</button></div>
+  <div class="card-body">
+    <p class="small-muted">Select only approved operational notebooks, sorted by Date created (newest first). New notes become Intake tickets. Existing notes, later edits to old notes, and attachments are not imported.</p>
+    <label for="inUrl">Approved Note Station address</label>
+    <div class="ds-connect-row"><input id="inUrl" type="url" placeholder="https://…"><button type="button" class="secondary" id="inConnect">Connect</button></div>
+    <div class="ds-section">
+      <strong>Approved incoming notebooks</strong><p id="inNotebooks" class="small-muted"></p>
+      <div id="inCalibrated" class="small-muted">Note list not taught yet</div>
+    </div>
+    <div class="ds-actions"><button class="primary" id="inStart" type="button" disabled>Start monitoring</button><button class="secondary" id="inCheck" type="button" disabled>Check now</button><button class="secondary" id="inPause" type="button" disabled>Pause</button></div>
+    <p id="intakeStatus" class="small-muted" role="status" aria-live="polite">Connect to the separate Note Station intake tab.</p>
+    <details class="ds-section"><summary>First-time intake bookmark</summary>
+      <ol class="small-muted"><li>Copy the intake code to a separate Safari bookmark named Dispatch Intake V1. Keep the outgoing V2.2 bookmark.</li><li>Connect here, run the intake bookmark in the opened tab, choose the approved operational notebooks, then Teach note list and click a note title in its middle column.</li><li>Return to this dialog and Start monitoring. The first start establishes the cutoff in this local vault. Notes created before that time are not imported. Use Check now to check immediately.</li></ol>
+      <textarea id="inCode" readonly rows="2" spellcheck="false" aria-label="Intake bookmark code" style="min-height:55px;font-family:monospace;font-size:11px"></textarea><button type="button" class="secondary" id="inCopy">Copy intake bookmark code</button>
+    </details>
+  </div>
+</dialog>
 <dialog id="dsNoteDialog" aria-labelledby="dsNoteHeading">
   <div class="card-head"><h2 id="dsNoteHeading">Create DS Note · <span id="dsTicketLabel"></span></h2><button id="dsClose" type="button" class="secondary">Close</button></div>
   <div class="card-body">
@@ -1174,7 +1196,7 @@ async function startLocalGate(){
  byId('offlineGate').hidden=false;
  byId('localMainHeader').hidden=true;
  byId('localMainApp').hidden=true;
- if(!window.isSecureContext||!globalThis.crypto?.subtle||!globalThis.indexedDB){showGateError('This browser cannot provide the offline encrypted database. Open the downloaded HTML file in a current, approved Chrome browser. Do not enter records here.');return}
+ if(!window.isSecureContext||!globalThis.crypto?.subtle||!globalThis.indexedDB){showGateError('This browser cannot provide the offline encrypted database. Open the downloaded HTML file in your approved Safari browser. Do not enter records here.');return}
  try{
   localIDB=await openVault();
   localEnvelope=await readVault(localIDB);
@@ -1239,7 +1261,7 @@ async function startLocalGate(){
   setTimeout(()=>URL.revokeObjectURL(url),10000);
   showMessage('Encrypted backup download started. Save it in an approved local folder, not a synchronized cloud folder.');
  };
- byId('signOutButton').onclick=async()=>{await localQueue;localKey=null;localState=null;for(const path of photoURLs.keys())revokePhoto(path);byId('mainContent').innerHTML='';location.reload()};
+ byId('signOutButton').onclick=async()=>{intakePause();await localQueue;localKey=null;localState=null;for(const path of photoURLs.keys())revokePhoto(path);byId('mainContent').innerHTML='';location.reload()};
 }
 function localCommand(name,a,b,c){
  const commands={
@@ -1502,6 +1524,7 @@ document.addEventListener('click',e=>{
     });
   }
 
+  function ticketDisplayName(call){return call.customers?customerName(call.customers):call.intake_title||"Customer"}
   function dispatchSearchText(record, extra = []) {
     const call = record.service_calls || record;
     const customer = call.customers || {};
@@ -1509,7 +1532,7 @@ document.addEventListener('click',e=>{
     return [
       number, number ? `WO-${number.padStart(6, "0")}` : "", number ? `T-${number.padStart(6, "0")}` : "", call.ticket_designation,
       call.work_type, workTypeLabel(call.work_type),
-      call.description, customer.first_name, customer.last_name,
+      call.description, call.intake_title, call.intake_source?.notebook, customer.first_name, customer.last_name,
       customer.company_name, customerName(customer),
       ...extra
     ].map(x => String(x ?? "")).join(" ").toLowerCase();
@@ -2380,12 +2403,12 @@ function setFriendlyDateTime(id, value) {
           </p>
         </div>
 
-        <button
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="button" class="secondary" id="openIntake">Incoming DS Notes</button>        <button
           class="primary"
           id="newWorkOrderButton"
         >
           + Create Ticket
-        </button>
+        </button></div>
 
       </div>
 
@@ -2456,6 +2479,7 @@ function setFriendlyDateTime(id, value) {
     `;
 
 
+    document.getElementById("openIntake").onclick=()=>openIntakeDialog();
     document.getElementById("newWorkOrderButton")
       .addEventListener(
         "click",
@@ -2764,10 +2788,8 @@ function setFriendlyDateTime(id, value) {
             <td title="${escapeAttribute(shopName(call.shop_id))}">${escapeHtml(shopName(call.shop_id))}</td>
             <td><button type="button" class="row-button" data-local-command="dsNote" data-a="${escapeAttribute(call.id)}" title="Create DS Note for this ticket">+ Note</button></td>
             <td title="${escapeAttribute(workOrderServiceAddress(call.locations).address || 'No service address')}" data-route-location-id="${escapeAttribute(call.id)}">${escapeHtml(workOrderServiceAddress(call.locations).address || "No service address")}</td>
-            <td title="${escapeAttribute(customerName(call.customers))}">
-              ${escapeHtml(
-                customerName(call.customers)
-              )}
+            <td title="${escapeAttribute(ticketDisplayName(call)+(call.intake_source?" · DS Note: "+call.intake_source.notebook:""))}">
+              ${escapeHtml(ticketDisplayName(call))}
             </td>
 
             <td title="${escapeAttribute(call.description || "")}">
@@ -3013,7 +3035,7 @@ function setFriendlyDateTime(id, value) {
         <div class="card-head">
 
           <h2>
-            ${customerDisplayHtml(call.customers)}
+            ${call.customers?customerDisplayHtml(call.customers):escapeHtml(call.intake_title||"Customer")}
           </h2>
 
           <span class="release-badge ${call.released ? "released" : "unreleased"}">
@@ -3028,6 +3050,7 @@ function setFriendlyDateTime(id, value) {
 
             <div class="detail-item"><div class="detail-label">Shop</div><div class="detail-value">${escapeHtml(shopName(call.shop_id))}</div></div>
             <div class="detail-item"><div class="detail-label">Designation</div><div class="detail-value">${escapeHtml(ticketDesignationLabel(ticketDesignation(call)))}</div></div>
+            ${call.intake_source?`<div class="detail-item"><div class="detail-label">Incoming DS Note</div><div class="detail-value">${escapeHtml(call.intake_source.notebook)} · ${escapeHtml(new Date(call.intake_source.created).toLocaleString())}</div></div>`:""}
             <div class="detail-item">
               <div class="detail-label">
                 Work Type
@@ -3670,8 +3693,8 @@ if (existing) {
     existing.locations_id || null
   );
   syncWorkOrderLookupDisplays();
+  if(existing.intake_title&&!existing.customer_id)document.getElementById("customerSearch").value=existing.intake_title;
 
-  
   document.getElementById("workType").value =
     existing.work_type || "service";
   document.getElementById("ticketDesignation").value = ticketDesignation(existing);
@@ -8166,15 +8189,15 @@ await showWorkOrders();
 // already authorized Note Station window, and only handles messages from its opener.
 function dispatchNoteStationBookmark(){
  "use strict";
- if(window.__personalDispatchBridge){if(window.__personalDispatchBridge.version==="2.6"){window.__personalDispatchBridge.show();return}alert("An older Dispatch bridge is still loaded in this tab. Close this Note Station tab, reconnect from Dispatch, then activate the new V2.6 bookmark.");return}
+ if(window.__personalDispatchBridge){if(window.__personalDispatchBridge.version==="2.2"){window.__personalDispatchBridge.show();return}alert("An older Dispatch bridge is still loaded in this tab. Close this Note Station tab, reconnect from Dispatch, then activate the new V2.2 bookmark.");return}
  const sender=window.opener;
  if(!sender){alert("Open Note Station using Dispatch's Connect button, then run this bookmark on that tab.");return}
  const protocol="personal-dispatch-note-v1";
- let nonce=null, notebookRows=[], confirmedRoot=null, pending=null, pickerCleanups=[], running=false, waitingForEditor=false;
+ let nonce=null, notebookRows=[], confirmedRoot=null, pending=null, pickerCleanups=[], running=false;
  const panel=document.createElement("div");
  panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Dispatch Note Station connection");
  Object.assign(panel.style,{position:"fixed",bottom:"20px",right:"20px",zIndex:"2147483647",width:"355px",maxWidth:"90vw",maxHeight:"75vh",overflow:"auto",background:"#fff",color:"#24292d",border:"1px solid #9dabaf",borderRadius:"9px",padding:"15px",boxShadow:"0 7px 30px #0004",font:"14px -apple-system,Arial,sans-serif"});
- const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station · V2.6";
+ const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station · V2.2";
  const msg=document.createElement("p");msg.style.lineHeight="1.5";
  const choices=document.createElement("div");
  const controls=document.createElement("div");controls.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px";
@@ -8183,7 +8206,7 @@ function dispatchNoteStationBookmark(){
  function show(){panel.style.display="block"}
  function hide(){panel.style.display="none"}
  panel.append(heading,msg,choices,controls);document.body.append(panel);
- const bridge={show,version:"2.6"};window.__personalDispatchBridge=bridge;
+ const bridge={show,version:"2.2"};window.__personalDispatchBridge=bridge;
  function report(type,extra={}){if(nonce)sender.postMessage({protocol,nonce,type,...extra},"*")}
  function list(){report("notebooks",{notebooks:notebookRows.map((r,i)=>({id:String(i),name:r.name}))})}
  function docs(root=document){const out=[root];for(const f of root.querySelectorAll("iframe"))try{if(f.contentDocument)out.push(...docs(f.contentDocument))}catch(_){}return out}
@@ -8369,134 +8392,21 @@ function dispatchNoteStationBookmark(){
   el.dispatchEvent(new w.Event("change",{bubbles:true}));
   return normalized(fieldValue(el))===normalized(value);
  }
- // Wait for Note Station's async editor, including Safari's background-tab throttling.
- // Poll only before entering data. Never repeat the Create action or retry a partial write.
- function waitForRender(ms){
-  return new Promise(resolve=>{
-   let timer;
-   const done=()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",done);resolve()};
-   document.addEventListener("visibilitychange",done,{once:true});timer=setTimeout(done,ms);
-  });
- }
- async function waitForBlankEditor(work,manual){
-  const started=Date.now();let deadline=started+(manual?8000:25000),previousVisibility=document.visibilityState;
-  let focusAttempted=false,stable=null,lastReason="The blank Untitled Note title could not be identified.";
-  status("Waiting for the new blank note editor to finish loading…");
-  for(;;){
-   if(pending!==work)return null;
-   if(previousVisibility==="hidden"&&document.visibilityState==="visible")deadline=Math.max(deadline,Math.min(started+60000,Date.now()+5000));
-   previousVisibility=document.visibilityState;
-   const title=noteTitleCandidate();
-   const anchor=title&&globalRect(title);
-   const body=anchor&&blankBody(anchor);
-   const notebookOK=anchor&&notebookInEditor(work.name,anchor);
-   if(title&&notebookOK&&body){
-    if(stable&&stable.title===title&&stable.body===body&&Date.now()-stable.since>=150)return {title,anchor,body,focusAttempted};
-    if(!stable||stable.title!==title||stable.body!==body)stable={title,body,since:Date.now()};
-   }else{
-    stable=null;
-    lastReason=!title?"The blank Untitled Note title could not be identified.":!notebookOK?"The selected notebook could not be verified beside the blank title.":"A unique blank note body could not be detected.";
-   }
-   if(Date.now()>=deadline)throw Error(lastReason+" No information was entered.");
-   // Some Safari sessions suspend the editor in a background tab. A focus request
-   // is best-effort; Safari may require the user to select the tab instead.
-   if(!manual&&!focusAttempted&&document.visibilityState==="hidden"&&Date.now()-started>=5000){
-    focusAttempted=true;status("Waiting for Safari to render Note Station. Bringing its tab forward if permitted…");try{window.focus()}catch(_){}
-   }
-   await waitForRender(250);
-  }
- }
- // The user verified that switching notebooks commits an edited note. Reuse
- // the approved notebook list and existing click path; never guess another note.
- function editorTitleMatches(value,anchor){
-  const title=noteTitleCandidate(value);
-  if(!title)return false;
-  const r=globalRect(title);return r.x>=anchor.x-30&&Math.abs(r.y-anchor.y)<110;
- }
- function editorBodyMatches(value,anchor){
-  const target=normalized(value);
-  for(const d of docs()){
-   const els=[...d.querySelectorAll('[contenteditable]:not([contenteditable="false"]),textarea,.mce-content-body,[role="textbox"]')];
-   if(d.body&&!els.includes(d.body))els.push(d.body);
-   for(const e of els){
-    if(!editorVisible(e)||panel.contains(e)||!isEditable(e)||e.matches("input"))continue;
-    const r=globalRect(e);
-    if(r.x>=anchor.x-50&&r.y>=anchor.y+30&&r.width>=160&&r.height>=45&&normalized(fieldValue(e))===target)return true;
-   }
-  }
-  return false;
- }
- function liveNotebook(name){
-  const saved=notebookRows.find(r=>r.name===name);if(!saved)return null;
-  try{return resolveNotebook(saved)}catch(_){return null}
- }
- function clickNotebook(row){
-  const target=row?.node?.querySelector('[role=treeitem],.x-tree-node-anchor,a')||row?.node;
-  if(!target?.isConnected)return false;
-  target.click();return true;
- }
- function selectedNotebook(name,anchor){
-  const row=liveNotebook(name);
-  if(!row)return false;
-  const selector='[aria-selected=true],.x-tree-selected,.x-tree-node-selected,.x-grid3-row-selected,.x-view-selected,.selected';
-  if(row.node.matches(selector)||row.node.querySelector(selector))return true;
-  // The main-pane notebook heading is also how the existing create path
-  // checks whether a notebook was selected. The list may be empty.
-  return notebookInEditor(name,anchor)||notebookInEditor(name);
- }
- async function waitForSwitch(work,test,timeout=15000){
-  const began=Date.now(),deadline=began+timeout;
-  do{
-   if(pending!==work)return false;
-   if(test())return true;
-   if(!work.focusAttempted&&document.visibilityState==="hidden"&&Date.now()-began>=5000){work.focusAttempted=true;try{window.focus()}catch(_){}}
-   await waitForRender(250);
-  }while(Date.now()<deadline);
-  return pending===work&&!!test();
- }
- function finishSave(work,verified,manual=false){
-  if(pending!==work)return;
-  pending=null;
-  report("filled",{request:work.request,notebook:work.name,saved:verified||manual,saveTriggered:true});
-  status(manual?"You confirmed the populated note saved.":verified?"Notebook switched to trigger saving; returned and verified the title and body.":"Notebook switch confirmed. Note Station's normal save was triggered. Verify persistence on your first test.");
-  if(work.focusAttempted)try{sender.focus()}catch(_){}
- }
- async function saveByNotebookSwitch(work,anchor){
-  status("Text entered. Switching notebooks to trigger Note Station's normal save…");
-  const ready=await waitForSwitch(work,()=>editorTitleMatches(work.title,anchor)&&notebookInEditor(work.name,anchor),5000);
-  if(!ready)throw Error("Text entered, but the source note could not be verified before switching. Switch notebooks manually, reopen the new note, then click Confirm saved.");
-  const index=notebookRows.findIndex(r=>r.name===work.name);
-  const candidates=notebookRows.map((r,i)=>({name:r.name,distance:Math.abs(i-index)})).filter(r=>r.name!==work.name).sort((a,b)=>a.distance-b.distance);
-  let alternate=null;
-  for(const candidate of candidates){const row=liveNotebook(candidate.name);if(row){alternate=row;break}}
-  if(!alternate)throw Error("Text entered. No other approved notebook is available for the save switch. Switch notebooks manually, verify the new note, then click Confirm saved.");
-  const alternativeName=alternate.name;
-  if(!clickNotebook(alternate))throw Error("Text entered, but the alternate notebook changed. Switch notebooks manually, verify the new note, then click Confirm saved.");
-  const left=await waitForSwitch(work,()=>selectedNotebook(alternativeName,anchor)&&(!editorTitleMatches(work.title,anchor)||!notebookInEditor(work.name,anchor)));
-  if(!left)throw Error("Text entered, but the notebook switch could not be confirmed. Switch notebooks manually, reopen the note, then click Confirm saved. Do not create another note.");
-  // The switch itself is the confirmed save-trigger action. Returning is
-  // convenient but must not cause another edit or another note to be created.
-  await pause(900);
-  if(pending!==work)return;
-  const original=liveNotebook(work.name);
-  let verified=false;
-  if(original&&clickNotebook(original)){
-   const returned=await waitForSwitch(work,()=>selectedNotebook(work.name,anchor)&&!selectedNotebook(alternativeName,anchor),10000);
-   if(returned)verified=editorTitleMatches(work.title,anchor)&&editorBodyMatches(work.body,anchor)&&notebookInEditor(work.name,anchor);
-  }
-  finishSave(work,verified);
- }
- async function fill(manual=false){
+ async function fill(){
   if(!pending||running)return;
-  if(pending.stage==="awaitingSave"){status("Text is already entered. Switch notebooks, reopen the new note, and click Confirm saved.");return}
   clearPicker();choices.replaceChildren();
-  const work=pending;running=true;waitingForEditor=true;
+  const work=pending;running=true;
   try{
-   const ready=await waitForBlankEditor(work,manual);
-   if(!ready||pending!==work)return;
-   waitingForEditor=false;
-   let {title,anchor,body,focusAttempted}=ready;
-   if(pending!==work||!title.isConnected||normalized(fieldValue(title))!=="Untitled Note"||!notebookInEditor(work.name,anchor))throw Error("The selected blank note changed before entry. No information was entered.");
+   // Wait briefly for the asynchronous note editor to be rendered.
+   let title=null,anchor=null,body=null;
+   for(let i=0;i<8;i++){
+    title=noteTitleCandidate();
+    if(title){anchor=globalRect(title);body=blankBody(anchor);if(notebookInEditor(work.name,anchor)&&body)break}
+    await pause(250);
+   }
+   if(!title||!anchor)throw Error("The blank Untitled Note title could not be identified. Leave the newly created note open.");
+   if(!notebookInEditor(work.name,anchor))throw Error("The selected notebook name could not be verified beside the blank title. Open a blank note in the selected notebook.");
+   if(!body)throw Error("A unique blank note body could not be detected. No information was entered.");
    if(!title.matches("input,textarea")&&!title.isContentEditable){
     const original=title;title.click();
     for(let i=0;i<7;i++){
@@ -8517,10 +8427,10 @@ function dispatchNoteStationBookmark(){
    if(!body||normalized(fieldValue(body))||!notebookInEditor(work.name,anchor))throw Error("The title may have been filled, but the selected blank body changed. Review this note manually.");
    if(!writeField(body,work.body))throw Error("The body could not be verified after entry. Review this note manually.");
    body.blur();
-   work.stage="awaitingSave";work.focusAttempted=focusAttempted;
-   await saveByNotebookSwitch(work,anchor);
-  }catch(err){if(pending===work){status(err.message+" No further automatic edits will be attempted. Review the selected note.");report("attention",{request:work.request,message:err.message+" Review the selected note before retrying."})}}
-  finally{waitingForEditor=false;running=false}
+   report("filled",{request:work.request,notebook:work.name});
+   pending=null;status("Title and body were entered. Review the note and allow Note Station's normal save/sync.");
+  }catch(err){status(err.message+" No further automatic edits will be attempted. Review the selected note.");report("attention",{request:work.request,message:"Note Station needs your attention. Review the selected note before retrying."})}
+  finally{running=false}
  }
  async function create(work){
   clearPicker();choices.replaceChildren();
@@ -8532,28 +8442,24 @@ function dispatchNoteStationBookmark(){
   try{row=resolveNotebook(saved)}catch(_){row=null}
   if(!row){rejectBeforeCreate("The notebook list changed and could not be safely re-identified. Click Refresh list, confirm notebooks, and try again in Dispatch. No note was created.");return}
   pending={...work,name:row.name};
-  const request=pending;
   status("Creating a note in "+row.name+"…");
   try{
    const target=row.node.querySelector('[role=treeitem],.x-tree-node-anchor,a')||row.node;target.click();await pause(500);
-   if(pending!==request)return;
    if(!notebookInEditor(row.name)&&!row.node.matches('[aria-selected=true],.x-tree-selected,.selected')&&!row.node.querySelector('[aria-selected=true],.x-tree-selected,.selected')){status('Select the intended notebook and create a blank note manually, then click Fill blank note.');report('attention',{request:work.request,message:'Notebook selection could not be confirmed. Complete the blank note in Note Station.'});return;}
    const createBtn=uniqueControl(["Create"]);
    if(!createBtn){status("Notebook selected. Use Note Station's Create → Create Note in “"+row.name+"”, then click Fill blank note.");report("attention",{request:work.request,message:"Create button was not uniquely identified. Complete the blank note in Note Station."});return}
    createBtn.click();await pause(500);
-   if(pending!==request)return;
    const item=uniqueControl(["Create Note"]);
    if(item){item.click();await pause(650)}
-   if(pending!==request)return;
-   await fill(false);
-  }catch(err){if(pending===request){status("Could not create automatically. Review the selected notebook before creating or filling a blank note.");report("attention",{request:work.request,message:"Review Note Station before retrying."})}}
+   await fill();
+  }catch(err){status("Could not create automatically. Create a blank note in the selected notebook, then click Fill blank note.");report("attention",{request:work.request,message:"Complete the new blank note in Note Station."})}
  }
- controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",()=>fill(true)),button("Confirm saved",()=>{if(running||pending?.stage!=="awaitingSave")return;if(confirm("Did you switch notebooks, reopen the new note, and verify the title and body are saved?"))finishSave(pending,false,true)}),button("Cancel transfer",()=>{if(running&&!waitingForEditor)return;pending=null;status("Transfer cancelled. Review any note already created; cancelling does not undo it.");report("cancelled")}),button("Hide",hide));
- status("Bridge version 2.6 · Waiting for the local Dispatch tab.");
+ controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",fill),button("Cancel transfer",()=>{if(running)return;pending=null;status("Transfer cancelled.");report("cancelled")}),button("Hide",hide));
+ status("Bridge version 2.2 · Waiting for the local Dispatch tab.");
  window.addEventListener("message",evt=>{
   const m=evt.data;
   if(evt.source!==sender||!m||m.protocol!==protocol||evt.origin!=="null"&&evt.origin!=="file://")return;
-  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2.6 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
+  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2.2 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
   if(!nonce||m.nonce!==nonce)return;
   if(m.type==="refresh")refresh();
   if(m.type==="create")create(m);
@@ -8647,13 +8553,13 @@ function dsInit(){
  dsEl("dsConnect").onclick=dsConnect;
  dsEl("dsRefresh").onclick=()=>{try{dsPost("refresh");dsStatus("Confirm the refreshed notebook list in Note Station.")}catch(e){dsStatus(e.message,true)}};
  dsEl("dsNotebook").onchange=dsRefreshButtons;
- dsEl("dsCreate").onclick=()=>{
+ dsEl("dsCreate").onclick=async()=>{
   if(!dsContext){dsStatus("Close this preview and open + Note on the intended ticket again.",true);return}
   if(dsPending){dsStatus("A transfer is pending. Review or cancel it in Note Station before trying again.",true);return}
   if(dsCompletedTickets.has(dsContext.ticketId)&&!confirm("A note was already filled for this ticket in this session. Create another note?"))return;
   const n=dsNotebooks.find(n=>n.id===dsEl("dsNotebook").value),p=dsReadPayload();
   if(!n||!p.title||!p.body){dsStatus("Choose a notebook and enter a title and body.",true);return}
-  const req=crypto.randomUUID();try{dsPost("create",{request:req,notebook:n.id,notebookName:n.name,title:p.title,body:p.body});dsPending=req;dsRefreshButtons();dsStatus("Transfer requested. Waiting for Note Station to confirm title and body entry.")}catch(e){dsPending=null;dsRefreshButtons();dsStatus(e.message,true)}
+  const req=crypto.randomUUID();try{dsPending=req;dsRefreshButtons();await rememberOutgoingNote(dsOrigin,n.name,p);dsPost("create",{request:req,notebook:n.id,notebookName:n.name,title:p.title,body:p.body});dsStatus("Transfer requested. Waiting for Note Station to confirm title and body entry.")}catch(e){dsPending=null;dsRefreshButtons();dsStatus(e.message,true)}
  };
  // Copy setup code only (no customer data), or manually copy the preview.
  dsEl("dsBridgeCode").value="javascript:"+encodeURIComponent("("+dispatchNoteStationBookmark.toString()+")()");
@@ -8662,6 +8568,514 @@ function dsInit(){
  dsEl("dsCopyBody").onclick=()=>{const e=dsEl("dsBody");e.focus();e.select();dsStatus("Body selected. Press Command-C to copy into Note Station.")};
 }
 if(location.protocol==="file:")dsInit();
+
+function dispatchIncomingNoteBookmark(){
+ "use strict";
+ if(window.__dispatchIncomingNoteBridge){if(window.__dispatchIncomingNoteBridge.version==="1.0"){window.__dispatchIncomingNoteBridge.show();return}alert("An older Dispatch bridge is still loaded in this tab. Close this Note Station tab, reconnect from Dispatch, then activate the new Intake V1 bookmark.");return}
+ const sender=window.opener;
+ if(!sender){alert("Open Note Station using the Dispatch Intake test program's Connect button, then run this bookmark there.");return}
+ const protocol="personal-dispatch-intake-v1";
+ let nonce=null,port=null,notebookRows=[],confirmedRoot=null,pending=null,pickerCleanups=[],running=false,calibration=null,stopped=false;
+ const panel=document.createElement("div");
+ panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Dispatch incoming note connection");
+ Object.assign(panel.style,{position:"fixed",bottom:"20px",right:"20px",zIndex:"2147483647",width:"355px",maxWidth:"90vw",maxHeight:"75vh",overflow:"auto",background:"#fff",color:"#24292d",border:"1px solid #9dabaf",borderRadius:"9px",padding:"15px",boxShadow:"0 7px 30px #0004",font:"14px -apple-system,Arial,sans-serif"});
+ const heading=document.createElement("strong");heading.textContent="Note Station → Dispatch · Intake V1";
+ const msg=document.createElement("p");msg.style.lineHeight="1.5";
+ const choices=document.createElement("div");
+ const controls=document.createElement("div");controls.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px";
+ function button(label,fn){const b=document.createElement("button");b.type="button";b.textContent=label;Object.assign(b.style,{cursor:"pointer",background:"#f5f7f7",color:"#162625",padding:"7px 9px",border:"1px solid #aebdb9",borderRadius:"5px"});b.onclick=fn;return b}
+ function status(t){msg.textContent=t}
+ function show(){panel.style.display="block"}
+ function hide(){panel.style.display="none"}
+ panel.append(heading,msg,choices,controls);document.body.append(panel);
+ const bridge={show,version:"1.0"};window.__dispatchIncomingNoteBridge=bridge;
+ function report(type,extra={}){if(nonce&&port)port.postMessage({protocol,nonce,type,...extra})}
+ function list(){report("notebooks",{notebooks:notebookRows.map((r,i)=>({id:String(i),name:r.name}))})}
+ function docs(root=document){const out=[root];for(const f of root.querySelectorAll("iframe"))try{if(f.contentDocument)out.push(...docs(f.contentDocument))}catch(_){}return out}
+ function visible(el){if(!el||!el.isConnected)return false;const r=el.getBoundingClientRect();if(r.width<1||r.height<1)return false;const w=el.ownerDocument.defaultView,s=w.getComputedStyle(el);return s.display!=="none"&&s.visibility!=="hidden"}
+ function text(el){return String(el?.innerText||el?.textContent||"").trim()}
+ function cleanName(t){return t.replace(/\s*\(\d+\)\s*$/,"").trim()}
+ function shortLabel(el){if(!visible(el)||panel.contains(el))return "";const t=text(el);return t.length>0&&t.length<=130&&!/\n/.test(t)?cleanName(t):""}
+ function rowSet(clicked){
+  let el=clicked;
+  for(let n=0;n<12&&el&&el.tagName!=="BODY";n++,el=el.parentElement){
+   const parent=el.parentElement;
+   if(!parent||panel.contains(parent))continue;
+   const chosen=shortLabel(el);if(!chosen)continue;
+   let siblings=[...parent.children].filter(x=>x.tagName===el.tagName&&shortLabel(x));
+   const rr=el.getBoundingClientRect();
+   siblings=siblings.filter(x=>{const r=x.getBoundingClientRect();return Math.abs(r.left-rr.left)<28&&Math.abs(r.width-rr.width)<Math.max(50,rr.width*.35)&&r.height<75});
+   if(siblings.includes(el)&&siblings.length>=2&&siblings.length<=100)return {parent,tag:el.tagName,rows:siblings.map(node=>({name:shortLabel(node),node}))};
+  }
+  return {parent:null,tag:null,rows:[{name:shortLabel(clicked)||cleanName(text(clicked)).slice(0,130),node:clicked}]};
+ }
+ function clearPicker(){for(const done of pickerCleanups)done();pickerCleanups=[]}
+ function presentCandidates(set){
+  choices.replaceChildren();
+  const title=document.createElement("p");title.textContent="Choose ONLY the operational notebooks approved for intake. Unchecked notebooks will never be scanned.";
+  choices.append(title);
+  const items=document.createElement("div");items.style.cssText="max-height:200px;overflow:auto;border:1px solid #ddd;padding:8px";
+  const checked=[];
+  for(const row of set.rows){if(!row.name)continue;const label=document.createElement("label");label.style.cssText="display:block;padding:4px 0;white-space:normal";const cb=document.createElement("input");cb.type="checkbox";cb.checked=notebookRows.some(r=>r.name===row.name);label.append(cb,document.createTextNode(" "+row.name));items.append(label);checked.push({cb,row})}
+  choices.append(items,button("Use selected notebooks",()=>{notebookRows=checked.filter(x=>x.cb.checked).map(x=>x.row);confirmedRoot={...set,left:globalRect(notebookRows[0]?.node||set.rows[0]?.node).x};choices.replaceChildren();status("Notebook selection saved. Now click Teach note list and select one note title in the middle column.");list()}));
+  status("Select only notebook rows, not any notes or customer records.");
+ }
+ function pick(){
+  if(pending||running){status("A transfer is pending. Finish or cancel it before picking notebooks.");return}
+  clearPicker();choices.replaceChildren();status("Click a notebook name in the Note Station sidebar. Do not click a customer note.");
+  for(const d of docs()){
+   const handler=e=>{if(panel.contains(e.target))return;e.preventDefault();e.stopImmediatePropagation();clearPicker();presentCandidates(rowSet(e.target))};
+   d.addEventListener("click",handler,true);pickerCleanups.push(()=>d.removeEventListener("click",handler,true));
+  }
+ }
+ // Note Station may replace the entire tree, or recycle a row, when a note count changes.
+ function currentRows(parent,tag){
+  if(!parent?.isConnected||!tag||panel.contains(parent))return [];
+  return [...parent.children].filter(x=>x.tagName===tag&&shortLabel(x)).map(node=>({node,name:shortLabel(node)}));
+ }
+ function currentNotebookRoot(name){
+  if(!confirmedRoot||!confirmedRoot.tag||!name)return null;
+  const known=new Set([...notebookRows,...(confirmedRoot.rows||[])].map(r=>r.name));
+  // Never rescue a detached row by matching a customer note elsewhere in the page.
+  const check=(parent,relocated=false)=>{
+   const rows=currentRows(parent,confirmedRoot.tag);
+   const matching=rows.filter(r=>r.name===name);
+   if(rows.length>100||matching.length!==1)return null;
+   const verified=rows.filter(r=>known.has(r.name));
+   if(relocated&&(known.size<2||new Set(verified.map(r=>r.name)).size<2))return null;
+   const rect=globalRect(matching[0].node);
+   if(relocated&&Math.abs(rect.x-confirmedRoot.left)>55)return null;
+   return {parent,tag:confirmedRoot.tag,rows,left:rect.x};
+  };
+  const old=check(confirmedRoot.parent);
+  if(old)return old;
+  if(known.size<2)return null;
+  const candidates=new Map();
+  for(const d of docs())for(const node of d.querySelectorAll(confirmedRoot.tag.toLowerCase())){
+   if(shortLabel(node)!==name||Math.abs(globalRect(node).x-confirmedRoot.left)>55)continue;
+   const result=check(node.parentElement,true);
+   if(result)candidates.set(result.parent,result);
+  }
+  return candidates.size===1?[...candidates.values()][0]:null;
+ }
+ function resolveNotebook(saved){
+  if(!saved)return null;
+  if(confirmedRoot?.parent){
+   const root=currentNotebookRoot(saved.name);
+   if(!root)return null;
+   confirmedRoot=root;
+   const fresh=root.rows.find(r=>r.name===saved.name);
+   // Keep the approved list, its order and its IDs; never send unapproved labels.
+   notebookRows=notebookRows.map(r=>{
+    const hits=root.rows.filter(x=>x.name===r.name);return hits.length===1?hits[0]:r;
+   });
+   return fresh;
+  }
+  return saved.node.isConnected&&shortLabel(saved.node)===saved.name?saved:null;
+ }
+ function refresh(){
+  if(pending||running){status("A transfer is pending. Review or cancel it before refreshing notebooks.");return}
+  if(!confirmedRoot){pick();return}
+  for(const row of notebookRows){const root=currentNotebookRoot(row.name);if(root){presentCandidates(root);return}}
+  pick();
+ }
+ function rejectBeforeCreate(message){
+  // Existing Dispatch recognizes "cancelled" and unlocks Create DS Note; no
+  // note has been created at this point, so it is safe to allow a new request.
+  pending=null;status(message);report("cancelled",{message});
+ }
+ function globalRect(el){
+  let r=el.getBoundingClientRect(),x=r.left,y=r.top,width=r.width,height=r.height,w=el.ownerDocument.defaultView;
+  try{
+   if(el===el.ownerDocument.body&&w!==window&&w.frameElement){const fr=w.frameElement.getBoundingClientRect();if(width<100||height<65){x=0;y=0;width=fr.width;height=fr.height}}
+   while(w!==window){const f=w.frameElement,fr=f.getBoundingClientRect();x+=fr.left;y+=fr.top;w=f.ownerDocument.defaultView}
+  }catch(_){}
+  return {x,y,width,height};
+ }
+ function normalized(v){return String(v||"").replace(/[\u200b\u200c\u200d\ufeff]/g,"").replace(/\s+/g," ").trim()}
+ function notebookLabel(v){return normalized(cleanName(normalized(v).replace(/[▾▼⌄▿]+\s*$/,"")))}
+ function fieldValue(el){return el.matches("input,textarea")?String(el.value||""):text(el)}
+ function findExact(labels){
+  const found=[];
+  for(const d of docs())for(const el of d.querySelectorAll("button,[role=button],[role=menuitem],a,.x-btn,.x-menu-item,.x-menu-item-text,.x-btn-text")){
+   if(!visible(el)||panel.contains(el))continue;
+   const t=text(el).replace(/^\+\s*/,"").trim();if(labels.includes(t))found.push(el);
+  }
+  return found.filter(e=>!found.some(o=>o!==e&&e.contains(o)));
+ }
+ function uniqueControl(labels){const a=findExact(labels);return a.length===1?a[0]:null}
+ function pause(ms){return new Promise(r=>setTimeout(r,ms))}
+ function noteTitleCandidate(value="Untitled Note"){
+  const out=[];
+  for(const d of docs())for(const el of d.querySelectorAll('input,textarea,[contenteditable],h1,h2,h3,span,div,a,label')){
+   if(!visible(el)||panel.contains(el))continue;
+   const r=globalRect(el);if(r.x<0||r.y<0||r.y>window.innerHeight*.68||r.height>105)continue;
+   if(normalized(fieldValue(el))!==normalized(value))continue;
+   if(!el.matches('input,textarea,[contenteditable]')&&[...el.children].some(c=>normalized(text(c))===normalized(value)))continue;
+   out.push(el)
+  }
+  // The editor title is to the right of the selected note's list label,
+  // regardless of whether the notebook sidebar is open or collapsed.
+  out.sort((a,b)=>globalRect(b).x-globalRect(a).x||
+   Number(b.matches('input,textarea,[contenteditable]'))-Number(a.matches('input,textarea,[contenteditable]')));
+  return out[0]||null;
+ }
+ function editorVisible(el){
+  if(visible(el))return true;
+  try{return el===el.ownerDocument.body&&el.ownerDocument.defaultView!==window&&visible(el.ownerDocument.defaultView.frameElement)}catch(_){return false}
+ }
+ function isEditable(e){
+  return e.matches('textarea,input:not([type=hidden])')||e.isContentEditable||(e===e.ownerDocument.body&&String(e.ownerDocument.designMode).toLowerCase()==="on");
+ }
+ function blankBody(anchor){
+  let out=[];
+  for(const d of docs()){
+   const els=[...d.querySelectorAll('[contenteditable]:not([contenteditable="false"]),textarea,.mce-content-body,[role="textbox"]')];
+   if(d.body&&(d.body.isContentEditable||String(d.designMode).toLowerCase()==="on"||d.body.matches(".mce-content-body,[contenteditable=true]"))&&!els.includes(d.body))els.push(d.body);
+   for(const e of els){
+    if(!editorVisible(e)||panel.contains(e)||!isEditable(e)||e.matches("input"))continue;
+    const r=globalRect(e);
+    if(r.x<anchor.x-50||r.y<anchor.y+30||r.width<160||r.height<45||normalized(fieldValue(e)))continue;
+    if(e.querySelector("img,video,audio,table,object,embed"))continue;
+    out.push(e);
+   }
+  }
+  // A nested contenteditable can be the same editor; use the innermost target.
+  out=out.filter(e=>!out.some(o=>o!==e&&e.ownerDocument===o.ownerDocument&&e.contains(o)));
+  out.sort((a,b)=>globalRect(b).width*globalRect(b).height-globalRect(a).width*globalRect(a).height);
+  return out.length===1?out[0]:out[0]&&out[1]&&globalRect(out[0]).width*globalRect(out[0]).height>globalRect(out[1]).width*globalRect(out[1]).height*2?out[0]:null;
+ }
+ function notebookInEditor(name,anchor=null){
+  const expected=notebookLabel(name);
+  if(!expected)return false;
+  for(const d of docs())for(const e of d.querySelectorAll("span,div,a,button,label,[role=button]")){
+   if(!visible(e)||panel.contains(e)||notebookLabel(text(e))!==expected)continue;
+   const r=globalRect(e);
+   if(r.height>85)continue;
+   if(anchor){
+    // The notebook selector is directly below the title/creation date.
+    // Use the title as the horizontal reference rather than screen-width percentages.
+    if(r.x>=anchor.x-25&&r.x<=anchor.x+500&&r.y>=anchor.y-15&&r.y<=anchor.y+205)return true;
+   }else if(r.x>=window.innerWidth*.15&&r.y<window.innerHeight*.62)return true;
+  }return false
+ }
+
+ // The user's diagnostic showed a stable title DIV ten ancestors below the
+ // aligned list-item DIV. Date-group headers vary, so use an ancestor signature,
+ // not child indexes, names, or disconnected DOM references.
+ const noteTags=["DIV","TD","TR","TBODY","TABLE","TD","TR","TBODY","TABLE","DIV","DIV"];
+ function notePath(el){
+  const nodes=[];for(const tag of noteTags){if(!el||el.tagName!==tag)return null;nodes.push(el);el=el.parentElement}
+  return nodes;
+ }
+ function noteGroups(c){
+  if(!c)return [];
+  const map=new Map();
+  for(const d of docs())for(const title of d.querySelectorAll("div")){
+   if(!visible(title)||panel.contains(title)||!c.titleClasses.every(x=>title.classList.contains(x)))continue;
+   const path=notePath(title);if(!path||!c.innerClasses.every(x=>path[9].classList.contains(x)))continue;
+   const row=path[10],p=row.parentElement,r=globalRect(row);
+   if(!p||!visible(row)||!c.rowClasses.every(x=>row.classList.contains(x))||Math.abs(r.x-c.x)>90||Math.abs(r.width-c.width)>Math.max(90,c.width*.35))continue;
+   const name=normalized(text(title));if(!name||name.length>300)continue;
+   if(!map.has(p))map.set(p,[]);
+   const entries=map.get(p);if(!entries.some(e=>e.row===row))entries.push({row,title,name});
+  }
+  return [...map.values()].filter(g=>g.length).map(g=>g.sort((a,b)=>globalRect(a.row).y-globalRect(b.row).y));
+ }
+ function teach(){
+  if(running)return;clearPicker();status("Click a note TITLE in the middle column of an approved operational notebook, sorted Date created (newest first).");
+  for(const d of docs()){
+   const fn=e=>{
+    if(panel.contains(e.target))return;
+    let el=e.target,p=null;for(let i=0;i<5&&el;i++,el=el.parentElement){p=notePath(el);if(p)break}
+    if(!p){status("Click directly on the note title text in the middle column.");return}
+    const rect=globalRect(p[10]);if(rect.width<90||rect.height<20||rect.x<60||rect.x>window.innerWidth*.7){status("That does not look like the note list. Click a visible note title.");return}
+    const c={titleClasses:[...p[0].classList],innerClasses:[...p[9].classList],rowClasses:[],x:rect.x,width:rect.width};
+    const groups=noteGroups(c).filter(g=>g.some(r=>r.row===p[10]));
+    if(groups.length!==1||groups[0].length<2){status("Choose a notebook with at least two visible notes for one-time setup.");return}
+    c.rowClasses=[...p[10].classList].filter(k=>groups[0].every(r=>r.row.classList.contains(k))&&!/selected|active|focus|hover/i.test(k));
+    const verified=noteGroups(c).filter(g=>g.some(r=>r.row===p[10]));
+    if(verified.length!==1){status("The note list is ambiguous. Try a different operational notebook.");return}
+    calibration=c;clearPicker();status("Note list learned. Return to Dispatch, then Start monitoring. No old notes have been imported.");report("calibrated");
+   };
+   d.addEventListener("click",fn,true);pickerCleanups.push(()=>d.removeEventListener("click",fn,true));
+  }
+ }
+ function currentRowsForScan(){
+  const groups=noteGroups(calibration);
+  return groups.length===1?groups[0]:null;
+ }
+ function exactEditorTitle(name){
+  const title=noteTitleCandidate(name);if(!title)return null;
+  const r=globalRect(title);
+  return r.x>=calibration.x+calibration.width-30?title:null;
+ }
+ function parseCreated(raw){
+  const m=String(raw).match(/\bCreated\s*:\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2}):(\d{2})(?:\s*(AM|PM))?/i);
+  if(!m)return null;
+  let h=Number(m[4]);if(m[7])h=h%12+(m[7].toUpperCase()==="PM"?12:0);
+  const month=Number(m[1]),day=Number(m[2]),year=Number(m[3]),min=Number(m[5]),sec=Number(m[6]);
+  const dt=new Date(year,month-1,day,h,min,sec);
+  if(dt.getFullYear()!==year||dt.getMonth()!==month-1||dt.getDate()!==day||dt.getHours()!==h||dt.getMinutes()!==min||dt.getSeconds()!==sec)return null;
+  return dt.getTime();
+ }
+ function creationTime(anchor){
+  const found=new Set();
+  for(const d of docs())for(const el of d.querySelectorAll("span,div,label,td,p")){
+   if(!visible(el)||panel.contains(el))continue;
+   const r=globalRect(el);if(r.x<anchor.x-35||r.y<anchor.y-25||r.y>anchor.y+180||r.height>100)continue;
+   const t=text(el);if(t.length>240)continue;const ms=parseCreated(t);if(ms!==null)found.add(ms);
+  }
+  return found.size===1?[...found][0]:null;
+ }
+ function editorText(anchor){
+  let out=[];
+  for(const d of docs()){
+   const es=[...d.querySelectorAll('[contenteditable]:not([contenteditable="false"]),textarea,.mce-content-body,[role="textbox"]')];
+   if(d.body&&!es.includes(d.body))es.push(d.body);
+   for(const e of es){
+    if(!editorVisible(e)||panel.contains(e)||!isEditable(e)||e.matches("input"))continue;
+    const r=globalRect(e);if(r.x<anchor.x-50||r.y<anchor.y+30||r.width<160||r.height<45)continue;
+    out.push(e)
+   }
+  }
+  out=out.filter(e=>!out.some(o=>o!==e&&e.ownerDocument===o.ownerDocument&&e.contains(o)));
+  out.sort((a,b)=>globalRect(b).width*globalRect(b).height-globalRect(a).width*globalRect(a).height);
+  const e=out.length===1?out[0]:out[0]&&out[1]&&globalRect(out[0]).width*globalRect(out[0]).height>globalRect(out[1]).width*globalRect(out[1]).height*2?out[0]:null;
+  return e?fieldValue(e):null;
+ }
+ function selectedNotebook(name){
+  const saved=notebookRows.find(x=>x.name===name),row=saved&&resolveNotebook(saved);
+  return row&&(row.node.matches('[aria-selected=true],.x-tree-selected,.x-tree-node-selected,.selected')||row.node.querySelector('[aria-selected=true],.x-tree-selected,.x-tree-node-selected,.selected')||notebookInEditor(name));
+ }
+ async function waitFor(test,ms=12000){
+  const deadline=Date.now()+ms;
+  do{if(stopped)return null;const r=test();if(r)return r;await pause(300)}while(Date.now()<deadline);
+  return stopped?null:test();
+ }
+ async function selectNotebook(name){
+  const row=resolveNotebook(notebookRows.find(r=>r.name===name));
+  if(!row)return false;
+  const target=row.node.querySelector('[role=treeitem],.x-tree-node-anchor,a')||row.node;
+  target.click();await pause(850);
+  return !!await waitFor(()=>selectedNotebook(name));
+ }
+ async function readNote(name,index,expectedNames,after){
+  const list=currentRowsForScan();
+  if(!list||list.length!==expectedNames.length||list.some((r,i)=>r.name!==expectedNames[i]))throw Error("List changed during scan. Try the next check; no unverified notes were imported.");
+  const record=list[index],title=record.name;
+  if(list.filter(r=>r.name===title).length!==1)throw Error("Duplicate visible note titles prevent safe selection. Review that notebook manually.");
+  // Click the actual title element, the same one the user selected for the diagnostic.
+  record.title.click();await pause(650);
+  let last=null;
+  const result=await waitFor(()=>{
+   const current=exactEditorTitle(title);if(!current)return null;
+   const anchor=globalRect(current);if(!notebookInEditor(name,anchor))return null;
+   const created=creationTime(anchor);if(created===null)return null;
+   const body=created>after?editorText(anchor):"";
+   if(body===null)return null;
+   const next={notebook:name,title,body:String(body).trim(),created};
+   if(last&&last.created===next.created&&last.body===next.body)return next;
+   last=next;return null;
+  });
+  if(!result)throw Error("The selected note's creation date or full editor text could not be safely read.");
+  return result;
+ }
+ async function scan(message){
+  if(running||!calibration||!Array.isArray(message.rules)||message.rules.length>30){report("scanResult",{request:message.request,records:[],warnings:["Connect and teach the note list before scanning."]});return}
+  running=true;stopped=false;clearPicker();choices.replaceChildren();
+  const records=[],warnings=[];
+  try{
+   const sync=uniqueControl(["Sync Now","Sync now"]);if(sync){sync.click();await pause(1000)}
+   for(const rule of message.rules){
+    if(stopped)break;
+    if(!rule||typeof rule.name!=="string"||!notebookRows.some(r=>r.name===rule.name)||!Number.isFinite(rule.after))continue;
+    status("Checking approved notebook "+rule.name+"…");
+    try{
+     if(!await selectNotebook(rule.name))throw Error("Could not verify notebook selection.");
+     const rows=await waitFor(currentRowsForScan,8000);
+     if(!rows)throw Error("No verified note list is visible; empty or still loading. It will be checked again.");
+     const names=rows.map(r=>r.name),limit=Math.min(30,names.length);
+     const recent=[];
+     // Read two entries, even if the first is old, to confirm newest-first ordering.
+     for(let i=0;i<limit&&!stopped;i++){
+      const note=await readNote(rule.name,i,names,rule.after);
+      if(i&&note.created>recent[i-1].created)throw Error("Notes are not sorted Date created, newest first. Correct the sort and try again.");
+      recent.push(note);
+      if(i>=1&&note.created<=rule.after)break;
+     }
+     if(stopped)break;
+     if(recent.length===limit&&recent.at(-1)?.created>rule.after)warnings.push(rule.name+": reached the visible scan limit before the baseline. Older unseen new notes may require manual review.");
+     // Only populated notes newer than the baseline are transmitted on the private
+     // MessagePort. The old notes read to establish sort are not shared.
+     for(const note of recent)if(note.created>rule.after&&note.title!=="Untitled Note"&&note.body&&note.body.length<=50000)records.push(note);
+     if(recent.some(n=>n.created>rule.after&&(!n.body||n.title==="Untitled Note"||n.body.length>50000)))warnings.push(rule.name+": a blank or oversized new note was skipped and will be checked again.");
+    }catch(err){warnings.push(rule.name+": "+String(err.message||"Scan incomplete."))}
+   }
+  }finally{
+   running=false;
+   report("scanResult",{request:message.request,records:records.slice(0,100),warnings:[...warnings,...(records.length>100?["More than 100 new notes were found; review backlog manually."]:[])]});
+   status(stopped?"Check paused.":"Check finished. "+records.length+" new candidate notes; "+warnings.length+" warnings. Return to Dispatch.");
+  }
+ }
+ controls.append(button("Choose operational notebooks",pick),button("Refresh list",refresh),button("Teach note list",teach),button("Pause check",()=>{stopped=true;status("Pausing scan…")}),button("Hide",hide));
+ status("Waiting for the local Dispatch intake connection.");
+ // Customer data goes ONLY over a private MessageChannel transferred by the
+ // verified local file tab. It is never sent to a wildcard window destination.
+ window.addEventListener("message",evt=>{
+  const m=evt.data;
+  if(evt.source!==sender||!m||m.protocol!==protocol||evt.origin!=="null"&&evt.origin!=="file://"||m.type!=="hello"||!evt.ports?.[0])return;
+  if(nonce&&nonce!==m.nonce){stopped=true;notebookRows=[];confirmedRoot=null;calibration=null}
+  if(port)port.close();nonce=m.nonce;port=evt.ports[0];
+  port.onmessage=e=>{const msg=e.data;if(!msg||msg.protocol!==protocol||msg.nonce!==nonce)return;if(msg.type==="scan")scan(msg);if(msg.type==="stop")stopped=true};
+  port.start();report("ready");if(notebookRows.length)list();if(calibration)report("calibrated");
+  status("Connected. Choose approved operational notebooks and teach the note list.");
+ });
+}
+
+
+
+const intakeProtocol="personal-dispatch-intake-v1";
+let intakeWindow=null,intakeOrigin="",intakeNonce="",intakePort=null,intakeHandshake=null,intakeTimer=null,intakeRequest=null,intakeWatchdog=null,intakeReady=false,intakeCalibrated=false,intakeNames=[],intakeRules=[],intakeEnabled=false;
+const inEl=id=>document.getElementById(id);
+function inStatus(t,error=false){const e=inEl("intakeStatus");if(e){e.textContent=t;e.style.color=error?"#a52a2a":""}}
+function inControls(){
+ inEl("inStart").disabled=!intakeReady||!intakeCalibrated||!intakeNames.length||intakeEnabled;
+ inEl("inCheck").disabled=!intakeEnabled||!!intakeRequest;
+ inEl("inPause").disabled=!intakeEnabled;
+ inEl("inNotebooks").textContent=intakeNames.length?intakeNames.join(" · "):"No notebooks selected.";
+ inEl("inCalibrated").textContent=intakeCalibrated?"Note list taught":"Note list not taught yet";
+}
+function openIntakeDialog(){
+ if(!localState||location.protocol!=="file:")return;
+ if(!inEl("inUrl").value)inEl("inUrl").value=localState.intakeConnectionUrl||localState.noteStationUrl||"";
+ inControls();inEl("intakeDialog").showModal()
+}
+function intakeSend(type,extra={}){
+ if(!intakePort||!intakeReady||!intakeWindow||intakeWindow.closed)throw Error("Reconnect the separate Note Station intake tab.");
+ intakePort.postMessage({protocol:intakeProtocol,nonce:intakeNonce,type,...extra})
+}
+function intakePause(message="Monitoring paused."){
+ intakeEnabled=false;
+ if(intakeTimer)clearInterval(intakeTimer);intakeTimer=null;
+ if(intakeWatchdog)clearTimeout(intakeWatchdog);intakeWatchdog=null;
+ try{if(intakeReady)intakeSend("stop")}catch(_){}
+ intakeRequest=null;intakeRules=[];inStatus(message);inControls()
+}
+function stopIntakeHandshake(){if(intakeHandshake)clearInterval(intakeHandshake);intakeHandshake=null}
+function intakeConnect(){
+ intakePause();stopIntakeHandshake();if(intakePort)intakePort.close();intakePort=null;intakeReady=false;intakeCalibrated=false;intakeNames=[];
+ let url;try{url=new URL(inEl("inUrl").value.trim());if(url.protocol!=="https:"&&url.protocol!=="http:"||url.username||url.password||/(?:[?&#]|^)(?:sid|_sid|token|synotoken|password|session|auth|access_token|refresh_token)=/i.test(url.search+url.hash))throw Error();if(url.protocol==="http:"&&!confirm("Use HTTP only if this is your company's approved internal connection. Continue?"))return}catch(_){inStatus("Enter the approved Note Station address, without credentials.",true);return}
+ intakeOrigin=url.origin;intakeNonce=crypto.randomUUID();
+ intakeWindow=window.open(url.href,"DispatchIncomingNoteStation_"+intakeNonce.slice(0,8));
+ if(!intakeWindow){inStatus("Safari blocked the requested intake tab.",true);inControls();return}
+ inStatus("Run your existing Dispatch Intake V1 bookmark on the new Note Station tab. Choose the approved operational notebooks and teach the note list.");
+ inControls();
+ let attempts=0;
+ intakeHandshake=setInterval(()=>{
+  if(intakeWindow.closed||++attempts>120){stopIntakeHandshake();inStatus("Connection not confirmed. Reconnect and run the Intake V1 bookmark.",true);return}
+  if(intakePort)intakePort.close();
+  const channel=new MessageChannel(),p=channel.port1;
+  intakePort=p;p.onmessage=e=>{if(intakePort===p)intakeMessage(e.data)};p.start();
+  try{intakeWindow.postMessage({protocol:intakeProtocol,nonce:intakeNonce,type:"hello"},intakeOrigin,[channel.port2])}catch(_){p.close()}
+ },1000);
+ enqueueLocal(async()=>{if(!localState)return;const state=clone(localState);state.intakeConnectionUrl=url.href;await commitState(state)}).catch(()=>{})
+}
+function intakeNormal(value){return String(value||"").replace(/[\u200b\u200c\u200d\ufeff]/g,"").replace(/\s+/g," ").trim()}
+async function intakeHash(title,body){
+ const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify([intakeNormal(title),intakeNormal(body)])));
+ return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,"0")).join("")
+}
+async function rememberOutgoingNote(origin,notebook,payload){
+ if(!localState)return;
+ const hash=await intakeHash(payload.title,payload.body),when=Date.now();
+ return enqueueLocal(async()=>{
+  const state=clone(localState);
+  state.intakeOutgoing=(Array.isArray(state.intakeOutgoing)?state.intakeOutgoing:[]).filter(n=>n.when>when-30*86400000);
+  state.intakeOutgoing.push({origin,notebook,hash,when});await commitState(state)
+ })
+}
+function intakeSourceKey(origin,notebook,created){return JSON.stringify([origin,notebook,created])}
+function intakeRuleKey(origin,notebook){return JSON.stringify([origin,notebook])}
+async function intakeStart(){
+ if(!localState||!intakeReady||!intakeNames.length||!intakeCalibrated)return;
+ if(!confirm("Monitor the approved operational notebook(s) and store NEW notes as Intake tickets in this encrypted local Dispatch? Existing notes before the first start for each notebook will not be imported."))return;
+ try{
+  const origin=intakeOrigin,names=[...intakeNames],now=Math.floor(Date.now()/1000)*1000;
+  let rules;
+  await enqueueLocal(async()=>{
+   const state=clone(localState);state.intakeBaselines=state.intakeBaselines||{};
+   rules=names.map(name=>{const key=intakeRuleKey(origin,name);if(!Number.isFinite(state.intakeBaselines[key]))state.intakeBaselines[key]=now;return {name,after:state.intakeBaselines[key]}});
+   await commitState(state)
+  });
+  if(origin!==intakeOrigin||!intakeReady)return;
+  intakeRules=rules;intakeEnabled=true;inControls();inStatus("Monitoring started. New notes will become Intake tickets. Automatic checks are requested every 2 minutes while connected; use Check now to check immediately.");
+  intakeTimer=setInterval(()=>intakeScan(),120000)
+ }catch(err){inStatus("Could not save intake baseline: "+err.message,true)}
+}
+function intakeScan(){
+ if(!intakeEnabled||intakeRequest||!localState)return;
+ const request=crypto.randomUUID();intakeRequest=request;inControls();
+ try{intakeSend("scan",{request,rules:intakeRules});inStatus("Checking new notes in the approved notebooks…");
+  intakeWatchdog=setTimeout(()=>intakePause("Check timed out. Reconnect or bring the intake tab forward, then Start monitoring again."),360000)
+ }catch(err){intakePause(err.message)}
+}
+async function intakeCommitNotes(records,rules,origin,stillActive=()=>true){
+ const eligible=new Map(rules.map(r=>[r.name,r.after])),prepared=[],invalid=[];
+ for(const n of records){
+  if(!n||typeof n.notebook!=="string"||!eligible.has(n.notebook)||typeof n.title!=="string"||typeof n.body!=="string"||
+    !Number.isSafeInteger(n.created)||n.created<=eligible.get(n.notebook)||n.created>Date.now()+300000||!n.title.trim()||n.title.length>300||!n.body.trim()||n.body.length>50000||n.title==="Untitled Note"){invalid.push("One invalid or out-of-scope note was ignored.");continue}
+  prepared.push({...n,hash:await intakeHash(n.title,n.body)})
+ }
+ return enqueueLocal(async()=>{
+  if(!stillActive()||!localState)throw Error("Intake check is no longer active.");
+  const state=clone(localState);state.intakeLedger=state.intakeLedger||{};const out=Array.isArray(state.intakeOutgoing)?state.intakeOutgoing:[];let added=0,duplicate=0,excluded=0;const warnings=[...invalid];
+  for(const n of prepared){
+   const key=intakeSourceKey(origin,n.notebook,n.created),prior=state.intakeLedger[key];
+   if(prior){if(prior.hash!==n.hash)warnings.push(n.notebook+": a note with an already-seen creation time changed or collided; review manually.");else duplicate++;continue}
+   if(out.some(o=>o.origin===origin&&o.notebook===n.notebook&&o.hash===n.hash&&Math.abs(n.created-o.when)<=600000)){state.intakeLedger[key]={hash:n.hash,excluded:true};excluded++;continue}
+   const row=defaultsFor(state,"service_calls",{customer_id:null,locations_id:null,shop_id:null,ticket_designation:"intake",status:"open",released:false,intake_title:n.title.trim(),description:n.body,intake_source:{notebook:n.notebook,created:n.created,origin}});
+   checkRow(state,"service_calls",row);state.tables.service_calls.push(row);state.intakeLedger[key]={hash:n.hash,ticketId:row.id};added++
+  }
+  if(added||excluded){recalculateDerived(state);await commitState(state)}
+  return {added,duplicate,excluded,warnings}
+ })
+}
+async function intakeMessage(m){
+ if(!m||m.protocol!==intakeProtocol||m.nonce!==intakeNonce||!localState)return;
+ if(m.type==="ready"){stopIntakeHandshake();intakeReady=true;inStatus("Connected. In the intake tab choose approved operational notebooks, then Teach note list.");inControls();return}
+ if(!intakeReady)return;
+ if(m.type==="notebooks"){
+  if(!Array.isArray(m.notebooks)||m.notebooks.length>30)return;
+  if(intakeEnabled)intakePause("Notebook selection changed. Start monitoring again to approve the new selection.");
+  intakeNames=[...new Set(m.notebooks.filter(n=>n&&typeof n.name==="string"&&n.name.trim()&&n.name.length<=130).map(n=>n.name))];
+  inControls();inStatus("Approved notebooks received. Teach the note list in Note Station, then start monitoring.");return
+ }
+ if(m.type==="calibrated"){intakeCalibrated=true;inControls();inStatus("Note list taught. Start monitoring to receive new notes.");return}
+ if(m.type!=="scanResult"||!intakeEnabled||m.request!==intakeRequest||!Array.isArray(m.records)||m.records.length>100)return;
+ const request=intakeRequest,rules=[...intakeRules],origin=intakeOrigin;
+ if(intakeWatchdog)clearTimeout(intakeWatchdog);intakeWatchdog=null;
+ try{
+  const result=await intakeCommitNotes(m.records,rules,origin,()=>intakeEnabled&&intakeRequest===request&&intakeOrigin===origin);
+  if(request!==intakeRequest)return;
+  const warnings=[...result.warnings,...(Array.isArray(m.warnings)?m.warnings.filter(x=>typeof x==="string").slice(0,30):[])];
+  inStatus("Last check: "+new Date().toLocaleTimeString()+". "+result.added+" new Intake ticket(s), "+result.duplicate+" previously imported, "+result.excluded+" outgoing note(s) excluded."+(warnings.length?"\n"+warnings.join("\n"):""),!!warnings.length);
+  if(result.added){
+   showMessage(result.added+" new Intake ticket(s) received.");
+   const body=document.getElementById("workOrdersBody");if(body&&!body.querySelector("tr.ticket-inline-detail"))await loadWorkOrders()
+  }
+ }catch(err){if(request===intakeRequest)inStatus("Intake could not be committed: "+err.message,true)}
+ finally{if(intakeRequest===request){intakeRequest=null;inControls()}}
+}
+function intakeInit(){
+ inEl("inClose").onclick=()=>inEl("intakeDialog").close();
+ inEl("inConnect").onclick=intakeConnect;inEl("inStart").onclick=intakeStart;inEl("inCheck").onclick=intakeScan;inEl("inPause").onclick=()=>intakePause();
+ inEl("inCode").value="javascript:"+encodeURIComponent("("+dispatchIncomingNoteBookmark.toString()+")()");
+ inEl("inCopy").onclick=async()=>{const e=inEl("inCode");e.focus();e.select();try{await navigator.clipboard.writeText(e.value);inStatus("Intake code copied. Make a separate Safari bookmark.")}catch(_){inStatus("Code selected. Press Command-C.")}};
+ inControls()
+}
+if(location.protocol==="file:")intakeInit();
+
 
 startLocalGate();
 
