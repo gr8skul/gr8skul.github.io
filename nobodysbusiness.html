@@ -7,7 +7,7 @@
 
   <meta name="robots" content="noindex,nofollow,noarchive">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-KNwhIzS+IloOjeZSZCTmAuG+rjuxW2BUkF2AKMDlxZA='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-d1zEj70y1dAGXS+4fMEkKzGI65wFNhdRDOLks6118K8='; script-src-attr 'none'; style-src 'unsafe-inline'; img-src blob: data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'">
 <title>Signature Dispatch — Local Edition</title>
 
   
@@ -785,8 +785,8 @@
     <div class="brand"><div class="brand-name">SIGNATURE</div><div class="brand-section">DISPATCH · LOCAL EDITION</div></div>
     <h1>Your original Dispatch. On your Mac.</h1>
     <p>The complete October 27 Dispatch interface, with its own local encrypted database. The public page only distributes the program; record entry is available in the downloaded file, not here.</p>
-    <a class="primary local-download" href="nobodysbusiness.html?v=bridge22-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
-     <p class="small-muted">December 23 update: actual outstanding ticket actions and Note Station Bridge V2.2.</p>
+    <a class="primary local-download" href="nobodysbusiness.html?v=bridge23-20261223" download="nobodysbusiness-dispatch.html">Download updated Dispatch</a>
+     <p class="small-muted">December 23 update: actual outstanding ticket actions and Note Station Bridge V2.3.</p>
     <ol>
       <li>Save the HTML file in an approved local folder, outside cloud-synced folders.</li>
       <li>Open the downloaded file with Chrome on your Mac.</li>
@@ -8166,15 +8166,15 @@ await showWorkOrders();
 // already authorized Note Station window, and only handles messages from its opener.
 function dispatchNoteStationBookmark(){
  "use strict";
- if(window.__personalDispatchBridge){if(window.__personalDispatchBridge.version==="2.2"){window.__personalDispatchBridge.show();return}alert("An older Dispatch bridge is still loaded in this tab. Close this Note Station tab, reconnect from Dispatch, then activate the new V2.2 bookmark.");return}
+ if(window.__personalDispatchBridge){if(window.__personalDispatchBridge.version==="2.3"){window.__personalDispatchBridge.show();return}alert("An older Dispatch bridge is still loaded in this tab. Close this Note Station tab, reconnect from Dispatch, then activate the new V2.3 bookmark.");return}
  const sender=window.opener;
  if(!sender){alert("Open Note Station using Dispatch's Connect button, then run this bookmark on that tab.");return}
  const protocol="personal-dispatch-note-v1";
- let nonce=null, notebookRows=[], confirmedRoot=null, pending=null, pickerCleanups=[], running=false;
+ let nonce=null, notebookRows=[], confirmedRoot=null, pending=null, pickerCleanups=[], running=false, waitingForEditor=false;
  const panel=document.createElement("div");
  panel.setAttribute("role","dialog");panel.setAttribute("aria-label","Dispatch Note Station connection");
  Object.assign(panel.style,{position:"fixed",bottom:"20px",right:"20px",zIndex:"2147483647",width:"355px",maxWidth:"90vw",maxHeight:"75vh",overflow:"auto",background:"#fff",color:"#24292d",border:"1px solid #9dabaf",borderRadius:"9px",padding:"15px",boxShadow:"0 7px 30px #0004",font:"14px -apple-system,Arial,sans-serif"});
- const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station · V2.2";
+ const heading=document.createElement("strong");heading.textContent="Dispatch → Note Station · V2.3";
  const msg=document.createElement("p");msg.style.lineHeight="1.5";
  const choices=document.createElement("div");
  const controls=document.createElement("div");controls.style.cssText="display:flex;flex-wrap:wrap;gap:6px;margin-top:10px";
@@ -8183,7 +8183,7 @@ function dispatchNoteStationBookmark(){
  function show(){panel.style.display="block"}
  function hide(){panel.style.display="none"}
  panel.append(heading,msg,choices,controls);document.body.append(panel);
- const bridge={show,version:"2.2"};window.__personalDispatchBridge=bridge;
+ const bridge={show,version:"2.3"};window.__personalDispatchBridge=bridge;
  function report(type,extra={}){if(nonce)sender.postMessage({protocol,nonce,type,...extra},"*")}
  function list(){report("notebooks",{notebooks:notebookRows.map((r,i)=>({id:String(i),name:r.name}))})}
  function docs(root=document){const out=[root];for(const f of root.querySelectorAll("iframe"))try{if(f.contentDocument)out.push(...docs(f.contentDocument))}catch(_){}return out}
@@ -8369,21 +8369,53 @@ function dispatchNoteStationBookmark(){
   el.dispatchEvent(new w.Event("change",{bubbles:true}));
   return normalized(fieldValue(el))===normalized(value);
  }
- async function fill(){
+ // Wait for Note Station's async editor, including Safari's background-tab throttling.
+ // Poll only before entering data. Never repeat the Create action or retry a partial write.
+ function waitForRender(ms){
+  return new Promise(resolve=>{
+   let timer;
+   const done=()=>{clearTimeout(timer);document.removeEventListener("visibilitychange",done);resolve()};
+   document.addEventListener("visibilitychange",done,{once:true});timer=setTimeout(done,ms);
+  });
+ }
+ async function waitForBlankEditor(work,manual){
+  const started=Date.now();let deadline=started+(manual?8000:25000),previousVisibility=document.visibilityState;
+  let focusAttempted=false,stable=null,lastReason="The blank Untitled Note title could not be identified.";
+  status("Waiting for the new blank note editor to finish loading…");
+  for(;;){
+   if(pending!==work)return null;
+   if(previousVisibility==="hidden"&&document.visibilityState==="visible")deadline=Math.max(deadline,Math.min(started+60000,Date.now()+5000));
+   previousVisibility=document.visibilityState;
+   const title=noteTitleCandidate();
+   const anchor=title&&globalRect(title);
+   const body=anchor&&blankBody(anchor);
+   const notebookOK=anchor&&notebookInEditor(work.name,anchor);
+   if(title&&notebookOK&&body){
+    if(stable&&stable.title===title&&stable.body===body&&Date.now()-stable.since>=150)return {title,anchor,body,focusAttempted};
+    if(!stable||stable.title!==title||stable.body!==body)stable={title,body,since:Date.now()};
+   }else{
+    stable=null;
+    lastReason=!title?"The blank Untitled Note title could not be identified.":!notebookOK?"The selected notebook could not be verified beside the blank title.":"A unique blank note body could not be detected.";
+   }
+   if(Date.now()>=deadline)throw Error(lastReason+" No information was entered.");
+   // Some Safari sessions suspend the editor in a background tab. A focus request
+   // is best-effort; Safari may require the user to select the tab instead.
+   if(!manual&&!focusAttempted&&document.visibilityState==="hidden"&&Date.now()-started>=5000){
+    focusAttempted=true;status("Waiting for Safari to render Note Station. Bringing its tab forward if permitted…");try{window.focus()}catch(_){}
+   }
+   await waitForRender(250);
+  }
+ }
+ async function fill(manual=false){
   if(!pending||running)return;
   clearPicker();choices.replaceChildren();
-  const work=pending;running=true;
+  const work=pending;running=true;waitingForEditor=true;
   try{
-   // Wait briefly for the asynchronous note editor to be rendered.
-   let title=null,anchor=null,body=null;
-   for(let i=0;i<8;i++){
-    title=noteTitleCandidate();
-    if(title){anchor=globalRect(title);body=blankBody(anchor);if(notebookInEditor(work.name,anchor)&&body)break}
-    await pause(250);
-   }
-   if(!title||!anchor)throw Error("The blank Untitled Note title could not be identified. Leave the newly created note open.");
-   if(!notebookInEditor(work.name,anchor))throw Error("The selected notebook name could not be verified beside the blank title. Open a blank note in the selected notebook.");
-   if(!body)throw Error("A unique blank note body could not be detected. No information was entered.");
+   const ready=await waitForBlankEditor(work,manual);
+   if(!ready||pending!==work)return;
+   waitingForEditor=false;
+   let {title,anchor,body,focusAttempted}=ready;
+   if(pending!==work||!title.isConnected||normalized(fieldValue(title))!=="Untitled Note"||!notebookInEditor(work.name,anchor))throw Error("The selected blank note changed before entry. No information was entered.");
    if(!title.matches("input,textarea")&&!title.isContentEditable){
     const original=title;title.click();
     for(let i=0;i<7;i++){
@@ -8406,8 +8438,9 @@ function dispatchNoteStationBookmark(){
    body.blur();
    report("filled",{request:work.request,notebook:work.name});
    pending=null;status("Title and body were entered. Review the note and allow Note Station's normal save/sync.");
-  }catch(err){status(err.message+" No further automatic edits will be attempted. Review the selected note.");report("attention",{request:work.request,message:"Note Station needs your attention. Review the selected note before retrying."})}
-  finally{running=false}
+   if(focusAttempted)try{sender.focus()}catch(_){}
+  }catch(err){if(pending===work){status(err.message+" No further automatic edits will be attempted. Review the selected note.");report("attention",{request:work.request,message:err.message+" Review the selected note before retrying."})}}
+  finally{waitingForEditor=false;running=false}
  }
  async function create(work){
   clearPicker();choices.replaceChildren();
@@ -8419,24 +8452,28 @@ function dispatchNoteStationBookmark(){
   try{row=resolveNotebook(saved)}catch(_){row=null}
   if(!row){rejectBeforeCreate("The notebook list changed and could not be safely re-identified. Click Refresh list, confirm notebooks, and try again in Dispatch. No note was created.");return}
   pending={...work,name:row.name};
+  const request=pending;
   status("Creating a note in "+row.name+"…");
   try{
    const target=row.node.querySelector('[role=treeitem],.x-tree-node-anchor,a')||row.node;target.click();await pause(500);
+   if(pending!==request)return;
    if(!notebookInEditor(row.name)&&!row.node.matches('[aria-selected=true],.x-tree-selected,.selected')&&!row.node.querySelector('[aria-selected=true],.x-tree-selected,.selected')){status('Select the intended notebook and create a blank note manually, then click Fill blank note.');report('attention',{request:work.request,message:'Notebook selection could not be confirmed. Complete the blank note in Note Station.'});return;}
    const createBtn=uniqueControl(["Create"]);
    if(!createBtn){status("Notebook selected. Use Note Station's Create → Create Note in “"+row.name+"”, then click Fill blank note.");report("attention",{request:work.request,message:"Create button was not uniquely identified. Complete the blank note in Note Station."});return}
    createBtn.click();await pause(500);
+   if(pending!==request)return;
    const item=uniqueControl(["Create Note"]);
    if(item){item.click();await pause(650)}
-   await fill();
-  }catch(err){status("Could not create automatically. Create a blank note in the selected notebook, then click Fill blank note.");report("attention",{request:work.request,message:"Complete the new blank note in Note Station."})}
+   if(pending!==request)return;
+   await fill(false);
+  }catch(err){if(pending===request){status("Could not create automatically. Review the selected notebook before creating or filling a blank note.");report("attention",{request:work.request,message:"Review Note Station before retrying."})}}
  }
- controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",fill),button("Cancel transfer",()=>{if(running)return;pending=null;status("Transfer cancelled.");report("cancelled")}),button("Hide",hide));
- status("Bridge version 2.2 · Waiting for the local Dispatch tab.");
+ controls.append(button("Pick notebook list",pick),button("Refresh list",refresh),button("Fill blank note",()=>fill(true)),button("Cancel transfer",()=>{if(running&&!waitingForEditor)return;pending=null;status("Transfer cancelled. Review any blank note already created.");report("cancelled")}),button("Hide",hide));
+ status("Bridge version 2.3 · Waiting for the local Dispatch tab.");
  window.addEventListener("message",evt=>{
   const m=evt.data;
   if(evt.source!==sender||!m||m.protocol!==protocol||evt.origin!=="null"&&evt.origin!=="file://")return;
-  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2.2 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
+  if(m.type==="hello"){if(nonce&&nonce!==m.nonce){pending=null;notebookRows=[];confirmedRoot=null}nonce=m.nonce;report("ready");if(notebookRows.length)list();else status("Bridge version 2.3 connected. Click Pick notebook list, then click a notebook in the sidebar.");return}
   if(!nonce||m.nonce!==nonce)return;
   if(m.type==="refresh")refresh();
   if(m.type==="create")create(m);
