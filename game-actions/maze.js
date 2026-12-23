@@ -1620,7 +1620,31 @@ function drawBoobnessBanner(now){
  g.globalAlpha=Math.min(1,left/250);
  g.lineJoin='round';g.strokeStyle='#421435';g.lineWidth=22;
  g.fillStyle=Math.floor(left/300)%2?'#ff90c8':'#fff8db';
- g.strokeText(label,0,0);g.fillText(label,0,0);g.restore();
+ // Like Sausage Fest, begin oversized and shrink into the landing.
+ // Stagger individual glyphs across the existing three-second celebration.
+ const elapsed=MAZE_GIRL_BOOM_MS-left,stagger=35,flight=620,settle=175;
+ const glyphs=Array.from(label),visible=glyphs.map((ch,i)=>({ch,i})).filter(a=>a.ch!==' ');
+ if(elapsed>=flight+settle+(visible.length-1)*stagger){
+  g.strokeText(label,0,0);g.fillText(label,0,0);
+ }else{
+  const travelX=room/size*100*.28,travelY=Math.min(field.height*.45,180)/size*100;
+  visible.forEach(({ch,i},order)=>{
+   const age=elapsed-order*stagger;if(age<0)return;
+   const glyphWidth=g.measureText(ch).width;
+   const targetX=g.measureText(glyphs.slice(0,i+1).join('')).width-glyphWidth/2-metrics.width/2;
+   const side=order%2===0?-1:1,t=Math.min(1,age/flight),ease=t*t*(3-2*t),remaining=1-ease;
+   const bounce=age>=flight&&age<flight+settle?(1-(age-flight)/settle)*Math.sin((age-flight)/settle*Math.PI*2+Math.PI/2):0;
+   const startX=side*travelX*(.65+.1*(order%4));
+   g.save();
+   g.globalAlpha*=Math.min(1,age/100);
+   g.translate(targetX+(startX-targetX)*remaining,travelY*(.75+.08*(order%3))*remaining-24*Math.sin(Math.PI*t));
+   g.rotate(side*.32*remaining);
+   const zoom=1+1.65*remaining;
+   g.scale(zoom*(1+.13*bounce),zoom*(1-.16*bounce));
+   g.strokeText(ch,0,0);g.fillText(ch,0,0);g.restore();
+  });
+ }
+ g.restore();
 }
 function drawRockstarBonus(now){
  const boobness=mazeMode===WALK_SELECTION&&now<mazeDot.boomUntil;
