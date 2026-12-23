@@ -35,7 +35,7 @@ function syncFireCadence(){if(mazeActive||!fireHeld)return;clearInterval(fireTim
 // accidentally retargeting a replacement enemy or serializing an actor.
 const bcbHomingTargets=new WeakMap();
 function selectBcbHomingEnemy(point){
- if(!bcbRewardMode()||!point?.mouse||!matchMedia('(pointer:fine) and (hover:hover)').matches)return null;
+ if(!bcbRewardMode()||!point?.mouse||(!point.gamepad&&!matchMedia('(pointer:fine) and (hover:hover)').matches))return null;
  // A click on Barbie remains a perfectly ordinary whole note, even when
  // another sprite overlaps her hit zone.
  if(mazeSegmentHitsDot(point.x,point.y,point.x,point.y))return null;

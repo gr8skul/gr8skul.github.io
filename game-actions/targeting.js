@@ -15,7 +15,7 @@
   visible=false;marker.style.display='none';canvas.style.removeProperty('cursor');
  }
  function refresh(){
-  if(!desktop.matches||!point||!gameActive||pausedAt!==null||playerDead||!gameMenu.hidden||
+  if((typeof gamepadReticleActive==='function'&&gamepadReticleActive())||!desktop.matches||!point||!gameActive||pausedAt!==null||playerDead||!gameMenu.hidden||
      !marker.complete||!marker.naturalWidth||document.elementFromPoint(point.x,point.y)!==canvas){
    hide();return;
   }

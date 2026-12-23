@@ -960,7 +960,7 @@ function resolveOpeningNoteHit(n,startX,startY,now){
  return false;
 }
 function selectBadAppleTarget(point,now){
- if(!badAppleOpening()||mazeWave.appleIntro?.defeated||!point?.mouse||!matchMedia('(pointer:fine) and (hover:hover)').matches)return false;
+ if(!badAppleOpening()||mazeWave.appleIntro?.defeated||!point?.mouse||(!point.gamepad&&!matchMedia('(pointer:fine) and (hover:hover)').matches))return false;
  const a=badAppleView(now);if(!a||!a.entranceDone)return false;
  const p=badAppleCenter(a);
  return Math.hypot((point.x-p.x)/(.29*a.size),(point.y-p.y)/(.40*a.size))<=1;

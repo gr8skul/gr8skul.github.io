@@ -8,6 +8,7 @@ function drawFieldBackground(now){
 
 // Frame order and startup.
 function frame(realNow){
+ if(typeof pollGamepad==='function')pollGamepad(realNow);
  if(!gameActive||pausedAt!==null){requestAnimationFrame(frame);return}
  const now=gameNow(realNow);
  const dt=last?Math.min(.04,(now-last)/1000):0;last=now;
@@ -16,6 +17,7 @@ function frame(realNow){
  if(!gameActive){requestAnimationFrame(frame);return}
  if(mazeActive&&fireStickState.id!==null&&!(typeof recordApproachActive==='function'&&recordApproachActive()))hero.phase=0;
  else move(dt);
+ if(typeof gamepadAimAndTap==='function')gamepadAimAndTap(now);
  updateFireStick(now);
  if(mazeActive&&mazeMode===WALK_SELECTION)resolveBcbPayoutHit(dt,now);
  updateSpider(dt,now);
@@ -50,6 +52,7 @@ function frame(realNow){
  if(mazeActive&&!bom)drawRockstarBonus(now);
  drawPointAwards(now);drawHudBolts(now);drawTrophyFlights(now);
  if(bom)drawBoobnessBanner(now);
+ if(typeof drawGamepadReticle==='function')drawGamepadReticle();
  if(realNow>=nextRunSaveAt){
   nextRunSaveAt=realNow+1000;saveRunProgress();
  }

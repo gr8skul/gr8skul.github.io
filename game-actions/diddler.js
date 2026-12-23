@@ -24,6 +24,7 @@ let elf,duel;
 const integrated=gameShell.hasAttribute('data-bad-apple-intro');
 const storyRoute=new URLSearchParams(location.search).get('story')==='1';
 let artReady=false,installed=false,inStreet=false,restoreAdapter=null;
+window.gamepadDuelControlsLocked=()=>installed&&(!duel||duel.win||duel.lost||duel.finale||duel.phase==='intro');
 let storyCarry=null,storyIntroPlayed=false;
 if(storyRoute){try{storyCarry=JSON.parse(sessionStorage.getItem('gr8skul.diddler-story')||'null')}catch{}}
 if(storyRoute){score.StoryCarry=0;actionPoints.StoryCarry=1;}

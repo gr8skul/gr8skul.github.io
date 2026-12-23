@@ -71,6 +71,7 @@ function moveFireStick(e){
  stick.tier=Math.min(4,Math.floor((strength-.09)*5/.91));
 }
 function updateFireStick(now){
+ if(typeof gamepadAutoFire==='function'&&gamepadAutoFire(now))return;
  const stick=fireStickState;
  // Use the game clock for all arena repeats, including mouse and Space.
  if(continuousFireEnabled()&&gameActive&&pausedAt===null&&!playerDead&&!roundWon){
@@ -141,6 +142,7 @@ function centerJoystick(){
  joystick.style.setProperty('--stick-y','0px');
 }
 function clearInputs(){
+ if(typeof clearGamepadInput==='function')clearGamepadInput();
  keys.clear();resetJoystick();resetFireStick();fireStickState.firedAt=null;endPointerFire();
  mouseMoveHeld=false;mouseTarget=null;stopFire();
 }
