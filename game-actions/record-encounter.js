@@ -819,10 +819,56 @@ function syncRecordHelp(now){
  Object.assign(recordHelpCaption.style,{left:(p.x+rect.left-arena.left)+'px',top:(p.y+rect.top-arena.top)+'px',height:p.size+'px',gap:p.gap+'px'});
  recordHelpCaption.hidden=false;
  const age=now-r.helpAt;
- for(const [i,art] of Array.from(recordHelpCaption.children).entries()){
-  const t=recordClamp((age-i*600)/180,0,1);
-  art.style.opacity=String(Math.min(1,t*3));
-  art.style.transform='scale('+(.72+.28*(1-(1-t)**3))+')';
+ for(const [i,art] of Array.from(recordHelpCaption.children).entries())drawRecordHelpLetters(art,i,age-i*600,p.size);
+}
+// The original hand-lettered PNGs contain connected script and a flourish.
+// Trace their letter joins into adjoining masks; once landed, replace all
+// slices with the exact uncut original artwork to eliminate any seams.
+const RECORD_HELP_CUTS=[
+ {h:368,cuts:[
+  [[0,0],[0,368]],
+  [[213,0],[213,91],[195,120],[199,148],[185,207],[173,253],[173,368]],
+  [[318,0],[316,91],[307,112],[303,151],[291,199],[286,251],[286,368]],
+  [[465,0],[454,75],[437,97],[421,124],[390,171],[371,220],[338,306],[338,368]],
+  [[520,0],[518,106],[519,154],[511,190],[487,225],[498,258],[510,368]],
+  [[640,0],[640,368]]]},
+ {h:248,cuts:[
+  [[0,0],[0,248]],
+  [[224,0],[221,64],[214,100],[212,129],[200,173],[191,248]],
+  [[292,0],[289,79],[291,100],[283,126],[277,177],[270,248]],
+  [[365,0],[365,85],[348,115],[345,145],[334,177],[334,248]],
+  [[447,0],[446,83],[432,106],[429,145],[421,177],[416,248]],
+  [[506,0],[505,77],[490,109],[478,155],[476,177],[476,248]],
+  [[558,0],[557,85],[552,116],[548,134],[531,169],[535,248]],
+  [[640,0],[640,248]]]}
+];
+const recordHelpLetterCache=new WeakMap();
+function recordHelpLetterLayers(word,index){
+ let cached=recordHelpLetterCache.get(word);if(cached)return cached;
+ const original=word.querySelector('img'),{h,cuts}=RECORD_HELP_CUTS[index],layers=[];
+ for(let i=0;i<cuts.length-1;i++){
+  const left=cuts[i],right=cuts[i+1],poly=[...left,...right.slice().reverse()];
+  const glyph=original.cloneNode(false);glyph.classList.add('help-letter');glyph.setAttribute('aria-hidden','true');
+  glyph.style.clipPath='polygon('+poly.map(([x,y])=>x/640*100+'% '+y/h*100+'%').join(',')+')';
+  const xs=poly.map(p=>p[0]);glyph.style.transformOrigin=((Math.min(...xs)+Math.max(...xs))/1280*100)+'% 50%';
+  word.appendChild(glyph);layers.push(glyph);
+ }
+ cached={original,layers};recordHelpLetterCache.set(word,cached);return cached;
+}
+function drawRecordHelpLetters(word,index,age,size){
+ const {original,layers}=recordHelpLetterLayers(word,index),stagger=57,flight=315,settle=125;
+ const complete=age>=flight+settle+(layers.length-1)*stagger;
+ word.style.opacity=String(recordClamp(age/110,0,1));word.style.transform='none';
+ original.style.visibility=complete?'visible':'hidden';
+ for(const [i,glyph] of layers.entries()){
+  const local=age-i*stagger,active=!complete&&local>=0;
+  glyph.style.visibility=active?'visible':'hidden';
+  if(!active)continue;
+  const t=recordClamp(local/flight,0,1),rest=1-t*t*(3-2*t),side=i%2===0?-1:1;
+  const bounce=local>=flight&&local<flight+settle?(1-(local-flight)/settle)*Math.sin((local-flight)/settle*Math.PI*2+Math.PI/2):0;
+  const scale=1+1.35*rest;
+  glyph.style.opacity=String(recordClamp(local/75,0,1));
+  glyph.style.transform='translate('+side*size*(.7+i%3*.16)*rest+'px,'+(size*1.7*rest-size*.22*Math.sin(t*Math.PI))+'px) rotate('+side*.28*rest+'rad) scale('+scale*(1+.13*bounce)+','+scale*(1-.16*bounce)+')';
  }
 }
 
