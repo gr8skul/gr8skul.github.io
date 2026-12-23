@@ -84,6 +84,13 @@ function factoryDoorWorld(f){return shopDoor(f.shopIndex).x+mazeDot.scroll}
 function factoryDoorOrigin(f){return {worldX:factoryDoorWorld(f),y:BCB_SHOP_HEIGHT-42}}
 // Center of the Bandcamp poster in the original 840x336 facade artwork.
 function factoryPosterOrigin(f){return {worldX:(f.shopIndex+.798)*BCB_SHOP_WIDTH,y:BCB_SHOP_HEIGHT*.494}}
+function factoryBarbieStand(f){
+ // Stand beside the right-hand poster on the sidewalk, not in the battle.
+ // Reproject from its world position after rotation/resizing.
+ const poster=factoryPosterOrigin(f).worldX-mazeDot.scroll,margin=Math.min(74,W*.12);
+ const x=recordClamp(poster+76,W*.55,W-margin);
+ stopBarbieWalk();mazeDot.stage=0;mazeDot.x=x;mazeDot.worldX=mazeDot.scroll+x;mazeDot.y=bcbWalkY();
+}
 function factoryEnemyDoors(f){
  const first=Math.max(0,Math.floor(mazeDot.scroll/BCB_SHOP_WIDTH)-1),last=Math.ceil((mazeDot.scroll+W)/BCB_SHOP_WIDTH)+1,doors=[];
  for(let i=first;i<=last;i++){
@@ -186,7 +193,7 @@ function startFactoryAssault(g,f,now){
  if(gauntletHasEnemies(g))return false;
  retireFactoryApproach(g,f);
  restoreBonusJoy();hurtUntil=whiteFlashUntil=0;nextDamageAt=nextSmokeDamageAt=now+800;
- stopBarbieWalk();mazeDot.stage=0;mazeDot.rescueUntil=0;mazeDot.rings=[];delete g.kissPrimedAt;delete g.autoUntil;
+ factoryBarbieStand(f);mazeDot.rescueUntil=0;mazeDot.rings=[];delete g.kissPrimedAt;delete g.autoUntil;
  f.phase='assault';f.assaultAt=now;f.extraHits=0;f.notes=[];f.doors=[];
  const upper=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.30,lower=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.76;
  factorySpawnHeavy(g,now,'robot',-160,upper,0,now+250);
@@ -349,7 +356,7 @@ function updateMusicFactory(g,dt,now){
   if(!factoryAtTrigger(f))return true;
   if(!startFactoryAssault(g,f,now))return false;
  }
- factoryKeepCastVisible(g);stopBarbieWalk();mazeDot.stage=0;mazeDot.rescueUntil=0;mazeDot.rings=[];
+ factoryKeepCastVisible(g);factoryBarbieStand(f);mazeDot.rescueUntil=0;mazeDot.rings=[];
  robotRespawnAt=goblinRespawnAt=0;g.appleAt=null;
  if(f.phase==='assault'){
   updateGauntletApple(g,dt,now);
