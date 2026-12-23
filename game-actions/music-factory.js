@@ -87,12 +87,7 @@ function factoryUpdateSpiders(dt,now){
 function factoryMoveHeavy(a,dt,speed){
  if(!factoryActive()||!a||spiders.includes(a))return false;
  if(!factoryInvincible())return true;
- const x=a.x,y=a.y,slot=a.factorySlot??0,side=a.factorySide??(a.x<hero.x?-1:1);
- const range=Math.min(W*.32,a.nextShot!=null?35:85);
- const tx=factoryVisibleX(hero.x+side*range),ty=recordClamp(hero.y+streetOffset(hero)-streetOffset(a)+(slot%4-1.5)*42,bcbMinY(a),H-streetOffset(a));
- const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy),step=Math.min(d,speed*2.35*dt);
- if(d>1){a.x=x+dx/d*step;a.y=y+dy/d*step;factoryVisibleActor(a);advanceEnemyWalk(a,x,y)}
- else a.walking=false;
+ gauntletMeleeStep(a,dt,a.nextShot!=null?190:245,gameNow());
  return true;
 }
 function factorySpawnSpider(x,y,side=0){

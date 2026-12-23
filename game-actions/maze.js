@@ -455,7 +455,36 @@ function mazeMoveActorTo(actor,destination,dt,speed){
  actor.walking=Math.hypot(actor.x-x,actor.y-y)>.01;
  if(actor.walking)advanceEnemyWalk(actor,x,y);
 }
-function mazeMoveActor(actor,dt,speed){mazeMoveActorTo(actor,hero,dt,speed)}
+// In the Gauntlet a melee charge aims at GS's ground lane, not his
+// sprite center. Allow a tighter crowd during charges without stacking actors.
+function gauntletMeleeStep(a,dt,speed,now){
+ if(playerDead||bcbProtected()){a.walking=false;return}
+ const x=a.x,y=a.y,k=streetDepth(a),side=x<=hero.x?-1:1;
+ const tx=hero.x+side*20*k,ty=Math.max(bcbMinY(a),Math.min(H-streetOffset(a),streetFeet(hero)-streetOffset(a)));
+ const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);
+ delete a.bcbApproach;mazePlans.delete(a);
+ if(d<3){a.walking=false;return}
+ if(now>=(a.contactStrike?.start??-Infinity)+ENEMY_CONTACT_STRIKE_MS&&d>110&&mazeDodge(a,dt))return;
+ const step=Math.min(d,speed*dt),heading=Math.atan2(dy,dx);
+ a.walking=false;
+ const others=mazeEnemyActors().filter(o=>o!==a&&!o.recordSuspended&&!o.gauntletRetreat);
+ for(const offset of [0,1,-1,2,-2,3,-3,4,-4]){
+  const angle=heading+offset*Math.PI/8;
+  const nx=x+Math.cos(angle)*step,ny=y+Math.sin(angle)*step,radius=mazeActorRadius(a);
+  if(nx+mazeDot.scroll<radius||ny<bcbMinY(a)||ny>H-streetOffset(a))continue;
+  if(typeof factoryActive==='function'&&factoryActive()&&(nx<radius||nx>W-radius))continue;
+  if(others.some(o=>{const gap=mazeEnemySpacing(a,o)*.48,next=Math.hypot(nx-o.x,ny-o.y);return next<gap&&next<Math.hypot(x-o.x,y-o.y)}))continue;
+  a.x=nx;a.y=ny;a.walking=true;advanceEnemyWalk(a,x,y);return;
+ }
+}
+function mazeMoveActor(actor,dt,speed){
+ if(actor===robot&&mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat()&&!(typeof factoryActive==='function'&&factoryActive())){
+  const now=gameNow();
+  if(now>=(actor.nextGauntletRushAt??0)){actor.gauntletRushUntil=now+2200;actor.nextGauntletRushAt=now+4800+Math.random()*650}
+  if(now<(actor.gauntletRushUntil??0)){gauntletMeleeStep(actor,dt,155,now);return}
+ }
+ mazeMoveActorTo(actor,hero,dt,speed);
+}
 function mazeCanOccupy(x,y,r=MAZE_PLAYER_RADIUS){
  if(x<r||x>W-r||y<r||y>H-r)return false;
  for(const [left,top,w,h] of mazeWalls){
@@ -511,6 +540,11 @@ function robotContact(a){
  if(mazeMode!==WALK_SELECTION)return mazeHeroDistance(a.x,a.y)<=arenaRobotRadius(a)+arenaBodyRadius();
  const feet=hero.y+arenaHalfHeight()-2+arenaHeroScale();
  return Math.abs(streetFeet(a)-feet)<=21*streetDepth(a)*robotBossGrowth(a)&&Math.abs(a.x-hero.x)<=arenaRobotRadius(a)*streetDepth(a)+arenaBodyRadius()*streetDepth(hero);
+}
+function goblinContact(a){
+ if(mazeMode!==WALK_SELECTION)return false;
+ const k=streetDepth(a),heroK=streetDepth(hero);
+ return Math.hypot((a.x-hero.x)/(54*k+arenaBodyRadius()*.72*heroK),(streetFeet(a)-streetFeet(hero))/(28*k))<=1;
 }
 function mazeHeroDistance(ax,ay,bx=ax,by=ay){
  return mazeBodyDistance(hero.x,hero.y,arenaHalfHeight()-arenaBodyRadius(),ax,ay,bx,by);
@@ -1051,7 +1085,7 @@ updateSpider=function(dt,now){if(!mazeActive)return mazeOriginal.updateSpider(dt
 // Keep the assignment while running so the retreating Goblin cannot
 // resume pursuit just because the camera moved past him.
 function bcbHoldBack(){
- if(typeof factoryActive==='function'&&factoryActive()){if(goblin)goblin.retreat=false;return}
+ if((typeof factoryActive==='function'&&factoryActive())||(typeof gauntletCombat==='function'&&gauntletCombat())){if(goblin)goblin.retreat=false;return}
  const other=bcbExtras()?.goblin;
  if(!other||!goblin){
   if(other)other.retreat=false;
@@ -1102,8 +1136,10 @@ updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt
  if(!goblin)return;
 
  if(old){goblin.x=old.x;goblin.y=old.y}else{const c=mazeNearestOpenCell(goblin.x,goblin.y),p=mazeCellCenter(c.x,c.y);goblin.x=p.x;goblin.y=p.y}
- const target=hero;
- mazeMoveActorTo(goblin,target,dt,74);
+ const gauntlet=mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat();
+ if(gauntlet){
+  if(!(typeof factoryActive==='function'&&factoryActive())||factoryInvincible())gauntletMeleeStep(goblin,dt,typeof factoryInvincible==='function'&&factoryInvincible()?245:200,now);
+ }else mazeMoveActorTo(goblin,hero,dt,74);
  const dropX=goblin.x-33,dropY=goblin.y+32;
  for(let i=spiderStart;i<spiders.length;i++){spiders[i].radius=39.375;spiders[i].x=dropX;spiders[i].y=dropY}
 };
@@ -1122,7 +1158,7 @@ function updateMazeGoblinSmoke(dt,now){
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
   mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:goblin.sumonsterGoblin?330:275,radius:13.5,age:0});
-  mazeNextSmokeAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?650:goblin.sumonsterGoblin?950+Math.random()*400:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
+  mazeNextSmokeAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?650:goblin.sumonsterGoblin?950+Math.random()*400:typeof gauntletCombat==='function'&&gauntletCombat()?1350:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
   }else mazeNextSmokeAt=now+120;
  }
  for(let i=mazeGoblinSmokeShots.length-1;i>=0;i--){
@@ -1266,12 +1302,19 @@ checkEnemyContact=function(now){
  const heroCenterY=hero.y;
  const spiderTouch=spiders.find(s=>!s.gauntletRetreat&&!s.recordIngress&&!s.recordSuspended&&spiderContact(s));
  const robotTouch=[robot,...bcbExtraPairs().map(e=>e.robot)].find(a=>a&&robotContact(a));
- const attacker=robotTouch||spiderTouch;if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
+ const gauntlet=mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat();
+ const goblinTouch=gauntlet?[goblin,...bcbExtraPairs().map(e=>e.goblin)].find(a=>a&&!a.retreat&&goblinContact(a)):null;
+ // Give each overlapping enemy a turn instead of permanently favoring robots.
+ const candidates=[robotTouch,spiderTouch,goblinTouch].filter(a=>a&&mazeTraceClear(hero.x,heroCenterY,a.x,a.y));
+ if(gauntlet)candidates.sort((a,b)=>(a.contactStrike?.start??-1)-(b.contactStrike?.start??-1));
+ const attacker=candidates[0];if(!attacker)return;
+ const isRobot=attacker===robotTouch,isGoblin=attacker===goblinTouch;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
  loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
  if(life===0){
-  if(!robotTouch&&typeof beginRecordRescue==='function'&&beginRecordRescue(now,attacker))return;
-  if(robotTouch)killPlayer(now,'youbot');else killPlayer(now,'spider');
+  if(isGoblin){if(attacker===goblin)consumePlayer(now,true);else withBcbExtras(()=>{if(goblin!==attacker)return false;consumePlayer(now,true);return true});return}
+  if(!isRobot&&typeof beginRecordRescue==='function'&&beginRecordRescue(now,attacker))return;
+  if(isRobot)killPlayer(now,'youbot');else killPlayer(now,'spider');
  }
 };
 

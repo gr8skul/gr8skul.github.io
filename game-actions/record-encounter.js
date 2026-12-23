@@ -213,7 +213,7 @@ function startRecordWebIntro(r,now){
 }
 function recordSaxGroundFeet(){return BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.10}
 function recordSaxWorld(r){return r.saxWorld??r.doorWorld+98}
-function recordHangingWorld(r){return recordSecond(r)?recordSaxWorld(r):r.midWorld}
+function recordHangingWorld(r){return recordSecond(r)?recordSaxWorld(r):recordTwoSaxWorld(r)}
 function recordSaxSize(){return 156*streetScaleAt(.10,false)}
 function recordSaxRaisedFeet(){return recordSaxGroundFeet()-recordSaxSize()*.25}
 function recordSaxSuspendedFeet(now,r){
@@ -963,17 +963,9 @@ function drawRecordWebAndHanging(now){
  if(!s)return;
  const depth=streetDepth(s),x=s.x,y=streetY(s),h=76*MAZE_SPIDER_SCALE*depth,w=114*MAZE_SPIDER_SCALE*depth;
  if(y+h/2<0)return;
- // The hanging spider spins extra strands: a tether plus looping side
- // silk, grown as it descends, rather than a static web on the storefront.
- const length=Math.max(0,y-h*.25),phase=now/140;
- if(!a?.thread)drawRecordSilk(x,0,x,length,Math.sin(phase)*3,.96,2.2);
- const webProgress=Math.min(1,length/145);
- if(webProgress>0){
-  for(let i=0;i<4;i++){
-   const side=i%2?-1:1,top=Math.max(0,length-(45+17*i)*webProgress),wide=(18+i*7)*webProgress;
-   drawRecordSilk(x,top,x+side*wide,length+5,side*14*webProgress,.65*webProgress,1.1);
-  }
- }
+ // One hanging thread; the separate captive's silk stays unchanged.
+ const length=Math.max(0,y-h*.25);
+ if(!a?.thread)drawRecordSilk(x,0,x,length,0,.96,2.2);
  const flashing=now<s.flashUntil;
  const art=flashing&&spiderHitSprite.complete&&spiderHitSprite.naturalWidth?spiderHitSprite:
   Math.floor(now/155)%2&&spiderStepSprite.complete&&spiderStepSprite.naturalWidth?spiderStepSprite:spiderSprite;
