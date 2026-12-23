@@ -5,10 +5,9 @@ const RECORD_ENCOUNTER_ENABLED=gameShell.hasAttribute('data-bad-apple-intro');
 const recordSaxArt=new Image();
 recordSaxArt.src='assets/characters/musicians/record-saxophone.png';
 const RECORD_JIGGLE_MS=560,RECORD_OPEN_MS=390,RECORD_ENTRY_MS=510,RECORD_SPAWN_MS=140;
-// A player actively fighting the ground spiders keeps the normal kill-driven
-// progression. Ignoring the crowd (even while hitting the guardian) for
-// four seconds increases the live population to the next wave target.
-const RECORD_IDLE_PRESSURE_MS=4000;
+// Chapter one ramps relentlessly even while GS is fighting. Chapter two
+// keeps its independent, hit-reset inactivity clock and bounded roster.
+const RECORD_ONE_ESCALATION_MS=2000;
 // All introduction/release clocks use gameplay time, not wall time.
 const RECORD_SAX_PLAY_MS=1100,RECORD_WEB_DROP_MS=400,RECORD_WEB_WRAP_MS=620,RECORD_SAX_LIFT_MS=900,RECORD_HANG_DESCENT_MS=1050;
 const RECORD_SAX_CAPTURE_MS=RECORD_SAX_PLAY_MS+RECORD_WEB_DROP_MS+RECORD_WEB_WRAP_MS+RECORD_SAX_LIFT_MS;
@@ -26,7 +25,7 @@ const RECORD_TWO_RETREAT_MS=650,RECORD_TWO_HIDDEN_MS=350,RECORD_TWO_RETURN_MS=75
 const RECORD_GUARDIAN_MAX_HITS=300,RECORD_GUARDIAN_CELEBRATE_MS=1850;
 // The flood keeps refilling a large live crowd even if the player survives
 // indefinitely. A concurrent limit (not a wave-size limit) protects phones.
-const RECORD_FLOOD_JOY=3,RECORD_FLOOD_MS=100,RECORD_FLOOD_BATCH=3,RECORD_LIVE_LIMIT=96;
+const RECORD_FLOOD_JOY=3,RECORD_FLOOD_MS=100,RECORD_FLOOD_BATCH=8,RECORD_LIVE_LIMIT=96;
 function recordStoryEnabled(){
  return RECORD_ENCOUNTER_ENABLED&&mazeActive&&mazeMode===WALK_SELECTION&&!!mazeWave?.appleIntro?.barbieUnlocked;
 }
@@ -122,11 +121,9 @@ function startRecordEncounter(now){
  if(typeof captureStoryRoundCheckpoint==='function')captureStoryRoundCheckpoint('spodder-die',now);
 }
 function recordNextWaveSize(previous){
- if(previous<7)return previous+1;
- // 7, 9, 13, 21, 37, 69, 133 ... (including older saves between steps).
- let next=9;
- while(next<=previous&&next<Number.MAX_SAFE_INTEGER)next=Math.min(Number.MAX_SAFE_INTEGER,next*2-5);
- return next;
+ // Jump rapidly from a small ambush to a packed street. Older saves
+ // advance to the next target; the live ceiling still protects phones.
+ return [4,12,24,48,RECORD_LIVE_LIMIT].find(n=>n>previous)??RECORD_LIVE_LIMIT;
 }
 function resetRecordWaveBatch(r,now,carryOver=0){
  // Cleared waves start at zero; pressure escalation retains survivors.
@@ -154,10 +151,9 @@ function startRecordWave(r,now,carryOver=0){
 }
 function noteRecordGroundEngagement(s,now){
  const r=recordState();
- if(r?.phase==='wave'&&r.floodAt==null&&s?.recordSpider&&!s.recordSuspended){
-  // Ground hits and kills reset the inactivity clock; guardian hits never
-  // do. A player who goes back to simply running can be pressured again.
-  r.pressureAt=recordTwoFrozenNow(r,now)+(recordSecond(r)?(r.kiss?RECORD_TWO_IDLE_PRESSURE_MS:recordTwoFlowDelay(r,RECORD_TWO_IDLE_PRESSURE_MS)):RECORD_IDLE_PRESSURE_MS);
+ if(recordSecond(r)&&r?.phase==='wave'&&r.floodAt==null&&s?.recordSpider&&!s.recordSuspended){
+  // Preserve chapter two's original inactivity rules.
+  r.pressureAt=recordTwoFrozenNow(r,now)+(r.kiss?RECORD_TWO_IDLE_PRESSURE_MS:recordTwoFlowDelay(r,RECORD_TWO_IDLE_PRESSURE_MS));
  }
 }
 // Convert an in-flight saved approach at its actual position. Never replay
@@ -488,7 +484,7 @@ function updateRecordWave(r,now){
  }
  if(!recordSecond(r)&&r.floodAt!=null){
   // Never close the door between batches from here until Barbie intervenes.
-  // Spawn three each tenth of a second, spreading them across the street.
+  // Spawn eight each tenth of a second, spreading them across the street.
   if(now>=r.nextSpawnAt){
    const count=Math.min(RECORD_FLOOD_BATCH,RECORD_LIVE_LIMIT-recordGroundCount());
    for(let i=0;i<count;i++)spawnRecordSpider(r,now);
@@ -496,8 +492,14 @@ function updateRecordWave(r,now){
   }
   return;
  }
+ // Bring older oversized saved batches back within the live ceiling.
+ r.wave=Math.min(r.wave,RECORD_LIVE_LIMIT);
+ r.spawned=Math.min(r.spawned,r.wave);
  if(r.spawned<r.wave&&now>=r.nextSpawnAt&&recordGroundCount()<RECORD_LIVE_LIMIT){
-  spawnRecordSpider(r,now);r.nextSpawnAt=now+RECORD_SPAWN_MS;
+  const batch=r.wave<=4?2:r.wave<=12?3:r.wave<=24?4:6;
+  const count=Math.min(batch,r.wave-r.spawned,RECORD_LIVE_LIMIT-recordGroundCount());
+  for(let i=0;i<count;i++)spawnRecordSpider(r,now);
+  r.nextSpawnAt=now+RECORD_SPAWN_MS;
  }
  if(r.spawned<r.wave)return;
  const live=recordGroundCount();
@@ -507,10 +509,11 @@ function updateRecordWave(r,now){
   if(now>=r.nextWaveAt)startRecordWave(r,now);
   return;
  }
- // Let the current group completely exit the doorway before starting the
- // idle-pressure clock. Existing saves get a fresh grace window on load.
+ // Every two seconds after the batch enters, increase the target,
+ // regardless of whether GS is shooting or running. Keep living attackers.
+ if(r.wave===RECORD_LIVE_LIMIT&&live>=RECORD_LIVE_LIMIT)return;
  const readyAt=(r.lastSpawnAt??r.doorStart??now)+RECORD_ENTRY_MS;
- r.pressureAt=Math.max(r.pressureAt??Math.max(now,readyAt)+RECORD_IDLE_PRESSURE_MS,readyAt+RECORD_IDLE_PRESSURE_MS);
+ r.pressureAt=readyAt+RECORD_ONE_ESCALATION_MS;
  if(now>=r.pressureAt)startRecordWave(r,now,live);
 }
 function recordSpiderIngress(s,now){
