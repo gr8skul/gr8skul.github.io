@@ -1,10 +1,19 @@
 'use strict';
-// Public chapter practice is separate from the continuous story and its
-// leaderboard. A single local score ledger follows the player across chapters.
+// Public Free Play can begin at any chapter and advance normally while
+// keeping its own local score ledger, separate from the ranked story.
 const STORY_FREE_SCORE_KEY='gr8skul.story-free-play.score.v1';
 let freePlayChapter=null,freePlayInitializing=false;
 function storyFreePlayActive(){return freePlayChapter!==null}
-function freePlayBlocksProgress(){return storyFreePlayActive()&&!freePlayInitializing}
+// All encounters use the same natural progression in Free Play.
+function freePlayBlocksProgress(){return false}
+function refreshStoryFreePlayChapter(){
+ if(!storyFreePlayActive()||freePlayInitializing||!mazeWave)return false;
+ const next=gameplayStorySection(mazeWave),current=STORY_LEVELS.findIndex(s=>s.id===freePlayChapter),index=STORY_LEVELS.findIndex(s=>s.id===next);
+ // Direct entries seed earlier chapter state. Never mislabel them or
+ // restart a completed section; only actual forward progression advances.
+ if(index<=current||index<0)return false;
+ freePlayChapter=next;return true;
+}
 function readFreePlayScore(){
  try{return JSON.parse(localStorage.getItem(STORY_FREE_SCORE_KEY)||'null')||{}}catch{return {}}
 }
@@ -15,6 +24,7 @@ function copyFreePlayCounts(source,target){
 }
 function storeFreePlayScore(){
  if(!storyFreePlayActive())return;
+ refreshStoryFreePlayChapter();
  try{localStorage.setItem(STORY_FREE_SCORE_KEY,JSON.stringify({score,trophyCounts,chapter:freePlayChapter,total:totalGameScore()}))}catch{}
 }
 function syncStoryFreePlayUI(){
@@ -55,30 +65,20 @@ function startStoryFreePlay(id){
  }finally{freePlayInitializing=false}
  storeFreePlayScore();syncStoryFreePlayUI();return true;
 }
-function retryStoryFreePlay(){return storyFreePlayActive()?startStoryFreePlay(freePlayChapter):false}
+function retryStoryFreePlay(){if(!storyFreePlayActive())return false;refreshStoryFreePlayChapter();return startStoryFreePlay(freePlayChapter)}
 function leaveStoryFreePlay(){
  if(!storyFreePlayActive())return false;
  storeFreePlayScore();freePlayChapter=null;freePlayInitializing=false;
  showGameMenu(startMessage,WALK_SELECTION);syncStoryFreePlayUI();return true;
 }
-function freePlayChapterCompleted(){
- if(!freePlayBlocksProgress()||playerDead||!mazeWave)return false;
- const id=freePlayChapter,w=mazeWave;
- const completed=id==='bad-apple'?!!w.appleIntro?.victoryDone:
-  id==='spodder-die'?w.recordEncounter?.phase==='done':
-  id==='youbought'?w.youbought?.phase==='done':
-  id==='spodder-die-2'?w.recordEncounter?.phase==='done'&&w.recordEncounter?.chapter===2:
-  id==='sumonster'?w.sumonster?.phase==='done':false;
- // Let players collect earned trophies before the completed-level menu.
- if(!completed||w.sweepLoot?.items?.length||bcbProtected())return false;
- storeFreePlayScore();showGameMenu('Level complete',WALK_SELECTION,true);return true;
+function syncStoryFreePlayProgress(){
+ if(refreshStoryFreePlayChapter()){
+  storeFreePlayScore();
+  syncGameplayPanel(mazeWave);
+ }
 }
-function resetFreePlayCar(owner){
- if(!freePlayBlocksProgress()||!owner)return false;
- delete owner.car;delete owner.carDue;delete owner.afterCar;
- owner.kids=0;owner.cyclists=0;
- return true;
-}
+// Let each completed car sequence hand off to the next story encounter.
+function resetFreePlayCar(owner){return false}
 const freePlayLevelSelect=document.getElementById('freePlayLevel');
 if(freePlayLevelSelect){
  for(const stage of STORY_LEVELS){

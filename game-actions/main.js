@@ -83,6 +83,7 @@ function gameplayStorySection(w){
 function syncGameplayPanel(wave){
  const rules=document.getElementById('gameplayRules');
  if(!rules)return;
+ if(typeof refreshStoryFreePlayChapter==='function')refreshStoryFreePlayChapter();
  const selected=typeof storyFreePlayActive==='function'&&storyFreePlayActive()?freePlayChapter:gameplayStorySection(wave===undefined?mazeWave:wave);
  for(const section of rules.querySelectorAll('[data-story-rules]'))section.hidden=section.dataset.storyRules!==selected;
  if(typeof syncStoryFreePlayUI==='function')syncStoryFreePlayUI();

@@ -1970,7 +1970,7 @@ function updateBcbCycle(dt,now){
 }
 function updateMazeDot(dt,now){
  if(!mazeActive||roundWon||playerDead)return;
- if(typeof freePlayChapterCompleted==='function'&&freePlayChapterCompleted())return;
+ if(typeof syncStoryFreePlayProgress==='function')syncStoryFreePlayProgress();
  if(typeof badAppleOpening==='function'&&badAppleOpening()){
   clearPausedBcbEnemies();updateBadAppleOpening(dt,now);return;
  }
