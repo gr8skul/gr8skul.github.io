@@ -1121,6 +1121,7 @@ function retreatGoblin(dt,now){
  }
 }
 updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt,now);
+ if(typeof factoryRescueAnimating==='function'&&factoryRescueAnimating())return;
  if((typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
  if(typeof sumonsterLocked==='function'&&sumonsterLocked())return;
  if(!roundWon&&!goblin&&goblinRespawnAt&&now>=goblinRespawnAt){
