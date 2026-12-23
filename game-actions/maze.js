@@ -756,21 +756,62 @@ function drawShopDoor(i,art,shopX,now){
  const x=shopX+left*BCB_SHOP_WIDTH/420;
  const u=art.naturalWidth/420,v=art.naturalHeight/168;
  if(factory){
-  // The workshop already visible through the display window continues
-  // behind the open door, rather than borrowing another shop interior.
-  ctx.drawImage(art,45*u,58*v,85*u,105*v,x,y,w,h);
-  ctx.fillStyle='rgba(25,12,36,.30)';ctx.fillRect(x,y,w,h);
+  // The factory is a portal of pure light, not a visible workshop interior.
+  ctx.fillStyle='#fffef5';ctx.fillRect(x,y,w,h);
  }else if(separate)ctx.drawImage(interior,x,y,w,h);
  else ctx.drawImage(interior,tile%4*192+2,Math.floor(tile/4)*384+2,188,380,x,y,w,h);
  // Project the actual door panels onto their hinges as they swing inward.
  const span=w*Math.cos(a*Math.PI/2);
- if(span<1)return;
+ const portal=factory?{x:x+span,y,w:Math.max(0,w-span),h,openness:a}:null;
+ if(span<1)return portal;
  const pair=tile===2,hingeRight=tile===6;
  for(let j=0;j<(pair?2:1);j++){
   const part=pair ? .5 : 1,right=hingeRight||j===1;
   ctx.drawImage(art,(left+j*width*part)*u,top*v,width*part*u,height*v,
    right?x+w-span*part:x,y,span*part,h);
  }
+ return portal;
+}
+// Render after the entire street background, so the light reaches the
+// pavement without being covered by neighboring storefronts or road tiles.
+function drawFactoryKingdomLight(p,now){
+ if(!p||p.w<.15||p.openness<=0)return;
+ const {x,y,w,h}=p,open=Math.max(0,Math.min(1,p.openness)),strength=Math.pow(open,.57);
+ const cx=x+w*.5,cy=y+h*.49,bottom=y+h;
+ const radius=h*(.65+1.12*strength),reach=h*(.85+1.6*strength);
+ ctx.save();
+ // Broad, soft white-gold bloom around the actual exposed door aperture.
+ ctx.globalCompositeOperation='screen';
+ const bloom=ctx.createRadialGradient(cx,cy,Math.min(w*.15,8),cx,cy,radius);
+ bloom.addColorStop(0,'rgba(255,255,249,.94)');bloom.addColorStop(.20,'rgba(255,248,209,.53)');
+ bloom.addColorStop(.45,'rgba(255,228,149,.21)');bloom.addColorStop(1,'rgba(255,215,120,0)');
+ ctx.globalAlpha=strength;ctx.fillStyle=bloom;ctx.fillRect(cx-radius,cy-radius,radius*2,radius*2);
+ // A pool of illumination on the sidewalk and road, in perspective.
+ ctx.save();ctx.translate(cx,bottom+reach*.19);ctx.scale(1,.43);
+ const floor=ctx.createRadialGradient(0,0,0,0,0,reach*.77);
+ floor.addColorStop(0,'rgba(255,253,224,.65)');floor.addColorStop(.33,'rgba(255,238,171,.36)');floor.addColorStop(1,'rgba(255,230,146,0)');
+ ctx.fillStyle=floor;ctx.fillRect(-reach,-reach,reach*2,reach*2);ctx.restore();
+ // Long, tapered volumetric rays. Slow angular drift, no flash/strobe.
+ const rays=[[-2.9,.09,.78],[-2.44,.12,1],[-1.91,.08,.85],[-1.38,.11,.94],[-.82,.095,.98],[-.29,.11,.94],[.22,.09,1],[.72,.13,.95],[1.17,.075,.8],[1.64,.10,1],[2.14,.12,.88],[2.67,.08,.9]];
+ for(let i=0;i<rays.length;i++){
+  const [base,width,length]=rays[i],angle=base+Math.sin(now*.00044+i*1.7)*.025,dist=reach*length;
+  const ex=cx+Math.cos(angle)*dist,ey=cy+Math.sin(angle)*dist;
+  const beam=ctx.createLinearGradient(cx,cy,ex,ey);
+  beam.addColorStop(0,'rgba(255,255,250,.92)');beam.addColorStop(.25,'rgba(255,251,221,.44)');beam.addColorStop(.7,'rgba(255,241,188,.13)');beam.addColorStop(1,'rgba(255,235,174,0)');
+  // Narrow at the doorway, broadening outward into a cone.
+  ctx.fillStyle=beam;ctx.globalAlpha=strength*(i%3===0?.85:.61);
+  ctx.beginPath();ctx.moveTo(cx-Math.sin(angle)*Math.min(w*.12,5),cy+Math.cos(angle)*Math.min(w*.12,5));
+  ctx.lineTo(cx+Math.cos(angle-width)*dist,cy+Math.sin(angle-width)*dist);
+  ctx.lineTo(cx+Math.cos(angle+width)*dist,cy+Math.sin(angle+width)*dist);
+  ctx.lineTo(cx+Math.sin(angle)*Math.min(w*.12,5),cy-Math.cos(angle)*Math.min(w*.12,5));ctx.closePath();ctx.fill();
+ }
+ // Restore an absolutely luminous white core after the scenery tint.
+ ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;
+ const core=ctx.createLinearGradient(x,y,x+w,y+h);
+ core.addColorStop(0,'#fff');core.addColorStop(.52,'#fff');core.addColorStop(1,'#fff9da');
+ ctx.fillStyle=core;ctx.shadowBlur=Math.min(24,18*strength);ctx.shadowColor='#fff1aa';
+ ctx.fillRect(x,y,w,h);
+ ctx.restore();
 }
 function requestDoor(kind,extra=false,direction=0){
  if(typeof gauntletSpawnsStopped==='function'&&gauntletSpawnsStopped())return false;
@@ -844,7 +885,7 @@ function stepDoors(now){
 function drawBcbShops(){
  const seed=mazeDot.shopSeed??=Math.floor(Math.random()*4294967296);
  const scroll=Math.round(mazeDot.scroll*1.5)/1.5;
- const first=Math.floor(scroll/BCB_SHOP_WIDTH);
+ const first=Math.floor(scroll/BCB_SHOP_WIDTH),portals=[];
  ctx.save();
  ctx.fillStyle='#392936';ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
  // Prefetch a neighbor on either side for direction changes.
@@ -858,14 +899,14 @@ function drawBcbShops(){
   const x=i*BCB_SHOP_WIDTH-scroll;
   if(x>=W||x+BCB_SHOP_WIDTH<=0||!art.naturalWidth)continue;
   ctx.drawImage(art,x,0,BCB_SHOP_WIDTH,BCB_SHOP_HEIGHT);
-  drawShopDoor(i,art,x,gameNow());
+  const portal=drawShopDoor(i,art,x,gameNow());if(portal)portals.push(portal);
  }
  const shade=ctx.createLinearGradient(0,0,0,BCB_SHOP_HEIGHT);
  shade.addColorStop(0,'rgba(40,23,56,.06)');
  shade.addColorStop(.45,'rgba(40,23,56,.13)');
  shade.addColorStop(1,'rgba(30,16,41,.34)');
  ctx.fillStyle=shade;ctx.fillRect(0,0,W,BCB_SHOP_HEIGHT);
- ctx.restore();
+ ctx.restore();return portals;
 }
 const bcbStreet=new Image();
 // Brighten the opaque street once, leaving sprite colors and the HUD untouched.
@@ -884,9 +925,10 @@ bcbStreet.src='assets/scenery/bcb-street.webp';
 function drawBomField(){
  const horizon=BCB_SHOP_HEIGHT;
  const height=H-horizon;
- drawBcbShops();
+ const portals=drawBcbShops();
  if(!bcbStreet.naturalWidth){
   ctx.drawImage(ground,0,horizon,W,height);
+  for(const p of portals)drawFactoryKingdomLight(p,gameNow());
   return;
  }
  // The street is on the same plane as the cast. Anchor every tile to
@@ -906,6 +948,7 @@ function drawBomField(){
  shade.addColorStop(1,'rgba(33,12,28,.12)');
  ctx.fillStyle=shade;ctx.fillRect(0,horizon,W,height);
  ctx.restore();
+ for(const p of portals)drawFactoryKingdomLight(p,gameNow());
 }
 function bomPulse(now,damage){
  if(typeof gauntletCombat==='function'&&gauntletCombat())gauntletDamageApple(now,damage);
