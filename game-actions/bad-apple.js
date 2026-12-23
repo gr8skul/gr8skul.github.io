@@ -339,9 +339,10 @@ function updateBadApplePunch(a,now){
  if(playerDead||a.fireAt!=null||now<(a.attackUntil||0)||now<(a.hitUntil||0)||now<(a.nextPunchAt||0))return false;
  const dx=hero.x+mazeDot.scroll-a.worldX,facing=Math.abs(dx)>1?Math.sign(dx):a.facing||1;
  if(!badApplePunchRange(a,facing,78))return false;
- const strikeAt=now+APPLE_PUNCH_WINDUP,endAt=strikeAt+APPLE_PUNCH_STRIKE+APPLE_PUNCH_RECOVERY;
+ const meleeScale=typeof gauntletCombat==='function'&&gauntletCombat()?1.25:1;
+ const strikeAt=now+APPLE_PUNCH_WINDUP*meleeScale,endAt=strikeAt+APPLE_PUNCH_STRIKE+APPLE_PUNCH_RECOVERY;
  a.punch={start:now,strikeAt,endAt,facing,resolved:false};
- a.facing=facing;a.walking=false;a.nextPunchAt=now+APPLE_PUNCH_INTERVAL;
+ a.facing=facing;a.walking=false;a.nextPunchAt=now+APPLE_PUNCH_INTERVAL*meleeScale;
  a.attackUntil=endAt;a.nextAttackAt=Math.max(a.nextAttackAt||0,endAt+200);
  delete a.evade;delete a.stalkUntil;
  return true;

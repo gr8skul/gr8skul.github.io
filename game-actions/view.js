@@ -122,6 +122,13 @@ function drawEnemySprite(sprite,hitSprite,x,y,width,height,reacting,flipped=fals
 const ENEMY_CONTACT_STRIKE_MS=360;
 
 function drawEnemyContactStrike(sprite,enemy,now,x,y,height,lunge,lift=0){
+ const windup=enemy.gauntletPunch;
+ if(windup&&!windup.resolved&&now>=windup.start&&now<windup.strikeAt){
+  const t=(now-windup.start)/Math.max(1,windup.strikeAt-windup.start);
+  ctx.save();ctx.globalAlpha=.55+.4*t;ctx.strokeStyle='#ffbf54';ctx.lineWidth=3;
+  ctx.beginPath();ctx.arc(x,y-height*.06,height*.49,Math.PI*.08,Math.PI*1.92);ctx.stroke();ctx.restore();
+  return false;
+ }
  const hit=enemy.contactStrike;
  if(!hit||!sprite.complete||!sprite.naturalWidth)return false;
  const width=height*sprite.naturalWidth/sprite.naturalHeight;

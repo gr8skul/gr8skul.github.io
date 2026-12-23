@@ -113,7 +113,7 @@ function factoryUpdateSpiders(dt,now){
 function factoryMoveHeavy(a,dt,speed){
  if(!factoryActive()||!a||spiders.includes(a))return false;
  if(!factoryInvincible())return true;
- gauntletMeleeStep(a,dt,a.nextShot!=null?165:205,gameNow());
+ gauntletMeleeStep(a,dt,a.nextShot!=null?132:164,gameNow());
  return true;
 }
 function factorySpawnSpider(x,y,side=0){

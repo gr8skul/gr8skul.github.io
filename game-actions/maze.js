@@ -279,7 +279,7 @@ function bcbCounterattack(direction,now){
     a.x=x;a.y=y;a.walking=false;
     a.bcbApproach=direction;
     // The old movement plan and hit-lunge coordinates belong to the other scene.
-    delete a.evade;delete a.contactStrike;delete a.matched;
+    delete a.evade;delete a.contactStrike;delete a.gauntletPunch;delete a.matched;
     mazePlans.delete(a);
     break;
    }
@@ -458,7 +458,7 @@ function mazeMoveActorTo(actor,destination,dt,speed){
 // In the Gauntlet a melee charge aims at GS's ground lane, not his
 // sprite center. Allow a tighter crowd during charges without stacking actors.
 function gauntletMeleeStep(a,dt,speed,now){
- if(playerDead||bcbProtected()){a.walking=false;return}
+ if(playerDead||bcbProtected()||gauntletPunchFrozen(a,now)){a.walking=false;return}
  const x=a.x,y=a.y,k=streetDepth(a),side=x<=hero.x?-1:1;
  const tx=hero.x+side*20*k,ty=Math.max(bcbMinY(a),Math.min(H-streetOffset(a),streetFeet(hero)-streetOffset(a)));
  const dx=tx-x,dy=ty-y,d=Math.hypot(dx,dy);
@@ -480,8 +480,9 @@ function gauntletMeleeStep(a,dt,speed,now){
 function mazeMoveActor(actor,dt,speed){
  if(actor===robot&&mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat()&&!(typeof factoryActive==='function'&&factoryActive())){
   const now=gameNow();
+  if(gauntletPunchFrozen(actor,now)){actor.walking=false;return}
   if(now>=(actor.nextGauntletRushAt??0)){actor.gauntletRushUntil=now+2050;actor.nextGauntletRushAt=now+5300+Math.random()*650}
-  if(now<(actor.gauntletRushUntil??0)){gauntletMeleeStep(actor,dt,145,now);return}
+  if(now<(actor.gauntletRushUntil??0)){gauntletMeleeStep(actor,dt,116,now);return}
  }
  mazeMoveActorTo(actor,hero,dt,speed);
 }
@@ -1138,7 +1139,7 @@ updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt
  if(old){goblin.x=old.x;goblin.y=old.y}else{const c=mazeNearestOpenCell(goblin.x,goblin.y),p=mazeCellCenter(c.x,c.y);goblin.x=p.x;goblin.y=p.y}
  const gauntlet=mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat();
  if(gauntlet){
-  if(!(typeof factoryActive==='function'&&factoryActive())||factoryInvincible())gauntletMeleeStep(goblin,dt,typeof factoryInvincible==='function'&&factoryInvincible()?205:165,now);
+  if(!(typeof factoryActive==='function'&&factoryActive())||factoryInvincible())gauntletMeleeStep(goblin,dt,typeof factoryInvincible==='function'&&factoryInvincible()?164:132,now);
  }else mazeMoveActorTo(goblin,hero,dt,74);
  const dropX=goblin.x-33,dropY=goblin.y+32;
  for(let i=spiderStart;i<spiders.length;i++){spiders[i].radius=39.375;spiders[i].x=dropX;spiders[i].y=dropY}
@@ -1296,26 +1297,66 @@ function drawBomCast(now){
 drawRobot=function(){if(!mazeActive)return mazeOriginal.drawRobot();if(!robot)return;ctx.save();ctx.translate(robot.x,robot.y);ctx.scale(arenaRobotScale(robot),arenaRobotScale(robot));ctx.translate(-robot.x,-robot.y);mazeOriginal.drawRobot();ctx.restore()};
 drawGoblin=function(){if(!mazeActive)return mazeOriginal.drawGoblin();if(!goblin)return;ctx.save();ctx.translate(goblin.x,goblin.y);ctx.scale(MAZE_GOBLIN_SCALE,MAZE_GOBLIN_SCALE);ctx.translate(-goblin.x,-goblin.y);mazeOriginal.drawGoblin();ctx.restore()};
 
+// Heavy enemies plant their feet, telegraph, and commit to one punch.
+// A hit is resolved at the strike, never merely because they enter range.
+const GAUNTLET_HEAVY_WINDUP_MS=420,GAUNTLET_HEAVY_PUNCH_INTERVAL=1313;
+function gauntletPunchFrozen(a,now){return !!a.gauntletPunch&&now<a.gauntletPunch.endAt}
+function gauntletHeavyContact(a,isGoblin){
+ return (isGoblin?goblinContact(a):robotContact(a))&&mazeTraceClear(hero.x,hero.y,a.x,a.y);
+}
+function applyStreetEnemyHit(attacker,now,kind){
+ loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
+ if(life!==0)return;
+ if(kind==='goblin'){
+  if(attacker===goblin)consumePlayer(now,true);
+  else withBcbExtras(()=>{if(goblin!==attacker)return false;consumePlayer(now,true);return true});
+  return;
+ }
+ if(kind==='spider'&&typeof beginRecordRescue==='function'&&beginRecordRescue(now,attacker))return;
+ killPlayer(now,kind==='robot'?'youbot':'spider');
+}
+function updateGauntletGroundPunch(a,isGoblin,now,blocked){
+ if(!a)return;
+ const p=a.gauntletPunch;
+ if(blocked||a.retreat){if(p)delete a.gauntletPunch;return}
+ if(p){
+  if(now>=p.endAt){delete a.gauntletPunch;return}
+  if(!p.resolved&&now>=p.strikeAt){
+   p.resolved=true;
+   a.contactStrike={start:now,dx:p.dx,dy:p.dy};
+   // The punch keeps its original facing and depth lane; GS can move
+   // away or step behind the attacker during the windup.
+   const facing=(hero.x-a.x)*p.dx>=-10*streetDepth(a);
+   if(now>=nextDamageAt&&facing&&gauntletHeavyContact(a,isGoblin)){
+    applyStreetEnemyHit(a,now,isGoblin?'goblin':'robot');
+   }
+  }
+  return;
+ }
+ if(now<nextDamageAt||now<(a.nextGauntletPunchAt??0)||!gauntletHeavyContact(a,isGoblin))return;
+ const dx=Math.sign(hero.x-a.x)||1,dy=Math.sign(hero.y-a.y)||0;
+ a.gauntletPunch={start:now,strikeAt:now+GAUNTLET_HEAVY_WINDUP_MS,endAt:now+GAUNTLET_HEAVY_WINDUP_MS+ENEMY_CONTACT_STRIKE_MS,dx,dy,resolved:false};
+ a.nextGauntletPunchAt=now+GAUNTLET_HEAVY_PUNCH_INTERVAL;
+ a.walking=false;delete a.evade;mazePlans.delete(a);
+}
 checkEnemyContact=function(now){
  if(!mazeActive)return mazeOriginal.checkEnemyContact(now);
- if(playerDead||bcbProtected()||now<nextDamageAt||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful()))return;
+ const gauntlet=mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat();
+ const blocked=playerDead||bcbProtected()||(typeof gauntletKissActive==='function'&&gauntletKissActive())||(typeof gauntletPeaceful==='function'&&gauntletPeaceful());
+ if(gauntlet){
+  const pairs=bcbExtraPairs(),actors=[...new Set([robot,...pairs.map(e=>e.robot)].filter(Boolean))],goblins=[...new Set([goblin,...pairs.map(e=>e.goblin)].filter(Boolean))];
+  for(const a of actors)updateGauntletGroundPunch(a,false,now,blocked||playerDead||bcbProtected());
+  for(const a of goblins)updateGauntletGroundPunch(a,true,now,blocked||playerDead||bcbProtected());
+ }
+ if(blocked||playerDead||bcbProtected()||now<nextDamageAt)return;
  const heroCenterY=hero.y;
  const spiderTouch=spiders.find(s=>!s.gauntletRetreat&&!s.recordIngress&&!s.recordSuspended&&spiderContact(s));
- const robotTouch=[robot,...bcbExtraPairs().map(e=>e.robot)].find(a=>a&&robotContact(a));
- const gauntlet=mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat();
- const goblinTouch=gauntlet?[goblin,...bcbExtraPairs().map(e=>e.goblin)].find(a=>a&&!a.retreat&&goblinContact(a)):null;
- // Give each overlapping enemy a turn instead of permanently favoring robots.
- const candidates=[robotTouch,spiderTouch,goblinTouch].filter(a=>a&&mazeTraceClear(hero.x,heroCenterY,a.x,a.y));
- if(gauntlet)candidates.sort((a,b)=>(a.contactStrike?.start??-1)-(b.contactStrike?.start??-1));
- const attacker=candidates[0];if(!attacker)return;
- const isRobot=attacker===robotTouch,isGoblin=attacker===goblinTouch;
+ // Outside the Gauntlet preserve classic robot contact behavior.
+ const robotTouch=!gauntlet&&[robot,...bcbExtraPairs().map(e=>e.robot)].find(a=>a&&robotContact(a));
+ const attacker=robotTouch||spiderTouch;
+ if(!attacker||!mazeTraceClear(hero.x,heroCenterY,attacker.x,attacker.y))return;
  attacker.contactStrike={start:now,dx:Math.sign(hero.x-attacker.x)||1,dy:Math.sign(heroCenterY-attacker.y)||0};
- loseJoy();hurtUntil=now+850;nextDamageAt=now+1050;updateLifeDisplay();
- if(life===0){
-  if(isGoblin){if(attacker===goblin)consumePlayer(now,true);else withBcbExtras(()=>{if(goblin!==attacker)return false;consumePlayer(now,true);return true});return}
-  if(!isRobot&&typeof beginRecordRescue==='function'&&beginRecordRescue(now,attacker))return;
-  if(isRobot)killPlayer(now,'youbot');else killPlayer(now,'spider');
- }
+ applyStreetEnemyHit(attacker,now,attacker===robotTouch?'robot':'spider');
 };
 
 // Internal progression and the main game's collectible sweep rewards.
