@@ -143,6 +143,7 @@ function fire(now=gameNow(),direction=null,targetPoint=null,automatic=false,stic
  }
  trackYouBoughtBossShot(shot);
  if(typeof gauntletTrackRescueShot==='function')gauntletTrackRescueShot(shot);
+ if(typeof streetTrackRescueShot==='function')streetTrackRescueShot(shot);
  notes.push(shot);
  const cooldown=noteTypes[fireLocked?autoNoteIndex():allowedNoteIndex()].interval;
  playStrum(now,stickTier===null?cooldown:noteTypes[currentNote].interval,automatic);
@@ -176,6 +177,7 @@ function retireGameNote(i,barbieHit=false){
  if(n){
   resolveYouBoughtBossMiss(n);
   if(typeof gauntletRetireRescueShot==='function')gauntletRetireRescueShot(n,barbieHit);
+  if(typeof streetRetireRescueShot==='function')streetRetireRescueShot(n,barbieHit);
  }
  notes.splice(i,1);
 }

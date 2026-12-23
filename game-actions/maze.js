@@ -480,8 +480,8 @@ function gauntletMeleeStep(a,dt,speed,now){
 function mazeMoveActor(actor,dt,speed){
  if(actor===robot&&mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat()&&!(typeof factoryActive==='function'&&factoryActive())){
   const now=gameNow();
-  if(now>=(actor.nextGauntletRushAt??0)){actor.gauntletRushUntil=now+2200;actor.nextGauntletRushAt=now+4800+Math.random()*650}
-  if(now<(actor.gauntletRushUntil??0)){gauntletMeleeStep(actor,dt,155,now);return}
+  if(now>=(actor.nextGauntletRushAt??0)){actor.gauntletRushUntil=now+2050;actor.nextGauntletRushAt=now+5300+Math.random()*650}
+  if(now<(actor.gauntletRushUntil??0)){gauntletMeleeStep(actor,dt,145,now);return}
  }
  mazeMoveActorTo(actor,hero,dt,speed);
 }
@@ -1138,7 +1138,7 @@ updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt
  if(old){goblin.x=old.x;goblin.y=old.y}else{const c=mazeNearestOpenCell(goblin.x,goblin.y),p=mazeCellCenter(c.x,c.y);goblin.x=p.x;goblin.y=p.y}
  const gauntlet=mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat();
  if(gauntlet){
-  if(!(typeof factoryActive==='function'&&factoryActive())||factoryInvincible())gauntletMeleeStep(goblin,dt,typeof factoryInvincible==='function'&&factoryInvincible()?245:200,now);
+  if(!(typeof factoryActive==='function'&&factoryActive())||factoryInvincible())gauntletMeleeStep(goblin,dt,typeof factoryInvincible==='function'&&factoryInvincible()?205:165,now);
  }else mazeMoveActorTo(goblin,hero,dt,74);
  const dropX=goblin.x-33,dropY=goblin.y+32;
  for(let i=spiderStart;i<spiders.length;i++){spiders[i].radius=39.375;spiders[i].x=dropX;spiders[i].y=dropY}
@@ -1158,7 +1158,7 @@ function updateMazeGoblinSmoke(dt,now){
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
   mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:goblin.sumonsterGoblin?330:275,radius:13.5,age:0});
-  mazeNextSmokeAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?650:goblin.sumonsterGoblin?950+Math.random()*400:typeof gauntletCombat==='function'&&gauntletCombat()?1350:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
+  mazeNextSmokeAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?900:goblin.sumonsterGoblin?950+Math.random()*400:typeof gauntletCombat==='function'&&gauntletCombat()?1850:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
   }else mazeNextSmokeAt=now+120;
  }
  for(let i=mazeGoblinSmokeShots.length-1;i>=0;i--){
@@ -1615,7 +1615,7 @@ roundRules=function(){if(!mazeActive)return mazeOriginal.roundRules();return[
  'Robots and spiders take three hits. Goblins take four.',
  'Only whole notes hit the center. Other notes fly through. Use cover to block the laser and smoke.',
  mazeMode===WALK_SELECTION?'At 7–8 Joy whole notes have no effect on Barbie. At 5–6, 3–4 and 2 Joy they deal ½, 1 and 2 damage to each enemy.':'Each whole note raises her arms one step. After three seconds without a hit she lowers one step, then another every two seconds.',
- mazeMode===WALK_SELECTION?'At 1 Joy land two whole notes on Barbie within three seconds for 100 points, a double pink sweep and full Joy.':'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
+ mazeMode===WALK_SELECTION?'At 1 Joy land two consecutive whole notes on Barbie with no time limit for 100 points, a double pink sweep and full Joy.':'Complete all eight steps within 10 seconds of the start or reset for an extra 2,000 Rockstar points.',
  mazeMode===WALK_SELECTION?'Finish the rescue within ten seconds of the start or reset for an extra 2,000 Rockstar points.':'Reach eight steps for 100 points and full Joy. After the bonus she resets and you can score again.',
  'You can restart the sequence at any time. Dodge Goblin smoke or take cover behind obstacles. Each smoke hit costs 1 Joy. If it drains your last Joy, the Goblin eats you.',
  'The Goblin can drop spiders until three are on the field.'
@@ -1782,7 +1782,7 @@ function drawMazeAura(now){
  ctx.restore();
 }
 // Walking progress is independent of the pose shown during the celebration.
-const BCB_FRAME_MS=120,BCB_RESCUE_MS=3000;
+const BCB_FRAME_MS=120;
 function awardMazeBonus(now,hitAt){
   mazeDot.boomUntil=now+MAZE_GIRL_BOOM_MS;
   if(mazeMode!==WALK_SELECTION){
@@ -1810,12 +1810,31 @@ function bcbProtected(){
  return barbieStreetPresent()&&mazeActive&&mazeMode===WALK_SELECTION&&
   ((typeof factoryRescueAnimating==='function'&&factoryRescueAnimating())||(typeof gauntletCutscene==='function'&&gauntletCutscene())||(typeof streetDefenseActive==='function'&&streetDefenseActive())||(typeof recordCutsceneActive==='function'&&recordCutsceneActive())||(typeof youboughtCutsceneActive==='function'&&youboughtCutsceneActive())||!!mazeWave?.childEvacuation||!!mazeDot.crossing||mazeDot.revealAt!=null||!!mazeDot.boomUntil||mazeDot.reverseAt!=null);
 }
+// Other scrolling encounters still use their original one-Joy rescue,
+// but their two-hit chain also has no deadline. Track shot order, as in
+// the Gauntlet, without changing the other encounters' reward conditions.
+function streetTrackRescueShot(note){
+ if(!mazeActive||mazeMode!==WALK_SELECTION||(typeof gauntletCombat==='function'&&gauntletCombat()))return;
+ note.streetRescueShotId=mazeDot.streetRescueShotId=(mazeDot.streetRescueShotId??0)+1;
+}
+function streetRetireRescueShot(note,barbieHit){
+ const b=mazeDot,p=b.streetRescuePrime;
+ if(barbieHit||p==null||!Number.isSafeInteger(note.streetRescueShotId)||note.streetRescueShotId<=p)return;
+ delete b.streetRescuePrime;b.rescueUntil=0;
+}
+function streetRescuePair(note){
+ const b=mazeDot,id=note?.streetRescueShotId,p=b.streetRescuePrime;
+ const paired=!!b.rescueUntil&&Number.isSafeInteger(id)&&p!=null&&id===p+1;
+ if(paired)delete b.streetRescuePrime;
+ else b.streetRescuePrime=Number.isSafeInteger(id)?id:null;
+ return paired;
+}
 function liftMazeGirl(now,note){
  if(!barbieStreetPresent()||(typeof factoryActive==='function'&&factoryActive()))return;
  const b=mazeDot;
  if(playerDead||bcbProtected()||(typeof gauntletKissActive==='function'&&gauntletKissActive())||b.crossing||b.boomUntil||b.revealAt!=null||b.reverseAt!=null)return;
  if(mazeMode===WALK_SELECTION){
-  if(life!==1)b.rescueUntil=0;
+  if(life!==1){b.rescueUntil=0;delete b.streetRescuePrime;}
   // YouBought's charge mechanic must work from the first shot, even at
   // full Joy. The special ring charges growth, not robot HP.
   if(life>=1&&chargeYouBoughtFromBreast(robot,now)&&life>=7){
@@ -1824,14 +1843,15 @@ function liftMazeGirl(now,note){
   if(life<1||life>=7||(life===1&&typeof recordWaveActive==='function'&&recordWaveActive()&&!(typeof recordSecond==='function'&&recordSecond())))return;
   if(life===1&&typeof factoryActive==='function'&&factoryActive())return;
   const gauntletRescue=life<=2&&typeof gauntletCombat==='function'&&gauntletCombat();
-  const rescuePair=gauntletRescue&&gauntletRescuePair(now,note);
+  const rescuePair=gauntletRescue?gauntletRescuePair(now,note):life===1&&streetRescuePair(note);
   if(life>1){
    if(life===2&&rescuePair&&startStreetKiss(gauntletState(),now))return;
    const damage=life>=5 ? .5:life>=3?1:2;
    b.rings.push({start:now,duration:820,worldX:b.worldX});
    bomPulse(now,damage);
-  }else if(gauntletRescue?!rescuePair:!(now<b.rescueUntil)){
-   b.rescueUntil=now+BCB_RESCUE_MS;
+  }else if(!rescuePair){
+   // Retain the existing reset flag, not a real deadline.
+   b.rescueUntil=Number.MAX_SAFE_INTEGER;
    b.rings.push({start:now,duration:820,worldX:b.worldX});
    chargeYouBoughtFromBreast(robot,now);
   }else{
@@ -1904,7 +1924,7 @@ function updateBcbCycle(dt,now){
   }
   b.stage=0;b.hitCount=0;b.sequenceStart=now;b.lowerAt=0;
  }
- if(life!==1||now>=b.rescueUntil)b.rescueUntil=0;
+ if(life!==1){b.rescueUntil=0;delete b.streetRescuePrime;}
  updateBarbieWalk(dt,now);
 }
 function updateMazeDot(dt,now){

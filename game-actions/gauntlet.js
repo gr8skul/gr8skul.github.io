@@ -144,10 +144,10 @@ function gauntletRescuePair(now,note){
  const id=note?.gauntletShotId,p=g.rescuePrime;
  // Preserve the first hit when Joy falls from two to one. The current
  // Joy on the second hit decides which rescue is awarded.
- const paired=Number.isSafeInteger(id)&&p&&id===p.shot+1&&now>=p.at&&now-p.at<BCB_RESCUE_MS&&life<=p.joy;
+ const paired=Number.isSafeInteger(id)&&p&&id===p.shot+1&&life<=p.joy;
  delete g.kissPrimedAt;
  if(paired){delete g.rescuePrime;mazeDot.rescueUntil=0;return true}
- g.rescuePrime=Number.isSafeInteger(id)?{shot:id,at:now,joy:life}:null;
+ g.rescuePrime=Number.isSafeInteger(id)?{shot:id,joy:life}:null;
  return false;
 }
 function startStreetKiss(g,now,record=false){
@@ -293,13 +293,13 @@ function updateGauntletApple(g,dt,now){
   }else{
    const recoil=advanceBadAppleRecoil(a,now)||now<a.hitUntil,punch=!recoil&&updateBadApplePunch(a,now);
    if(playerDead)return;
-   if(!recoil&&!punch)steerBadApple(a,dt,now);
+   if(!recoil&&!punch)steerBadApple(a,dt*.92,now);
    if(!recoil&&a.fireAt!=null&&now>=a.fireAt&&gauntletCanFire('apple')){
     const v=gauntletAppleView(now),origin=badAppleWandPoint(v),dx=hero.x+mazeDot.scroll-origin.worldX,dy=streetY(hero)-origin.y,d=Math.hypot(dx,dy)||1;
     g.shots.push({worldX:origin.worldX,y:origin.y,depth:v.depth,startDepth:v.depth,targetDepth:streetDepth(hero),angle:Math.atan2(dy,dx),dx:dx/d,dy:dy/d,distance:d,travel:0,start:now});delete a.fireAt;gauntletFired('apple',now);
    }
    if(!recoil&&!punch&&a.fireAt==null&&gauntletCanFire('apple')&&now>=a.nextAttackAt&&now>=(a.attackUntil||0)){
-    a.facing=hero.x+mazeDot.scroll<a.worldX?-1:1;a.fireAt=now+285;a.attackUntil=now+560;a.nextAttackAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?750:1600+Math.random()*300);
+    a.facing=hero.x+mazeDot.scroll<a.worldX?-1:1;a.fireAt=now+285;a.attackUntil=now+560;a.nextAttackAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?1000:1800+Math.random()*300);
    }
   }
  }
@@ -371,7 +371,7 @@ function updateGauntlet(dt,now){
  if(g.kiss){updateGauntletKiss(g,dt,now);return true}
  if(typeof factoryActive==='function'&&factoryActive())return updateMusicFactory(g,dt,now);
  delete g.kissPrimedAt; // pre-bridge saves did not record consecutive shots
- if(life>2||life<1||(g.rescuePrime&&now-g.rescuePrime.at>=BCB_RESCUE_MS))delete g.rescuePrime;
+ if(life>2||life<1)delete g.rescuePrime;
  delete mazeWave.extra;
  robotRespawnAt=goblinRespawnAt=0;
  if(bcbProtected()||mazeDot.auraStart!=null){updateMazeAura(now);updateBcbCycle(dt,now);return true}

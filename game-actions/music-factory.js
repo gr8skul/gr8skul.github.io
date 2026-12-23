@@ -106,14 +106,14 @@ function factoryUpdateSpiders(dt,now){
  if(!factoryActive())return false;
  if(factoryInvincible()){
   const grid=recordCrowdGrid(spiders);
-  for(const s of spiders){s.phase+=dt*12;recordCrowdStep(s,dt*1.8,grid)}
+  for(const s of spiders){s.phase+=dt*12;recordCrowdStep(s,dt*1.6,grid)}
  }
  updateRecordBurstEffects(dt,now);return true;
 }
 function factoryMoveHeavy(a,dt,speed){
  if(!factoryActive()||!a||spiders.includes(a))return false;
  if(!factoryInvincible())return true;
- gauntletMeleeStep(a,dt,a.nextShot!=null?190:245,gameNow());
+ gauntletMeleeStep(a,dt,a.nextShot!=null?165:205,gameNow());
  return true;
 }
 function factorySpawnSpider(x,y,side=0){
