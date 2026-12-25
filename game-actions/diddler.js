@@ -17,7 +17,6 @@ const strikeMs=680;
 const noteShakeMs=340,heroShakeMs=420,impactHoldMs=noteShakeMs+heroShakeMs;
 const lastJoyGrowMs=220,lastJoyBurstMs=1050,lastJoyHoldMs=lastJoyGrowMs+impactHoldMs+lastJoyBurstMs;
 const bossHitWindow=3000,bossFlinchMs=240;
-const quarterHitWindow=noteTypes[1].interval;
 const flames=new Image();
 flames.src='assets/diddler/fire.png';
 let elf,duel;
@@ -206,6 +205,7 @@ window.startStreetDiddler=function(g,now){
 };
 function installDiddler(street=false){
  if(installed)return;installed=true;inStreet=street;
+ if(duel)delete duel.quarterGroup;
  // Retain every main-game function for retry, quit and chapter selection.
  const original={arenaSaveKey,readMazeRun,saveRunProgress,showHiScoreEntry,gameTitle,showGameMenu,drawBcbShops,startMazeWave,scrollBom,resizeWalkingTarget,updateBarbieWalk,progressMazeWave,resolveBcbPayoutHit,move,allowedNoteIndex,updateFireStick,fire,updateMazeDot,checkEnemyContact,updateSpider,updateGoblin,updateRobot,updateGoblinEffects,updateBcbExtras,mazeSegmentHitsDot,noteHitsPair,drawBomCast,beginLevel};
  restoreAdapter=()=>{
@@ -397,22 +397,6 @@ function registerBarbieHit(d,bearing,now){
  if(d.chain===2)launchGuard(d,bearing,now);
  pull(-1,now);
 }
-function settleQuarterHits(d,now){
- const q=d.quarterGroup;
- if(!q||now<q.end)return;
- d.quarterGroup=null;
- // Two or more landed quarters in one half-note window share exactly one
- // actual hit. Extra arrivals never carry over or score a second point.
- if(q.count>=2&&!d.finale&&!d.win&&!d.lost&&
-    !playerDead&&!bcbProtected()&&!guarded(d,q.bearing))registerBarbieHit(d,q.bearing,now);
-}
-function collectQuarterHit(d,bearing,now){
- settleQuarterHits(d,now);
- if(d.finale||d.win||d.lost||guarded(d,bearing))return;
- if(!d.quarterGroup)d.quarterGroup={end:now+quarterHitWindow,count:0,bearing};
- d.quarterGroup.count++;
- d.quarterGroup.bearing=bearing;
-}
 function swarmBlocks(d,x,y,nx,ny){
  return d.guard!=null&&pointSegmentDistance(mazeDot.x,streetY(mazeDot),x,y,nx,ny)<=77;
 }
@@ -426,7 +410,7 @@ function finishVolley(d,now,shot,x,y){
  // The last Joy point is gone, but GS stays alive to witness Barbie's reveal.
  clearInputs();whiteFlashUntil=strumUntil=0;hero.phase=0;
  setFacing(shot.x-hero.x,shot.y-streetY(hero));
- notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;d.quarterGroup=null;
+ notes.length=0;d.queue=[];d.shots=[];d.pauseUntil=0;
  d.lastJoy={at:now,x:x/W,y,size:72*.74*shotScale(y),burst:makeLastJoyBurst()};
  hurtUntil=now+lastJoyHoldMs+100;
  d.finale=true;d.remaining=rules.bossGoal-d.prize;d.next=now+lastJoyHoldMs+250;
@@ -514,7 +498,6 @@ function pull(side,now){
  d.impactAt=now;
  d.prize+=side;d.flash=now+230;d.side=side;
  if(d.prize>-rules.gsGoal&&d.prize<rules.bossGoal)return;
- d.quarterGroup=null;
  stopBarbieWalk();
  Object.assign(b,{bonusHitAt:now,stage:0,lowerAt:0,crossing:'out',walkAt:now+(side<0?strikeMs:0),walkStep:0,rings:[]});
  d.lost=side>0;
@@ -808,7 +791,7 @@ function sequence(dt,now){
 }
 updateMazeDot=function(dt,now){
  if(!duel||duel.phase==='done')return;
- const d=duel;d.dt=dt;fixedCombatBarbie(d);if(d.phase==='intro'){updateStoryIntro(d,dt,now);return}expireBossHits(d,now);settleQuarterHits(d,now);
+ const d=duel;d.dt=dt;fixedCombatBarbie(d);if(d.phase==='intro'){updateStoryIntro(d,dt,now);return}expireBossHits(d,now);
  if(d.finale&&!d.lost){rapidFire(d,dt,now);return}
 
  sequence(dt,now);
@@ -971,13 +954,9 @@ noteHitsPair=function(n,x,y,now){
  if((n.type===0||n.type===1||n.type===2)&&d.phase==='live'&&hitsBarbie(x,y,n.x,n.y)){
   const bearing=n.bearing??shotBearing();
   if(guarded(d,bearing)){d.deflect=now+240;return true}
-  if(n.type===2)collectQuarterHit(d,bearing,now);
-  else{
-   // A full-valued note already supplies this hit; do not double-count a
-   // pending group of quarter notes in the same interval.
-   d.quarterGroup=null;
-   registerBarbieHit(d,bearing,now);
-  }
+  // Shorter notes may reach Barbie, but only whole notes change the tally
+  // or advance the two-hit swarm trigger.
+  if(n.type===0)registerBarbieHit(d,bearing,now);
   return true
  }
  const hit=(u,v,w,h)=>pointSegmentDistance(0,0,(x-u)/w,(y-v)/h,(n.x-u)/w,(n.y-v)/h)<=1;
