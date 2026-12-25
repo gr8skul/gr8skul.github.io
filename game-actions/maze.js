@@ -1192,7 +1192,7 @@ updateGoblin=function(dt,now){if(!mazeActive)return mazeOriginal.updateGoblin(dt
  if(old){goblin.x=old.x;goblin.y=old.y}else{const c=mazeNearestOpenCell(goblin.x,goblin.y),p=mazeCellCenter(c.x,c.y);goblin.x=p.x;goblin.y=p.y}
  const gauntlet=mazeMode===WALK_SELECTION&&typeof gauntletCombat==='function'&&gauntletCombat();
  if(gauntlet){
-  if(typeof factoryInvincible==='function'&&factoryInvincible())factoryAssaultMove(goblin,dt,now);
+  if(typeof factoryAssaultActive==='function'&&factoryAssaultActive())factoryAssaultMove(goblin,dt,now);
   else if(!(typeof factoryActive==='function'&&factoryActive()))gauntletMeleeStep(goblin,dt,132,now);
  }else mazeMoveActorTo(goblin,hero,dt,74);
  const dropX=goblin.x-33,dropY=goblin.y+32;
@@ -1213,7 +1213,7 @@ function updateMazeGoblinSmoke(dt,now){
   if(mazeTraceClear(goblin.x,goblin.y,origin.x,origin.y,13.5)&&mazeTraceClear(origin.x,origin.y,targetX,targetY,13.5)){
   const dx=targetX-origin.x,dy=targetY-origin.y,d=Math.hypot(dx,dy)||1;
   mazeGoblinSmokeShots.push({x:origin.x,y:origin.y,dx:dx/d,dy:dy/d,speed:goblin.sumonsterGoblin?330:275,radius:13.5,age:0});
-  mazeNextSmokeAt=now+(typeof factoryInvincible==='function'&&factoryInvincible()?900:goblin.sumonsterGoblin?950+Math.random()*400:typeof gauntletCombat==='function'&&gauntletCombat()?1850:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
+  mazeNextSmokeAt=now+(typeof factoryAssaultActive==='function'&&factoryAssaultActive()?900:goblin.sumonsterGoblin?950+Math.random()*400:typeof gauntletCombat==='function'&&gauntletCombat()?1850:2500);if(typeof gauntletFired==='function')gauntletFired('goblin',now);
   }else mazeNextSmokeAt=now+120;
  }
  for(let i=mazeGoblinSmokeShots.length-1;i>=0;i--){

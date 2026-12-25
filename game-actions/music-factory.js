@@ -7,16 +7,18 @@ const factoryAngelUp=new Image(),factoryAngelDown=new Image();
 factoryAngelUp.src='assets/characters/player/angel-gs-wings-up.png?v=1';factoryAngelDown.src='assets/characters/player/angel-gs-wings-down.png?v=1';
 function factoryState(){return typeof gauntletState==='function'?gauntletState()?.factory:null}
 function factoryActive(){const f=factoryState();return !!f?.closing&&['assault','transform','sweep','sweep-fade','pause','rebuild'].includes(f.phase)}
-function factoryInvincible(){return factoryActive()&&factoryState().phase==='assault'}
-function factoryRescueAnimating(){return factoryActive()&&!factoryInvincible()}
+function factoryAssaultActive(){return factoryActive()&&factoryState().phase==='assault'}
+function factoryRescueAnimating(){return factoryActive()&&!factoryAssaultActive()}
 function factoryHideHero(){return factoryRescueAnimating()}
 function factoryJoyFloor(){return factoryActive()?1:0}
 function factoryJoyHit(){
  if(!factoryActive())return false;
- if(!factoryInvincible())return true;
+ if(!factoryAssaultActive())return true;
  if(life>1)return false;
  const f=factoryState(),now=gameNow();
- if(now<(f.nextExtraHitAt??0))return true;
+ // Count the extra hits only with the complete, visible quartet. If GS
+ // destroys one during the countdown, wait until its replacement enters.
+ if(!factoryRosterReady(gauntletState())||now<(f.nextExtraHitAt??0))return true;
  f.nextExtraHitAt=now+750;
  f.extraHits=(f.extraHits??0)+1;
  if(f.extraHits>=5)startFactoryTransform(gauntletState(),f,now);
@@ -129,7 +131,7 @@ function factoryShooterReady(kind){
  return !!a&&!a.factoryIngress&&factoryActorX(a,g)>=0&&factoryActorX(a,g)<=W;
 }
 function factoryAssaultMove(a,dt,now){
- const g=gauntletState(),f=g.factory;if(!a||!factoryInvincible()||playerDead)return;
+ const g=gauntletState(),f=g.factory;if(!a||!factoryAssaultActive()||playerDead)return;
  const cast=[...spiders,robot,goblin,g.apple].filter(Boolean);
  // Old saves receive unique formation slots too.
  if(a.factorySlot==null||cast.filter(o=>o.factorySlot===a.factorySlot).length>1)
@@ -167,12 +169,12 @@ function factoryAssaultMove(a,dt,now){
 }
 function factoryUpdateSpiders(dt,now){
  if(!factoryActive())return false;
- if(factoryInvincible())for(const a of spiders){a.phase+=dt*12;factoryAssaultMove(a,dt,now)}
+ if(factoryAssaultActive())for(const a of spiders){a.phase+=dt*12;factoryAssaultMove(a,dt,now)}
  updateRecordBurstEffects(dt,now);return true;
 }
 function factoryMoveHeavy(a,dt,speed){
  if(!factoryActive()||!a||spiders.includes(a))return false;
- if(factoryInvincible())factoryAssaultMove(a,dt,gameNow());
+ if(factoryAssaultActive())factoryAssaultMove(a,dt,gameNow());
  return true;
 }
 function factorySpawnSpider(x,y,slot,at){
@@ -182,6 +184,24 @@ function factorySpawnHeavy(g,now,kind,x,feet,slot,at){
  if(kind==='robot'&&!robot){spawnRobot(now);Object.assign(robot,{x,y:feet-streetOffset(robot),factorySlot:slot,factoryIngress:{at},nextShot:at+1100})}
  if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,{x,y:feet-streetOffset(goblin),factorySlot:slot,factoryIngress:{at}});mazeNextSmokeAt=at+1100}
  if(kind==='apple'&&!g.apple)g.apple={worldX:x+mazeDot.scroll,feet,enterAt:at,entranceDone:true,walkClock:0,walking:true,facing:x<0?1:-1,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:at+1100,factorySlot:slot,factoryIngress:{at}};
+}
+// Each of the four slots is occupied by exactly one kind during the fight.
+function factoryRosterReady(g){
+ const cast=[spiders[0],robot,goblin,g.apple];
+ const margin=Math.min(36,W*.08);
+ return spiders.length===1&&cast.every(a=>a&&(a.hp??a.hits??0)>0&&
+  factoryActorX(a,g)>=margin&&factoryActorX(a,g)<=W-margin);
+}
+function factoryRefillRoster(g,f,now,initial=false){
+ if(f.phase!=='assault')return;
+ const upper=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.30,lower=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.76;
+ // Initial stagger is unchanged. Replacements enter from beyond the same
+ // screen edge, with full health, after each previous actor has exploded.
+ const delay=(first)=>now+(initial?first:250);
+ if(!robot)factorySpawnHeavy(g,now,'robot',-160,upper,0,delay(250));
+ if(!g.apple)factorySpawnHeavy(g,now,'apple',-240,lower,1,delay(650));
+ if(!spiders.length)factorySpawnSpider(W+150,lower-20*MAZE_SPIDER_SCALE,2,delay(450));
+ if(!goblin)factorySpawnHeavy(g,now,'goblin',W+240,upper,3,delay(850));
 }
 // Qualification queues the next unseen music factory once, never mid-round.
 function queueFactoryClosing(g,now){
@@ -203,27 +223,23 @@ function startFactoryAssault(g,f,now){
  restoreBonusJoy();hurtUntil=whiteFlashUntil=0;nextDamageAt=nextSmokeDamageAt=now+800;
  factoryBarbieStand(f);mazeDot.rescueUntil=0;mazeDot.rings=[];delete g.kissPrimedAt;delete g.autoUntil;
  f.phase='assault';f.assaultAt=now;f.extraHits=0;f.notes=[];f.doors=[];
- const upper=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.30,lower=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.76;
- factorySpawnHeavy(g,now,'robot',-160,upper,0,now+250);
- factorySpawnHeavy(g,now,'apple',-240,lower,1,now+650);
- factorySpawnSpider(W+150,lower-20*MAZE_SPIDER_SCALE,2,now+450);
- factorySpawnHeavy(g,now,'goblin',W+240,upper,3,now+850);
+ factoryRefillRoster(g,f,now,true);
  return true;
 }
 function startFactoryTransform(g,f,now){
- if(f.phase!=='assault')return;
+ if(f.phase!=='assault'||!factoryRosterReady(g))return;
  f.phase='transform';f.transformAt=now;
  f.heroFrom={worldX:hero.x+mazeDot.scroll,y:streetY(hero),feet:streetFeet(hero),depth:streetDepth(hero),facing:hero.dx,frame:hero.frame};
  stopBarbieWalk();
  for(const a of [...spiders,robot,goblin,g.apple].filter(Boolean)){
-  delete a.gauntletPunch;delete a.contactStrike;delete a.punch;delete a.evade;
+  delete a.gauntletPunch;delete a.contactStrike;delete a.punch;delete a.evade;delete a.factoryIngress;delete a.recoil;
   a.attackUntil=0;a.walking=false;
  }
  f.millAt=null;
  f.rebuildFeet=BCB_SHOP_HEIGHT+(H-BCB_SHOP_HEIGHT)*.63;
  clearInputs();hero.phase=0;clearFactoryFire(g);f.notes=[];
 }
-// Each invincible foe gets a stable, separate patrol lane. Preserve their
+// Each surviving foe gets a stable, separate patrol lane. Preserve their
 // left-to-right order so they never cross or pile on top of one another.
 function factoryMillEnemies(g,f,dt,now){
  const cast=[...spiders,robot,goblin,g.apple].filter(Boolean);
@@ -367,6 +383,7 @@ function updateMusicFactory(g,dt,now){
  factoryKeepCastVisible(g);factoryBarbieStand(f,dt);mazeDot.rescueUntil=0;mazeDot.rings=[];
  robotRespawnAt=goblinRespawnAt=0;g.appleAt=null;
  if(f.phase==='assault'){
+  factoryRefillRoster(g,f,now);
   updateGauntletApple(g,dt,now);
  }else if(f.phase==='transform'){
   if(now-f.transformAt>=FACTORY_FREEZE_MS+FACTORY_BURST_MS)factoryMillEnemies(g,f,dt,now);
