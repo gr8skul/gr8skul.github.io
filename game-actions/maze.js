@@ -654,6 +654,7 @@ function scrollBom(oldX){
  // Look beyond the first storefront without moving the world's left boundary.
  let d=Math.min(hero.x-safe,Math.max(follow,-b.scroll-Math.max(0,safe-leftBoundary)));
  if(typeof factoryCameraDelta==='function')d=factoryCameraDelta(d,dx);
+ if(typeof gauntletPastClosed==='function'&&gauntletPastClosed())d=Math.max(0,d);
  if(!d){
   if(dx)bcbCounterattack(dx,gameNow());
   return;
@@ -999,9 +1000,16 @@ function resizeWalkingTarget(ratio){
  if(mazeMode!==WALK_SELECTION)return;
  const b=mazeDot;
  const playerWorldX=b.scroll+hero.x;
- hero.x=Math.min(hero.x*ratio,playerWorldX,W-27);
- shiftBcbEnemies(playerWorldX-hero.x-b.scroll);
- b.scroll=playerWorldX-hero.x;
+ if(typeof gauntletPastClosed==='function'&&gauntletPastClosed()){
+  // Resizing must not reveal the part of the street already left behind.
+  const nextScroll=Math.max(b.scroll,playerWorldX-Math.max(27,Math.min(W-27,hero.x*ratio)));
+  shiftBcbEnemies(nextScroll-b.scroll);b.scroll=nextScroll;
+  hero.x=Math.max(27,Math.min(W-27,playerWorldX-b.scroll));
+ }else{
+  hero.x=Math.min(hero.x*ratio,playerWorldX,W-27);
+  shiftBcbEnemies(playerWorldX-hero.x-b.scroll);
+  b.scroll=playerWorldX-hero.x;
+ }
  b.x=b.worldX-b.scroll;
 }
 // Opaque bounds in each 512px pose, measured from crown to sole.
@@ -1103,7 +1111,8 @@ move=function(dt){
  const strength=Math.hypot(joystickMove.x,joystickMove.y)||1,step=215*dt*strength;
  const startEdge=typeof badAppleOpening==='function'&&badAppleOpening()?BAD_APPLE_LEFT_EDGE:27;
  const locked=(typeof badAppleArenaLocked==='function'&&badAppleArenaLocked())||(typeof recordCameraLocked==='function'&&recordCameraLocked())||(typeof youboughtCameraLocked==='function'&&youboughtCameraLocked())||(typeof roadCarLocked==='function'&&roadCarLocked())||(typeof sumonsterLocked==='function'&&sumonsterLocked())||(typeof gauntletLocked==='function'&&gauntletLocked());
- const leftEdge=mazeMode===WALK_SELECTION&&!locked?startEdge-Math.min(0,mazeDot.scroll):27;
+ const pastClosed=typeof gauntletPastClosed==='function'&&gauntletPastClosed();
+ const leftEdge=mazeMode===WALK_SELECTION&&!locked&&!pastClosed?startEdge-Math.min(0,mazeDot.scroll):27;
  const gate=typeof badAppleIntroGateX==='function'?badAppleIntroGateX():Infinity;
  const rightEdge=mazeMode===WALK_SELECTION?Math.max(leftEdge,Math.min(W-27,gate-mazeDot.scroll)):W-27;
  const oldX=hero.x,oldY=hero.y,nx=Math.max(leftEdge,Math.min(rightEdge,hero.x+hero.dx*step)),ny=Math.max(mazeMode===WALK_SELECTION?BCB_SHOP_HEIGHT+6-arenaHalfHeight():arenaHalfHeight(),Math.min(H-arenaHalfHeight(),hero.y+hero.dy*step));

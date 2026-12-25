@@ -18,6 +18,8 @@ function streetKissOwner(){
  return r?.chapter===2&&r.kiss?r:null;
 }
 function gauntletKissActive(){return !!streetKissOwner()}
+// Once the Music Factory salvation concludes, the street can only advance.
+function gauntletPastClosed(){const g=gauntletState();return !!g&&(g.pastClosed===true||g.factory?.phase==='done'&&['walkout','handoff','diddler'].includes(g.phase))}
 function gauntletPeaceful(){return ['walkout','handoff'].includes(gauntletState()?.phase)}
 function gauntletCutscene(){const k=streetKissOwner()?.kiss;return !!k&&k.phase!=='departure'}
 function gauntletEnemyFade(){return 1} // Live foes never fade away at the ending.
@@ -331,6 +333,7 @@ function startGauntletCleanup(g,now){
 function startGauntletWalkout(g,now){
  // This only runs after the last foe and projectile have been cleared,
  // or for a direct chapter selection that starts with no enemies.
+ if(g.factory?.phase==='done')g.pastClosed=true;
  g.phase='walkout';g.walkAt=now;g.faded=true;g.shots=[];g.appleAt=null;gauntletClearFire(g);
  g.diddlerWorld=mazeDot.scroll+W+Math.max(210,W*.30);
  robotRespawnAt=goblinRespawnAt=0;mazeWave.arrivals=[];mazeWave.doors=[];
@@ -343,7 +346,7 @@ function updateGauntletWalkout(g,dt,now){
  if(g.phase==='handoff'||!Number.isFinite(g.diddlerWorld))startGauntletWalkout(g,now);
  if(!g.directDuel)updateBarbieWalk(dt,now);
  const x=g.diddlerWorld-mazeDot.scroll;
- if((g.directDuel||x<=W*.65)&&typeof startStreetDiddler==='function')startStreetDiddler(g,now);
+ if((g.directDuel||x<=W+123)&&typeof startStreetDiddler==='function')startStreetDiddler(g,now);
  return true;
 }
 // Use elapsed gameplay-clock time at normal and low frame rates. A

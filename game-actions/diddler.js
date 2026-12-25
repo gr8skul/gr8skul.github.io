@@ -61,17 +61,19 @@ function loadArt(url,rows,pair=false){
  });
 }
 function spots(){
- const bossX=duel?.phase==='approach'&&Number.isFinite(duel.bossWorld)?duel.bossWorld-mazeDot.scroll:W*(duel?.bossFraction??.81);
+ const bossX=(duel?.phase==='approach'||duel?.arrival)&&Number.isFinite(duel.bossWorld)?duel.bossWorld-mazeDot.scroll:W*(duel?.bossFraction??.81);
  return {bossX,gx:bossX-13,gy:257};
 }
 // Fix Barbie on the left sidewalk during the duel, maximally separated
 // from the boss's right-side combat mark without clipping her sprite.
+function diddlerBarbieMark(){
+ const halfWidth=CROSS_HEIGHT*512/490*1.07*streetDepth(mazeDot)/2;
+ return Math.min(W*.30,Math.ceil(halfWidth)+4);
+}
 function fixedCombatBarbie(d){
- if(!d||d.win||d.lost||!['intro','live'].includes(d.phase))return false;
+ if(!d||d.arrival||d.win||d.lost||!['intro','live'].includes(d.phase))return false;
  const b=mazeDot;
- b.y=bcbWalkY();
- const halfWidth=CROSS_HEIGHT*512/490*1.07*streetDepth(b)/2;
- b.x=Math.min(W*.30,Math.ceil(halfWidth)+4);
+ b.y=bcbWalkY();b.x=diddlerBarbieMark();
  b.worldX=b.scroll+b.x;b.walking=false;b.facing=1;b.stride=0;
  delete b.walkDirection;delete b.walkVelocity;
  return true;
@@ -183,13 +185,19 @@ window.startStreetDiddler=function(g,now){
  if(installed)return true;
  const priorPhase=g.phase;
  duel=g.duel??makeDuel(now);g.duel=duel;
- if(priorPhase!=='diddler'||duel.phase==='approach'){
+ if((priorPhase!=='diddler'||duel.phase==='approach')&&!duel.arrival){
   const initial=(g.diddlerWorld-mazeDot.scroll)/W;
   duel.bossFraction=g.directDuel?Math.min(initial,.65):initial;
-  duel.slide={from:duel.bossFraction,to:BOSS_READY,at:now};
   duel.phase='intro';duel.introAt=now;duel.shots=[];duel.queue=[];delete duel.introShot;
-  fixedCombatBarbie(duel);
-  delete duel.bossWorld;notes.length=0;
+  if(g.directDuel){
+   duel.slide={from:duel.bossFraction,to:BOSS_READY,at:now};
+   fixedCombatBarbie(duel);delete duel.bossWorld;
+  }else{
+   duel.bossWorld=g.diddlerWorld;
+   duel.arrival={cameraGoal:mazeDot.scroll+W*.22};
+   delete duel.slide;
+  }
+  notes.length=0;
   // Retry from this exact street scene, not from a new title screen.
   g.phase='walkout';g.faded=true;captureStoryRoundCheckpoint('diddler',now);
  }
@@ -256,9 +264,38 @@ startMazeWave=function(number,now){
   showGameMenu=function(...args){const result=original.showGameMenu(...args);restoreAdapter();return result};
   beginLevel=function(...args){restoreAdapter();return original.beginLevel(...args)};
  }
+function advanceDiddlerArrival(d,dt){
+ const b=mazeDot,a=d.arrival,step=Math.max(0,dt);
+ // Advance the camera independently of GS. When it catches him, carry only
+ // as far as necessary to keep him inside the playable screen.
+ const delta=Math.min(Math.max(0,a.cameraGoal-b.scroll),180*step);
+ if(delta){
+  b.scroll+=delta;
+  hero.x=Math.max(27,Math.min(W-27,Math.max(stickClearance(),hero.x-delta)));
+  shiftBcbEnemies(delta);
+  for(const p of [...spiderBursts,robotBurst,goblinBurst,...pointAwards]){
+   if(!p)continue;for(const key of ['x','startX','targetX'])if(Number.isFinite(p[key]))p[key]-=delta;
+  }
+ }
+ const bossTarget=a.cameraGoal+BOSS_READY*W,bossDx=bossTarget-d.bossWorld;
+ d.bossWorld+=Math.sign(bossDx)*Math.min(Math.abs(bossDx),145*step);
+ b.y=bcbWalkY();
+ if(!Number.isFinite(b.worldX))b.worldX=b.scroll+b.x;
+ const barbieTarget=a.cameraGoal+diddlerBarbieMark(),dx=barbieTarget-b.worldX;
+ const walk=Math.min(Math.abs(dx),185*step);
+ b.walking=Math.abs(dx)>.5;
+ if(b.walking){b.facing=Math.sign(dx);b.worldX+=b.facing*walk;b.stride=((b.stride||0)+walk*8)%1040;}
+ b.x=b.worldX-b.scroll;
+ if(Math.abs(barbieTarget-b.worldX)<=.5){b.worldX=barbieTarget;b.x=b.worldX-b.scroll;stopBarbieWalk();}
+ if(b.scroll>=a.cameraGoal-.01&&Math.abs(bossTarget-d.bossWorld)<=.5&&Math.abs(barbieTarget-b.worldX)<=.5){
+  d.bossFraction=BOSS_READY;delete d.bossWorld;delete d.arrival;
+  fixedCombatBarbie(d);return true;
+ }
+ return false;
+}
 function updateStoryIntro(d,dt,now){
- // GS remains under player control; Barbie is stationary throughout
- // the intro and the combat, including when the first heart note arrives.
+ // GS can move freely while the camera and both actors reach their marks.
+ if(d.arrival&&!advanceDiddlerArrival(d,dt))return;
  fixedCombatBarbie(d);
  // The Diddler retreats into his combat mark before firing the heart.
  if(d.slide){
@@ -322,10 +359,13 @@ scrollBom=function(){hero.x=Math.max(hero.x,stickClearance())};
 resizeWalkingTarget=function(ratio){
  hero.x=Math.max(27,Math.min(W-27,hero.x*ratio));
  if(duel?.pleas)for(const p of duel.pleas)p.x*=ratio;
- if(!fixedCombatBarbie(duel)){mazeDot.x=mazeDot.x*ratio;mazeDot.worldX=mazeDot.scroll+mazeDot.x;}
+ if(!fixedCombatBarbie(duel)){
+  if(duel?.arrival)mazeDot.x=mazeDot.worldX-mazeDot.scroll;
+  else{mazeDot.x=mazeDot.x*ratio;mazeDot.worldX=mazeDot.scroll+mazeDot.x;}
+ }
  if(duel){for(const n of duel.shots){n.x*=ratio;if(duel.desktop&&n.route){if(Number.isFinite(n.px))n.px*=ratio;n.vx*=ratio}}duel.width=W}
 };
-updateBarbieWalk=()=>{mazeDot.walking=false};
+updateBarbieWalk=()=>{if(!duel?.arrival)mazeDot.walking=false};
 progressMazeWave=resolveBcbPayoutHit=()=>{};
 const normalMove=move;
 move=dt=>{if(!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
