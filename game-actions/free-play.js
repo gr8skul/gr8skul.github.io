@@ -28,12 +28,11 @@ function storeFreePlayScore(){
  try{localStorage.setItem(STORY_FREE_SCORE_KEY,JSON.stringify({score,trophyCounts,chapter:freePlayChapter,total:totalGameScore()}))}catch{}
 }
 function syncStoryFreePlayUI(){
- const choice=document.getElementById('freePlayLevel'),back=document.getElementById('freePlayStory'),status=document.getElementById('freePlayStatus');
- if(!choice||!back||!status)return;
+ const choice=document.getElementById('freePlayLevel'),status=document.getElementById('freePlayStatus');
+ if(!choice||!status)return;
  const active=storyFreePlayActive(),saved=readFreePlayScore(),total=active?totalGameScore():saved.total;
  const label=STORY_LEVELS.find(s=>s.id===freePlayChapter)?.label;
  status.textContent=(active?label+' · ':'')+'Free Play score: '+(Number.isFinite(total)?total.toLocaleString():0);
- back.hidden=!active;
  choice.value='';
  const ownerRow=document.getElementById('storyLevelRow');if(ownerRow)ownerRow.hidden=active||!hiScoreOwnerAuthorized;
 }
@@ -90,6 +89,5 @@ if(freePlayLevelSelect){
   if(!id||(gameActive&&pausedAt===null))return;
   startStoryFreePlay(id);
  });
- document.getElementById('freePlayStory').addEventListener('click',leaveStoryFreePlay);
  syncStoryFreePlayUI();
 }

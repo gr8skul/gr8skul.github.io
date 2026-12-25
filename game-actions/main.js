@@ -68,6 +68,14 @@ const quitResume=document.getElementById('quitResume');
 const pauseMenu=document.getElementById('pauseMenu');
 const suggestionPanel=document.getElementById('suggestions');
 const gameplayPanel=document.getElementById('gamePlay');
+// Reorder the actual DOM so the reading/tab order matches the displayed panel.
+function positionGameMechanics(inLevel){
+ const mechanics=document.getElementById('gameMechanics'),rules=document.getElementById('gameplayRules');
+ if(!mechanics||!rules)return;
+ const copy=rules.parentElement;
+ if(inLevel)copy.append(mechanics);
+ else copy.insertBefore(mechanics,rules);
+}
 // Resolve the current section from either live state or a saved run.
 // Later chapters leave earlier encounter objects behind; check newest first.
 function gameplayStorySection(w){
@@ -158,6 +166,7 @@ function showGameMenu(message,level,finished=false){
  if(typeof hideRecordHelpCaption==='function')hideRecordHelpCaption();
  suggestionPanel.hidden=false;
  gameShell.classList.toggle('intro',!finished);
+ positionGameMechanics(finished);
  titleStreet.hidden=finished;
  gameMessage.textContent=finished?message:startMessage;
  document.title=finished?gameTitle(WALK_SELECTION):startMessage;
@@ -180,6 +189,7 @@ function enterPlay(){
  if(typeof hideRecordHelpCaption==='function')hideRecordHelpCaption();
  syncGameplayPanel();
  gameShell.classList.remove('intro');titleStreet.hidden=true;
+ positionGameMechanics(true);
  document.title=gameTitle(levelSelection(freePlay,roundNumber));
  gameMessage.textContent='';
  gameShell.classList.toggle('aa-hud',mazeActive);
@@ -198,6 +208,7 @@ function beginLevel(selection,keepRun=false){
 
 function openPauseMenu(){
  setPaused(true);
+ positionGameMechanics(true);
  syncGameplayPanel();
  syncLevelSelect();
  hiScores.open=false;

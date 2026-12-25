@@ -299,8 +299,8 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
    Keep the touch-help node for the shared input script, but never show it. */
 #gameShell :is(.keyboard,.touch-instructions){display:none!important}
 #gamePlay [hidden]{display:none!important}
-#gameDescription{display:none}
-#gameShell.intro #gameMenu #gameDescription{display:block}
+#gameMechanics{margin:0}
+#gameShell:not(.intro) #gameMechanics{margin:16px 0 0;padding-top:12px;border-top:1px solid #ff9cca55}
 #gameShell.intro #gameMenu #gameplayRules{display:none}
 /* The same native, keyboard-accessible instructions on the title and pause menus. */
 #gamePlay{max-width:100%;width:fit-content;text-align:center}
@@ -321,9 +321,7 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 #gamePlay .gameplay-copy p:last-child{margin:0}
 #freePlayChoices{display:grid;gap:8px;margin:16px 0 0;padding-top:12px;border-top:1px solid #ff9cca55}
 #freePlayChoices select{font:inherit;color:#332133;background:#fff0f7;border:1px solid #e3a8c8;border-radius:7px;padding:8px;min-height:44px;width:100%}
-#freePlayChoices button{justify-self:start;min-height:40px}
 #freePlayChoices small{color:#f3c4db}
-#freePlayStory[hidden]{display:none}
 #gamePlay .gameplay-copy ul{margin:0 0 8px;padding-left:1.3em}
 #gamePlay .gameplay-copy li+li{margin-top:4px}
 #gameMenu:has(#gamePlay[open]){align-content:start}
@@ -394,9 +392,11 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <details id="gamePlay">
 <summary>Game Play</summary>
 <div class="gameplay-copy">
+<div id="gameMechanics">
 <p id="gameDescription">Fire notes from your guitar! Pace your tapping to fire whole notes, half notes, and quarter notes!</p>
 <p><strong>Mobile Play:</strong> Use the joystick to move. Tap the screen to aim and fire. Hold your finger on the screen to auto fire!</p>
 <p><strong>Keyboard/Mouse:</strong> Use the arrow keys or WASD to move. Click to aim and fire. Hold the mouse button to auto fire.</p>
+</div>
 <div id="gameplayRules">
 <section data-story-rules="bad-apple">
 <h2>Bad Apple</h2>
@@ -448,7 +448,6 @@ button .title-punctuation,#hiScores button .title-punctuation,#hiScoreEntry butt
 <label for="freePlayLevel">Choose any starting level</label>
 <select id="freePlayLevel"><option value="" selected disabled>Select a level…</option></select>
 <small id="freePlayStatus" role="status"></small>
-<button id="freePlayStory" type="button" hidden>Back to Story</button>
 </section>
 </div>
 </details>
@@ -527,7 +526,7 @@ window.addEventListener('error',event=>{
 <script src="leaderboard.js?v=gr8-chapter-free1"></script>
 <script src="run-save.js?v=freecloud1"></script>
 <script src="background-music.js?v=gr8-soundtrack3"></script>
-<script src="main.js?v=gr8-f310-controller1"></script>
+<script src="main.js?v=gr8-gameplay-level-layout1"></script>
 <script src="title-text.js?v=gr8-banner16"></script>
 <script src="depth-walk.js?v=gr8-banner16"></script>
 <script src="ring-assets.js?v=gr8-ring1"></script>
@@ -544,7 +543,7 @@ window.addEventListener('error',event=>{
 <script src="maze.js?v=gr8-factory-diddler-arrival1"></script>
 <script src="story-levels.js?v=gr8-interlude-titles1"></script>
 <script src="diddler.js?v=gr8-factory-diddler-arrival1"></script>
-<script src="free-play.js?v=gr8-free-play-continuous1"></script>
+<script src="free-play.js?v=gr8-gameplay-level-layout1"></script>
 <script src="targeting.js?v=gr8-f310-controller1"></script>
 <script src="gamepad.js?v=gr8-f310-controller1"></script>
 </body>
