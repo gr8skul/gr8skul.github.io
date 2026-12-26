@@ -121,14 +121,27 @@ function factorySetActor(a,x,feet,dt,g=gauntletState()){
 function factoryKeepCastVisible(g){
  for(const a of [...mazeEnemyActors(),g.apple].filter(Boolean)){
   // An actor entering from outside the screen must walk in, not teleport.
-  if(!a.factoryIngress&&(factoryActorX(a,g)<0||factoryActorX(a,g)>W))
-   factorySetActor(a,factoryVisibleX(factoryActorX(a,g)),factoryActorFeet(a,g),0,g);
+  if(!a.factoryIngress&&(factoryActorX(a,g)<0||factoryActorX(a,g)>W)){
+   // After rotation or knockback, recover by walking, not by teleporting.
+   if(factoryAssaultActive())a.factoryIngress={at:gameNow()};
+   else factorySetActor(a,factoryVisibleX(factoryActorX(a,g)),factoryActorFeet(a,g),0,g);
+  }
   delete a.gauntletRetreat;delete a.bcbApproach;delete a.retreat;
  }
 }
 function factoryShooterReady(kind){
  const g=gauntletState(),a=kind==='robot'?robot:kind==='goblin'?goblin:g.apple;
  return !!a&&!a.factoryIngress&&factoryActorX(a,g)>=0&&factoryActorX(a,g)<=W;
+}
+function factoryCanStep(a,nx,ny,g=gauntletState()){
+ const x=factoryActorX(a,g),feet=factoryActorFeet(a,g),sh=H-BCB_SHOP_HEIGHT,edge=Math.min(42,W*.08);
+ // Allow gradual recovery if a resize or recoil already left an actor
+ // beyond a boundary. Never snap its position to the boundary.
+ if((ny<BCB_SHOP_HEIGHT+28&&ny<=feet)||(ny>H-15&&ny>=feet))return false;
+ if(!a.factoryIngress&&((nx<edge&&nx<=x)||(nx>W-edge&&nx>=x)))return false;
+ const gapX=Math.min(156,W*.17),gapY=Math.min(115,sh*.32);
+ const separation=(px,py,o)=>Math.hypot((px-factoryActorX(o,g))/gapX,(py-factoryActorFeet(o,g))/gapY);
+ return ![...spiders,robot,goblin,g.apple].filter(Boolean).some(o=>o!==a&&separation(nx,ny,o)<1&&separation(nx,ny,o)<=separation(x,feet,o));
 }
 function factoryAssaultMove(a,dt,now){
  const g=gauntletState(),f=g.factory;if(!a||!factoryAssaultActive()||playerDead)return;
@@ -147,25 +160,41 @@ function factoryAssaultMove(a,dt,now){
   if(gauntletPunchFrozen(a,now)||a.punch){a.walking=false;return}
   // A rotating ground attacker can close to striking distance. The others
   // patrol widely separated lanes and retain their ranged attacks.
-  const lead=Math.max(0,Math.floor((now-f.assaultAt-2500)/3900))%4;
+  const turn=Math.max(0,Math.floor((now-f.assaultAt-2500)/3900)),lead=turn%4;
   const melee=slot===lead;
-  tx=melee?hero.x+(x<=hero.x?-1:1)*16:W*lanes[slot]+Math.sin(now*.0011+slot*2)*W*.025;
+  // Commit to one side of GS for the duration of this charge.
+  if(melee&&a.factoryMeleeTurn!==turn){a.factoryMeleeTurn=turn;a.factoryMeleeSide=x<=hero.x?-1:1}
+  tx=melee?hero.x+(a.factoryMeleeSide||1)*16:W*lanes[slot]+Math.sin(now*.0011+slot*2)*W*.025;
   ty=melee?streetFeet(hero):laneFeet+Math.sin(now*.0015+slot)*18;
   speed=melee?(a===g.apple?125:a===goblin?158:a===robot?139:180):105;
   tx=recordClamp(tx,edge,W-edge);
  }
  ty=recordClamp(ty,BCB_SHOP_HEIGHT+35,H-20);
- const dx=tx-x,dy=ty-feet,d=Math.hypot(dx,dy);if(d<1){a.walking=false;return}
- const step=Math.min(d,speed*dt),heading=Math.atan2(dy,dx);
- const gapX=Math.min(156,W*.17),gapY=Math.min(115,sh*.32);
- const separation=(px,py,o)=>Math.hypot((px-factoryActorX(o,g))/gapX,(py-factoryActorFeet(o,g))/gapY);
- for(const k of [0,1,-1,2,-2,3,-3,4,-4]){
-  const ang=heading+k*Math.PI/8,nx=x+Math.cos(ang)*step,ny=feet+Math.sin(ang)*step;
-  if(ny<BCB_SHOP_HEIGHT+28||ny>H-15||(!a.factoryIngress&&(nx<edge||nx>W-edge)))continue;
-  if(cast.some(o=>o!==a&&separation(nx,ny,o)<1&&separation(nx,ny,o)<=separation(x,feet,o)))continue;
-  factorySetActor(a,nx,ny,dt,g);return;
+ const dx=tx-x,dy=ty-feet,d=Math.hypot(dx,dy);
+ if(d<3){delete a.factoryBypass;a.walking=false;return}
+ if(now<(a.factoryWaitUntil||0)){a.walking=false;return}
+ const step=Math.min(d,speed*Math.max(0,dt)),heading=Math.atan2(dy,dx);
+ if(step<=0)return;
+ const tryStep=ang=>{
+  const nx=x+Math.cos(ang)*step,ny=feet+Math.sin(ang)*step;
+  if(!factoryCanStep(a,nx,ny,g))return false;
+  factorySetActor(a,nx,ny,dt,g);return true;
+ };
+ // Maintain a chosen bypass for a short time rather than alternating
+ // between opposite sidesteps on consecutive frames.
+ const bypass=a.factoryBypass;
+ if(bypass&&now<bypass.until&&Math.cos(bypass.heading-heading)>-.2&&tryStep(bypass.heading))return;
+ delete a.factoryBypass;
+ if(tryStep(heading))return;
+ const side=a.factoryTurnSign??(slot%2?1:-1);
+ for(const k of [side,-side,2*side,-2*side,3*side,-3*side,4*side,-4*side]){
+  const ang=heading+k*Math.PI/8;
+  if(!tryStep(ang))continue;
+  a.factoryTurnSign=Math.sign(k);a.factoryBypass={heading:ang,until:now+330};return;
  }
- a.walking=false;
+ // A blocked attacker plants its feet briefly instead of blinking between
+ // two barely valid positions while the other enemy clears the path.
+ a.factoryWaitUntil=now+140;a.walking=false;
 }
 function factoryUpdateSpiders(dt,now){
  if(!factoryActive())return false;
@@ -185,6 +214,14 @@ function factorySpawnHeavy(g,now,kind,x,feet,slot,at){
  if(kind==='goblin'&&!goblin){spawnGoblin(now);Object.assign(goblin,{x,y:feet-streetOffset(goblin),factorySlot:slot,factoryIngress:{at}});mazeNextSmokeAt=at+1100}
  if(kind==='apple'&&!g.apple)g.apple={worldX:x+mazeDot.scroll,feet,enterAt:at,entranceDone:true,walkClock:0,walking:true,facing:x<0?1:-1,hp:BAD_APPLE_MAX_HITS,hitUntil:0,nextAttackAt:at+1100,factorySlot:slot,factoryIngress:{at}};
 }
+// Double the ordinary health once per actor (including older assault saves).
+function factoryStrengthenRoster(g){
+ const roster=[...spiders.map(a=>[a,'hp',SPIDER_MAX_HITS]),[robot,'hits',3],[goblin,'hits',4],[g.apple,'hp',BAD_APPLE_MAX_HITS]];
+ for(const [a,key,max] of roster){
+  if(!a||a.factoryMaxHits!=null)continue;
+  a.factoryMaxHits=max*2;a[key]=Math.max(0,Math.min(a.factoryMaxHits,(a[key]??max)*2));
+ }
+}
 // Each of the four slots is occupied by exactly one kind during the fight.
 function factoryRosterReady(g){
  const cast=[spiders[0],robot,goblin,g.apple];
@@ -202,6 +239,7 @@ function factoryRefillRoster(g,f,now,initial=false){
  if(!g.apple)factorySpawnHeavy(g,now,'apple',-240,lower,1,delay(650));
  if(!spiders.length)factorySpawnSpider(W+150,lower-20*MAZE_SPIDER_SCALE,2,delay(450));
  if(!goblin)factorySpawnHeavy(g,now,'goblin',W+240,upper,3,delay(850));
+ factoryStrengthenRoster(g);
 }
 // Qualification queues the next unseen music factory once, never mid-round.
 function queueFactoryClosing(g,now){

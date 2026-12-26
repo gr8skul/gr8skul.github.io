@@ -2153,6 +2153,8 @@ function captureStoryRoundCheckpoint(id,now=gameNow()){
   if(readBarbieCheckpoint(mazeMode)?.storyRound===id)return false;
   const saved=JSON.parse(JSON.stringify(mazeRunSnapshot(now)));
   Object.assign(saved,{storyRound:id,life:MAX_LIFE,hiScoreRunId:null,notes:[],currentNote:0,lastFireInput:0,lastShot:0,firePace:0,nextAllowedShotAt:0,hurtUntil:0,whiteFlashUntil:0,nextDamageAt:0});
+  // A Diddler retry must not recreate an unclaimed Showdown trophy.
+  if(id==='diddler')delete saved.mazeWave.sweepLoot;
   localStorage.setItem(key,JSON.stringify(saved));return true;
  }catch{return false}
 }
@@ -2214,6 +2216,8 @@ restoreRunProgress=function(saved){
  }
  buildMaze();
  mazeWave=saved.mazeWave;
+ // Migrate existing Diddler checkpoints too, without changing earned score.
+ if(saved.storyRound==='diddler')delete mazeWave.sweepLoot;
  if(mazeMode===WALK_SELECTION&&saved.mazeDot?.auraStart!=null){
   for(const a of [saved.robot,saved.goblin,...(saved.spiders||[])])if(a&&a.sweepAt==null&&!mazeWave.bomRoster)a.sweepAt=saved.mazeDot.auraStart;
  }
@@ -2240,8 +2244,8 @@ restoreRunProgress=function(saved){
  roundStartedAt=Number.isFinite(saved.roundStartedAt)?saved.roundStartedAt:saved.time;
  overtimeSteps=overtimeStepCount(saved.time);hiScoreRunId=saved.hiScoreRunId??null;
  spiders=(saved.spiders??[]).slice(0,(typeof recordCameraLocked==='function'&&recordCameraLocked())?Infinity:mazeMode===WALK_SELECTION?2*SPIDER_LIMIT:SPIDER_LIMIT);nextSpiderId=saved.nextSpiderId??1;spiderBursts=saved.spiderBursts??[];
- robot=saved.robot??null;if(robot&&!restoreYouBoughtRobot(robot))robot.hits=Math.min(3,mazeMode===WALK_SELECTION?robot.hits:Math.ceil(robot.hits));robotRespawnAt=saved.robotRespawnAt??0;robotBurst=saved.robotBurst??null;robotBolts=saved.robotBolts??[];
- goblin=saved.goblin??null;if(goblin)goblin.hits=Math.min(goblin.sumonsterMaxHits??4,mazeMode===WALK_SELECTION?goblin.hits:Math.ceil(goblin.hits));goblinRespawnAt=saved.goblinRespawnAt??0;goblinEatCount=saved.goblinEatCount??0;
+ robot=saved.robot??null;if(robot&&!restoreYouBoughtRobot(robot))robot.hits=Math.min(robot.factoryMaxHits??3,mazeMode===WALK_SELECTION?robot.hits:Math.ceil(robot.hits));robotRespawnAt=saved.robotRespawnAt??0;robotBurst=saved.robotBurst??null;robotBolts=saved.robotBolts??[];
+ goblin=saved.goblin??null;if(goblin)goblin.hits=Math.min(goblin.factoryMaxHits??goblin.sumonsterMaxHits??4,mazeMode===WALK_SELECTION?goblin.hits:Math.ceil(goblin.hits));goblinRespawnAt=saved.goblinRespawnAt??0;goblinEatCount=saved.goblinEatCount??0;
  goblinBurst=saved.goblinBurst??null;goblinEatenNotes=saved.goblinEatenNotes??[];nextSmokeDamageAt=0;mazeGoblinSmokeShots=saved.mazeGoblinSmokeShots??[];mazeNextSmokeAt=saved.mazeNextSmokeAt??gameNow()+1000;
  if(!saved.largeCast){
   for(const shot of mazeGoblinSmokeShots)shot.radius=18;

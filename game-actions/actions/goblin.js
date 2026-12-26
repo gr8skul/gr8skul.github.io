@@ -226,7 +226,7 @@ function drawGoblin(){
  if(!drawEnemyContactStrike(goblinContactSprite,goblin,now,x,y,114,15)){
   drawGoblinPose(x,y,flipped,goblinBiteFrame(now),now<goblin.flashUntil);
  }
- const max=goblin.sumonsterMaxHits??(mazeActive?4:GOBLIN_MAX_HITS);
+ const max=goblin.factoryMaxHits??goblin.sumonsterMaxHits??(mazeActive?4:GOBLIN_MAX_HITS);
  if((typeof factoryAssaultActive==='function'&&factoryAssaultActive())||goblin.sumonsterMaxHits||goblin.hits<max)drawEnemyHealthBar(x,goblin.y-68,goblin.hits/max,78,'#e77443');
 }
 function drawGoblinPose(x,y,flipped,bite,reacting){

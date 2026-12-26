@@ -213,11 +213,20 @@ function badAppleView(now){
 function badAppleCenter(a){return {x:a.x-a.facing*.05*a.size,y:a.feet-.48*a.size}}
 function badAppleWandPoint(a){return {worldX:a.worldX+a.facing*.35*a.size,y:a.feet-.59*a.size}}
 function badAppleBounds(feet){
+ if(typeof factoryAssaultActive==='function'&&factoryAssaultActive()){
+  const edge=Math.min(42,W*.08);return {left:edge,right:W-edge,top:BCB_SHOP_HEIGHT+28,bottom:H-15};
+ }
  const margin=BAD_APPLE_SPRITE_SIZE*badAppleDepth(feet)*.47;
  return {left:margin,right:W-margin,top:BCB_SHOP_HEIGHT+24,bottom:H-12};
 }
 function badAppleStep(a,dx,dy,speed,dt,face=true){
  const b=badAppleBounds(a.feet),x=a.worldX-mazeDot.scroll,y=a.feet;
+ if(typeof factoryAssaultActive==='function'&&factoryAssaultActive()&&a.factorySlot!=null){
+  const g=gauntletState(),nx=x+dx*speed*dt,ny=y+dy*speed*dt;
+  if(!factoryCanStep(a,nx,ny,g))return false;
+  const facing=a.facing;factorySetActor(a,nx,ny,dt,g);if(!face)a.facing=facing;
+  return Math.hypot(nx-x,ny-y)>.001;
+ }
  const nx=Math.max(b.left,Math.min(b.right,x+dx*speed*dt));
  const ny=Math.max(b.top,Math.min(b.bottom,y+dy*speed*dt));
  const distance=Math.hypot(nx-x,ny-y);
@@ -276,24 +285,29 @@ function advanceBadAppleRecoil(a,now){
  if(step){
   badAppleStep(a,r.dx,r.dy,step,1,false);
   // The projected sprite changes width as its feet move toward the camera.
-  const b=badAppleBounds(a.feet);
-  a.worldX=mazeDot.scroll+Math.max(b.left,Math.min(b.right,a.worldX-mazeDot.scroll));
+  if(!(typeof factoryAssaultActive==='function'&&factoryAssaultActive())){
+   const b=badAppleBounds(a.feet);
+   a.worldX=mazeDot.scroll+Math.max(b.left,Math.min(b.right,a.worldX-mazeDot.scroll));
+  }
  }
  r.progress=ease;a.walking=false;
  if(t>=1){delete a.recoil;return false}
  return true;
 }
-function dodgeBadApple(a,dt,now){
+function dodgeBadApple(a,dt,now,stepAllowed=null){
  // Same incoming-line prediction / perpendicular sidestep strategy as
  // mazeDodge, with a clear recovery window and the Apple arena's foot bounds.
  // A precise homing whole note must still be impossible to dodge.
  if(a.fireAt!=null||now<(a.attackUntil||0)||now<(a.hitUntil||0)){delete a.evade;return false}
  if(now>=(a.evadeAgain||0)){
-  const view=badAppleView(now),p=badAppleCenter(view),threats=[];
+  const view=badAppleView(now);if(!view)return false;
+  const gauntlet=typeof gauntletCombat==='function'&&gauntletCombat();
+  const p=badAppleCenter(view),threats=[];
   for(const note of notes){
    if(note.appleLock||note.homing||note.musicianRestore)continue;
    const dx=p.x-note.x,dy=p.y-note.y,ahead=dx*note.dx+dy*note.dy,side=dy*note.dx-dx*note.dy;
-   if(ahead<30||ahead>235||Math.abs(side)>view.size*.48+(note.contactRadius||0))continue;
+   if(ahead<30||ahead>(gauntlet?245:235)||Math.abs(side)>view.size*.48+(note.contactRadius||0))continue;
+   if(gauntlet&&Number.isFinite(note.targetX)&&Math.hypot(note.targetX-note.x,note.targetY-note.y)<ahead-30)continue;
    threats.push({note,ahead,side});
   }
   threats.sort((a,b)=>a.ahead-b.ahead);
@@ -302,7 +316,7 @@ function dodgeBadApple(a,dt,now){
    let best=0,choice=null;
    for(const turn of [2,-2,1,-1,3,-3]){
     const angle=heading+turn*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle),tx=x+dx*APPLE_DODGE_TRAVEL,ty=a.feet+dy*APPLE_DODGE_TRAVEL;
-    if(tx<b.left||tx>b.right||ty<b.top||ty>b.bottom)continue;
+    if(tx<b.left||tx>b.right||ty<b.top||ty>b.bottom||(stepAllowed&&!stepAllowed(tx,ty)))continue;
     let score=0;
     for(const {note,ahead,side} of threats){
      const shift=Math.min(APPLE_DODGE_TRAVEL,ahead*APPLE_DODGE_SPEED/420)*(dy*note.dx-dx*note.dy);
@@ -310,7 +324,7 @@ function dodgeBadApple(a,dt,now){
     }
     if(score>best){best=score;choice={dx,dy,until:now+230}}
    }
-   if(choice){a.evade=choice;a.evadeAgain=now+1650+Math.random()*600}
+   if(choice){a.evade=choice;a.evadeAgain=now+(gauntlet?1250:1650)+Math.random()*600}
   }
  }
  const evade=a.evade;
@@ -347,11 +361,11 @@ function updateBadApplePunch(a,now){
  delete a.evade;delete a.stalkUntil;
  return true;
 }
-function steerBadApple(a,dt,now){
+function steerBadApple(a,dt,now,allowDodge=true){
  a.walking=false;
  // He plants his feet to telegraph a bolt, making aim and dodge readable.
  if(a.fireAt!=null||now<(a.hitUntil||0))return;
- if(dodgeBadApple(a,dt,now))return;
+ if(allowDodge&&dodgeBadApple(a,dt,now))return;
  const dx=hero.x+mazeDot.scroll-a.worldX,dy=streetFeet(hero)-a.feet,d=Math.hypot(dx,dy)||1;
  // Occasionally replace the middle-distance orbit with a deliberate,
  // slower pursuit. Original long-range chase/dodge speeds stay intact.

@@ -13,7 +13,7 @@ robotContactSprite.src='assets/characters/robot/robot-punch.webp?v=1';
 const ROBOT_BEAM_HOLD_MS=1200,ROBOT_FIRST_SHOT_MS=1800,ROBOT_SHOT_DELAY_MS=2200;
 const YOUBOUGHT_BOSS_HITS=10,YOUBOUGHT_MIN_SIZE=.5,YOUBOUGHT_MAX_SIZE=2,YOUBOUGHT_SIZE_GAIN=.2;
 function isYouBoughtRobot(a){return !!a?.youboughtRobot}
-function robotMaxHits(a){return isYouBoughtRobot(a)?YOUBOUGHT_BOSS_HITS:mazeActive?3:ROBOT_MAX_HITS}
+function robotMaxHits(a){return a?.factoryMaxHits??(isYouBoughtRobot(a)?YOUBOUGHT_BOSS_HITS:mazeActive?3:ROBOT_MAX_HITS)}
 function robotBossGrowth(a){
  if(!isYouBoughtRobot(a))return 1;
  if(!Number.isFinite(a.bossSize))return a.bossMaxHits===YOUBOUGHT_BOSS_HITS?

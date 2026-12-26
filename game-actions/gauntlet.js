@@ -294,14 +294,19 @@ function updateGauntletApple(g,dt,now){
    a.walkClock+=dt*1000;a.walking=true;a.facing=-a.approach;
    if(Math.abs(dx)<=step){delete a.approach;a.nextAttackAt=now+800}
   }else{
-   const recoil=advanceBadAppleRecoil(a,now)||now<a.hitUntil,punch=!recoil&&updateBadApplePunch(a,now);
+   const showdown=typeof factoryAssaultActive==='function'&&factoryAssaultActive();
+   const recoil=advanceBadAppleRecoil(a,now)||now<a.hitUntil;
+   // Prioritize a real incoming-note sidestep ahead of starting a new
+   // punch or bolt tell, while honoring existing committed attacks.
+   const dodging=!recoil&&!a.punch&&!(showdown&&a.factoryIngress)&&dodgeBadApple(a,dt,now,showdown?(x,y)=>factoryCanStep(a,x,y,g):null);
+   const punch=!recoil&&!dodging&&!(showdown&&a.factoryIngress)&&updateBadApplePunch(a,now);
    if(playerDead)return;
-   if(!recoil&&!punch){if(typeof factoryAssaultActive==='function'&&factoryAssaultActive())factoryAssaultMove(a,dt,now);else steerBadApple(a,dt*.92,now)}
+   if(!recoil&&!punch&&!dodging){if(showdown)factoryAssaultMove(a,dt,now);else steerBadApple(a,dt*.92,now,false)}
    if(!recoil&&a.fireAt!=null&&now>=a.fireAt&&gauntletCanFire('apple')){
     const v=gauntletAppleView(now),origin=badAppleWandPoint(v),dx=hero.x+mazeDot.scroll-origin.worldX,dy=streetY(hero)-origin.y,d=Math.hypot(dx,dy)||1;
     g.shots.push({worldX:origin.worldX,y:origin.y,depth:v.depth,startDepth:v.depth,targetDepth:streetDepth(hero),angle:Math.atan2(dy,dx),dx:dx/d,dy:dy/d,distance:d,travel:0,start:now});delete a.fireAt;gauntletFired('apple',now);
    }
-   if(!recoil&&!punch&&a.fireAt==null&&gauntletCanFire('apple')&&now>=a.nextAttackAt&&now>=(a.attackUntil||0)){
+   if(!recoil&&!punch&&!dodging&&a.fireAt==null&&gauntletCanFire('apple')&&now>=a.nextAttackAt&&now>=(a.attackUntil||0)){
     a.facing=hero.x+mazeDot.scroll<a.worldX?-1:1;a.fireAt=now+285;a.attackUntil=now+560;a.nextAttackAt=now+(typeof factoryAssaultActive==='function'&&factoryAssaultActive()?1000:1800+Math.random()*300);
    }
   }
@@ -318,7 +323,7 @@ function updateGauntletBursts(g,dt){for(let i=g.bursts.length-1;i>=0;i--){const 
 function drawGauntletEffects(){
  const g=gauntletState();if(!g)return;
  for(const p of g.bursts){ctx.save();ctx.globalAlpha=Math.min(1,p.life*2);ctx.fillStyle=p.color;ctx.fillRect(p.x-mazeDot.scroll,p.y,p.size,p.size);ctx.restore()}
- const a=gauntletAppleView(gameNow());if(a&&!gauntletPeaceful()&&!(typeof factoryRescueAnimating==='function'&&factoryRescueAnimating())){ctx.fillStyle='#302331';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6,6);ctx.fillStyle='#b5f34a';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6*a.hp/BAD_APPLE_MAX_HITS,6)}
+ const a=gauntletAppleView(gameNow());if(a&&!gauntletPeaceful()&&!(typeof factoryRescueAnimating==='function'&&factoryRescueAnimating())){ctx.fillStyle='#302331';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6,6);ctx.fillStyle='#b5f34a';ctx.fillRect(a.x-a.size*.3,a.feet-a.size-9,a.size*.6*a.hp/(a.factoryMaxHits??BAD_APPLE_MAX_HITS),6)}
 }
 function gauntletHasEnemies(g){return !!(spiders.length||robot||goblin||g.apple)}
 function startGauntletCleanup(g,now){

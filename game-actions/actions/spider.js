@@ -85,7 +85,8 @@ function spawnSpider(x,y,reinforcement=false){
       !drawEnemySprite(pose,hitPose,spider.x,spider.y+bob-4,114*size,76*size,reacting,opposite)){
     drawLetter('S',spider.x,spider.y+bob,60,reacting?'#fff':'#a4e264');
    }
-   if((typeof factoryAssaultActive==='function'&&factoryAssaultActive())||spider.hp<SPIDER_MAX_HITS)drawEnemyHealthBar(spider.x,spider.y-52,spider.hp/SPIDER_MAX_HITS,48,'#ff9b62');
+   const max=spider.factoryMaxHits??SPIDER_MAX_HITS;
+   if((typeof factoryAssaultActive==='function'&&factoryAssaultActive())||spider.hp<max)drawEnemyHealthBar(spider.x,spider.y-52,spider.hp/max,48,'#ff9b62');
   }
  }
  function drawSpiderBurst(){

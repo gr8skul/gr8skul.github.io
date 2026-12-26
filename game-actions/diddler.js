@@ -3,7 +3,7 @@
 (()=>{
 const rules={pause:950,gsGoal:8,bossGoal:4,interval:2350,spacing:330,speed:310};
 const title='Boss 01 · The Diddler';
-// Desktop-only tuning remains limited to curved projectiles; quarter-note scoring works on both inputs.
+// Desktop-only tuning remains limited to curved projectiles; whole-note scoring works on both inputs.
 const desktopRules=()=>matchMedia('(pointer:fine) and (hover:hover)').matches;
 const hint=document.getElementById('bossHint');
 let finale,greenNote,redNote,defeat,heartNote,tallyBoard,tallyGold,tallyRed,kissArt,sausageFest,kneelArt;
@@ -872,7 +872,51 @@ function shotScale(y){
  const depth=Math.max(0,Math.min(1,(y-135)/(H-151)));
  return .32+1.12*depth+1.26*depth*depth;
 }
+function dodgeDiddlerShot(n,dt,now){
+ // Only the live heart and red attack note evade incoming GS notes.
+ if(!n.red||!(n.lane===0||n.lane===2)||now-n.born<220||dt<=0)return false;
+ const margin=18,top=135,bottom=H-16,speed=235,travel=speed*.26;
+ const valid=(x,y)=>x>=margin&&x<=W-margin&&y>=top&&y<=bottom;
+ if(now>=(n.evadeAgain||0)){
+  const threats=[];
+  for(const p of notes){
+   const length=Math.hypot(p.dx,p.dy);
+   if(!(length>.01))continue;
+   const ux=p.dx/length,uy=p.dy/length,dx=n.x-p.x,dy=n.y-p.y;
+   const ahead=dx*ux+dy*uy,side=dy*ux-dx*uy;
+   if(ahead<40||ahead>220||Math.abs(side)>Math.min(70,30+20*shotScale(n.y)))continue;
+   if(Number.isFinite(p.targetX)&&Math.hypot(p.targetX-p.x,p.targetY-p.y)<ahead-25)continue;
+   threats.push({ahead,side,ux,uy});
+  }
+  threats.sort((a,b)=>a.ahead-b.ahead);
+  if(threats.length){
+   const first=threats[0],heading=Math.atan2(first.uy,first.ux);
+   let best=0,choice=null;
+   for(const turn of [2,-2,1,-1,3,-3]){
+    const angle=heading+turn*Math.PI/4,dx=Math.cos(angle),dy=Math.sin(angle);
+    if(!valid(n.x+dx*travel,n.y+dy*travel))continue;
+    let score=0;
+    for(const p of threats){
+     const shift=Math.min(travel,p.ahead*speed/420)*(dy*p.ux-dx*p.uy);
+     score+=(Math.min(85,Math.abs(p.side+shift))-Math.abs(p.side))/p.ahead;
+    }
+    if(score>best){best=score;choice={dx,dy,until:now+260}}
+   }
+   if(choice){
+    n.evade=choice;n.evadeAgain=now+1250+Math.random()*600;
+    // Do not snap back to the old desktop curve after moving sideways.
+    // Both notes resume their ordinary target-seeking logic instead.
+    delete n.route;
+   }
+  }
+ }
+ const e=n.evade;
+ if(!e||now>=e.until)return false;
+ if(!valid(n.x+e.dx*speed*dt,n.y+e.dy*speed*dt)){delete n.evade;return false}
+ n.vx=e.dx*speed;n.vy=e.dy*speed;return true;
+}
 function steer(n,dt,now,claimed){
+ if(dodgeDiddlerShot(n,dt,now))return;
  if(advanceRedRoute(n,dt))return;
  if(!n.lane){
   const dx=mazeDot.x-n.x,dy=streetY(mazeDot)-n.y;
