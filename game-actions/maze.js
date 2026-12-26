@@ -978,7 +978,8 @@ function bomHeavyPulse(now,damage){
 }
 function drawBomRings(now){
  const b=mazeDot;
- b.rings=b.rings.filter(p=>now-p.start<p.duration);
+ // Retire old rings, including invalid or future-dated effects in a restored run.
+ b.rings=(b.rings||[]).filter(p=>Number.isFinite(p.start)&&Number.isFinite(p.duration)&&now>=p.start&&now-p.start<p.duration);
  for(const p of b.rings){
   const {x,y,gap,r,t}=mazeAuraGeometry(now,p);
   ctx.save();ctx.globalAlpha=(1-t*t)*.78;
@@ -1084,7 +1085,17 @@ function mazeDraw(){
  ctx.restore();
 }
 
-drawFieldBackground=function(now){if(!mazeActive)return mazeOriginal.drawFieldBackground(now);ctx.setTransform(1.5,0,0,1.5,0,0);mazeDraw()};
+drawFieldBackground=function(now){
+ if(!mazeActive)return mazeOriginal.drawFieldBackground(now);
+ // Start with an empty, full-size backing store. Translucent scenery and
+ // sweep effects must never accumulate pixels from a previous frame.
+ ctx.setTransform(1,0,0,1,0,0);
+ ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+ ctx.shadowBlur=0;ctx.shadowColor='transparent';ctx.shadowOffsetX=ctx.shadowOffsetY=0;ctx.filter='none';
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.setTransform(1.5,0,0,1.5,0,0);
+ mazeDraw();
+};
 muzzlePoint=function(){
  const p=mazeOriginal.muzzlePoint();
  if(!mazeActive)return p;
@@ -1858,6 +1869,10 @@ function drawMazeAura(now){
  if(!barbieStreetPresent())return;
  if(mazeMode===WALK_SELECTION&&mazeDot.auraStart==null)return drawBomRings(now);
  if(mazeDot.auraStart==null)return;
+ const age=now-mazeDot.auraStart;
+ // A completed sweep is mechanically retired by updateMazeAura. Never
+ // paint remnants from its two pink rings or sparks after its visual life.
+ if(!Number.isFinite(age)||age<0||age>=MAZE_AURA_MS)return;
  const {x,y,gap,t,r}=mazeAuraGeometry(now);
  ctx.save();
  const fade=Math.min(1,(1-t)*7);

@@ -70,7 +70,8 @@ function updateStreetDefense(dt,now){
   for(const a of mazeEnemyActors())delete a.defensePart;
   delete mazeWave.streetDefense;delete mazeWave.childEvacuation;
   hurtUntil=whiteFlashUntil=0;nextDamageAt=now+850;
-  b.rescueUntil=0;notes.length=0;saveRunProgress(true);
+  b.rescueUntil=0;b.rings=[];delete b.rockstarUntil;
+  notes.length=0;saveRunProgress(true);
  }
  return true;
 }
