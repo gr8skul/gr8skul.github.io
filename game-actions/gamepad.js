@@ -118,7 +118,7 @@ function gamepadAimAndTap(now){
 function gamepadAutoFire(now){
  if(!controller.held||!gamepadGameplayAllowed())return false;
  // Taps retain the normal note spacing. Holding triggers the existing
- // allowed-note repeat cadence, including the Diddler quarter-note cap.
+ // allowed-note repeat cadence, including the Diddler half-note cap.
  if(now-controller.since>=220&&now-lastShot>=noteTypes[allowedNoteIndex()].interval){
   if(continuousFireEnabled())fire(now,null,gamepadPoint(),true);
   else if(!mazeActive)fire(now,null,gamepadPoint(),true,allowedNoteIndex());

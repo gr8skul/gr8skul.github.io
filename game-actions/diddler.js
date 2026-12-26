@@ -369,10 +369,11 @@ updateBarbieWalk=()=>{if(!duel?.arrival)mazeDot.walking=false};
 progressMazeWave=resolveBcbPayoutHit=()=>{};
 const normalMove=move;
 move=dt=>{if(!duel?.win&&!duel?.lost&&!duel?.finale)normalMove(dt)};
-// Held repeats use the quarter-note interval. Taps retain their timing.
+// Cap both held repeats and manual taps at half notes throughout the duel.
 const manualTier=allowedNoteIndex,repeatFire=updateFireStick,normalFire=fire;
 let repeating=false;
-allowedNoteIndex=()=>repeating?2:manualTier();
+allowedNoteIndex=()=>repeating?1:Math.min(1,manualTier());
+currentNote=Math.min(1,currentNote);
 updateFireStick=now=>{
  if(duel?.win||duel?.finale||duel?.phase==='intro')return;
  repeating=true;
