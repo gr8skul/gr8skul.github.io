@@ -205,7 +205,12 @@ window.startStreetDiddler=function(g,now){
 };
 function installDiddler(street=false){
  if(installed)return;installed=true;inStreet=street;
- if(duel)delete duel.quarterGroup;
+ if(duel){
+  delete duel.quarterGroup;
+  // Clean out extra blocking projectiles from older saved rounds.
+  duel.queue=(duel.queue||[]).filter(n=>n.lane===0||n.lane===2);
+  duel.shots=(duel.shots||[]).filter(n=>n.lane===0||n.lane===2);
+ }
  // Retain every main-game function for retry, quit and chapter selection.
  const original={arenaSaveKey,readMazeRun,saveRunProgress,showHiScoreEntry,gameTitle,showGameMenu,drawBcbShops,startMazeWave,scrollBom,resizeWalkingTarget,updateBarbieWalk,progressMazeWave,resolveBcbPayoutHit,move,allowedNoteIndex,updateFireStick,fire,updateMazeDot,checkEnemyContact,updateSpider,updateGoblin,updateRobot,updateGoblinEffects,updateBcbExtras,mazeSegmentHitsDot,noteHitsPair,drawBomCast,beginLevel};
  restoreAdapter=()=>{
@@ -855,9 +860,9 @@ function launch(d,now){
   const slot=choices[Math.floor(Math.random()*choices.length)]??4;
   const slots=[0,1,2,3,4].filter(i=>Math.abs(i-slot)>=2);
   const playerSlot=slots[Math.floor(Math.random()*slots.length)];
-  const blocks=[1,3,4];
-  const lanes=Array.from({length:5},(_,i)=>i===slot?0:i===playerSlot?2:blocks.shift());
-  d.queue=lanes.map((lane,i)=>({lane,at:now+i*rules.spacing}));
+  // Keep the existing timing and spacing of the two seekers; the green
+  // shield is the separate flock and no longer launches extra interceptors.
+  d.queue=[{lane:0,at:now+slot*rules.spacing},{lane:2,at:now+playerSlot*rules.spacing}].sort((a,b)=>a.at-b.at);
   d.next=now+rules.interval;
  }
  if(!d.queue.length||now<d.queue[0].at)return;
@@ -1123,7 +1128,7 @@ drawBomCast=function(now){
  for(const n of d.shots){
   const f=(Math.floor((now-n.born)/85)+n.lane)%4;
   ctx.save();ctx.translate(n.x,n.y);const scale=shotScale(n.y);ctx.scale(scale,scale);
-  // Pink hearts seek Barbie; red sixteenths target GS, green notes block fire.
+  // Pink hearts seek Barbie; red sixteenths target GS. The green shield is drawn separately.
   if(n.lane===0){
    const pulse=1+.06*Math.sin((now-n.born)/74),w=82*pulse,h=w*heartNote.height/heartNote.width;
    ctx.shadowColor='#ff3da9aa';ctx.shadowBlur=7;
