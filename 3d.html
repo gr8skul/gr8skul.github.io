@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#85888a">
+<title>gr8skul · 3D</title>
+<link rel="icon" href="/gr8skul-icon.PNG">
+<style>
+ :root{color-scheme:dark;font-family:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+ *{box-sizing:border-box}html,body{width:100%;height:100%;margin:0;overflow:hidden;overscroll-behavior:none;background:#9b9da0}
+ body{height:100dvh;user-select:none;-webkit-user-select:none}
+ #world{display:block;width:100%;height:100%;touch-action:none;outline:none}
+ #brand{position:fixed;top:calc(18px + env(safe-area-inset-top));left:calc(22px + env(safe-area-inset-left));color:#34383a;pointer-events:none;line-height:1.04;text-shadow:0 1px 1px #ffffff40}
+ #brand strong{display:block;font-size:clamp(24px,4vw,35px);font-weight:850;letter-spacing:-.07em}
+ #brand span{display:block;font-size:11px;letter-spacing:.16em;font-weight:750;margin-top:6px}
+ #reset{position:fixed;right:calc(18px + env(safe-area-inset-right));top:calc(17px + env(safe-area-inset-top));border:1px solid #6b70737a;border-radius:7px;background:#c9ccce8c;color:#333739;font:600 12px system-ui;padding:9px 13px;cursor:pointer}
+ #reset:hover{background:#e0e2e3}#reset:focus-visible{outline:2px solid white}
+ #help{position:fixed;bottom:calc(19px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);color:#f3f4f4;background:#34383ba1;border:1px solid #ffffff22;padding:11px 16px;border-radius:8px;font-size:12px;line-height:1.65;text-align:center;white-space:nowrap;pointer-events:none}
+ #help b{font-weight:720;color:#fff}#touchHelp{display:none}
+ #stick{display:none;position:fixed;left:calc(22px + env(safe-area-inset-left));bottom:calc(25px + env(safe-area-inset-bottom));width:118px;height:118px;border:1px solid #ffffff65;border-radius:50%;background:#30363a30;touch-action:none;box-shadow:inset 0 0 0 1px #25282b15}
+ #stick::before{content:'';position:absolute;inset:24%;border:1px solid #fff3;border-radius:50%}
+ #knob{position:absolute;width:47px;height:47px;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#dfe2e28b;border:1px solid #ffffff9e;pointer-events:none}
+ @media (pointer:coarse){#stick{display:block}#desktopHelp{display:none}#touchHelp{display:block}#help{bottom:calc(29px + env(safe-area-inset-bottom));left:auto;right:calc(18px + env(safe-area-inset-right));transform:none;white-space:normal;max-width:45vw;background:#34383b75}}
+ @media(max-width:480px){#brand{left:16px}#reset{right:14px}#help{font-size:11px}#stick{width:105px;height:105px;left:15px}}
+</style>
+</head>
+<body>
+<canvas id="world" aria-label="Open gray world with GS, viewed from a third-person camera" tabindex="0"></canvas>
+<div id="brand"><strong>gr8skul</strong><span>3D</span></div>
+<button id="reset" type="button">Reset camera</button>
+<div id="help"><div id="desktopHelp"><b>WASD / arrows</b> Move &nbsp;·&nbsp; <b>Shift</b> Run &nbsp;·&nbsp; <b>Drag mouse / Q E</b> Look<br><b>Controller:</b> Left stick move &nbsp;·&nbsp; Right stick look &nbsp;·&nbsp; RB run</div><div id="touchHelp">Left joystick to move<br>Drag the world to look</div></div>
+<div id="stick" aria-label="Movement joystick"><div id="knob"></div></div>
+<script>
+'use strict';
+(() => {
+ const canvas=document.getElementById('world'),ctx=canvas.getContext('2d',{alpha:false});
+ const stick=document.getElementById('stick'),knob=document.getElementById('knob');
+ const assets='/game-actions/assets/characters/player/';
+ const idle=new Image(),motion=new Image(),leftWalk=new Image();
+ idle.src=assets+'guitarist.webp?v=06ef83330888';
+ motion.src=assets+'guitarist-motion.webp?v=ce736017693e';
+ leftWalk.src=assets+'guitarist-walk-left.webp?v=1';
+ const TAU=Math.PI*2,clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
+ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+ const world={x:0,z:0,facing:0,stride:0,speed:0};
+ const camera={yaw:0,pitch:Math.atan2(2.9-1.02,5.2),distance:5.2,height:2.9,x:0,z:0};
+ let W=1,H=1,focal=1,dpr=1;
+ const keys=new Set(),touch={x:0,y:0,id:null},drag={id:null,x:0,y:0};
+ let last=performance.now();
+ const idleHead=[[1,34,8,55],[.5,41,8,55],[-12,38,8,56],[1,36,8,50],[13.5,39,8,56],[-.5,39,7,55]];
+ const motionHeads=[
+ [[0,40,6,59],[0,50,6,58],[0,48,5,57],[.5,39,6,50],[.5,47,5,58],[0,48,6,59]],
+ [[-.5,37,5,56],[0,46,5,59],[-.5,51,6,58],[-.5,39,6,48],[2.5,41,16,66],[-2.5,37,20,66]],
+ [[0,38,5,57],[.5,45,6,54],[0,42,6,55],[0,40,5,50],[-.5,43,6,55],[0,44,6,57]],
+ [[0,36,6,55],[.5,43,5,55],[.5,43,6,54],[0,38,6,49],[.5,43,5,53],[0,42,6,55]]
+ ];
+ function resize(){
+  W=canvas.clientWidth;H=canvas.clientHeight;
+  dpr=Math.min(2,devicePixelRatio||1);
+  canvas.width=Math.max(1,Math.round(W*dpr));canvas.height=Math.max(1,Math.round(H*dpr));
+  ctx.setTransform(dpr,0,0,dpr,0,0);
+  focal=H/(2*Math.tan(32*Math.PI/180));
+ }
+ addEventListener('resize',resize);resize();
+ function clearKeys(){keys.clear();touch.id=null;touch.x=touch.y=0;knob.style.transform='translate(-50%,-50%)';drag.id=null}
+ addEventListener('blur',clearKeys);
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys();last=performance.now()});
+ const moveKeys=new Set(['KeyW','KeyA','KeyS','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','KeyQ','KeyE','ShiftLeft','ShiftRight','Space']);
+ addEventListener('keydown',e=>{if(moveKeys.has(e.code)){e.preventDefault();keys.add(e.code)}});
+ addEventListener('keyup',e=>keys.delete(e.code));
+ function look(dx,dy){
+  camera.yaw=wrap(camera.yaw+dx*.005);
+  camera.pitch=clamp(camera.pitch-dy*.003,.12,.7);
+  // Keep GS centered while orbiting vertically, independent of pitch.
+  camera.height=1.02+camera.distance*Math.tan(camera.pitch);
+ }
+ canvas.addEventListener('pointerdown',e=>{
+  if(drag.id!==null||e.button!==0&&e.pointerType==='mouse')return;
+  drag.id=e.pointerId;drag.x=e.clientX;drag.y=e.clientY;
+  canvas.setPointerCapture(e.pointerId);canvas.focus({preventScroll:true});
+ });
+ canvas.addEventListener('pointermove',e=>{
+  if(e.pointerId!==drag.id)return;
+  look(e.clientX-drag.x,e.clientY-drag.y);drag.x=e.clientX;drag.y=e.clientY;
+ });
+ const stopLook=e=>{if(drag.id===e.pointerId)drag.id=null};
+ canvas.addEventListener('pointerup',stopLook);canvas.addEventListener('pointercancel',stopLook);canvas.addEventListener('lostpointercapture',stopLook);
+ canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ function moveStick(e){
+  const r=stick.getBoundingClientRect(),radius=r.width*.35;
+  let x=(e.clientX-r.left-r.width/2)/radius,y=(e.clientY-r.top-r.height/2)/radius,n=Math.hypot(x,y);
+  if(n>1){x/=n;y/=n}
+  touch.x=x;touch.y=y;
+  knob.style.transform='translate(-50%,-50%) translate('+x*radius+'px,'+y*radius+'px)';
+ }
+ stick.addEventListener('pointerdown',e=>{if(touch.id!==null)return;e.preventDefault();touch.id=e.pointerId;stick.setPointerCapture(e.pointerId);moveStick(e)});
+ stick.addEventListener('pointermove',e=>{if(e.pointerId===touch.id)moveStick(e)});
+ function endStick(e){if(e.pointerId!==touch.id)return;touch.id=null;touch.x=touch.y=0;knob.style.transform='translate(-50%,-50%)'}
+ stick.addEventListener('pointerup',endStick);stick.addEventListener('pointercancel',endStick);stick.addEventListener('lostpointercapture',endStick);
+ document.getElementById('reset').addEventListener('click',()=>{
+  camera.yaw=world.facing;camera.pitch=Math.atan2(2.9-1.02,5.2);camera.height=2.9;
+ });
+ function dead(v){return Math.abs(v)<.15?0:Math.sign(v)*(Math.abs(v)-.15)/.85}
+ function control(dt){
+  let right=Number(keys.has('KeyD')||keys.has('ArrowRight'))-Number(keys.has('KeyA')||keys.has('ArrowLeft'))+touch.x;
+  let forward=Number(keys.has('KeyW')||keys.has('ArrowUp'))-Number(keys.has('KeyS')||keys.has('ArrowDown'))-touch.y;
+  let run=keys.has('ShiftLeft')||keys.has('ShiftRight')||keys.has('Space')||Math.hypot(touch.x,touch.y)>.85;
+  let yaw=Number(keys.has('KeyE'))-Number(keys.has('KeyQ')),tilt=0;
+  const pad=Array.from(navigator.getGamepads?.()||[]).find(p=>p?.connected);
+  if(pad){
+   right+=dead(pad.axes[0]||0);forward-=dead(pad.axes[1]||0);
+   yaw+=dead(pad.axes[2]||0);tilt+=dead(pad.axes[3]||0);
+   right+=Number(!!pad.buttons[15]?.pressed)-Number(!!pad.buttons[14]?.pressed);
+   forward+=Number(!!pad.buttons[12]?.pressed)-Number(!!pad.buttons[13]?.pressed);
+   run=run||!!pad.buttons[5]?.pressed||!!pad.buttons[10]?.pressed;
+  }
+  camera.yaw=wrap(camera.yaw+yaw*1.95*dt);
+  camera.pitch=clamp(camera.pitch-tilt*1.1*dt,.12,.7);
+  camera.height=1.02+camera.distance*Math.tan(camera.pitch);
+  const n=Math.hypot(right,forward);
+  if(n>1){right/=n;forward/=n}
+  const strength=Math.min(1,n);
+  const targetSpeed=strength*(run?6.3:3.1);
+  world.speed+=(targetSpeed-world.speed)*(1-Math.exp(-dt*14));
+  if(strength>.025){
+   const dx=Math.cos(camera.yaw)*right+Math.sin(camera.yaw)*forward;
+   const dz=-Math.sin(camera.yaw)*right+Math.cos(camera.yaw)*forward;
+   const angle=Math.atan2(dx,dz),turn=wrap(angle-world.facing);
+   world.facing=wrap(world.facing+clamp(turn,-dt*12,dt*12));
+   world.x+=dx/strength*world.speed*dt;world.z+=dz/strength*world.speed*dt;
+   world.stride+=world.speed*dt*(run?5.5:4.7);
+  }else{world.speed=0;world.stride=0}
+  camera.x=world.x-Math.sin(camera.yaw)*camera.distance;
+  camera.z=world.z-Math.cos(camera.yaw)*camera.distance;
+ }
+ // The world uses a genuine ground-plane coordinate system (X and Z, with Y up).
+ // Camera projection is independent of display size and never moves GS off-center.
+ let sy=0,cy=1,sp=0,cp=1;
+ function toCamera(x,y,z){
+  const dx=x-camera.x,dz=z-camera.z,dy=y-camera.height,forward=dx*sy+dz*cy;
+  return {x:dx*cy-dz*sy,y:dy*cp+forward*sp,z:forward*cp-dy*sp};
+ }
+ function screen(p){return {x:W/2+focal*p.x/p.z,y:H/2-focal*p.y/p.z}}
+ function project(x,y,z){return screen(toCamera(x,y,z))}
+ const NEAR=.16,FAR=145;
+ function line(x0,z0,x1,z1){
+  let a=toCamera(x0,0,z0),b=toCamera(x1,0,z1);
+  if(a.z<NEAR&&b.z<NEAR||a.z>FAR&&b.z>FAR)return;
+  const cut=(p,q,depth)=>{const t=(depth-p.z)/(q.z-p.z);return {x:p.x+(q.x-p.x)*t,y:p.y+(q.y-p.y)*t,z:depth}};
+  if(a.z<NEAR)a=cut(a,b,NEAR);if(b.z<NEAR)b=cut(b,a,NEAR);
+  if(a.z>FAR)a=cut(a,b,FAR);if(b.z>FAR)b=cut(b,a,FAR);
+  a=screen(a);b=screen(b);
+  ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);
+ }
+ function drawGround(){
+  const horizon=H/2-focal*Math.tan(camera.pitch),h=clamp(horizon,0,H);
+  // Gray sky and gray ground converge into the same distant haze.
+  const sky=ctx.createLinearGradient(0,0,0,Math.max(1,h));
+  sky.addColorStop(0,'#b1b6ba');sky.addColorStop(1,'#d5d8d9');
+  ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
+  if(h>=H)return;
+  const floor=ctx.createLinearGradient(0,h,0,H);
+  floor.addColorStop(0,'#d5d8d9');floor.addColorStop(.19,'#a9adaf');floor.addColorStop(.7,'#85898b');floor.addColorStop(1,'#777b7e');
+  ctx.fillStyle=floor;ctx.fillRect(0,h,W,H-h);
+  ctx.save();ctx.beginPath();ctx.rect(0,h,W,H-h);ctx.clip();
+  // Barely visible, world-fixed seams provide motion cues, not obstacles or boundaries.
+  const tile=3.5,range=150,x0=Math.floor((camera.x-range)/tile)*tile,x1=Math.ceil((camera.x+range)/tile)*tile;
+  const z0=Math.floor((camera.z-range)/tile)*tile,z1=Math.ceil((camera.z+range)/tile)*tile;
+  ctx.beginPath();
+  for(let x=x0;x<=x1+.01;x+=tile)line(x,z0,x,z1);
+  for(let z=z0;z<=z1+.01;z+=tile)line(x0,z,x1,z);
+  const ink=ctx.createLinearGradient(0,h,0,H);
+  ink.addColorStop(0,'rgba(55,61,64,0)');ink.addColorStop(.2,'rgba(55,61,64,.018)');ink.addColorStop(1,'rgba(35,40,43,.13)');
+  ctx.strokeStyle=ink;ctx.lineWidth=1;ctx.stroke();ctx.restore();
+ }
+ function facingFrame(){
+  const relative=wrap(world.facing-camera.yaw);
+  const x=Math.sin(relative),y=-Math.cos(relative);
+  if(Math.abs(y)<.001)return x>0?2:4;
+  if(Math.abs(x)<.001)return y>0?0:3;
+  return Math.round((Math.atan2(x,y)+TAU)%TAU/(TAU/6))%6;
+ }
+ function drawMotion(facing,row,cx,base,height){
+  // Preserve the original atlas registration, including the independent left-facing gait.
+  if(facing===4&&leftWalk.naturalWidth){
+   const sw=leftWalk.naturalWidth/3,sh=leftWalk.naturalHeight,col=row===3?2:row;
+   const width=height*.5,scale=width/181,pad=(sw-181)/2;
+   ctx.drawImage(leftWalk,col*sw,0,sw,sh,cx-width/2-pad*scale,base-height,sw*scale,height);return;
+  }
+  if(!motion.naturalWidth)return false;
+  const mirror=facing===4,src=mirror?6-facing:facing,fw=motion.naturalWidth/6,fh=motion.naturalHeight/4;
+  const [ix,iw,ic,ich]=idleHead[facing],[mx,mw,mc,mch]=motionHeads[row][src];
+  const unit=height/256,ws=iw/mw,hs=(ich-ic)/(mch-mc),width=height*fw/fh*ws;
+  const x=cx+(ix-(mirror?-mx:mx)*ws)*unit-width/2,y=base-height+(ic-mc*hs)*unit;
+  const split=mch+3,ss=split*fh/256,hh=split*unit*hs;
+  if(mirror){ctx.save();ctx.translate(2*x+width,0);ctx.scale(-1,1)}
+  ctx.drawImage(motion,src*fw,row*fh,fw,ss,x,y,width,hh);
+  ctx.drawImage(motion,src*fw,row*fh+ss,fw,fh-ss,x,y+hh,width,base-y-hh);
+  if(mirror)ctx.restore();return true;
+ }
+ function drawGS(){
+  const feet=project(world.x,0,world.z),head=project(world.x,1.94,world.z);
+  const height=Math.max(1,feet.y-head.y),cx=feet.x,base=feet.y;
+  const edge=project(world.x+cy*.38,0,world.z-sy*.38);
+  const shadowW=Math.abs(edge.x-cx)*1.6,shadowH=shadowW*.43;
+  ctx.save();ctx.translate(cx,base);ctx.scale(Math.max(1,shadowW),Math.max(1,shadowH));
+  const shadow=ctx.createRadialGradient(0,0,0,0,0,1);shadow.addColorStop(0,'#292b2e70');shadow.addColorStop(1,'#292b2e00');
+  ctx.fillStyle=shadow;ctx.beginPath();ctx.arc(0,0,1,0,TAU);ctx.fill();ctx.restore();
+  const frame=facingFrame(),walking=world.speed>.05&&world.stride>0;
+  const step=world.stride/Math.PI,row=step%1>=.76?3:Math.floor(step)%2;
+  if(walking&&motion.naturalWidth){drawMotion(frame,row,cx,base+.8*Math.sin(world.stride)**2,height);return}
+  if(idle.naturalWidth){const sw=idle.naturalWidth/6,sh=idle.naturalHeight,width=height*sw/sh;ctx.drawImage(idle,frame*sw,0,sw,sh,cx-width/2,base-height,width,height);return}
+  // Keep the scene usable during image loading.
+  ctx.fillStyle='#393d3e';ctx.fillRect(cx-height*.10,base-height*.74,height*.20,height*.52);
+  ctx.fillStyle='#dbd2c0';ctx.beginPath();ctx.arc(cx,base-height*.82,height*.115,0,TAU);ctx.fill();
+ }
+ function frame(now){
+  const dt=clamp((now-last)/1000,0,.05);last=now;
+  control(dt);sy=Math.sin(camera.yaw);cy=Math.cos(camera.yaw);sp=Math.sin(camera.pitch);cp=Math.cos(camera.pitch);
+  drawGround();drawGS();requestAnimationFrame(frame);
+ }
+ requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
